@@ -34,7 +34,7 @@ Conversations are on the left, messages with the message box below them in the m
 - It follows the dark or light style of your desktop, unless you choose one in the settings.
 - The settings have a page for accessibility, with zoom, high contrast, bold text, shapes before nicks, larger buttons, a frame around the window for mentions, and the system's own voice.
 
-What the Windows version has and this one doesn't: suggestions while you type, pictures of links, checking the spelling, selecting several messages, and an icon in the tray. A plugin can also be for some systems only, and AppleCat says so.
+What the Windows version has and this one doesn't: suggestions while you type, pictures of links inside the list of messages, icons for joins and other events, checking the spelling, selecting several messages, and an icon in the tray. A plugin can also be for some systems only, and AppleCat says so.
 
 ## In the terminal
 
@@ -55,8 +55,11 @@ You see the open window, and what is said about the others: mentions, private me
 - `/shortcuts` lists the keys, and `/bind` changes them. Alt+1 to Alt+0 go to the first ten windows, Alt+A to the next unread one, and Alt+Left and Alt+Right, or Ctrl+P and Ctrl+N, to those beside. `/window` lists them, and `/window 12` goes to one.
 - Alt+Up and Alt+Down read message by message, and Alt+J goes to the first unread one. Alt+R replies to the one last read.
 - Tab completes nicks, channels, commands, and what comes after a command: networks, settings and their values, files. In an empty line it goes through the people you wrote with last. Up and Down go through what you sent, and Ctrl+R searches it.
+- Tab after `/topic` fills in the topic, so that you can change it. After the only choice, another Tab goes on with what comes next.
+- Joins and quits that come together are gathered in one line, when you turn that on, and long messages are folded. `/unfold` writes all of it.
+- A list or window of a script is written as numbered lines. Type a number to choose one, or press Enter to close it. A command closes it too.
 - Page up and Page down show earlier messages page by page, and `/history` more of them, below what is there.
-- `/status`, or Alt+S, says where you are, how you are connected and what is unread. The title of the terminal always says it too. `/status-bar` shows it above the line you type in. It is off at first, because a screen reader reads it each time it changes. A `!` after a window there means that someone wants you.
+- `/status`, or Alt+S, says where you are, how you are connected and what is unread. The title of the terminal always says it too. `/status_bar` shows it above the line you type in. It is off at first, because a screen reader reads it each time it changes. A `!` after a window there means that someone wants you.
 - `/backup` and `/restore`, `/setup` for those who would rather be asked, and `/quit`.
 
 The line you type in is GNU Readline's, so it has the keys of your shell and those in your `~/.inputrc`. Alt+Enter starts a new line in a message, and pasted lines are sent only when you press Enter.

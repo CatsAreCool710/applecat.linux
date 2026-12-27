@@ -28,6 +28,9 @@ Orca 51 reads new text of a terminal by itself after a letter, Enter, Tab or the
 
 A library for full-screen terminal programs would have brought windows and lists that are drawn, which is what this avoids.
 
+- **Windows of scripts are lines too.** A list is written with numbers, the first one last, so that it is nearest to the prompt. A window that changes writes only the part that changed.
+- **Joins and quits in one line** can't be added to a line that is written already. The first one is written at once, and those that follow come together a little later, or before the next line.
+
 ## The desktop: GTK 4
 
 The choice is GTK 4 with [Gir.Core](https://github.com/gircore/gir.core), its bindings for .NET. GTK's own controls tell Orca what they are, and Orca is tested with them more than with any others.
