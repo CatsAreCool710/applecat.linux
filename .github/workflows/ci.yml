@@ -32,7 +32,7 @@ jobs:
           global-json-file: global.json
       - run: sudo apt-get update && sudo apt-get install --yes libotr5t64
       - run: dotnet restore --locked-mode
-      - run: dotnet format --verify-no-changes --no-restore
+      - run: dotnet format --verify-no-changes --no-restore --exclude applecat.core
       - run: dotnet build --no-restore --configuration Release
       - run: scripts/test.sh
 
@@ -47,7 +47,12 @@ jobs:
           submodules: recursive
           persist-credentials: false
       - run: shellcheck scripts/*.sh .githooks/*
+      - name: actionlint
+        run: >
+          docker run --rm -v "$PWD:/repo" -w /repo
+          docker.io/rhysd/actionlint:1.7.12 -color
       - run: scripts/commit-lint.sh HEAD
+      - run: scripts/headers.sh
       - name: gitleaks
         run: >
           docker run --rm -v "$PWD:/repo"

@@ -22,8 +22,11 @@
 set -eu
 cd "$(dirname "$0")/.."
 
+# Leaves nothing running afterwards. To keep some of the computer free, set how many
+# things are built at once: git config applecat.jobs 4
 export MSBUILDDISABLENODEREUSE=1
-quiet="-maxcpucount:3 -p:UseSharedCompilation=false -verbosity:quiet -nologo"
+jobs=${APPLECAT_JOBS:-$(git config --get applecat.jobs || true)}
+quiet="${jobs:+-maxcpucount:$jobs} -p:UseSharedCompilation=false -verbosity:quiet -nologo"
 apart="env -u DISPLAY -u WAYLAND_DISPLAY PULSE_SERVER=unix:/nonexistent PIPEWIRE_REMOTE=/nonexistent DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent LC_ALL=C.UTF-8"
 
 if [ "$(uname -s)" = Linux ]; then
@@ -33,9 +36,11 @@ if [ "$(uname -s)" = Linux ]; then
     exec $apart dotnet tests/AppleCat.Tests/bin/Release/net11.0/AppleCat.Tests.dll "$@"
 fi
 
+# With lock files of its own, or the ones in git would get this one system added to them.
 folder=tests/AppleCat.Tests/bin/linux
 # shellcheck disable=SC2086 # Several options.
-dotnet publish tests/AppleCat.Tests --configuration Release --runtime linux-x64 --self-contained --output "$folder" $quiet
+dotnet publish tests/AppleCat.Tests --configuration Release --runtime linux-x64 --self-contained --output "$folder" -p:NuGetLockFilePath=obj/linux.lock.json $quiet
 export MSYS_NO_PATHCONV=1
+cores=$(git config --get applecat.cores || true)
 # shellcheck disable=SC2086 # Several words.
-exec wsl.exe -e taskset -c 0-2 nice -n 10 $apart "$folder/AppleCat.Tests" "$@"
+exec wsl.exe -e ${cores:+taskset -c $cores} nice -n 19 $apart "$folder/AppleCat.Tests" "$@"
