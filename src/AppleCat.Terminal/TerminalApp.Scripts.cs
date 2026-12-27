@@ -1,0 +1,297 @@
+// AppleCat, an accessible IRC client for Linux
+// Copyright (C) 2026 Jeremiah Ticket
+//
+// This program is free software: you can redistribute it and/or modify it under
+// the terms of the GNU General Public License as published by the Free Software
+// Foundation, either version 3 of the License, or (at your option) any later
+// version.
+//
+// This program is distributed in the hope that it will be useful, but WITHOUT ANY
+// WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+// PARTICULAR PURPOSE. See the GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License along with
+// this program. If not, see <https://www.gnu.org/licenses/>.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+using System.Globalization;
+using AppleCat.Core;
+using AppleCat.Core.Extensions;
+using AppleCat.Forms;
+
+namespace AppleCat.Terminal;
+
+/// <summary>
+/// What scripts and plugins show in windows elsewhere: lists, texts with buttons, and questions. Here
+/// they are written out, and what can be chosen has a number.
+/// </summary>
+internal sealed partial class TerminalApp
+{
+    private const int MostRows = 50;
+
+    async Task<string?> IClientActions.PickFolderAsync(string title)
+    {
+        await _loop.YieldAsync();
+        return await AskFileAsync(title + " Type the path of a folder.");
+    }
+
+    bool IClientActions.ShowPage(string title, string markdown)
+    {
+        Tell($"{title}\n{MorePages.TextOf(markdown)}");
+        return true;
+    }
+
+    bool IClientActions.ShowList(ListContent list)
+    {
+        if (!list.IsOpen)
+        {
+            _ = ShowListAsync(list);
+        }
+
+        return true;
+    }
+
+    bool IClientActions.ShowScreen(ScreenContent screen)
+    {
+        if (!screen.IsOpen)
+        {
+            _ = ShowScreenAsync(screen);
+        }
+
+        return true;
+    }
+
+    async Task<IReadOnlyList<string>?> IClientActions.AskAsync(Question question)
+    {
+        await _loop.YieldAsync();
+        if (question.Fields.Count == 0)
+        {
+            return await _questions.AgreesAsync(question.Text.Length > 0 ? question.Text : question.Title) ? [] : null;
+        }
+
+        Tell(question.Text.Length > 0 ? $"{question.Title}\n{question.Text}" : question.Title);
+        List<string> answers = [];
+        foreach (var field in question.Fields)
+        {
+            var label = Field.Plain(field.Label);
+            var choices = field.Kind switch
+            {
+                ExtensionSettingKind.Switch => ["on", "off"],
+                ExtensionSettingKind.Choice => field.Choices.ToArray(),
+                _ => Array.Empty<string>(),
+            };
+            var asked = label + (choices.Length > 0 ? $" ({string.Join(", ", choices)})" : "");
+            var value = field.Usual;
+            while (true)
+            {
+                if (await _questions.AskAsync(asked, "Answer: ", value) is not { } answer)
+                {
+                    Tell("Canceled");
+                    return null;
+                }
+
+                value = answer.Trim();
+                if (field.Kind == ExtensionSettingKind.Switch)
+                {
+                    value = value.ToUpperInvariant() switch { "Y" or "YES" => "on", "N" or "NO" => "off", _ => value };
+                }
+
+                if (Question.WhyNot(field, value) is not { } problem)
+                {
+                    break;
+                }
+
+                Tell(Field.Plain(problem));
+            }
+
+            answers.Add(value);
+        }
+
+        return answers;
+    }
+
+    private async Task ShowListAsync(ListContent list)
+    {
+        list.Opened();
+        using var closing = new CancellationTokenSource();
+        list.Closing += closing.Cancel;
+        var (words, command) = ("", "");
+        try
+        {
+            await _loop.YieldAsync();
+            if (list.About.Length > 0)
+            {
+                Tell($"{list.Title}\n{list.About}");
+            }
+
+            while (!closing.IsCancellationRequested)
+            {
+                var rows = list.Matching(words);
+                for (var i = Math.Min(rows.Count, MostRows); i > 0; i--)
+                {
+                    Write($"{i}. {rows[i - 1].Text}");
+                }
+
+                var whole = list.Buttons.Where(b => !b.NeedsRow).ToList();
+                var count = list.Rows.Count == 0 ? list.Empty : rows.Count == 0 ? "Nothing found"
+                    : Wording.Count(rows.Count, "row", "rows") + (rows.Count > MostRows ? $", the first {MostRows} listed" : "");
+                var help = (rows.Count > 0 && list.Buttons.Any(b => b.NeedsRow) ? "the number of one, " : "") + (list.Rows.Count > 0 ? "words to look for, " : "")
+                    + string.Concat(whole.Select(b => Name(b.Title) + ", "));
+                var answer = (await _questions.AskAsync(
+                    $"{list.Title}: {count}. {(help.Length > 0 ? $"Type {help}or press Enter to close the list" : "Press Enter to close the list")}.", "List: ", cancel: closing.Token))?.Trim() ?? "";
+                if (answer.Length == 0 || IsCommand(answer))
+                {
+                    command = answer;
+                    break;
+                }
+
+                if (whole.Find(b => Name(b.Title).Equals(answer, StringComparison.OrdinalIgnoreCase)) is { } button)
+                {
+                    list.Use(button, []);
+                }
+                else if (Numbered(answer, Math.Min(rows.Count, MostRows)) is { } row)
+                {
+                    await UseRowAsync(list, rows[row]);
+                }
+                else
+                {
+                    words = answer;
+                    continue;
+                }
+
+                // What it does can change the rows, or close the list.
+                words = "";
+                await _loop.YieldAsync();
+            }
+        }
+        finally
+        {
+            list.Closing -= closing.Cancel;
+            list.WasClosed();
+        }
+
+        await DoAfterAsync(command);
+    }
+
+    private async Task UseRowAsync(ListContent list, ListEntry row)
+    {
+        var buttons = list.Buttons.Where(b => b.NeedsRow && ListContent.CanUse(b, row)).ToList();
+        if (buttons.Count == 0)
+        {
+            Tell($"Nothing can be done with {row.Text}");
+            return;
+        }
+
+        var chosen = 0;
+        if (buttons.Count > 1)
+        {
+            var answer = await _questions.AskAsync($"{row.Text}\n{Choices(buttons.Select(b => b.Title))}\nType the number of what to do, or press Enter to go back.", "Do: ");
+            if (Numbered(answer, buttons.Count) is not { } at)
+            {
+                return;
+            }
+
+            chosen = at;
+        }
+
+        list.Use(buttons[chosen], [row]);
+    }
+
+    private async Task ShowScreenAsync(ScreenContent screen)
+    {
+        using var closing = new CancellationTokenSource();
+        var (before, isWaiting, command) = (new List<ScreenPart>(), false, "");
+        screen.Closing += closing.Cancel;
+        screen.Changed += OnChanged;
+        screen.Opened();
+        try
+        {
+            await _loop.YieldAsync();
+            while (!closing.IsCancellationRequested)
+            {
+                WriteChanges();
+                var all = Buttons();
+                var answer = (await _questions.AskAsync(
+                    $"{screen.Title}\n{Choices(all.Select(b => b.Title))}{(all.Count > 0 ? "\n" : "")}Type {(all.Count > 0 ? "the number of a button, " : "")}? to see all of it, or press Enter to close it.",
+                    "Choose: ", cancel: closing.Token))?.Trim() ?? "";
+                if (answer.Length == 0 || IsCommand(answer))
+                {
+                    command = answer;
+                    break;
+                }
+
+                if (Numbered(answer, all.Count) is not { } at)
+                {
+                    before = [];
+                }
+                else if (Buttons().Find(b => b.Title == all[at].Title) is { } button)
+                {
+                    screen.Use(button);
+                    await _loop.YieldAsync();
+                }
+                else
+                {
+                    // While the question was open, the buttons became others.
+                    Tell($"{Name(all[at].Title)} isn't there any more");
+                }
+            }
+        }
+        finally
+        {
+            screen.Closing -= closing.Cancel;
+            screen.Changed -= OnChanged;
+            screen.WasClosed();
+        }
+
+        await DoAfterAsync(command);
+
+        List<ScreenButton> Buttons() => [.. screen.Parts.SelectMany(p => p.Buttons).Where(b => b.IsEnabled)];
+
+        // What changes by itself, or a while after a button. What changes together comes together.
+        async void OnChanged()
+        {
+            if (!isWaiting)
+            {
+                isWaiting = true;
+                await Task.Delay(TimeSpan.FromSeconds(1));
+                isWaiting = false;
+                if (screen.IsOpen)
+                {
+                    WriteChanges();
+                }
+            }
+        }
+
+        // One that was just said is on the screen already.
+        void WriteChanges()
+        {
+            foreach (var part in screen.Parts.Where(p => p.Whole.Length > 0 && before.Find(b => b.Key == p.Key)?.Whole != p.Whole && !(p.IsLive && p.Text == _said)))
+            {
+                Write(part.Whole);
+            }
+
+            before = [.. screen.Parts];
+        }
+    }
+
+    /// <summary>A command closes what was open, and then does what it always does.</summary>
+    private async Task DoAfterAsync(string command)
+    {
+        if (command.Length > 0)
+        {
+            await _loop.YieldAsync();
+            await SendAsync(command);
+        }
+    }
+
+    /// <summary>What was said last, however it came to be.</summary>
+    private string _said = "";
+
+    private static string Name(string title) => Field.Plain(title).TrimEnd('…');
+
+    private static string Choices(IEnumerable<string> titles) => string.Join('\n', titles.Select((t, i) => $"{i + 1}. {Name(t)}"));
+
+    /// <summary>The place that a number stands for, or null.</summary>
+    private static int? Numbered(string? answer, int count) =>
+        int.TryParse(answer, NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number >= 1 && number <= count ? number - 1 : null;
+}

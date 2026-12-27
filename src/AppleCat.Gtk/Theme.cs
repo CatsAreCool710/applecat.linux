@@ -97,7 +97,12 @@ internal sealed class Theme
         Rule(".unread", $"font-weight: bold; border-top: 2px solid {(isDark ? "#ff9d5c" : "#b34700")}; margin-top: 4px;");
         Rule(".unread-count", "font-weight: bold;");
         Rule(".nicks", $"font-size: {Number(p.NickListSize / 100d)}em;");
-        Rule(".topic, .status", "padding: 3px 6px;");
+        Rule(".topic, .status", p.IsCompact ? "padding: 0 6px;" : "padding: 3px 6px;");
+        if (p.IsCompact)
+        {
+            Rule("listview row", "padding-top: 0; padding-bottom: 0; min-height: 0;");
+        }
+
         Rule(".heading", "font-weight: bold; margin-top: 6px;");
         Rule(".mentioned", $"outline: 6px solid {(isDark ? "#ff9d5c" : "#b34700")}; outline-offset: -6px;");
         if (p.HasHighContrast)

@@ -17,6 +17,7 @@
 
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Text.Json;
 using AppleCat.Core;
 
 namespace AppleCat.Linux;
@@ -40,6 +41,25 @@ public sealed class SoundPlayer : IDisposable
     private bool _hasLooked;
     private volatile bool _hasFailed;
 
+    private (string Name, string Id)[]? _devices;
+
+    /// <summary>What plays the sounds, by name. Empty for what the system plays everything on.</summary>
+    public string Device { get; set; } = "";
+
+    /// <summary>What there is to play sounds on, by name. Null when the system can't say.</summary>
+    public IReadOnlyList<string>? Devices()
+    {
+        _devices = ReadDevices();
+        return _devices?.Select(d => d.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    /// <summary>What pactl says there is: what each is called, and what the players know it as.</summary>
+    public static (string Name, string Id)[] ReadDevices(string json)
+    {
+        using var all = JsonDocument.Parse(json);
+        return [.. all.RootElement.EnumerateArray().Select(d => (Name: d.GetProperty("description").GetString() ?? "", Id: d.GetProperty("name").GetString() ?? "")).Where(d => d.Name.Length > 0 && d.Id.Length > 0)];
+    }
+
     /// <summary>The file of AppleCat's own sound for something.</summary>
     public static string FileOf(SoundEvent sound) => Path.Combine(AppContext.BaseDirectory, "Sounds", Sounds.Of(sound).File + ".wav");
 
@@ -51,6 +71,12 @@ public sealed class SoundPlayer : IDisposable
     {
         ArgumentNullException.ThrowIfNull(files);
         var file = files.GetValueOrDefault(sound) is { } own && File.Exists(own) ? own : FileOf(sound);
+        Play(file, volume);
+    }
+
+    /// <summary>Plays a file.</summary>
+    public void Play(string file, int volume)
+    {
         if (Player() is not { } player || !File.Exists(file))
         {
             return;
@@ -58,7 +84,14 @@ public sealed class SoundPlayer : IDisposable
 
         // Ears hear steps of loudness, not of strength.
         var strength = Math.Pow(Math.Clamp(volume, 0, 100) / 100.0, 2);
-        var loudness = Path.GetFileName(player) == "paplay" ? $"--volume={(int)(strength * 65536)}" : FormattableString.Invariant($"--volume={strength:0.###}");
+        var isOld = Path.GetFileName(player) == "paplay";
+        List<string> arguments = [isOld ? $"--volume={(int)(strength * 65536)}" : FormattableString.Invariant($"--volume={strength:0.###}")];
+        if (Device.Length > 0 && Array.Find(_devices ??= ReadDevices() ?? [], d => d.Name.Equals(Device, StringComparison.OrdinalIgnoreCase)) is { Id.Length: > 0 } device)
+        {
+            arguments.Add((isOld ? "--device=" : "--target=") + device.Id);
+        }
+
+        arguments.Add(file);
         lock (_lock)
         {
             if (_playing.Count >= Most)
@@ -66,7 +99,7 @@ public sealed class SoundPlayer : IDisposable
                 return;
             }
 
-            _ = PlayAsync(player, loudness, file);
+            _ = PlayAsync(player, arguments, file);
         }
     }
 
@@ -81,12 +114,12 @@ public sealed class SoundPlayer : IDisposable
         }
     }
 
-    private async Task PlayAsync(string player, string loudness, string file)
+    private async Task PlayAsync(string player, List<string> arguments, string file)
     {
         Process? process = null;
         try
         {
-            process = Process.Start(new ProcessStartInfo(player, [loudness, file]) { RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true })!;
+            process = Process.Start(new ProcessStartInfo(player, arguments) { RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true })!;
             _playing.Add(process);
             var errors = process.StandardError.ReadToEndAsync();
             using var limit = new CancellationTokenSource(Longest);
@@ -132,6 +165,32 @@ public sealed class SoundPlayer : IDisposable
         {
             // It has just ended.
         }
+    }
+
+    private static (string Name, string Id)[]? ReadDevices()
+    {
+        if (Programs.Find("pactl") is not { } pactl)
+        {
+            return null;
+        }
+
+        try
+        {
+            using var process = Process.Start(new ProcessStartInfo(pactl, ["--format=json", "list", "sinks"]) { RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true })!;
+            var said = process.StandardOutput.ReadToEndAsync();
+            if (process.WaitForExit(TimeSpan.FromSeconds(2)) && process.ExitCode == 0)
+            {
+                return ReadDevices(said.GetAwaiter().GetResult());
+            }
+
+            Stop(process);
+        }
+        catch (Exception e) when (e is Win32Exception or IOException or InvalidOperationException or JsonException or KeyNotFoundException)
+        {
+            ErrorLog.Write(e);
+        }
+
+        return null;
     }
 
     private string? Player()

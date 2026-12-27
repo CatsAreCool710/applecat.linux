@@ -30,12 +30,13 @@ public sealed partial class SystemVoice : IDisposable
 
     private const int UsualSpeed = 50;
     private const int UsualVolume = 100;
+    private const int UsualPitch = 50;
 
     private readonly Lock _lock = new();
     private nint _connection;
     private bool _hasFailed;
-    private (string Name, int Speed, int Volume) _wanted = ("", UsualSpeed, UsualVolume);
-    private (string Name, int Speed, int Volume) _set = ("", UsualSpeed, UsualVolume);
+    private (string Name, int Speed, int Volume, int Pitch) _wanted = ("", UsualSpeed, UsualVolume, UsualPitch);
+    private (string Name, int Speed, int Volume, int Pitch) _set = ("", UsualSpeed, UsualVolume, UsualPitch);
 
     /// <summary>Speaks, or returns false when there is no voice.</summary>
     public bool Say(string text, bool interrupts)
@@ -72,12 +73,12 @@ public sealed partial class SystemVoice : IDisposable
         }
     }
 
-    /// <summary>Which voice speaks from now on, and how. Speed and volume go from 0 to 100. What is as usual is left to the user's settings for all programs.</summary>
-    public void Use(string name, int speed, int volume)
+    /// <summary>Which voice speaks from now on, and how. Speed, volume and pitch go from 0 to 100. What is as usual is left to the user's settings for all programs.</summary>
+    public void Use(string name, int speed, int volume, int pitch)
     {
         lock (_lock)
         {
-            _wanted = (name, speed, volume);
+            _wanted = (name, speed, volume, pitch);
             if (_wanted != _set && _connection != 0)
             {
                 // A new connection has everything as usual, also what can't be set back.
@@ -170,6 +171,11 @@ public sealed partial class SystemVoice : IDisposable
             _ = spd_set_volume(_connection, (_set.Volume * 2) - 100);
         }
 
+        if (_set.Pitch != UsualPitch)
+        {
+            _ = spd_set_voice_pitch(_connection, (_set.Pitch * 2) - 100);
+        }
+
         return true;
     }
 
@@ -193,6 +199,9 @@ public sealed partial class SystemVoice : IDisposable
 
     [LibraryImport(Library)]
     private static partial int spd_set_voice_rate(nint connection, int rate);
+
+    [LibraryImport(Library)]
+    private static partial int spd_set_voice_pitch(nint connection, int pitch);
 
     [LibraryImport(Library)]
     private static partial int spd_set_volume(nint connection, int volume);

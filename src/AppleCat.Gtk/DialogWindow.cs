@@ -142,6 +142,7 @@ internal sealed class DialogWindow
         });
         _pages.Closing += () => End(false);
         _pages.Going += field => GoTo(field);
+        _pages.Rising += Window.Present;
     }
 
     public Gtk.Window Window { get; }

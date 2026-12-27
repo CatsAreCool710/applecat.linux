@@ -124,6 +124,8 @@ internal sealed partial class TerminalApp
             parts.Add("unread: " + activity);
         }
 
+        parts.AddRange(_app.Extensions.StatusTexts);
+
         return string.Join(" | ", parts);
     }
 
@@ -261,17 +263,27 @@ internal sealed partial class TerminalApp
             case "connect" when typed.Rest.Length > 0 && !_app.Networks.Any(n => n.Title.StartsWith(typed.Rest, StringComparison.OrdinalIgnoreCase)):
                 return LooksLikeServer(typed.Rest) ? Commands.TypedAsync(_app, Here, "/server " + typed.Rest)
                     : Problem($"There is no network {Wording.Shorten(typed.Rest, 40)}. You have {NamesOfNetworks()}. An address works too, such as irc.example.org");
+            case "unfold" when _shown!.Lines.LastOrDefault(l => !l.Group.IsEmpty || l.IsFolded) is { IsFolded: false } group:
+                return Done(WriteEach(group));
             case "history" when typed.Rest.Length == 0:
                 return EarlierAsync();
             case "version" when typed.Rest.Length == 0 && isNowhere:
                 Tell("AppleCat " + ChatApp.Version);
                 return Done();
-            case "status-bar" or "statusbar" when typed.First is "ON" or "OFF" or "":
+            case "status_bar" when typed.First is "ON" or "OFF" or "":
                 ShowStatusBar(typed.First.Length == 0 ? !_own.ShowsStatusBar : typed.First == "ON");
                 return Done();
             default:
                 return isNowhere && typed.NeedsNetwork ? Problem(NoNetwork) : null;
         }
+    }
+
+    /// <summary>Writes the lines that are together in one.</summary>
+    private bool WriteEach(ChatLine group)
+    {
+        _gathered.Clear();
+        Tell(Wording.Viewed(group).Text);
+        return true;
     }
 
     private async Task<bool> EarlierAsync()

@@ -28,30 +28,34 @@ internal sealed class FormView
     private readonly Form _form;
     private readonly Action _accept;
     private readonly Func<Task, Task> _run;
+    private readonly Gtk.Box _box = Widgets.Column(8);
 
     /// <param name="accept">Agrees to the whole window.</param>
     /// <param name="run">Runs what a button does, and says what went wrong.</param>
     public FormView(Form form, Action accept, Func<Task, Task> run)
     {
         (_form, _accept, _run) = (form, accept, run);
-        var box = Widgets.Column(8).Margin(12);
         foreach (var field in form.Fields)
         {
             var widget = Make(field);
             void Update() => (widget.Visible, widget.Sensitive) = (field.IsShown, field.IsEnabled);
             field.Changed += Update;
             Update();
-            box.Append(widget);
+            _box.Append(widget);
         }
-
-        Widget = Widgets.Scrolled(box);
-        Widget.Vexpand = Widget.Hexpand = true;
-
-        // A window is as high as what is in it, up to this, and scrolls the rest.
-        (Widget.PropagateNaturalHeight, Widget.MaxContentHeight) = (true, 560);
     }
 
-    public Gtk.ScrolledWindow Widget { get; }
+    public Gtk.ScrolledWindow Widget => field ??= Scroll();
+
+    private Gtk.ScrolledWindow Scroll()
+    {
+        var scroll = Widgets.Scrolled(_box.Margin(12));
+        scroll.Vexpand = scroll.Hexpand = true;
+
+        // A window is as high as what is in it, up to this, and scrolls the rest.
+        (scroll.PropagateNaturalHeight, scroll.MaxContentHeight) = (true, 560);
+        return scroll;
+    }
 
     /// <summary>Gives a field the keyboard. False when it isn't in this form.</summary>
     public bool Focus(Field field) => _controls.TryGetValue(field, out var control) && (control.GrabFocus() || true);
@@ -81,6 +85,8 @@ internal sealed class FormView
         ButtonsField buttons => Buttons(buttons),
         ListField list => Make(list),
         PreviewField preview => Preview(preview),
+        LiveField live => Live(live),
+        PictureField picture => Picture(picture),
         _ => throw new NotSupportedException(field.GetType().Name),
     };
 
@@ -253,6 +259,22 @@ internal sealed class FormView
         return true;
     }
 
+    /// <summary>As large as there is room for, but never larger than it is.</summary>
+    private static Gtk.Widget Picture(PictureField field)
+    {
+        if (Pictures.Read(field.Image) is not { } texture)
+        {
+            return Widgets.Text("This picture can't be shown");
+        }
+
+        var picture = Gtk.Picture.NewForPaintable(texture);
+        picture.AlternativeText = field.Name;
+        picture.ContentFit = Gtk.ContentFit.ScaleDown;
+        picture.CanShrink = true;
+        picture.Vexpand = true;
+        return picture;
+    }
+
     private Gtk.Box Buttons(ButtonsField field)
     {
         var row = Widgets.Row(6);
@@ -365,6 +387,67 @@ internal sealed class FormView
         {
             Menus.Show(box, x, y, menu());
         }
+    }
+
+    /// <summary>A form that others take the place of. The keyboard stays on what has the same name, or else in the same place.</summary>
+    private Gtk.Box Live(LiveField field)
+    {
+        var holder = Widgets.Column(0);
+        FormView? view = null;
+        Form? shown = null;
+        void Show()
+        {
+            if (field.Form == shown)
+            {
+                return;
+            }
+
+            shown = field.Form;
+            var old = view;
+            var stops = old?.Stops() ?? [];
+            var at = stops.FindIndex(s => s.Widget.HasFocusWithin());
+            view = new FormView(shown, _accept, _run);
+            holder.Append(view._box);
+            if (at >= 0 && view.Stops() is { Count: > 0 } now)
+            {
+                var same = now.FindIndex(s => s.Name == stops[at].Name);
+                now[same >= 0 ? same : Math.Min(at, now.Count - 1)].Widget.GrabFocus();
+            }
+
+            if (old is not null)
+            {
+                holder.Remove(old._box);
+            }
+        }
+
+        field.Changed += Show;
+        Show();
+        _controls[field] = holder;
+        return holder;
+    }
+
+    /// <summary>What can have the keyboard, in order, with the name to know it again by.</summary>
+    private List<(string Name, Gtk.Widget Widget)> Stops()
+    {
+        var stops = new List<(string Name, Gtk.Widget Widget)>();
+        foreach (var field in _form.Fields.Where(f => _controls.ContainsKey(f)))
+        {
+            if (field is not ButtonsField)
+            {
+                stops.Add(((field as NoteField)?.Text ?? field.Name, _controls[field]));
+                continue;
+            }
+
+            for (var at = _controls[field].GetFirstChild(); at is not null; at = at.GetNextSibling())
+            {
+                if (at is Gtk.Button { Sensitive: true } button)
+                {
+                    stops.Add((button.Label ?? "", button));
+                }
+            }
+        }
+
+        return stops;
     }
 
     private static Gtk.Box Preview(PreviewField field)

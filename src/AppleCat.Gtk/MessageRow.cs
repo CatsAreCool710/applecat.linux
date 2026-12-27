@@ -26,6 +26,9 @@ namespace AppleCat.Desktop;
 internal sealed record MessageLook(Preferences Preferences, bool IsDark, Func<ChatLine, ServerRules> Rules, Func<string, ChatLine, bool> Open)
 {
     public LineComposer Composer { get; } = new(Preferences, hasColors: true, Theme.Background(Preferences, IsDark));
+
+    /// <summary>How wide the list is, or 0 when that isn't known yet.</summary>
+    public Func<int> Width { get; init; } = static () => 0;
 }
 
 /// <summary>A message in the list.</summary>
@@ -81,7 +84,11 @@ internal sealed class MessageRow : IRow<ChatLine>
         _head.Xalign = p.Layout == MessageLayout.Columns ? 1 : 0;
         _head.Ellipsize = p.Layout == MessageLayout.Columns ? Pango.EllipsizeMode.End : Pango.EllipsizeMode.None;
         var markup = Markup.Of(text);
-        _text.SetMarkup(p.LineHeight == 100 ? markup : string.Create(CultureInfo.InvariantCulture, $"<span line_height=\"{p.LineHeight / 100d}\">{markup}</span>"));
+        var isArt = p.FitsArt && line is { IsChat: true, IsDeleted: false } && TextArt.Is(line.ShownPlainText);
+        _text.Wrap = !isArt;
+        _text.Ellipsize = isArt ? Pango.EllipsizeMode.End : Pango.EllipsizeMode.None;
+        _text.SetMarkup(isArt ? Whole(markup, look.Width() - (isGrouped ? 0 : Beside(p)) - 24)
+            : p.LineHeight == 100 ? markup : string.Create(CultureInfo.InvariantCulture, $"<span line_height=\"{p.LineHeight / 100d}\">{markup}</span>"));
         PutText(isGrouped);
         if (p.ShadesRows && line.IsShaded)
         {
@@ -91,6 +98,28 @@ internal sealed class MessageRow : IRow<ChatLine>
         {
             _whole.RemoveCssClass("shaded");
         }
+    }
+
+    /// <summary>How much of the row the time and the nick take.</summary>
+    private int Beside(Preferences p)
+    {
+        static int WidthOf(Gtk.Label label)
+        {
+            label.Measure(Gtk.Orientation.Horizontal, -1, out _, out var width, out _, out _);
+            return width + 6;
+        }
+
+        return (_time.Visible ? WidthOf(_time) : 0) + (!_head.Visible ? 0 : p.Layout == MessageLayout.Columns ? _head.WidthRequest + 6 : WidthOf(_head));
+    }
+
+    /// <summary>Letters that are all as wide, and so small that the line fits. Below a third nobody can see what it is.</summary>
+    private string Whole(string markup, int room)
+    {
+        using var layout = _text.CreatePangoLayout("");
+        layout.SetMarkup($"<span font_family=\"monospace\">{markup}</span>", -1);
+        layout.GetPixelSize(out var width, out _);
+        var percent = room <= 0 || width <= room ? 100 : Math.Max(33, room * 100 / width);
+        return string.Create(CultureInfo.InvariantCulture, $"<span font_family=\"monospace\" size=\"{percent}%\">{markup}</span>");
     }
 
     /// <summary>Beside the nick, or below it.</summary>

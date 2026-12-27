@@ -29,6 +29,7 @@ internal sealed partial class MainWindow
     {
         Play = (sound, files, volume) => _outside.Player.Play(sound, files, volume),
         WhyNotSound = file => File.Exists(file) ? _outside.Player.Problem : "There is no such file",
+        Devices = _outside.Player.Devices(),
         Fonts = Fonts(),
         Traits = WindowTraits.ThickFocus | WindowTraits.LargeTargets | WindowTraits.Frame,
         Voice = _speaker.Voices,
@@ -201,7 +202,7 @@ internal sealed partial class MainWindow
     public void MoveArea(int by)
     {
         List<(Gtk.Widget Area, Action Focus)> areas = [];
-        if (_main is null)
+        if (_conversationBox.Visible)
         {
             areas.Add((_conversations.View, () => _conversations.Focus()));
         }
@@ -351,10 +352,10 @@ internal sealed partial class MainWindow
                 ShowChannels(where.Network, text);
                 break;
             case WindowRequest.Browse:
-                Browse(text);
+                _ = RunAsync(_actions.BrowseAsync(text));
                 break;
             case WindowRequest.Copy:
-                Copy(text, "Copied " + text);
+                Copy(text, "Copied " + text + _app.CopyNotice(text));
                 break;
             case WindowRequest.Settings:
                 // Not while the command that asked for it is still running.
@@ -469,7 +470,7 @@ internal sealed partial class MainWindow
 
     private void KeepWidths()
     {
-        if (_main is null && _outer.GetWidth() > 0)
+        if (_conversationBox.Visible && _outer.GetWidth() > 0)
         {
             _app.Preferences.TreeWidth = _outer.Position;
         }

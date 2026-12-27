@@ -20,6 +20,7 @@ using System.Diagnostics;
 using System.Globalization;
 using AppleCat.Core;
 using AppleCat.Core.Extensions;
+using AppleCat.Forms;
 using AppleCat.Irc.Net;
 using AppleCat.Irc.Protocol;
 using AppleCat.Irc.Session;
@@ -56,6 +57,7 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
     private readonly Opened _opened;
     private readonly Outside _outside;
     private readonly ConnectionWatch _watch;
+    private readonly Awake _awake;
     private readonly Queue<CertificateQuestion> _certificates = new();
 
     /// <summary>The first and last line of each conversation that were written, to go on from there.</summary>
@@ -97,6 +99,7 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
         });
         _outside.Alerted += OnAlerted;
         _watch = new(_app);
+        _awake = new(_app);
         _app.IsActive = true;
         _app.Client = this;
         _app.MayOpen = () => _questions.Written.Trim().Length == 0;
@@ -113,7 +116,7 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
             BindKeys();
         };
         _app.Extensions.Changed += BindKeys;
-        _app.WhoisArrived += (_, whois) => Tell(string.Join('\n', Wording.Whois(whois, _app.Clock.GetUtcNow())));
+        _app.WhoisArrived += (network, whois) => Tell(string.Join('\n', network.DescribeWhois(whois)));
         _app.WindowAsked += OnWindowAsked;
         _app.LineAsked += (where, line) => _ = ShowFromAsync(where, line);
         _app.RawLine += (network, line) => Write($"{network.Title} {(line.IsFromServer ? "received" : "sent")}: {line.Line}");
@@ -174,6 +177,11 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
         _app.Networks.CollectionChanged += (_, _) => FillInNicks();
         Greet();
         await _app.StartAsync();
+        if (MorePages.NewsAfterUpdate(_app) is { } news)
+        {
+            Write(news);
+        }
+
         if (_app.History.Problem is { } trouble)
         {
             Tell("The history can't be used: " + trouble);
@@ -255,6 +263,7 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
     public void Dispose()
     {
         _watch.Dispose();
+        _awake.Dispose();
         _outside.Dispose();
         _orca.Dispose();
         _voice.Dispose();
@@ -267,7 +276,7 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
 
     /// <summary>
     /// What the core says goes on the screen, where a screen reader finds it. A line of the open
-    /// conversation is there already.
+    /// conversation is there already, or comes with others in one line.
     /// </summary>
     public void Say(string text, bool interrupts, ChatLine? about)
     {
@@ -280,12 +289,13 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
 
         // An answer about a line, such as reading it again, is written again too.
         var rest = about is null ? Unwritten(text, _justWritten.Where(l => !l.Line.IsChat).Select(l => l.Line.LaidText ?? l.Line.ShownPlainText))
-            : !interrupts && _shown?.Lines.Contains(about) == true ? "" : text;
+            : !interrupts && (_shown?.Lines.Contains(about) == true || _group?.Known.Contains(about) == true) ? "" : text;
         if (rest.Length > 0)
         {
             Write(rest);
         }
 
+        _said = text;
         Speak(text, interrupts);
     }
 
@@ -368,7 +378,7 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
     private void SpeakAloud(string text, bool interrupts)
     {
         var p = _app.Preferences;
-        _voice.Use(p.Voice, p.VoiceSpeed, p.VoiceVolume);
+        _voice.Use(p.Voice, p.VoiceSpeed, p.VoiceVolume, p.VoicePitch);
         _voice.Say(text, interrupts);
     }
 
@@ -379,8 +389,76 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
             return;
         }
 
+        WriteGathered();
         _display.Add(RowsOf(line));
         _justWritten.Add((line, Stopwatch.GetTimestamp()));
+        Follow(line, []);
+    }
+
+    // ---- Joins, parts and quits in one line.
+
+    /// <summary>
+    /// The line that others can be put in, and those of them that were written. The core changes a line
+    /// that is there already, and here only what is new can be written.
+    /// </summary>
+    private (ChatLine Line, HashSet<ChatLine> Known)? _group;
+
+    /// <summary>What came to a group since then. It is written together, before the next line or after a while.</summary>
+    private readonly List<ChatLine> _gathered = [];
+
+    private long _gatheredAt;
+
+    private void Follow(ChatLine line, IEnumerable<ChatLine> known)
+    {
+        if (_group is { } old)
+        {
+            old.Line.PropertyChanged -= OnGroupChanged;
+        }
+
+        _group = null;
+        if (line.Kind == LineKind.Traffic)
+        {
+            _group = (line, [line, .. line.Group, .. known]);
+            line.PropertyChanged += OnGroupChanged;
+        }
+    }
+
+    private void OnGroupChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (_group is not { } group || _isLoading)
+        {
+            return;
+        }
+
+        foreach (var line in group.Line.Group.Where(group.Known.Add))
+        {
+            if (_gathered.Count == 0)
+            {
+                _gatheredAt = Stopwatch.GetTimestamp();
+            }
+
+            _gathered.Add(line);
+        }
+    }
+
+    private void WriteGathered()
+    {
+        if (_gathered.Count == 0)
+        {
+            return;
+        }
+
+        List<ChatLine> all = [.. _gathered];
+        _gathered.Clear();
+        if (all.Count < 3 || _group is not { } group)
+        {
+            all.ForEach(l => _display.Add(RowsOf(l)));
+        }
+        else
+        {
+            // All of the group, as the others show it.
+            _display.Add(RowsOf(group.Line));
+        }
     }
 
     private List<string> RowsOf(ChatLine line) =>
@@ -445,6 +523,7 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
 
         if (_shown is { } old)
         {
+            WriteGathered();
             KeepDraft();
             old.Lines.CollectionChanged -= OnLines;
             _before = old;
@@ -554,8 +633,23 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
 
     private void OnLines(object? sender, NotifyCollectionChangedEventArgs e)
     {
+        if (e is { Action: NotifyCollectionChangedAction.Remove, OldItems: [ChatLine removed] } && _shown is { } where)
+        {
+            if (_written.TryGetValue(where, out var seen) && seen.Last == removed && e.OldStartingIndex > 0)
+            {
+                // It goes into the line above it.
+                var above = where.Lines[e.OldStartingIndex - 1];
+                _written[where] = (seen.First == removed ? above : seen.First, above);
+                Follow(above, [removed]);
+            }
+
+            return;
+        }
+
         if (e.Action == NotifyCollectionChangedAction.Reset && !_isLoading)
         {
+            _gathered.Clear();
+
             // Cleared, and here that means the screen.
             _older.Clear();
             _page = null;
@@ -640,10 +734,16 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
             return;
         }
 
+        if (_gathered.Count > 0 && Stopwatch.GetElapsedTime(_gatheredAt) > TimeSpan.FromSeconds(5))
+        {
+            WriteGathered();
+        }
+
         _justWritten.RemoveAll(l => Stopwatch.GetElapsedTime(l.At) > JustNow);
         _app.ListWidth = Math.Max(20, _display.Width - 10);
         _app.Tick();
         _watch.Tick();
+        _awake.Tick();
         _outside.Clean();
         if (_typing == TypingState.Active && Stopwatch.GetElapsedTime(_lastKeyAt) > TimeSpan.FromSeconds(5))
         {
@@ -713,7 +813,7 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
                 _ = ListChannelsAsync(where.Network, text);
                 break;
             case WindowRequest.Browse:
-                Tell(Programs.Browse(text) ?? "Opening " + text);
+                _ = BrowseAsync(text);
                 break;
             case WindowRequest.Copy:
                 _ = CopyAsync(text);
@@ -743,6 +843,15 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
             Display.Send(Screen.Copy(text));
         }
 
-        Tell("Copied " + text);
+        Tell("Copied " + text + _app.CopyNotice(text));
+    }
+
+    private async Task BrowseAsync(string address)
+    {
+        // One that may be fake is asked about first.
+        if (_app.WarningAbout(address) is not { } warning || await _questions.AgreesAsync(warning.Question.Replace("\n\n", "\n", StringComparison.Ordinal)))
+        {
+            Tell(Programs.Browse(address) ?? "Opening " + address);
+        }
     }
 }

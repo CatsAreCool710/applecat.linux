@@ -80,6 +80,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IDisposab
     private bool _isAsking;
     private bool _isFillWaiting;
     private Task? _leaving;
+    private uint _awake;
 
     /// <param name="main">The main window, for one that has a conversation of its own.</param>
     private MainWindow(Gtk.Application program, Gtk.ApplicationWindow window, Speaker speaker, Opened opened, string folder, MainWindow? main, Conversation? conversation, WindowPlace place)
@@ -209,6 +210,11 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IDisposab
         }
 
         await _app.StartAsync();
+        if (MorePages.NewsAfterUpdate(_app) is { } news)
+        {
+            ShowText("What's new", news);
+        }
+
         if (_app.History.Problem is { } trouble)
         {
             Say("The history can't be used: " + trouble);
@@ -275,7 +281,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IDisposab
         _typing.Ellipsize = Pango.EllipsizeMode.End;
         _typing.Hexpand = true;
         (_caption.Ellipsize, _caption.MaxWidthChars) = (Pango.EllipsizeMode.End, 80);
-        (_toUnread.Visible, _toLatest.Visible, _conversationBox.Visible) = (false, false, _main is null);
+        (_toUnread.Visible, _toLatest.Visible, _conversationBox.Visible) = (false, false, _main is null && _app.Preferences.ShowsConversations);
 
         // Below the messages, in a line that is always there, so that these don't jump themselves.
         var middle = Widgets.Column(0, _topicPart, _messageBox, Widgets.Row(8, _typing, _toUnread, _toLatest), _replyBar, _box.Widget);
@@ -314,7 +320,8 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IDisposab
     {
         Widgets.Later(() => _ = RunAsync(_actions.OpenTargetAsync(target, line)));
         return true;
-    });
+    })
+    { Width = () => _messages.Rows.View.GetWidth() };
 
     private void UsePreferences()
     {
@@ -331,6 +338,19 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IDisposab
         _messages.Rows.Refresh();
         _people.Refresh();
         _conversations.Refresh();
+        if (_main is null && _conversationBox.Visible != p.ShowsConversations)
+        {
+            if (p.ShowsConversations)
+            {
+                _conversationBox.Visible = true;
+            }
+            else
+            {
+                KeepWidths();
+                Hide(_conversationBox);
+            }
+        }
+
         ShowPeople();
         ShowTopic();
         ShowState();
@@ -354,7 +374,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IDisposab
             }
         };
         _app.Announcer.Answered += text => Widgets.Later(() => Front.ShowCaption(text, seconds: 10));
-        _app.WhoisArrived += (_, whois) => ShowText(whois.User.Nick, string.Join('\n', Wording.Whois(whois, _app.Clock.GetUtcNow())));
+        _app.WhoisArrived += (network, whois) => ShowText(whois.User.Nick, string.Join('\n', network.DescribeWhois(whois)));
         _app.WindowAsked += OnWindowAsked;
         _app.LineAsked += (_, line) => GoToLine(line);
         _app.CertificateAsked += question =>
@@ -380,6 +400,20 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IDisposab
             if (_app.Preferences.ShowsSounds)
             {
                 Front.ShowCaption("♪ " + Sounds.Of(sound).Name, seconds: 5);
+            }
+        };
+        _app.FileSounded += (_, about) =>
+        {
+            if (_app.Preferences.ShowsSounds)
+            {
+                Front.ShowCaption("♪ " + Wording.Shorten(about, 100), seconds: 5);
+            }
+        };
+        _app.Extensions.StatusChanged += () =>
+        {
+            foreach (var window in All)
+            {
+                window.ShowState();
             }
         };
 
@@ -491,9 +525,24 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IDisposab
         _app.Tick();
         _watch.Tick();
         _outside.Clean();
+        StayAwake(Awake.IsWanted(_app));
         foreach (var window in All)
         {
             window.TickHere();
+        }
+    }
+
+    /// <summary>Asks the desktop not to let the computer go to sleep by itself, or no longer.</summary>
+    private void StayAwake(bool isWanted)
+    {
+        if (isWanted && _awake == 0)
+        {
+            _awake = _program.Inhibit(_window, Gtk.ApplicationInhibitFlags.Suspend, "Connected to a network");
+        }
+        else if (!isWanted && _awake != 0)
+        {
+            _program.Uninhibit(_awake);
+            _awake = 0;
         }
     }
 

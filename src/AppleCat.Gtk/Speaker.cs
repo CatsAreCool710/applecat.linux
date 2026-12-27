@@ -36,9 +36,9 @@ internal sealed class Speaker : ISpeaker, IDisposable
     public Func<Preferences?> Preferences { get; set; } = static () => null;
 
     /// <summary>For choosing a voice.</summary>
-    public VoiceChoice Voices => new(_voice.Names(), (name, speed, volume) =>
+    public VoiceChoice Voices => new(_voice.Names(), (name, speed, volume, pitch) =>
     {
-        _voice.Use(name, speed, volume);
+        _voice.Use(name, speed, volume, pitch);
         _voice.Say(VoiceChoice.Example, interrupts: true);
     });
 
@@ -56,7 +56,7 @@ internal sealed class Speaker : ISpeaker, IDisposable
         Window?.Announce(text, interrupts ? Gtk.AccessibleAnnouncementPriority.High : Gtk.AccessibleAnnouncementPriority.Medium);
         if (Preferences() is { UsesWindowsVoice: true } p)
         {
-            _voice.Use(p.Voice, p.VoiceSpeed, p.VoiceVolume);
+            _voice.Use(p.Voice, p.VoiceSpeed, p.VoiceVolume, p.VoicePitch);
             _voice.Say(text, interrupts);
         }
     }

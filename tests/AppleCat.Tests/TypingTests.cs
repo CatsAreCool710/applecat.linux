@@ -99,6 +99,17 @@ public sealed class TypingTests
     public void What_a_terminal_cant_send_is_no_key(string text) => Assert.Null(TerminalKey.Parse(text));
 
     [Fact]
+    public void A_shortcut_can_be_two_keys()
+    {
+        var key = TerminalKey.ParseAll("Alt+G, W");
+        Assert.Equal("Alt+G, W", key?.Name);
+        Assert.Contains("\egw", key!.Sequences);
+        Assert.Equal(key.Name, TerminalKey.ParseAll(key.Name)?.Name);
+        Assert.Equal("F9", TerminalKey.ParseAll("F9")?.Name);
+        Assert.Null(TerminalKey.ParseAll("Alt+G, Alt+G, W"));
+    }
+
+    [Fact]
     public void Every_key_is_one_key_to_the_input()
     {
         foreach (var name in new[] { "Alt+A", "Alt+Up", "Ctrl+Left", "F1", "F3", "F5", "F12", "Alt+Enter", "Shift+Tab", "Delete", "Alt+Home", "Alt+0" })

@@ -30,9 +30,9 @@ public sealed class StatusWindowTests
     private static readonly string[] _everywhere =
     [
         "aaway", "alerts", "alias", "allchan", "allserv", "bind", "clear", "connect", "copy", "debugreport", "dehilight", "dnd", "echo", "eval",
-        "filter", "find", "ftts", "goto", "gsearch", "help", "hilight", "history", "hush", "ignore", "import", "last", "lastlog", "log", "markread",
+        "filter", "find", "ftts", "goto", "gsearch", "help", "hilight", "history", "hush", "ignore", "import", "input", "last", "lastlog", "log", "markread",
         "mentions", "network", "nick", "notifications", "plugin", "say", "script", "scrollback", "search", "server", "set", "soundprofile", "sounds",
-        "soundtheme", "speak", "speech", "speechfilter", "speechignore", "speechunignore", "spell", "timer", "title", "toggle", "unalias", "unignore",
+        "soundtheme", "spam", "speak", "speech", "speechfilter", "speechignore", "speechunignore", "spell", "timer", "title", "toggle", "unalias", "unfold", "unignore",
         "unread", "url", "urls", "variables", "version", "view", "window",
     ];
 

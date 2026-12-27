@@ -96,11 +96,16 @@ internal sealed partial class TerminalApp
             return;
         }
 
+        _pasted = !_questions.IsAsking && Readline.Text.Length == 0 && text.TrimStart() is ['/', not '/', ..] command ? command[..Math.Min(command.Length, 40)].TrimEnd() : null;
+
         // Several lines stay several messages, and are sent when the user presses Enter.
         Readline.Insert(_questions.IsAsking ? text.ReplaceLineEndings(" ").Trim() : text);
         Readline.Draw();
         OnChanged();
     }
+
+    /// <summary>The start of a command that was pasted into the empty line, which nobody typed.</summary>
+    private string? _pasted;
 
     private void OnChanged()
     {
@@ -171,6 +176,15 @@ internal sealed partial class TerminalApp
             return;
         }
 
+        var pasted = _pasted;
+        _pasted = null;
+        if (pasted is not null && _app.Preferences.AsksAboutPastedCommands && text.TrimStart().StartsWith(pasted, StringComparison.Ordinal)
+            && !await _questions.AgreesAsync($"You pasted this command: {Wording.Shorten(text, 300)}\nRun it?"))
+        {
+            PutBack();
+            return;
+        }
+
         _typing = TypingState.Done; // The message itself says so.
         _app.WasSent(here, text);
         RefreshHistory();
@@ -225,7 +239,7 @@ internal sealed partial class TerminalApp
         var known = _completion is { } last && last.Text == here.Text && last.Caret == here.Caret ? last : null;
 
         // After the only choice comes what follows it, such as the value of a setting.
-        known = known is null or { Count: 1 } ? Completion.Start(Here, here.Text, here.Caret) : known;
+        known = known is null or { HasNext: true } ? Completion.Start(Here, here.Text, here.Caret) : known;
         _completion = known;
         if (known is null)
         {

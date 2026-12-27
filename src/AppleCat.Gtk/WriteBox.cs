@@ -22,8 +22,8 @@ using AppleCat.Forms;
 namespace AppleCat.Desktop;
 
 /// <summary>
-/// Where messages are written. Enter sends and Shift+Enter starts a new line. Up and Down go
-/// through what was sent before, from the first and last line.
+/// Where messages are written. Enter sends and Shift+Enter starts a new line, or Ctrl+Enter sends and
+/// Enter starts one. Up and Down go through what was sent before, from the first and last line.
 /// </summary>
 internal sealed class WriteBox : ITextBox
 {
@@ -50,6 +50,11 @@ internal sealed class WriteBox : ITextBox
             if (!_isPutting)
             {
                 _isTyped = _letters == before + 1;
+                if (before == 0 && _letters > 1)
+                {
+                    Writing!.WasPasted();
+                }
+
                 _isChanged = true;
 
                 // An emoji can take the place of what was typed, which GTK doesn't allow while it is still
@@ -66,7 +71,8 @@ internal sealed class WriteBox : ITextBox
         View.OnPreeditChanged += (_, e) => _isComposing = e.Preedit.Length > 0;
         View.OnKey(keys => !_isComposing && keys.ToString() switch
         {
-            "Enter" => Send(),
+            "Enter" when app.Preferences.SendsOnEnter => Send(),
+            "Ctrl+Enter" when !app.Preferences.SendsOnEnter => Send(),
             "Ctrl+V" or "Shift+Insert" => paste(),
             "Tab" => Writing.Complete(1),
             "Shift+Tab" => Writing.Complete(-1),

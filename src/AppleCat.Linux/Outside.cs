@@ -35,7 +35,9 @@ public sealed class Outside : IDisposable
         _notifications.Chosen += Chosen;
         app.Alerted += OnAlert;
         app.Sounded += OnSound;
-        app.PreferencesChanged += ForgetFiles;
+        app.FileSounded += OnFileSound;
+        app.PreferencesChanged += OnPreferences;
+        OnPreferences();
     }
 
     public SoundPlayer Player { get; } = new();
@@ -50,20 +52,21 @@ public sealed class Outside : IDisposable
     {
         _app.Alerted -= OnAlert;
         _app.Sounded -= OnSound;
-        _app.PreferencesChanged -= ForgetFiles;
+        _app.FileSounded -= OnFileSound;
+        _app.PreferencesChanged -= OnPreferences;
         _notifications.Dispose();
         Player.Dispose();
     }
 
     private void OnAlert(Alert alert)
     {
-        if (alert.IsSeen || _app.IsActive)
+        var p = _app.Preferences;
+        if (alert.IsSeen || (_app.IsActive && (!p.NotifiesInFront || alert.Conversation == _app.Current)))
         {
             return;
         }
 
         Alerted?.Invoke(alert);
-        var p = _app.Preferences;
         if (p.ShowsNotifications && (p.PopsUpSpoken || !alert.IsSpoken))
         {
             _ = _notifications.ShowAsync(alert, _app.Networks.Count(n => n.IsConnected) > 1);
@@ -73,7 +76,10 @@ public sealed class Outside : IDisposable
     private void OnSound(SoundEvent sound) =>
         Player.Play(sound, _files ??= SoundThemes.FilesOf(_app.DataFolder, _app.Preferences.SoundTheme, _app.Preferences.SoundFiles), _app.Preferences.SoundVolume);
 
-    private void ForgetFiles() => _files = null;
+    /// <summary>One that a script or plugin plays.</summary>
+    private void OnFileSound(string path, string about) => Player.Play(path, _app.Preferences.SoundVolume);
+
+    private void OnPreferences() => (_files, Player.Device) = (null, _app.Preferences.SoundDevice);
 
     private void Chosen(Alert alert, string what, string text)
     {

@@ -37,6 +37,19 @@ internal sealed record TerminalKey(string Name, IReadOnlyList<string> Sequences)
 
     public bool IsReserved => _reserved.Contains(Name);
 
+    /// <summary>Reads a key, or two that are pressed one after the other, as in Ctrl+K, C.</summary>
+    public static TerminalKey? ParseAll(string text)
+    {
+        if (AppleCat.Core.Shortcuts.Split(text) is not [var first, var second])
+        {
+            return Parse(text);
+        }
+
+        var then = Parse(second) ?? (second.Trim() is [> ' ' and <= '~' and var letter] ? new(char.ToUpperInvariant(letter).ToString(), [char.ToLowerInvariant(letter).ToString()]) : null);
+        return then is null || Parse(first) is not { IsReserved: false } begin ? null
+            : new($"{begin.Name}, {then.Name}", [.. begin.Sequences.SelectMany(b => then.Sequences.Select(t => b + t))]);
+    }
+
     /// <summary>Reads a key as people write it, or gives null for one that a terminal can't send.</summary>
     public static TerminalKey? Parse(string text)
     {

@@ -57,21 +57,28 @@ internal sealed class Questions(Display display, Action<string> say, Func<string
         }
     }
 
-    /// <summary>Gives what was typed, or null when the user didn't want to answer.</summary>
-    public async Task<string?> AskAsync(string question, string label = "Answer: ", string usual = "", bool isSecret = false, bool isFile = false)
+    /// <summary>Gives what was typed, or null when the user didn't want to answer or it was taken back.</summary>
+    public async Task<string?> AskAsync(string question, string label = "Answer: ", string usual = "", bool isSecret = false, bool isFile = false, CancellationToken cancel = default)
     {
-        await _turn.WaitAsync();
+        await _turn.WaitAsync(CancellationToken.None);
+        if (cancel.IsCancellationRequested)
+        {
+            _turn.Release();
+            return null;
+        }
+
         _before = (Readline.Text, Readline.Caret);
         try
         {
             say(question);
-            _answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            var answer = _answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            await using var _ = cancel.Register(() => answer.TrySetResult(null));
             (_isSecret, IsFile) = (isSecret, isFile);
             _secret.Clear();
             Readline.Put(usual);
             display.Prompt(label);
             Readline.Draw();
-            return await _answer.Task;
+            return await answer.Task;
         }
         finally
         {

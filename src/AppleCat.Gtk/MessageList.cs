@@ -190,6 +190,10 @@ internal sealed class MessageList
             _isFollowing = false;
             _rows.ScrollTo(place);
         }
+        else if (conversation.Network.App.Preferences.OpensAtUnread && conversation.FirstUnread is { } unread && conversation.Lines.Contains(unread))
+        {
+            GoTo(unread);
+        }
         else
         {
             GoToEnd();
