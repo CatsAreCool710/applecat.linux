@@ -77,7 +77,7 @@ internal static class Program
             return Say(2, "AppleCat can't start: " + e.Message, 1);
         }
 
-        Native.StartOver(["--data", start.Folder]);
+        Restart.Again(["--data", start.Folder]);
         return Say(1, "The backup is restored. Start AppleCat again.", 0);
     }
 

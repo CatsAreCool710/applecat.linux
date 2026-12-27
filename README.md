@@ -1,8 +1,8 @@
 # AppleCat for Linux
 
-An IRC client that works as well with a screen reader as without one, for the terminal and, later, for the desktop. It is written in C#. Everything but what you see is in [AppleCat.Core](../applecat.core), which the [Windows version](../applecat.windows) uses too, and IRC itself is in [AppleCat.Irc](../applecat.irc).
+An IRC client that works as well with a screen reader as without one, for the desktop and for the terminal. It is written in C#. Everything but what you see is in [AppleCat.Core](../applecat.core), which the [Windows version](../applecat.windows) uses too, and IRC itself is in [AppleCat.Irc](../applecat.irc).
 
-Status: the terminal version is written and is tried automatically and by hand against a small local server. Nobody has used it day to day yet, or with Orca. The desktop version is being written.
+Status: the terminal version is written and is tried automatically and by hand against a small local server. Nobody has used it day to day yet, or with Orca. The desktop version is written as far as described below, but **has never been started**: so far it is only built, and what it does without GTK is tested.
 
 ## Running it
 
@@ -15,14 +15,25 @@ git clone --recurse-submodules ADDRESS
 Then, in its folder:
 
 ```sh
+dotnet run --project src/AppleCat.Gtk
 dotnet run --project src/AppleCat.Terminal
 ```
 
-GNU Readline has to be there, as it is on nearly every system. What else is used when it is there: the keyring of your desktop, or systemd, for passwords; PipeWire or PulseAudio for sounds; Speech Dispatcher for the system's own voice; and libotr for Off-the-Record.
+The first is `applecat`, for the desktop, and the second `applecat-cli`, for the terminal. The desktop version needs GTK 4.14 or later, and the terminal version GNU Readline, which is on nearly every system. What else is used when it is there: the keyring of your desktop, or systemd, for passwords; PipeWire or PulseAudio for sounds; Speech Dispatcher for the system's own voice; and libotr for Off-the-Record.
 
-Settings, history and errors are kept in `~/.local/share/applecat`, or in `$XDG_DATA_HOME/applecat`. To keep them elsewhere, add `-- --data FOLDER`. A folder named `Data` beside the program makes it portable. Only one AppleCat uses a folder at a time. An `irc:` link or a package given to a second one is opened by the first.
+Settings, history and errors are kept in `~/.local/share/applecat`, or in `$XDG_DATA_HOME/applecat`. To keep them elsewhere, add `-- --data FOLDER`. A folder named `Data` beside the program makes it portable. Both versions use the same folder, one at a time. An `irc:` link or a package given to a second one is opened by the first.
 
 Passwords are encrypted in a file. The key is in your keyring, or is protected by systemd for your user where there is no keyring. Without either, passwords are forgotten when AppleCat closes, and it says so.
+
+## On the desktop
+
+Conversations are on the left, messages with the message box below them in the middle, and the nick list on the right. F6 goes from one to the next. The commands, shortcuts, menus and settings are those of the Windows version, and F1 lists every command.
+
+- Each message is one item of a list, with one sentence for a screen reader.
+- With Orca 49 or later, what is announced is spoken and shown in braille whatever window is in front. Other screen readers get it from the window.
+- It follows the dark or light style of your desktop, unless you choose one in the settings.
+
+What the Windows version has and this one doesn't yet: a window of its own for a conversation, the windows for scripts and plugins, file transfers, channel settings, server operators, bouncers and the raw log, dragging and pasting files, spelling, and an icon in the tray. Much of it can be done with commands, which `/help` lists.
 
 ## In the terminal
 
@@ -55,9 +66,10 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for how it is put together, [docs/design.
 
 ## Other people's work in it
 
+- [Gir.Core](https://github.com/gircore/gir.core) by Marcel Tiede and contributors, for using GTK from .NET: MIT.
 - [Tmds.DBus.Protocol](https://github.com/tmds/Tmds.DBus) by Tom Deseyn, for talking to the desktop and to Orca: MIT.
 
-These are used when they are on the system, and don't come with it: GNU Readline (GPL 3 or later), libsecret (LGPL 2.1 or later) and Speech Dispatcher's library (LGPL 2.1 or later).
+These are used when they are on the system, and don't come with it: GTK 4 (LGPL 2.1 or later), GNU Readline (GPL 3 or later), libsecret (LGPL 2.1 or later) and Speech Dispatcher's library (LGPL 2.1 or later).
 
 What is in AppleCat.Core is listed [there](applecat.core/README.md).
 

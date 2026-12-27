@@ -67,8 +67,8 @@ public interface IChatWindow : IDialogs
     /// <summary>Shows a text to read.</summary>
     void ShowText(string title, string text, bool startsAtEnd = false);
 
-    /// <summary>Shows a page with headings, written in HTML.</summary>
-    void ShowPage(string title, string body);
+    /// <summary>Shows something to read, which can stay open beside the conversation.</summary>
+    void ShowPages(Pages pages);
 
     void ShowSearch(Conversation where, string text);
 
@@ -421,7 +421,7 @@ public sealed class ChatActions : IClientActions
         Add("install", "_Install script or plugin…", "", () => _ = InstallAsync());
         Add("backup", "Bac_k up…", "", () => _ = _window.BackUpAsync());
         Add("restore", "R_estore a backup…", "", () => _ = _window.RestoreAsync());
-        Add("commands", "_Commands", "F1", () => _window.ShowPage("Commands", HelpPage.Commands(_app)));
+        Add("commands", "_Commands", "F1", () => _window.ShowPages(MorePages.CommandHelp(_app)));
         Add("shortcuts", "_Keyboard shortcuts", "Shift+F1", ShowKeys);
         Add("setup", "_Setup…", "", () => _ = _window.SetUpAsync());
         Add("about", "_About AppleCat", "", _window.ShowAbout);
@@ -696,7 +696,15 @@ public sealed class ChatActions : IClientActions
             all.Add(("Your commands", _app.Preferences.CommandKeys.Select(k => (k.Key, k.Value))));
         }
 
-        _window.ShowPage("Keyboard shortcuts", HelpPage.Lists(null, all.Where(c => c.Entries.Any())));
+        var pages = new Pages("Keyboard shortcuts") { IsReading = true };
+        foreach (var (category, entries) in all.Where(c => c.Entries.Any()))
+        {
+            var form = new Form();
+            form.Add(new ListField(Field.Escape(category))).Fill(entries.Select(e => $"{e.Name}: {e.About}"), 0);
+            pages.Add(category, form);
+        }
+
+        _window.ShowPages(pages);
     }
 
     // ---- Links.

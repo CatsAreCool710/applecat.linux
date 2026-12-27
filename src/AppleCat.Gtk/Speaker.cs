@@ -1,0 +1,68 @@
+// AppleCat, an accessible IRC client for Linux
+// Copyright (C) 2026 Jeremiah Ticket
+//
+// This program is free software: you can redistribute it and/or modify it under
+// the terms of the GNU General Public License as published by the Free Software
+// Foundation, either version 3 of the License, or (at your option) any later
+// version.
+//
+// This program is distributed in the hope that it will be useful, but WITHOUT ANY
+// WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+// PARTICULAR PURPOSE. See the GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License along with
+// this program. If not, see <https://www.gnu.org/licenses/>.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+using AppleCat.Core;
+using AppleCat.Linux;
+
+namespace AppleCat.Desktop;
+
+/// <summary>
+/// Speaks through Orca, whatever window is in front. Any other screen reader gets it from the
+/// window. The system's voice only speaks when the user wants it and Orca isn't running.
+/// </summary>
+internal sealed class Speaker : ISpeaker, IDisposable
+{
+    private readonly Orca _orca = new();
+    private readonly SystemVoice _voice = new();
+
+    /// <summary>What announces things to a screen reader that isn't Orca.</summary>
+    public Gtk.Widget? Window { get; set; }
+
+    public Func<bool> UsesVoice { get; set; } = static () => false;
+
+    public bool IsHeard => _orca.IsThere;
+
+    public Task WatchAsync() => _orca.WatchAsync();
+
+    public void Say(string text, bool interrupts)
+    {
+        if (text.Length == 0 || _orca.Say(text))
+        {
+            return;
+        }
+
+        Window?.Announce(text, interrupts ? Gtk.AccessibleAnnouncementPriority.High : Gtk.AccessibleAnnouncementPriority.Medium);
+        if (UsesVoice())
+        {
+            _voice.Say(text, interrupts);
+        }
+    }
+
+    public void Silence()
+    {
+        _voice.Silence();
+
+        // It has no way to stop, but something new takes the place of what it says.
+        _orca.Say("");
+    }
+
+    public void Dispose()
+    {
+        _orca.Dispose();
+        _voice.Dispose();
+    }
+}

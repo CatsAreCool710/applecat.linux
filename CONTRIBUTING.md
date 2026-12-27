@@ -18,6 +18,8 @@ Three repositories, each with the next as a submodule:
 
 - **`applecat.linux`**: what only Linux has.
   - `src/AppleCat.Linux`: what both versions share, such as passwords, notifications and sounds.
+  - `src/AppleCat.Forms`: what the windows of every system have in common, without any toolkit: forms and pages for the settings and dialogs, menus, shortcuts, how a message is put together, and how the message box behaves. The Mac version has a copy.
+  - `src/AppleCat.Gtk`: the version for the desktop. It only shows what the others decide.
   - `src/AppleCat.Terminal`: the version for the terminal.
 - **`applecat.core`**: everything AppleCat does apart from its windows: conversations, settings, history, commands, sounds, what is spoken and in what words. No interface code and no code for only one system. The Windows version uses it too.
 - **`applecat.irc`**: IRC itself. It knows nothing about AppleCat.
@@ -52,6 +54,14 @@ A change that people would notice also gets a line in `CHANGELOG.md`, in the sam
 - `System.Console` isn't used, and other programs get none of the terminal: .NET would change its settings.
 - No code from other IRC programs. Specifications and observed behavior are fine.
 - Names in examples and tests are reserved ones, such as `irc.example.org`. No real people, servers or passwords.
+
+## Rules for the desktop
+
+- Only GTK's own controls, and every one with a name.
+- Each row of a list is one item with one text for a screen reader, which `RowsView` gives it.
+- New messages never move the keyboard. Only the user does.
+- What others write goes through `Markup`, so that it can't change how the window looks.
+- What can be tested without GTK belongs in `AppleCat.Forms`.
 
 ## Releases
 

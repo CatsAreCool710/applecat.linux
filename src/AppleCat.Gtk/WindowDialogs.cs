@@ -1,0 +1,151 @@
+// AppleCat, an accessible IRC client for Linux
+// Copyright (C) 2026 Jeremiah Ticket
+//
+// This program is free software: you can redistribute it and/or modify it under
+// the terms of the GNU General Public License as published by the Free Software
+// Foundation, either version 3 of the License, or (at your option) any later
+// version.
+//
+// This program is distributed in the hope that it will be useful, but WITHOUT ANY
+// WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+// PARTICULAR PURPOSE. See the GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License along with
+// this program. If not, see <https://www.gnu.org/licenses/>.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+using AppleCat.Forms;
+
+namespace AppleCat.Desktop;
+
+/// <summary>Questions that belong to a window.</summary>
+internal class WindowDialogs(Func<Gtk.Window> owner, Action<string> say) : IDialogs
+{
+    public Task<bool> ShowAsync(Func<IDialogs, Pages> make) => new DialogWindow(owner(), say, make, isModal: true).ShowAsync();
+
+    public async Task<bool> AgreesAsync(string question, bool isRisky = false) => await ChooseAsync(question, isRisky ? 0 : 1, "No", "Yes") == 1;
+
+    public async Task TellAsync(string problem) => await ChooseAsync(problem, 0, "OK");
+
+    public async Task<string?> OpenFileAsync(string title, params string[] types)
+    {
+        using var dialog = Make(title);
+        if (types.Length > 0)
+        {
+            var filter = Gtk.FileFilter.New();
+            filter.Name = string.Join(", ", types);
+            Array.ForEach(types, filter.AddSuffix);
+            var all = Gtk.FileFilter.New();
+            all.Name = "All files";
+            all.AddPattern("*");
+            var filters = Gio.ListStore.New(Gtk.FileFilter.GetGType());
+            filters.Append(filter);
+            filters.Append(all);
+            dialog.SetFilters(filters);
+        }
+
+        return await PickAsync(dialog.OpenAsync(owner()));
+    }
+
+    public async Task<string?> SaveFileAsync(string title, string name)
+    {
+        using var dialog = Make(title);
+        dialog.SetInitialName(name);
+        return await PickAsync(dialog.SaveAsync(owner()));
+    }
+
+    public async Task<string?> OpenFolderAsync(string title)
+    {
+        using var dialog = Make(title);
+        return await PickAsync(dialog.SelectFolderAsync(owner()));
+    }
+
+    public Task<KeyChord?> AskKeysAsync(string title)
+    {
+        var answer = new TaskCompletionSource<KeyChord?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var window = Gtk.Window.New();
+        window.Title = title;
+        window.Modal = true;
+        window.SetTransientFor(owner());
+        window.SetDefaultSize(420, -1);
+        var text = Widgets.Text("Press the new keys. Escape cancels.");
+
+        // It has the keyboard, so that a screen reader reads it.
+        text.Selectable = true;
+        window.SetChild(Widgets.Column(0, text).Margin(18));
+        void End(KeyChord? keys)
+        {
+            answer.TrySetResult(keys);
+            window.Destroy();
+        }
+
+        window.OnKey(keys =>
+        {
+            if (keys == new KeyChord("Escape", KeyModifiers.None))
+            {
+                End(null);
+            }
+            else if (keys.IsUsable)
+            {
+                End(keys);
+            }
+            else if (keys.Key != "Tab" || keys.Modifiers != KeyModifiers.None)
+            {
+                var problem = keys.IsReserved ? $"{keys} is reserved" : $"{keys} can't be a shortcut. Use Ctrl or Alt, but not both, or an F key";
+                text.SetText(problem + ". Press other keys, or Escape to cancel.");
+                say(problem);
+            }
+
+            return true;
+        });
+        window.OnCloseRequest += (_, _) =>
+        {
+            answer.TrySetResult(null);
+            return false;
+        };
+        window.Present();
+        return answer.Task;
+    }
+
+    public void Say(string text) => say(text);
+
+    private static Gtk.FileDialog Make(string title)
+    {
+        var dialog = Gtk.FileDialog.New();
+        dialog.SetTitle(title);
+        return dialog;
+    }
+
+    private static async Task<string?> PickAsync(Task<Gio.File?> asked)
+    {
+        try
+        {
+            return (await asked)?.GetPath();
+        }
+        catch (GLib.GException)
+        {
+            // Cancelled.
+            return null;
+        }
+    }
+
+    private async Task<int> ChooseAsync(string text, int usual, params string[] buttons)
+    {
+        // The first line is the question, and the rest explains it.
+        var end = text.IndexOf("\n\n", StringComparison.Ordinal);
+        using var dialog = Gtk.AlertDialog.NewWithProperties([]);
+        dialog.Message = end < 0 ? text : text[..end];
+        dialog.Detail = end < 0 ? "" : text[(end + 2)..];
+        dialog.Buttons = buttons;
+        (dialog.CancelButton, dialog.DefaultButton, dialog.Modal) = (0, usual, true);
+        try
+        {
+            return await dialog.ChooseAsync(owner());
+        }
+        catch (GLib.GException)
+        {
+            return 0;
+        }
+    }
+}

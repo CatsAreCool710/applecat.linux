@@ -67,7 +67,8 @@ internal sealed class TestWindow(ChatApp app) : Answers, IChatWindow
 
     public void ShowText(string title, string text, bool startsAtEnd = false) => Did.Add($"{title}: {text}");
 
-    public void ShowPage(string title, string body) => Did.Add($"page {title}: {body}");
+    public void ShowPages(Pages pages) =>
+        Did.Add($"{pages.Title}: {string.Join('\n', pages.All.SelectMany(p => p.Tabs).SelectMany(t => t.Fields).OfType<ListField>().SelectMany(l => l.Rows))}");
 
     public void ShowSearch(Conversation where, string text) => Did.Add("search");
 

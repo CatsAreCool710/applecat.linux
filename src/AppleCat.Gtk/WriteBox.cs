@@ -1,0 +1,169 @@
+// AppleCat, an accessible IRC client for Linux
+// Copyright (C) 2026 Jeremiah Ticket
+//
+// This program is free software: you can redistribute it and/or modify it under
+// the terms of the GNU General Public License as published by the Free Software
+// Foundation, either version 3 of the License, or (at your option) any later
+// version.
+//
+// This program is distributed in the hope that it will be useful, but WITHOUT ANY
+// WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+// PARTICULAR PURPOSE. See the GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License along with
+// this program. If not, see <https://www.gnu.org/licenses/>.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+using System.Text;
+using AppleCat.Core;
+using AppleCat.Forms;
+
+namespace AppleCat.Desktop;
+
+/// <summary>
+/// Where messages are written. Enter sends and Shift+Enter starts a new line. Up and Down go
+/// through what was sent before, from the first and last line.
+/// </summary>
+internal sealed class WriteBox : ITextBox
+{
+    private readonly Gtk.TextBuffer _buffer;
+    private bool _isPutting;
+    private bool _isComposing;
+    private int _letters;
+
+    public WriteBox(ChatApp app, IDialogs dialogs, Func<Task, Task> run)
+    {
+        View = Gtk.TextView.New().Named("Message");
+        View.WrapMode = Gtk.WrapMode.WordChar;
+        View.AcceptsTab = false;
+        View.Margin(4);
+        _buffer = View.GetBuffer();
+        Writing = new Writing(app, dialogs, this);
+        _buffer.OnChanged += (_, _) =>
+        {
+            var before = _letters;
+            _letters = _buffer.GetCharCount();
+            if (!_isPutting)
+            {
+                Writing.Changed(isTyped: _letters == before + 1);
+            }
+        };
+
+        // While letters are put together, as in Japanese, the keys are for that.
+        View.OnPreeditChanged += (_, e) => _isComposing = e.Preedit.Length > 0;
+        View.OnKey(keys => !_isComposing && keys.ToString() switch
+        {
+            "Enter" => Send(),
+            "Tab" => Writing.Complete(1),
+            "Shift+Tab" => Writing.Complete(-1),
+            "Up" => !CanMove(-1) && Writing.GoBack(1),
+            "Down" => !CanMove(1) && Writing.GoBack(-1),
+            _ => false,
+        });
+        Widget = Widgets.Scrolled(View, hasFrame: true).Margin(4);
+        Widget.PropagateNaturalHeight = true;
+        Widget.MinContentHeight = 34;
+        Widget.MaxContentHeight = 160;
+
+        bool Send()
+        {
+            _ = run(Writing.SendAsync());
+            return true;
+        }
+    }
+
+    public Gtk.TextView View { get; }
+
+    public Gtk.ScrolledWindow Widget { get; }
+
+    public Writing Writing { get; }
+
+    public string Text
+    {
+        get
+        {
+            _buffer.GetBounds(out var start, out var end);
+            return _buffer.GetText(start, end, true);
+        }
+    }
+
+    public int Caret
+    {
+        get
+        {
+            _buffer.GetIterAtMark(out var at, _buffer.GetInsert());
+            return ToLetters(Text, at.GetOffset());
+        }
+    }
+
+    public (int Start, int Length) Selection
+    {
+        get
+        {
+            if (!_buffer.GetSelectionBounds(out var start, out var end))
+            {
+                return (Caret, 0);
+            }
+
+            var text = Text;
+            var from = ToLetters(text, start.GetOffset());
+            return (from, ToLetters(text, end.GetOffset()) - from);
+        }
+    }
+
+    public void Put(string text, int caret)
+    {
+        _isPutting = true;
+        if (text != Text)
+        {
+            _buffer.SetText(text, -1);
+        }
+
+        _buffer.GetIterAtOffset(out var at, ToRunes(text, caret));
+        _buffer.PlaceCursor(at);
+        View.ScrollToMark(_buffer.GetInsert(), 0, false, 0, 0);
+        _isPutting = false;
+    }
+
+    /// <summary>GTK counts whole characters, and .NET counts an emoji as two.</summary>
+    internal static int ToLetters(string text, int runes)
+    {
+        var letters = 0;
+        foreach (var rune in text.EnumerateRunes())
+        {
+            if (runes-- <= 0)
+            {
+                break;
+            }
+
+            letters += rune.Utf16SequenceLength;
+        }
+
+        return letters;
+    }
+
+    internal static int ToRunes(string text, int letters) => text.AsSpan(0, letters).EnumerateRunes().Count();
+
+    /// <summary>The caret has another line to go to, as the text is shown.</summary>
+    private bool CanMove(int by)
+    {
+        _buffer.GetIterAtMark(out var at, _buffer.GetInsert());
+        return by < 0 ? View.BackwardDisplayLine(at) : View.ForwardDisplayLine(at);
+    }
+}
+
+/// <summary>Counts what can only be gone through.</summary>
+internal static class Runes
+{
+    public static int Count(this SpanRuneEnumerator runes)
+    {
+        var count = 0;
+        foreach (var _ in runes)
+        {
+            count++;
+        }
+
+        return count;
+    }
+}

@@ -42,6 +42,16 @@ What to look out for:
 - Changing the tab of a notebook is silent ([3552](https://gitlab.gnome.org/GNOME/gtk/-/issues/3552), [5616](https://gitlab.gnome.org/GNOME/gtk/-/issues/5616)), so settings have a list at the side instead.
 - Some rows of libadwaita have the wrong role or no name ([1136](https://gitlab.gnome.org/GNOME/libadwaita/-/issues/1136), [803](https://gitlab.gnome.org/GNOME/libadwaita/-/issues/803)), so plain GTK controls are used where that matters.
 
+How it is used here:
+
+- **What is in a window is written once,** in `AppleCat.Forms`, which knows no toolkit: fields, pages, menus and shortcuts. GTK only shows it, and the Mac version shows the same with its own controls.
+- **Lists are GTK's list views,** which only have the rows that are in sight, so thousands of messages stay quick.
+- **Tabs are a row of buttons** above the page, and Ctrl+Tab says the name of the tab it goes to.
+- **Orca is spoken to directly** over D-Bus, where version 49 or later runs, because an announcement from a window is dropped by some versions while another window is in front. Otherwise GTK announces.
+- **Shortcuts are looked at by the window itself,** because the user can change them. The menus only show them.
+
+Not tried: all of it. It has been built, but never started.
+
 What was left out, and why:
 
 - **Avalonia** would have done Linux and the Mac at once. In version 12.2.2, Orca 51 ignores its programs ([22697](https://github.com/AvaloniaUI/Avalonia/issues/22697)), most changes of focus aren't told ([23188](https://github.com/AvaloniaUI/Avalonia/issues/23188)), on Wayland nothing is told at all ([22696](https://github.com/AvaloniaUI/Avalonia/issues/22696)), and in text boxes the cursor is always said to be at the start ([22168](https://github.com/AvaloniaUI/Avalonia/issues/22168)). Worth another look when these are closed.

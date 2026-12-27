@@ -1,0 +1,662 @@
+// AppleCat, an accessible IRC client for Linux
+// Copyright (C) 2026 Jeremiah Ticket
+//
+// This program is free software: you can redistribute it and/or modify it under
+// the terms of the GNU General Public License as published by the Free Software
+// Foundation, either version 3 of the License, or (at your option) any later
+// version.
+//
+// This program is distributed in the hope that it will be useful, but WITHOUT ANY
+// WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+// PARTICULAR PURPOSE. See the GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License along with
+// this program. If not, see <https://www.gnu.org/licenses/>.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+using System.Collections.Specialized;
+using System.ComponentModel;
+using AppleCat.Core;
+using AppleCat.Forms;
+using AppleCat.Irc.Protocol;
+using AppleCat.Irc.Session;
+using AppleCat.Irc.Text;
+using AppleCat.Linux;
+
+namespace AppleCat.Desktop;
+
+/// <summary>
+/// The window: conversations on the left, messages with the box to write in below them, and the
+/// nick list on the right. The keyboard moves only when the user moves it.
+/// </summary>
+internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IDisposable
+{
+    private readonly Gtk.Application _program;
+    private readonly Gtk.ApplicationWindow _window;
+    private readonly Opened _opened;
+    private readonly ChatApp _app;
+    private readonly string _folder;
+    private readonly Speaker _speaker;
+    private readonly Theme _theme;
+    private readonly Outside _outside;
+    private readonly ConnectionWatch _watch;
+    private readonly ChatActions _actions;
+    private readonly Queue<CertificateQuestion> _certificates = [];
+
+    private readonly Gtk.Box _whole = Widgets.Column(0);
+    private readonly RowsView<Conversation> _conversations;
+    private readonly Gtk.Box _conversationBox;
+    private readonly Gtk.TextView _topic = Gtk.TextView.New().Named("Topic");
+    private readonly Gtk.ScrolledWindow _topicPart;
+    private readonly MessageList _messages;
+    private readonly Gtk.Box _messageBox;
+    private readonly Gtk.Label _typing = Widgets.Text(" ", wraps: false).Styled("dim").Margin(8, 2);
+    private readonly Gtk.Label _replyText = Widgets.Text("", wraps: false);
+    private readonly Gtk.Box _replyBar;
+    private readonly WriteBox _box;
+    private readonly RowsView<Person> _people;
+    private readonly Gtk.Box _peopleBox;
+    private readonly Gtk.Paned _outer = Gtk.Paned.New(Gtk.Orientation.Horizontal);
+    private readonly Gtk.Paned _inner = Gtk.Paned.New(Gtk.Orientation.Horizontal);
+    private readonly Gtk.Label _status = Widgets.Text("", wraps: false);
+    private readonly Gtk.Label _caption = Widgets.Text("", wraps: false);
+    private readonly Gtk.Box _bar;
+    private readonly HashSet<ChatNetwork> _networks = [];
+
+    private Gtk.PopoverMenuBar? _menuBar;
+    private Action _updateMenus = static () => { };
+    private MessageLook _look;
+    private Conversation? _shown;
+    private ChatNetwork? _shownNetwork;
+    private string? _arriving;
+    private long _captionAt;
+    private KeyChord? _down;
+    private bool _isLoadingOlder;
+    private bool _isAsking;
+    private bool _isFillWaiting;
+    private Task? _leaving;
+
+    private MainWindow(Gtk.Application program, Gtk.ApplicationWindow window, Speaker speaker, Opened opened, string folder)
+        : base(() => FrontOf(window), text => opened.App.Announcer.Answer(text))
+    {
+        (_program, _window, _speaker, _opened, _app, _folder) = (program, window, speaker, opened, opened.App, folder);
+        _theme = new Theme(window.GetDisplay());
+        _outside = new Outside(_app, where =>
+        {
+            _window.Present();
+            Go(where, focusesBox: true);
+        });
+        _watch = new ConnectionWatch(_app);
+        speaker.Window = window;
+        speaker.UsesVoice = () => _app.Preferences.UsesWindowsVoice;
+
+        _look = NewLook();
+        _conversations = new RowsView<Conversation>("Conversations", c => c.Spoken, () => new ConversationRow(), opensOnClick: true);
+        _messages = new MessageList(() => _look);
+        _people = new RowsView<Person>("Nick list", p => p.Spoken, () => new TextRow<Person>(p => PersonText(p, _app.Preferences)));
+        _box = new WriteBox(_app, this, RunAsync);
+        (_conversationBox, _messageBox, _peopleBox) = (Widgets.Column(0, _conversations.Widget), Widgets.Column(0, _messages.Rows.Widget), Widgets.Column(0, _people.Widget).Styled("nicks"));
+        (_topic.Editable, _topic.WrapMode, _topic.AcceptsTab) = (false, Gtk.WrapMode.WordChar, false);
+        _topicPart = Widgets.Scrolled(_topic.Styled("topic"));
+        (_topicPart.PropagateNaturalHeight, _topicPart.MaxContentHeight) = (true, 72);
+        _replyBar = Widgets.Row(8, _replyText, Widgets.Button("Cancel reply", () => _actions!.CancelReply())).Margin(8, 2);
+        _bar = Widgets.Row(8, _status, _caption).Styled("status");
+        _actions = new ChatActions(_app, this) { IdleTime = static () => null };
+        BuildLayout();
+        BuildMenus();
+        Listen();
+        UsePreferences();
+        FillConversations();
+        ShowConversation(_app.Current);
+    }
+
+    /// <summary>What the messages are on now, which their colors depend on.</summary>
+    public static bool IsDark { get; private set; }
+
+    /// <summary>What to start with again after ending, when a backup was restored.</summary>
+    public bool StartsAgain { get; private set; }
+
+    public Conversation? Shown => _shown;
+
+    public ChatLine? Selected => _messages.Selected;
+
+    public bool IsInMessages => _messages.HasFocus;
+
+    public string Input
+    {
+        get => _box.Text;
+        set => _box.Writing.Put(value);
+    }
+
+    public bool IsFullScreen
+    {
+        get => _window.Fullscreened;
+        set
+        {
+            if (value)
+            {
+                _window.Fullscreen();
+            }
+            else
+            {
+                _window.Unfullscreen();
+            }
+        }
+    }
+
+    public static MainWindow Open(Gtk.Application program, string folder)
+    {
+        var speaker = new Speaker();
+        var opened = Start.Open(folder, speaker, static async () => await Task.Yield());
+        return new MainWindow(program, Gtk.ApplicationWindow.New(program), speaker, opened, folder);
+    }
+
+    /// <summary>Something in a menu or a list of choices that came up has the keyboard.</summary>
+    public static bool IsInPopover(Gtk.Widget widget)
+    {
+        for (var at = widget; at is not null; at = at.GetParent())
+        {
+            if (at is Gtk.Popover or Gtk.PopoverMenuBar)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Shows the window, and connects to what is connected to at the start.</summary>
+    public Task BeginAsync(string? link) => RunAsync(BeginNowAsync(link));
+
+    private async Task BeginNowAsync(string? link)
+    {
+        _window.Present();
+        _box.View.GrabFocus();
+        _ = _speaker.WatchAsync();
+        GLib.Functions.TimeoutAddSeconds(GLib.Constants.PRIORITY_DEFAULT, 1, () =>
+        {
+            Tick();
+            return _leaving is null;
+        });
+        if (await ColorScheme.ReadAsync() is { } isDark)
+        {
+            _theme.SystemIsDark = isDark;
+            UsePreferences();
+        }
+
+        if (_opened.Problem is { } problem)
+        {
+            await TellAsync($"Your settings couldn't be read, so AppleCat starts with {(_opened.IsOlder ? "the ones saved before" : "the defaults")}. A copy of the file is in {_folder}.\n\n{problem}");
+        }
+
+        await _app.StartAsync();
+        if (_app.History.Problem is { } trouble)
+        {
+            Say("The history can't be used: " + trouble);
+        }
+
+        if (link is not null)
+        {
+            await _actions.OpenLinkAsync(link);
+        }
+        else if (!_app.Settings.IsSetUp && _app.Networks.All(n => n.Config.Nick.Length == 0))
+        {
+            await SetUpAsync();
+            if (_app.Current is null)
+            {
+                await _actions.ShowNetworksAsync();
+            }
+        }
+        else if (_app.Current is null)
+        {
+            await _actions.ShowNetworksAsync();
+        }
+    }
+
+    /// <summary>AppleCat was started again while it was running.</summary>
+    public void Called(string text)
+    {
+        if (_leaving is null)
+        {
+            _window.Present();
+            if (text.Length > 0)
+            {
+                _ = RunAsync(_actions.OpenLinkAsync(text));
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        _watch.Dispose();
+        _outside.Dispose();
+        _speaker.Dispose();
+    }
+
+    // ---- Layout.
+
+    /// <summary>The window that a question belongs to: the one in front.</summary>
+    private static Gtk.Window FrontOf(Gtk.Window main) => Activity.Front ?? main;
+
+    private void BuildLayout()
+    {
+        var place = _app.Settings.Window;
+        _window.SetDefaultSize((int)Math.Max(400, place.Width), (int)Math.Max(300, place.Height));
+        if (place.IsMaximized)
+        {
+            _window.Maximize();
+        }
+
+        _replyText.Ellipsize = Pango.EllipsizeMode.End;
+        _replyText.Hexpand = true;
+        _status.Hexpand = true;
+        _status.Ellipsize = Pango.EllipsizeMode.End;
+        _typing.Ellipsize = Pango.EllipsizeMode.End;
+        var middle = Widgets.Column(0, _topicPart, _messageBox, _typing, _replyBar, _box.Widget);
+        middle.Hexpand = true;
+        middle.WidthRequest = 200;
+        _inner.SetStartChild(middle);
+        _inner.SetEndChild(_peopleBox);
+        (_inner.ResizeEndChild, _inner.ShrinkEndChild, _inner.ShrinkStartChild) = (false, false, false);
+        _outer.SetStartChild(_conversationBox);
+        _outer.SetEndChild(_inner);
+        (_outer.ResizeStartChild, _outer.ShrinkStartChild, _outer.ShrinkEndChild) = (false, false, false);
+        _conversationBox.WidthRequest = 80;
+        _peopleBox.WidthRequest = 60;
+        _outer.Position = _app.Preferences.TreeWidth;
+        _outer.Vexpand = true;
+        _whole.Append(_outer);
+        _whole.Append(_bar);
+        _window.SetChild(_whole);
+        Activity.Watch(_window);
+    }
+
+    private void BuildMenus()
+    {
+        var (menu, update) = Menus.Bar(_actions, _window, Widgets.Later);
+        var bar = Gtk.PopoverMenuBar.NewFromModel(menu);
+        if (_menuBar is not null)
+        {
+            _whole.Remove(_menuBar);
+        }
+
+        _whole.Prepend(bar);
+        (_menuBar, _updateMenus) = (bar, update);
+    }
+
+    private MessageLook NewLook() => new(_app.Preferences, IsDark, line => _shown is null ? ServerRules.Default : ChatApp.HomeOf(_shown, line).Network.Rules, (target, line) =>
+    {
+        Widgets.Later(() => _ = RunAsync(_actions.OpenTargetAsync(target, line)));
+        return true;
+    });
+
+    private void UsePreferences()
+    {
+        var p = _app.Preferences;
+        _theme.Use(p);
+        IsDark = _theme.IsDark;
+        _look = NewLook();
+        _messages.Rows.View.ShowSeparators = p.HasDividers;
+        foreach (var person in _shown?.People ?? [])
+        {
+            person.Reword();
+        }
+
+        _messages.Rows.Refresh();
+        _people.Refresh();
+        _conversations.Refresh();
+        ShowPeople();
+        ShowTopic();
+        ShowState();
+        _bar.Visible = p.ShowsStatusBar;
+        _updateMenus();
+    }
+
+    // ---- What happens.
+
+    private void Listen()
+    {
+        _app.Client = _actions;
+        _app.MayOpen = () => _box.Text.Trim().Length == 0;
+        _app.IsBeingReadAbove = _messages.IsReadingAbove;
+        _app.PreferencesChanged += UsePreferences;
+        _actions.Changed += BuildMenus;
+        _app.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ChatApp.Current))
+            {
+                ShowConversation(_app.Current);
+            }
+        };
+        _app.WhoisArrived += (_, whois) => ShowText(whois.User.Nick, string.Join('\n', Wording.Whois(whois, _app.Clock.GetUtcNow())));
+        _app.WindowAsked += OnWindowAsked;
+        _app.LineAsked += (_, line) => GoToLine(line);
+        _app.CertificateAsked += question =>
+        {
+            _certificates.Enqueue(question);
+            Widgets.Later(() => _ = AskAboutCertificatesAsync());
+        };
+        _app.Uploads.Finished += OnUploaded;
+        _app.Sounded += sound =>
+        {
+            if (_app.Preferences.ShowsSounds)
+            {
+                _caption.SetText("♪ " + Sounds.Of(sound).Name);
+                _captionAt = Environment.TickCount64;
+            }
+        };
+
+        _app.Networks.CollectionChanged += OnNetworksChanged;
+        _app.Windows.CollectionChanged += OnConversationsChanged;
+        WatchNetworks();
+        _conversations.Chosen += c => Go(c, focusesBox: true);
+        _people.Chosen += p => Go(_shown!.Network.OpenChat(p.Nick), focusesBox: true);
+        _messages.Chosen += _ => _actions.ChooseMessage();
+        _messages.OlderWanted += isAsked => _ = RunAsync(LoadOlderAsync(isAsked));
+        _box.Writing.Sent += _messages.GoToEnd;
+        _conversations.MenuWanted += (x, y) => Menus.Show(_conversationBox, x, y, _actions.ConversationMenu(_conversations.Selected));
+        _people.MenuWanted += (x, y) => Menus.Show(_peopleBox, x, y, _actions.PersonMenu(_shown, _people.Selected?.Nick));
+        _messages.Rows.MenuWanted += (x, y) => Menus.Show(_messageBox, x, y, _actions.MessageMenu(_messages.Rows.Selected));
+
+        var keys = Gtk.EventControllerKey.New();
+        keys.SetPropagationPhase(Gtk.PropagationPhase.Capture);
+        keys.OnKeyPressed += (_, e) => OnKey(e.Keyval, e.State);
+        keys.OnKeyReleased += (_, _) => _down = null;
+        _window.AddController(keys);
+        _window.OnCloseRequest += (_, _) =>
+        {
+            _ = RunAsync(ExitAsync());
+            return true;
+        };
+        Activity.Changed += () =>
+        {
+            _app.IsActive = Activity.IsAny;
+            if (_app.IsActive)
+            {
+                _ = AskAboutCertificatesAsync();
+            }
+        };
+    }
+
+    private void Tick()
+    {
+        if (_leaving is not null)
+        {
+            return;
+        }
+
+        Activity.Look();
+        _app.Tick();
+        _watch.Tick();
+        _outside.Clean();
+        _box.Writing.Tick();
+        _updateMenus();
+        Measure();
+        if (_captionAt > 0 && Environment.TickCount64 - _captionAt > 5000)
+        {
+            _caption.SetText("");
+            _captionAt = 0;
+        }
+    }
+
+    /// <summary>Says how many letters fit across the messages, for what is shown in columns.</summary>
+    private void Measure()
+    {
+        using var ten = _messages.Rows.View.CreatePangoLayout("0123456789");
+        ten.GetPixelSize(out var width, out _);
+        if (width > 0 && _messages.Rows.View.GetWidth() is > 0 and var all)
+        {
+            _app.ListWidth = Math.Max(20, (all * 10 / width) - _app.Wording.Time(DateTimeOffset.Now).Length - 4);
+        }
+    }
+
+    private void OnNetworksChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        WatchNetworks();
+        FillSoon();
+    }
+
+    private void OnConversationsChanged(object? sender, NotifyCollectionChangedEventArgs e) => FillSoon();
+
+    private void WatchNetworks()
+    {
+        foreach (var gone in _networks.Except(_app.Networks).ToList())
+        {
+            _networks.Remove(gone);
+            gone.PropertyChanged -= OnNetworkChanged;
+            gone.Conversations.CollectionChanged -= OnConversationsChanged;
+        }
+
+        foreach (var added in _app.Networks.Where(_networks.Add))
+        {
+            added.PropertyChanged += OnNetworkChanged;
+            added.Conversations.CollectionChanged += OnConversationsChanged;
+        }
+    }
+
+    private void OnNetworkChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        FillSoon();
+        ShowState();
+    }
+
+    /// <summary>Once for however many conversations came or went.</summary>
+    private void FillSoon()
+    {
+        if (!_isFillWaiting)
+        {
+            _isFillWaiting = true;
+            Widgets.Later(() =>
+            {
+                _isFillWaiting = false;
+                FillConversations();
+                _conversations.Refresh();
+            });
+        }
+    }
+
+    private void FillConversations()
+    {
+        _conversations.Fill([.. _app.Conversations]);
+
+        // Whoever moves through the list keeps their place in it.
+        if (!_conversations.HasFocus && _shown is not null)
+        {
+            _conversations.Select(_shown);
+        }
+    }
+
+    // ---- What is shown.
+
+    private void ShowConversation(Conversation? next)
+    {
+        if (_shown is { } old)
+        {
+            old.PropertyChanged -= OnConversationChanged;
+            old.People.CollectionChanged -= OnPeopleChanged;
+        }
+
+        _shown = next;
+        _shownNetwork = next?.Network;
+        if (next is not null)
+        {
+            next.PropertyChanged += OnConversationChanged;
+            next.People.CollectionChanged += OnPeopleChanged;
+        }
+
+        FillConversations();
+        _box.Writing.Show(next);
+        _messages.Show(next);
+        _people.Replace(0, _people.Items.Count, next is null ? [] : [.. next.People]);
+        ShowPeople();
+        ShowTopic();
+        ShowTyping();
+        ShowReply();
+        ShowState();
+        _updateMenus();
+        if (next is not null && Activity.IsAny)
+        {
+            Say(_arriving ?? next.Spoken);
+        }
+
+        _arriving = null;
+    }
+
+    private void OnConversationChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        switch (e.PropertyName)
+        {
+            case nameof(Conversation.Topic):
+                ShowTopic();
+                break;
+            case nameof(Conversation.TypingText):
+                ShowTyping();
+                break;
+            case nameof(Conversation.ReplyingTo):
+                ShowReply();
+                break;
+            case nameof(Conversation.Network) or nameof(Conversation.Name) or nameof(Conversation.IsIn):
+                _shownNetwork = _shown!.Network;
+                _messages.ShowName();
+                ShowState();
+                break;
+        }
+    }
+
+    private void OnPeopleChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        switch (e.Action)
+        {
+            case NotifyCollectionChangedAction.Add:
+                _people.Replace(e.NewStartingIndex, 0, [.. e.NewItems!.Cast<Person>()]);
+                break;
+            case NotifyCollectionChangedAction.Remove:
+                _people.Replace(e.OldStartingIndex, e.OldItems!.Count, []);
+                break;
+            default:
+                _people.Fill([.. _shown!.People]);
+                break;
+        }
+    }
+
+    private void ShowPeople()
+    {
+        var isShown = _app.Preferences.ShowsPeople && _shown?.Kind == ConversationKind.Channel;
+        if (isShown && !_peopleBox.Visible)
+        {
+            _peopleBox.Visible = true;
+            Widgets.Later(PlacePeople);
+        }
+        else if (!isShown)
+        {
+            KeepWidths();
+            Hide(_peopleBox);
+        }
+    }
+
+    /// <summary>The divider is counted from the left, and the width of the nick list from the right.</summary>
+    private void PlacePeople()
+    {
+        if (_inner.GetWidth() is > 0 and var width)
+        {
+            _inner.Position = Math.Max(200, width - _app.Preferences.NickListWidth);
+        }
+    }
+
+    /// <summary>Hides a part. The keyboard in one that goes away moves to the message box, or it would be nowhere.</summary>
+    private void Hide(Gtk.Widget part)
+    {
+        var hadFocus = part.HasFocusWithin();
+        part.Visible = false;
+        if (hadFocus)
+        {
+            _box.View.GrabFocus();
+        }
+    }
+
+    private void ShowTopic()
+    {
+        var topic = FormattedText.Strip(_shown?.Topic ?? "");
+        _topic.GetBuffer().SetText(topic, -1);
+        if (_app.Preferences.ShowsTopic && topic.Length > 0)
+        {
+            _topicPart.Visible = true;
+        }
+        else
+        {
+            Hide(_topicPart);
+        }
+    }
+
+    // Its line stays when it is empty, so that the messages don't jump.
+    private void ShowTyping() => _typing.SetText(_shown?.TypingText is { Length: > 0 } text ? text : " ");
+
+    private void ShowReply()
+    {
+        var line = _shown?.ReplyingTo;
+        _replyText.SetText(line is null ? "" : $"Replying to {line.Sender}: {Wording.Shorten(line.ShownPlainText)}");
+        Widgets.SetName(_box.View, line is null ? "Message" : $"Reply to {line.Sender}");
+        if (line is null)
+        {
+            Hide(_replyBar);
+        }
+        else
+        {
+            _replyBar.Visible = true;
+        }
+    }
+
+    private void ShowState()
+    {
+        _window.Title = MorePages.TitleOf(_shown);
+        _status.SetText(MorePages.StatusOf(_app, _shown));
+    }
+
+    private static string PersonText(Person person, Preferences p)
+    {
+        var user = person.Member.User;
+        var roles = RoleMark.Of(person.Status, user.IsServerOperator, user.IsBot);
+
+        // Signs stand for icons.
+        var hasSigns = p.NickListRoles is RoleStyle.Signs or RoleStyle.Icons;
+        var words = p.NickListRoles == RoleStyle.Words ? roles.Select(r => r.Name) : hasSigns ? roles.Where(r => r.Sign.Length == 0).Select(r => r.Name) : [];
+        var more = string.Join(", ", user.IsAway ? words.Append(person.Away) : words);
+        return (hasSigns ? string.Concat(roles.Select(r => r.Sign)) : "") + person.Nick + (more.Length > 0 ? $" ({more})" : "");
+    }
+
+    /// <summary>A conversation in the list at the left, below its network.</summary>
+    private sealed class ConversationRow : IRow<Conversation>
+    {
+        private readonly Gtk.Label _count = Widgets.Text("", wraps: false).Styled("unread-count");
+        private readonly Gtk.Label _name = Widgets.Text("", wraps: false);
+        private readonly Gtk.Box _row;
+
+        public ConversationRow()
+        {
+            _name.Ellipsize = Pango.EllipsizeMode.End;
+            _name.Hexpand = true;
+
+            // The count goes first, so that no name is too long for it.
+            _row = Widgets.Row(6, _count, _name).Margin(6, 3);
+        }
+
+        public Gtk.Widget Widget => _row;
+
+        public void Show(Conversation c)
+        {
+            _name.SetText(MorePages.NameOf(c));
+            _count.SetText(MorePages.UnreadOf(c));
+            _count.Visible = c.Unread > 0;
+            _row.MarginStart = c.IsTalk ? 20 : 6;
+            if (c.Unread > 0)
+            {
+                _name.AddCssClass("unread-count");
+            }
+            else
+            {
+                _name.RemoveCssClass("unread-count");
+            }
+        }
+    }
+}

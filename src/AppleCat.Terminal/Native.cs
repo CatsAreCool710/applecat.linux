@@ -24,6 +24,7 @@ namespace AppleCat.Terminal;
 internal static unsafe partial class Native
 {
     private const string C = "libc";
+    public const int SignalStop = 19;
     private const int Interrupted = 4;
     private const int Again = 11;
 
@@ -131,4 +132,7 @@ internal static unsafe partial class Native
             }
         }
     }
+
+    [LibraryImport(C)]
+    public static partial int getpid();
 }

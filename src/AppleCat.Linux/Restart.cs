@@ -17,21 +17,19 @@
 
 using System.Runtime.InteropServices;
 
-namespace AppleCat.Terminal;
+namespace AppleCat.Linux;
 
-internal static unsafe partial class Native
+/// <summary>Starts the program over, such as after a backup was restored.</summary>
+public static unsafe partial class Restart
 {
-    public const int SignalStop = 19;
-
-    [LibraryImport(C)]
-    public static partial int getpid();
-
-    [LibraryImport(C, StringMarshalling = StringMarshalling.Utf8, SetLastError = true)]
+    [LibraryImport("libc", StringMarshalling = StringMarshalling.Utf8, SetLastError = true)]
     private static partial int execv(string program, byte** arguments);
 
     /// <summary>Starts this program over in the same process, with other arguments. Only comes back when that failed.</summary>
-    public static void StartOver(IReadOnlyList<string> arguments)
+    public static void Again(IReadOnlyList<string> arguments)
     {
+        ArgumentNullException.ThrowIfNull(arguments);
+
         // How it was started: by itself, or by the dotnet program with the name of a file.
         var own = File.ReadAllText("/proc/self/cmdline").Split('\0', StringSplitOptions.RemoveEmptyEntries);
         var all = own.Take(own.Length > 1 && own[1].EndsWith(".dll", StringComparison.Ordinal) ? 2 : 1).Concat(arguments).ToList();

@@ -107,6 +107,9 @@ public sealed class TextField(string label, string value) : Field(label)
 
     public bool IsReadOnly { get; init; }
 
+    /// <summary>What Enter does in it, instead of agreeing to the whole form.</summary>
+    public Func<Task>? Entered { get; set; }
+
     /// <summary>What is wrong with a text, or null.</summary>
     public Func<string, string?>? WhyNot { get; init; }
 
@@ -283,6 +286,9 @@ public sealed class Pages(string title)
 
     /// <summary>What the button that accepts is called.</summary>
     public string Ok { get; init; } = "OK";
+
+    /// <summary>It is only to read, so there is nothing to agree to.</summary>
+    public bool IsReading { get; init; }
 
     /// <summary>The categories. A window with only one form shows just that.</summary>
     public IReadOnlyList<(string Title, IReadOnlyList<Form> Tabs)> All => _all;

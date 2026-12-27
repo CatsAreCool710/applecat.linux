@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- AppleCat on the desktop. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <AssemblyName>applecat</AssemblyName>
+    <!-- Not AppleCat.Gtk, which would hide the toolkit's own name. -->
+    <RootNamespace>AppleCat.Desktop</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- It says so itself, or the compiler warns about everything that only Linux has. -->
+    <AssemblyAttribute Include="System.Runtime.Versioning.SupportedOSPlatformAttribute">
+      <_Parameter1>linux</_Parameter1>
+    </AssemblyAttribute>
+    <PackageReference Include="GirCore.Gtk-4.0" />
+    <None Include="../../LICENSE" CopyToOutputDirectory="PreserveNewest" Link="Licenses/GPL-3.0.txt" />
+    <ProjectReference Include="../AppleCat.Forms/AppleCat.Forms.csproj" />
+    <ProjectReference Include="../AppleCat.Linux/AppleCat.Linux.csproj" />
+    <InternalsVisibleTo Include="AppleCat.Tests" />
+  </ItemGroup>
+</Project>

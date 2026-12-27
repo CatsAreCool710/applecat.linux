@@ -1,0 +1,135 @@
+// AppleCat, an accessible IRC client for Linux
+// Copyright (C) 2026 Jeremiah Ticket
+//
+// This program is free software: you can redistribute it and/or modify it under
+// the terms of the GNU General Public License as published by the Free Software
+// Foundation, either version 3 of the License, or (at your option) any later
+// version.
+//
+// This program is distributed in the hope that it will be useful, but WITHOUT ANY
+// WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+// PARTICULAR PURPOSE. See the GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License along with
+// this program. If not, see <https://www.gnu.org/licenses/>.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+using System.Diagnostics;
+using AppleCat.Core;
+
+namespace AppleCat.Linux;
+
+/// <summary>What the desktop knows about AppleCat: whether it starts with the session, and whether irc: links open in it.</summary>
+public static class Registration
+{
+    /// <summary>The name of the desktop entry, which is also the program's id.</summary>
+    public const string Id = "io.github.applecat.AppleCat";
+
+    private static readonly string[] _kinds = ["x-scheme-handler/irc", "x-scheme-handler/ircs"];
+
+    private static string Home => Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+
+    /// <summary>AppleCat starts when the user logs in.</summary>
+    public static bool StartsAtLogin
+    {
+        get => File.Exists(AutostartFile());
+    }
+
+    /// <summary>Changes whether it starts when the user logs in. Gives what went wrong, or null.</summary>
+    /// <param name="folder">The folder with the data, when it isn't the usual one.</param>
+    public static string? SetStartsAtLogin(bool isOn, string? folder = null)
+    {
+        try
+        {
+            var file = AutostartFile();
+            if (!isOn)
+            {
+                File.Delete(file);
+                return null;
+            }
+
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.WriteAllText(file, Entry(folder is null ? "" : " --data " + Quote(folder)));
+            return null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            ErrorLog.Write(e);
+            return "AppleCat can't be started at login: " + e.Message;
+        }
+    }
+
+    /// <summary>irc: links open in AppleCat.</summary>
+    public static bool OpensLinks
+    {
+        get => _kinds.All(k => Ask("query", "default", k)?.Trim() == Id + ".desktop");
+    }
+
+    /// <summary>Lets AppleCat open irc: links. Which program does it otherwise is chosen in the system's settings.</summary>
+    public static string? OpenLinks()
+    {
+        try
+        {
+            var file = Path.Combine(Folder("XDG_DATA_HOME", ".local/share"), "applications", Id + ".desktop");
+            if (!File.Exists(file))
+            {
+                // A package brings its own. This is for a copy that was only unpacked.
+                Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+                File.WriteAllText(file, Entry(" %u"));
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            ErrorLog.Write(e);
+            return "Links can't be opened in AppleCat: " + e.Message;
+        }
+
+        return _kinds.All(k => Ask("default", Id + ".desktop", k) is not null) && OpensLinks ? null : "The system didn't take AppleCat for irc: links. You can choose it in the settings of your desktop";
+    }
+
+    /// <summary>A desktop entry that starts this copy of AppleCat.</summary>
+    /// <param name="arguments">What follows the program, ready to be written.</param>
+    internal static string Entry(string arguments) =>
+        $"""
+        [Desktop Entry]
+        Type=Application
+        Name=AppleCat
+        Comment=Chat on IRC
+        Exec={Quote(Environment.ProcessPath ?? "applecat")}{arguments}
+        Icon={Id}
+        Terminal=false
+        Categories=Network;Chat;IRCClient;
+        MimeType={string.Join(';', _kinds)};
+        StartupNotify=true
+
+        """;
+
+    /// <summary>As the specification for desktop entries wants it.</summary>
+    internal static string Quote(string text) =>
+        "\"" + text.Replace(@"\", @"\\\\", StringComparison.Ordinal).Replace("\"", @"\\""", StringComparison.Ordinal).Replace("`", @"\\`", StringComparison.Ordinal)
+            .Replace("$", @"\\$", StringComparison.Ordinal).Replace("%", "%%", StringComparison.Ordinal) + "\"";
+
+    private static string AutostartFile() => Path.Combine(Folder("XDG_CONFIG_HOME", ".config"), "autostart", Id + ".desktop");
+
+    private static string Folder(string variable, string usual) =>
+        Environment.GetEnvironmentVariable(variable) is { } set && Path.IsPathFullyQualified(set) ? set : Path.Combine(Home, usual);
+
+    /// <summary>Asks xdg-mime, and gives what it wrote, or null when it failed.</summary>
+    private static string? Ask(params string[] arguments)
+    {
+        if (Programs.Find("xdg-mime") is not { } program)
+        {
+            return null;
+        }
+
+        using var asked = Process.Start(new ProcessStartInfo(program, arguments) { RedirectStandardOutput = true, RedirectStandardError = true });
+        if (asked is null || !asked.WaitForExit(TimeSpan.FromSeconds(5)))
+        {
+            asked?.Kill();
+            return null;
+        }
+
+        return asked.ExitCode == 0 ? asked.StandardOutput.ReadToEnd() : null;
+    }
+}

@@ -1,0 +1,132 @@
+// AppleCat, an accessible IRC client for Linux
+// Copyright (C) 2026 Jeremiah Ticket
+//
+// This program is free software: you can redistribute it and/or modify it under
+// the terms of the GNU General Public License as published by the Free Software
+// Foundation, either version 3 of the License, or (at your option) any later
+// version.
+//
+// This program is distributed in the hope that it will be useful, but WITHOUT ANY
+// WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+// PARTICULAR PURPOSE. See the GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License along with
+// this program. If not, see <https://www.gnu.org/licenses/>.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+using GObject;
+
+namespace AppleCat.Desktop;
+
+/// <summary>What the toolkit's own names don't have.</summary>
+internal static class Widgets
+{
+    /// <summary>What a screen reader calls it, where there is no label beside it.</summary>
+    public static T Named<T>(this T widget, string name)
+        where T : Gtk.Widget
+    {
+        SetName(widget, name);
+        return widget;
+    }
+
+    public static void SetName(Gtk.Widget widget, string name) => Set(widget, Gtk.AccessibleProperty.Label, new Value(name));
+
+    /// <summary>More about it, which is read after its name.</summary>
+    public static void SetDescription(Gtk.Widget widget, string text) => Set(widget, Gtk.AccessibleProperty.Description, new Value(text));
+
+    private static void Set(Gtk.Widget widget, Gtk.AccessibleProperty property, Value value)
+    {
+        using (value)
+        {
+            using var values = GObject.Internal.ValueArray2OwnedHandle.Create([value]);
+            Gtk.Internal.Accessible.UpdateProperty(widget.Handle.DangerousGetHandle(), 1, [property], values);
+        }
+    }
+
+    public static T Margin<T>(this T widget, int all)
+        where T : Gtk.Widget => widget.Margin(all, all);
+
+    public static T Margin<T>(this T widget, int sides, int ends)
+        where T : Gtk.Widget
+    {
+        (widget.MarginStart, widget.MarginEnd, widget.MarginTop, widget.MarginBottom) = (sides, sides, ends, ends);
+        return widget;
+    }
+
+    /// <summary>With a class of the style sheet.</summary>
+    public static T Styled<T>(this T widget, string name)
+        where T : Gtk.Widget
+    {
+        widget.AddCssClass(name);
+        return widget;
+    }
+
+    public static Gtk.Box Row(int space, params Gtk.Widget[] widgets) => Fill(Gtk.Box.New(Gtk.Orientation.Horizontal, space), widgets);
+
+    public static Gtk.Box Column(int space, params Gtk.Widget[] widgets) => Fill(Gtk.Box.New(Gtk.Orientation.Vertical, space), widgets);
+
+    private static Gtk.Box Fill(Gtk.Box box, Gtk.Widget[] widgets)
+    {
+        Array.ForEach(widgets, box.Append);
+        return box;
+    }
+
+    /// <summary>With bars to scroll it by when it doesn't fit.</summary>
+    public static Gtk.ScrolledWindow Scrolled(Gtk.Widget widget, bool hasFrame = false)
+    {
+        var scrolled = Gtk.ScrolledWindow.New();
+        scrolled.SetPolicy(Gtk.PolicyType.Never, Gtk.PolicyType.Automatic);
+        scrolled.HasFrame = hasFrame;
+        scrolled.SetChild(widget);
+        return scrolled;
+    }
+
+    public static Gtk.Label Text(string text, bool wraps = true)
+    {
+        var label = Gtk.Label.New(text);
+        label.Xalign = 0;
+        if (wraps)
+        {
+            label.Wrap = true;
+            label.WrapMode = Pango.WrapMode.WordChar;
+        }
+
+        return label;
+    }
+
+    public static Gtk.Button Button(string label, Action run)
+    {
+        var button = Gtk.Button.NewWithMnemonic(label);
+        button.OnClicked += (_, _) => run();
+        return button;
+    }
+
+    /// <summary>Calls something for every key, before the control itself gets it. True when it is done with.</summary>
+    public static void OnKey(this Gtk.Widget widget, Func<Forms.KeyChord, bool> pressed)
+    {
+        var keys = Gtk.EventControllerKey.New();
+        keys.SetPropagationPhase(Gtk.PropagationPhase.Capture);
+        keys.OnKeyPressed += (_, e) => KeyNames.From(e.Keyval, e.State) is { } chord && pressed(chord);
+        widget.AddController(keys);
+    }
+
+    /// <summary>Calls something when a property is new.</summary>
+    public static void OnNew(this GObject.Object about, string property, Action changed) => about.OnNotify += (_, e) =>
+    {
+        if (e.Pspec.GetName() == property)
+        {
+            changed();
+        }
+    };
+
+    public static bool HasFocusWithin(this Gtk.Widget widget) =>
+        (widget.GetRoot() as Gtk.Window)?.GetFocus() is { } focus && (focus == widget || focus.IsAncestor(widget));
+
+    /// <summary>Does something once what is going on now is done.</summary>
+    public static void Later(Action action) => GLib.Functions.IdleAdd(GLib.Constants.PRIORITY_DEFAULT_IDLE, () =>
+    {
+        action();
+        return false;
+    });
+}

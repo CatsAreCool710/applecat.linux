@@ -1,0 +1,288 @@
+// AppleCat, an accessible IRC client for Linux
+// Copyright (C) 2026 Jeremiah Ticket
+//
+// This program is free software: you can redistribute it and/or modify it under
+// the terms of the GNU General Public License as published by the Free Software
+// Foundation, either version 3 of the License, or (at your option) any later
+// version.
+//
+// This program is distributed in the hope that it will be useful, but WITHOUT ANY
+// WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+// PARTICULAR PURPOSE. See the GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License along with
+// this program. If not, see <https://www.gnu.org/licenses/>.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+using AppleCat.Core;
+using AppleCat.Forms;
+
+namespace AppleCat.Desktop;
+
+/// <summary>Shows the fields of a form under each other.</summary>
+internal sealed class FormView
+{
+    private readonly Dictionary<Field, Gtk.Widget> _controls = [];
+    private readonly Action _accept;
+    private readonly Func<Task, Task> _run;
+
+    /// <param name="accept">Agrees to the whole window.</param>
+    /// <param name="run">Runs what a button does, and says what went wrong.</param>
+    public FormView(Form form, Action accept, Func<Task, Task> run)
+    {
+        (_accept, _run) = (accept, run);
+        var box = Widgets.Column(8).Margin(12);
+        foreach (var field in form.Fields)
+        {
+            var widget = Make(field);
+            void Update() => (widget.Visible, widget.Sensitive) = (field.IsShown, field.IsEnabled);
+            field.Changed += Update;
+            Update();
+            box.Append(widget);
+        }
+
+        Widget = Widgets.Scrolled(box);
+        Widget.Vexpand = Widget.Hexpand = true;
+    }
+
+    public Gtk.ScrolledWindow Widget { get; }
+
+    /// <summary>Gives a field the keyboard. False when it isn't in this form.</summary>
+    public bool Focus(Field field) => _controls.TryGetValue(field, out var control) && (control.GrabFocus() || true);
+
+    private Gtk.Widget Make(Field field) => field switch
+    {
+        CheckField check => Make(check),
+        ChoiceField choice => Make(choice),
+        TextField text => Make(text),
+        HeadingField heading => Heading(heading),
+        NoteField note => Note(note),
+        ButtonsField buttons => Buttons(buttons),
+        ListField list => Make(list),
+        PreviewField preview => Preview(preview),
+        _ => throw new NotSupportedException(field.GetType().Name),
+    };
+
+    private Gtk.CheckButton Make(CheckField field)
+    {
+        var box = Gtk.CheckButton.NewWithMnemonic(field.Label);
+        box.Active = field.Value;
+        box.OnToggled += (_, _) => field.Value = box.Active;
+        field.Changed += () =>
+        {
+            if (box.Active != field.Value)
+            {
+                box.Active = field.Value;
+            }
+        };
+        _controls[field] = box;
+        return box;
+    }
+
+    /// <summary>A control with its label above it, which goes to it with its letter.</summary>
+    private Gtk.Box Labeled(Field field, Gtk.Widget control, Gtk.Widget? around = null)
+    {
+        var label = Gtk.Label.NewWithMnemonic(field.Label);
+        label.Xalign = 0;
+        label.Wrap = true;
+        label.SetMnemonicWidget(control);
+        _controls[field] = control;
+        return Widgets.Column(3, label, around ?? control);
+    }
+
+    private Gtk.Box Make(ChoiceField field)
+    {
+        var box = Gtk.DropDown.NewFromStrings([.. field.Choices]);
+        box.Selected = (uint)field.Value;
+        box.OnNew("selected", () => field.Value = (int)Math.Min(box.Selected, int.MaxValue));
+        field.Changed += () =>
+        {
+            if (box.Selected != field.Value)
+            {
+                box.Selected = (uint)field.Value;
+            }
+        };
+        box.Halign = Gtk.Align.Start;
+        return Labeled(field, box);
+    }
+
+    private Gtk.Box Make(TextField field) => field.HasLines ? Lines(field) : field.IsSecret ? Secret(field) : Entry(field);
+
+    private Gtk.Box Entry(TextField field)
+    {
+        var entry = Gtk.Entry.New();
+        entry.SetText(field.Value);
+        entry.Editable = !field.IsReadOnly;
+        entry.ActivatesDefault = field.Entered is null;
+        entry.OnActivate += (_, _) =>
+        {
+            if (field.Entered is { } entered)
+            {
+                _ = _run(entered());
+            }
+        };
+        Both(field, entry, () => entry.GetText(), entry.SetText);
+        return Labeled(field, entry);
+    }
+
+    private Gtk.Box Secret(TextField field)
+    {
+        var entry = Gtk.PasswordEntry.New();
+        entry.SetText(field.Value);
+        entry.ActivatesDefault = true;
+        Both(field, entry, () => entry.GetText(), entry.SetText);
+        return Labeled(field, entry);
+    }
+
+    /// <summary>What is typed goes into the field, and what the program puts there is shown.</summary>
+    private static void Both(TextField field, Gtk.Editable entry, Func<string> read, Action<string> write)
+    {
+        entry.OnChanged += (_, _) => field.Value = read();
+        field.Changed += () =>
+        {
+            if (read() != field.Value)
+            {
+                write(field.Value);
+            }
+        };
+    }
+
+    private Gtk.Box Lines(TextField field)
+    {
+        var view = Gtk.TextView.New();
+        var buffer = view.GetBuffer();
+        buffer.SetText(field.Value, -1);
+        view.Editable = !field.IsReadOnly;
+        view.AcceptsTab = false;
+        view.WrapMode = Gtk.WrapMode.WordChar;
+        view.Margin(2);
+        string Read()
+        {
+            buffer.GetBounds(out var start, out var end);
+            return buffer.GetText(start, end, true);
+        }
+
+        buffer.OnChanged += (_, _) => field.Value = Read();
+        field.Changed += () =>
+        {
+            if (Read() != field.Value)
+            {
+                buffer.SetText(field.Value, -1);
+            }
+        };
+        var frame = Widgets.Scrolled(view, hasFrame: true);
+        frame.HeightRequest = 90;
+        return Labeled(field, view, frame);
+    }
+
+    private static Gtk.Label Heading(HeadingField field)
+    {
+        var label = Gtk.Label.NewWithProperties([new("accessible-role", new GObject.Value(Gtk.AccessibleRole.Heading))]);
+        label.Xalign = 0;
+        label.SetText(field.Name);
+        return label.Styled("heading");
+    }
+
+    /// <summary>It can be reached with Tab, so that nobody misses it.</summary>
+    private Gtk.Label Note(NoteField field)
+    {
+        var label = Widgets.Text(field.Name);
+        label.Selectable = true;
+        _controls[field] = label;
+        return label;
+    }
+
+    private Gtk.Box Buttons(ButtonsField field)
+    {
+        var row = Widgets.Row(6);
+        foreach (var action in field.Buttons)
+        {
+            var button = Widgets.Button(action.Label, () => _ = _run(action.Run()));
+            if (action.Spoken is { } spoken)
+            {
+                Widgets.SetName(button, spoken);
+            }
+
+            row.Append(button);
+        }
+
+        return row;
+    }
+
+    private Gtk.Box Make(ListField field)
+    {
+        // Two rows can have the same text, so each is told apart by its number.
+        var rows = new RowsView<Line>(field.Name, r => r.Text, () => new TextRow<Line>(r => r.Text));
+        var isFilling = false;
+        void Fill(bool focuses)
+        {
+            isFilling = true;
+            rows.Fill([.. field.Rows.Select((text, at) => new Line(at, text))]);
+            rows.Select(field.Selected, focuses);
+            isFilling = false;
+        }
+
+        Fill(focuses: false);
+        field.Filled += Fill;
+        field.Changed += () =>
+        {
+            if (!isFilling && rows.Index != field.Selected && field.Selected < rows.Items.Count)
+            {
+                rows.Select(field.Selected);
+            }
+        };
+        rows.SelectionChanged += () =>
+        {
+            if (!isFilling && rows.Index >= 0)
+            {
+                field.Selected = rows.Index;
+            }
+        };
+        rows.Chosen += line =>
+        {
+            field.Selected = line.At;
+            if (field.Chosen is { } chosen)
+            {
+                _ = _run(chosen());
+            }
+            else
+            {
+                _accept();
+            }
+        };
+        rows.View.OnKey(keys =>
+        {
+            var act = keys == new KeyChord("Space", KeyModifiers.None) ? field.Toggled : keys == new KeyChord("Delete", KeyModifiers.None) ? field.Removed : null;
+            act?.Invoke();
+            return act is not null;
+        });
+        rows.Widget.HasFrame = true;
+        rows.Widget.HeightRequest = 200;
+        var box = Labeled(field, rows.View, rows.Widget);
+        box.Vexpand = true;
+        return box;
+    }
+
+    private static Gtk.Box Preview(PreviewField field)
+    {
+        MessageLook? look = null;
+        MessageRow[] rows = [.. SampleLines.For(field.Look).Select(_ => new MessageRow(() => look!))];
+        var box = Widgets.Column(0, [.. rows.Select(r => r.Widget)]).Styled("messages");
+        void Show()
+        {
+            var preferences = field.Look;
+            look = new(preferences, MainWindow.IsDark, _ => Irc.Protocol.ServerRules.Default, (_, _) => true);
+            foreach (var (row, line) in rows.Zip(SampleLines.For(preferences)))
+            {
+                row.Show(line);
+            }
+        }
+
+        field.Changed += Show;
+        Show();
+        return Widgets.Column(3, Widgets.Text(field.Name).Styled("heading"), box);
+    }
+
+    private sealed record Line(int At, string Text);
+}

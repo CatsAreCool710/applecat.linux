@@ -1,0 +1,414 @@
+// AppleCat, an accessible IRC client for Linux
+// Copyright (C) 2026 Jeremiah Ticket
+//
+// This program is free software: you can redistribute it and/or modify it under
+// the terms of the GNU General Public License as published by the Free Software
+// Foundation, either version 3 of the License, or (at your option) any later
+// version.
+//
+// This program is distributed in the hope that it will be useful, but WITHOUT ANY
+// WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+// PARTICULAR PURPOSE. See the GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License along with
+// this program. If not, see <https://www.gnu.org/licenses/>.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+using AppleCat.Core;
+using AppleCat.Forms;
+using AppleCat.Linux;
+
+namespace AppleCat.Desktop;
+
+/// <summary>What the user does in the window.</summary>
+internal sealed partial class MainWindow
+{
+    private SettingsHost Host => new(_app, _actions.All)
+    {
+        Play = (sound, files, volume) => _outside.Player.Play(sound, files, volume),
+        WhyNotSound = file => File.Exists(file) ? _outside.Player.Problem : "There is no such file",
+        Fonts = Fonts(),
+        Switches =
+        [
+            new("_Start AppleCat when I log in", () => Registration.StartsAtLogin, isOn => Registration.SetStartsAtLogin(isOn, _folder)),
+            new("Open irc: _links in AppleCat", () => Registration.OpensLinks,
+                static isOn => isOn ? Registration.OpenLinks() : "Choose another program for irc: links in the settings of your desktop"),
+        ],
+    };
+
+    // ---- Keys.
+
+    private bool OnKey(uint value, Gdk.ModifierType state)
+    {
+        if (_window.GetFocus() is { } focus && IsInPopover(focus))
+        {
+            return false;
+        }
+
+        if (KeyNames.From(value, state) is not { } keys)
+        {
+            return GoOnInBox(value, state);
+        }
+
+        // A key held down comes again and again without being let go.
+        var isRepeat = _down == keys;
+        _down = keys;
+        switch (keys.ToString())
+        {
+            case "Escape":
+                if (_box.View.HasFocusWithin() && _shown?.ReplyingTo is not null)
+                {
+                    _actions.CancelReply();
+                }
+                else
+                {
+                    FocusBox();
+                }
+
+                return true;
+            case "Ctrl+C" when _messages is { HasFocus: true, Selected: { } line }:
+                _actions.Copy(line);
+                return true;
+            case "Up" or "Page up" when _messages is { HasFocus: true, IsAtTop: true }:
+                _messages.AskForOlder();
+                return true;
+            case "Menu" or "Shift+F10":
+                return ShowMenu();
+            default:
+                return _actions.Press(keys, isRepeat) || GoOnInBox(value, state);
+        }
+    }
+
+    /// <summary>What is typed in the messages is meant for the message box.</summary>
+    private bool GoOnInBox(uint value, Gdk.ModifierType state)
+    {
+        var letter = Gdk.Functions.KeyvalToUnicode(value);
+        if (!_messages.HasFocus || (KeyNames.Modifiers(state) & (KeyModifiers.Ctrl | KeyModifiers.Alt)) != 0 || letter <= 0x20 || letter == 0x7F)
+        {
+            return false;
+        }
+
+        _box.View.GrabFocus();
+        _box.Writing.GoOnWith(char.ConvertFromUtf32((int)letter));
+        return true;
+    }
+
+    /// <summary>The menu of what has the keyboard. False where the control has its own.</summary>
+    private bool ShowMenu()
+    {
+        if (_window.GetFocus() is not { } focus)
+        {
+            return false;
+        }
+
+        (Gtk.Box, IReadOnlyList<MenuEntry>)? menu = _messages.HasFocus ? (_messageBox, _actions.MessageMenu(_messages.Rows.Selected))
+            : _people.HasFocus ? (_peopleBox, _actions.PersonMenu(_shown, _people.Selected?.Nick))
+            : _conversations.HasFocus ? (_conversationBox, _actions.ConversationMenu(_conversations.Selected)) : null;
+        if (menu is not var (box, entries))
+        {
+            return false;
+        }
+
+        focus.TranslateCoordinates(box, 20, focus.GetHeight(), out var x, out var y);
+        Menus.Show(box, x, y, entries);
+        return true;
+    }
+
+    public void ShowMessageMenu()
+    {
+        if (!_messages.HasFocus)
+        {
+            _messages.Focus();
+        }
+
+        ShowMenu();
+    }
+
+    // ---- Moving around.
+
+    public void Go(Conversation? conversation, bool focusesBox = false, string? said = null)
+    {
+        if (conversation is null)
+        {
+            return;
+        }
+
+        if (focusesBox)
+        {
+            _box.View.GrabFocus();
+        }
+
+        if (conversation != _app.Current)
+        {
+            // Taken before it is opened, which marks it as read.
+            _arriving = said ?? conversation.Spoken;
+            _app.Current = conversation;
+        }
+    }
+
+    public void FocusBox() => _box.View.GrabFocus();
+
+    public void FocusMessages() => _messages.Focus();
+
+    public void GoToLine(ChatLine line)
+    {
+        _window.Present();
+        _messages.GoTo(line, focuses: true);
+    }
+
+    public ChatLine? MoveMessage(int by) => _messages.Move(by);
+
+    public void MoveArea(int by)
+    {
+        List<(Gtk.Widget Area, Action Focus)> areas = [(_conversations.View, () => _conversations.Focus())];
+        if (_topicPart.Visible)
+        {
+            areas.Add((_topic, () => _topic.GrabFocus()));
+        }
+
+        areas.Add((_messages.Rows.View, _messages.Focus));
+        areas.Add((_box.View, FocusBox));
+        if (_peopleBox.Visible)
+        {
+            areas.Add((_people.View, () => _people.Focus()));
+        }
+
+        var at = areas.FindIndex(a => a.Area.HasFocusWithin());
+        areas[at < 0 ? areas.FindIndex(a => a.Area == _box.View) : (at + by + areas.Count) % areas.Count].Focus();
+    }
+
+    private async Task LoadOlderAsync(bool isAsked)
+    {
+        if (_isLoadingOlder || _shown is not { } shown)
+        {
+            return;
+        }
+
+        _isLoadingOlder = true;
+        try
+        {
+            // The list itself keeps what is on the screen where it is.
+            await Commands.LoadOlderAsync(_app, shown, says: isAsked);
+        }
+        finally
+        {
+            _isLoadingOlder = false;
+        }
+    }
+
+    // ---- The message box.
+
+    public void Insert(string text) => _box.Writing.InsertName(text);
+
+    public void Format(char code, string name, string value = "")
+    {
+        _box.Writing.Format(code, name, value);
+        FocusBox();
+    }
+
+    private void OnUploaded(Conversation where, string link)
+    {
+        if (where == _shown)
+        {
+            _box.Writing.InsertText(link);
+        }
+        else
+        {
+            where.Draft = where.Draft.Length == 0 ? link + " " : $"{where.Draft.TrimEnd()} {link} ";
+        }
+
+        Say($"The link is in the message box{(where == _app.Current ? "" : " of " + where.Title)}");
+    }
+
+    // ---- Other windows.
+
+    public void ShowText(string title, string text, bool startsAtEnd = false) => new TextWindow(_window, title, text, startsAtEnd).Window.Present();
+
+    public void ShowPages(Pages pages) => _ = new DialogWindow(_window, Say, _ => pages, isModal: false).ShowAsync();
+
+    public void ShowSearch(Conversation where, string text) => _ = RunAsync(SearchAsync(where, text));
+
+    public void ShowChannels(ChatNetwork network, string text) => _ = RunAsync(MorePages.ListChannelsAsync(this, network, text));
+
+    public Task ShowSettingsAsync(string page = "") => MorePages.ShowSettingsAsync(this, Host, page);
+
+    public Task SetUpAsync() => MorePages.SetUpAsync(this, Host);
+
+    public Task BackUpAsync() => MorePages.BackUpAsync(this, _app);
+
+    public Task InstallAsync(string package) => MorePages.InstallAsync(this, _app, package);
+
+    public async Task RestoreAsync()
+    {
+        if (await MorePages.RestoreAsync(this, _folder, LinuxSecrets.Open))
+        {
+            StartsAgain = true;
+            await LeaveAsync();
+        }
+    }
+
+    public void ShowAbout() => ShowPages(About.Make(_folder));
+
+    public void Copy(string text, string said)
+    {
+        _window.GetClipboard().SetText(text);
+        Say(said);
+    }
+
+    public void Browse(string address)
+    {
+        if (Programs.Browse(address) is { } problem)
+        {
+            Say(problem);
+        }
+    }
+
+    private async Task SearchAsync(Conversation where, string text)
+    {
+        if (await MorePages.SearchAsync(this, _app, where, text) is { } line)
+        {
+            GoToLine(line);
+        }
+    }
+
+    private void OnWindowAsked(WindowRequest request, Conversation where, string text)
+    {
+        switch (request)
+        {
+            case WindowRequest.Help:
+                ShowPages(MorePages.CommandHelp(_app));
+                break;
+            case WindowRequest.Search:
+                ShowSearch(where, text);
+                break;
+            case WindowRequest.ChannelList:
+                ShowChannels(where.Network, text);
+                break;
+            case WindowRequest.Browse:
+                Browse(text);
+                break;
+            case WindowRequest.Copy:
+                Copy(text, "Copied " + text);
+                break;
+            case WindowRequest.Settings:
+                // Not while the command that asked for it is still running.
+                Widgets.Later(() => _ = RunAsync(ShowSettingsAsync(text)));
+                break;
+        }
+    }
+
+    private async Task AskAboutCertificatesAsync()
+    {
+        // Only while the user is here: a question that takes the keyboard must not come out of nowhere.
+        if (_isAsking || !Activity.IsAny || _leaving is not null)
+        {
+            return;
+        }
+
+        _isAsking = true;
+        try
+        {
+            while (_certificates.TryDequeue(out var question))
+            {
+                await MorePages.AskAsync(this, question);
+            }
+        }
+        finally
+        {
+            _isAsking = false;
+        }
+    }
+
+    /// <summary>Something that the user started. When it goes wrong, they are told.</summary>
+    private async Task RunAsync(Task task)
+    {
+        try
+        {
+            await task;
+        }
+#pragma warning disable CA1031 // The user is told, and the program goes on.
+        catch (Exception e)
+#pragma warning restore CA1031
+        {
+            Failed(e);
+        }
+    }
+
+    public void Failed(Exception problem)
+    {
+        ErrorLog.Write(problem);
+        Say("Something went wrong: " + problem.Message);
+    }
+
+    private List<string> Fonts()
+    {
+        var names = new List<string>();
+        if (_window.GetPangoContext().GetFontMap() is { } map)
+        {
+            for (var i = 0u; i < map.GetNItems(); i++)
+            {
+                if (map.GetObject(i) is Pango.FontFamily family)
+                {
+                    names.Add(family.GetName());
+                }
+            }
+        }
+
+        return names;
+    }
+
+    // ---- Leaving.
+
+    public async Task ExitAsync()
+    {
+        if (_leaving is null && (!_app.Preferences.AsksBeforeExit || !_app.Networks.Any(n => n.IsConnected) || await AgreesAsync("Exit AppleCat?")))
+        {
+            await LeaveAsync();
+        }
+    }
+
+    public Task LeaveAsync() => _leaving ??= LeaveNowAsync();
+
+    private async Task LeaveNowAsync()
+    {
+        try
+        {
+            _box.Writing.Keep();
+            KeepWidths();
+            var place = _app.Settings.Window;
+            place.IsMaximized = _window.Maximized;
+            if (!_window.Maximized && !_window.Fullscreened && _window.GetWidth() > 0)
+            {
+                (place.Width, place.Height) = (_window.GetWidth(), _window.GetHeight());
+            }
+
+            _app.SaveSoon();
+            _window.Visible = false;
+
+            // Saying goodbye takes a moment, but a server that doesn't answer isn't waited for.
+            await _app.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(10));
+        }
+#pragma warning disable CA1031 // Whatever goes wrong, a program without a window must not stay behind.
+        catch (Exception e)
+#pragma warning restore CA1031
+        {
+            ErrorLog.Write(e);
+        }
+
+        _program.Quit();
+    }
+
+    private void KeepWidths()
+    {
+        if (_outer.GetWidth() > 0)
+        {
+            _app.Preferences.TreeWidth = _outer.Position;
+        }
+
+        if (_peopleBox.Visible && _peopleBox.GetWidth() is > 0 and var width)
+        {
+            _app.Preferences.NickListWidth = width;
+        }
+    }
+}

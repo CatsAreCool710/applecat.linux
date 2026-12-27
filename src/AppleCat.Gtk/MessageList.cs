@@ -1,0 +1,234 @@
+// AppleCat, an accessible IRC client for Linux
+// Copyright (C) 2026 Jeremiah Ticket
+//
+// This program is free software: you can redistribute it and/or modify it under
+// the terms of the GNU General Public License as published by the Free Software
+// Foundation, either version 3 of the License, or (at your option) any later
+// version.
+//
+// This program is distributed in the hope that it will be useful, but WITHOUT ANY
+// WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+// PARTICULAR PURPOSE. See the GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License along with
+// this program. If not, see <https://www.gnu.org/licenses/>.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+using System.Collections.Specialized;
+using AppleCat.Core;
+
+namespace AppleCat.Desktop;
+
+/// <summary>
+/// The messages of a conversation. It follows new ones as long as its end is in sight, and stays
+/// where it is for whoever reads further up.
+/// </summary>
+internal sealed class MessageList
+{
+    private readonly RowsView<ChatLine> _rows;
+    private readonly HashSet<Conversation> _above = [];
+    private Conversation? _conversation;
+    private bool _isFollowing = true;
+    private bool _isReading;
+    private bool _isScrollWaiting;
+    private double _height;
+
+    public MessageList(Func<MessageLook> look)
+    {
+        _rows = new RowsView<ChatLine>("Messages", l => l.ToString(), () => new MessageRow(look));
+        _rows.Widget.AddCssClass("messages");
+        _rows.SelectionChanged += OnSelected;
+        _rows.Chosen += line => Chosen?.Invoke(line);
+        var focus = Gtk.EventControllerFocus.New();
+        focus.OnEnter += (_, _) => _isReading = true;
+        focus.OnLeave += (_, _) =>
+        {
+            if (_rows.Index == _rows.Items.Count - 1)
+            {
+                _isReading = false;
+            }
+        };
+        _rows.View.AddController(focus);
+        var bar = _rows.Widget.GetVadjustment()!;
+        bar.OnValueChanged += (_, _) =>
+        {
+            // Rows being added isn't the user moving.
+            var upper = bar.GetUpper();
+            if (Math.Abs(upper - _height) < 1)
+            {
+                _isFollowing = bar.GetValue() + bar.GetPageSize() >= upper - 4;
+            }
+
+            _height = upper;
+        };
+        bar.OnChanged += (_, _) =>
+        {
+            _height = bar.GetUpper();
+            if (_isFollowing)
+            {
+                ScrollToEnd();
+            }
+        };
+        _rows.Widget.OnEdgeReached += (_, e) =>
+        {
+            if (e.Pos == Gtk.PositionType.Top && !HasFocus)
+            {
+                OlderWanted?.Invoke(false);
+            }
+        };
+    }
+
+    public RowsView<ChatLine> Rows => _rows;
+
+    public bool HasFocus => _rows.HasFocus;
+
+    /// <summary>The line that commands are about, or null when the user isn't at any.</summary>
+    public ChatLine? Selected => _isReading ? _rows.Selected : null;
+
+    /// <summary>The user is at the first line, and wants to go on from there.</summary>
+    public bool IsAtTop => _rows.Index <= 0;
+
+    public event Action<ChatLine>? Chosen;
+
+    /// <summary>Older messages are wanted. True when that was by keyboard, and so has to be said.</summary>
+    public event Action<bool>? OlderWanted;
+
+    public void AskForOlder() => OlderWanted?.Invoke(true);
+
+    public bool IsReadingAbove(Conversation conversation) => conversation == _conversation && (!_isFollowing || (HasFocus && _rows.Index < _rows.Items.Count - 1));
+
+    public void Show(Conversation? conversation)
+    {
+        if (_conversation is { } old)
+        {
+            old.Lines.CollectionChanged -= OnLinesChanged;
+            _above.Remove(old);
+            if (Selected is not null && _rows.Index < _rows.Items.Count - 1)
+            {
+                _above.Add(old);
+            }
+        }
+
+        _conversation = conversation;
+        _isReading = false;
+        _rows.Replace(0, _rows.Items.Count, conversation is null ? [] : [.. conversation.Lines]);
+        if (conversation is null)
+        {
+            return;
+        }
+
+        ShowName();
+        conversation.Lines.CollectionChanged += OnLinesChanged;
+        var place = conversation.Place is { } line ? _rows.Items.ToList().IndexOf(line) : -1;
+        _rows.Select(place, scrolls: false);
+        if (_above.Remove(conversation) && place >= 0)
+        {
+            _isReading = true;
+            _isFollowing = false;
+            _rows.ScrollTo(place);
+        }
+        else
+        {
+            GoToEnd();
+        }
+    }
+
+    public void ShowName() => Widgets.SetName(_rows.View, $"{_conversation?.Title} messages");
+
+    public void GoToEnd()
+    {
+        _isFollowing = true;
+        _isReading = HasFocus;
+        ScrollToEnd();
+    }
+
+    public void GoTo(ChatLine line, bool focuses = false)
+    {
+        _isFollowing = false;
+        _isReading = true;
+        _rows.Select(line, focuses || HasFocus);
+    }
+
+    /// <summary>Goes so many lines on, and gives the line that is now selected. From nowhere, one step is to the newest.</summary>
+    public ChatLine? Move(int by)
+    {
+        var count = _rows.Items.Count;
+        if (count == 0)
+        {
+            return null;
+        }
+
+        var isNowhere = !_isReading || _rows.Index < 0;
+        var at = isNowhere && Math.Abs(by) == 1 ? count - 1 : Math.Clamp((isNowhere ? count - 1 : _rows.Index) + by, 0, count - 1);
+        GoTo(_rows.Items[at]);
+        _isFollowing = at == count - 1;
+        return _rows.Items[at];
+    }
+
+    /// <summary>Goes into the list, to the last place there or the newest message.</summary>
+    public void Focus()
+    {
+        var startsAtNewest = _conversation?.Network.App.Preferences.ListStartsAtNewest == true;
+        if ((startsAtNewest && !_isReading) || _rows.Index < 0)
+        {
+            _rows.Select(_rows.Items.Count - 1, focuses: true);
+            if (_rows.Items.Count == 0)
+            {
+                _rows.View.GrabFocus();
+            }
+        }
+        else
+        {
+            _rows.Focus();
+        }
+
+        _isReading = true;
+    }
+
+    private void OnSelected()
+    {
+        if (_conversation is { } here && _rows.Selected is { } line)
+        {
+            here.Place = line;
+        }
+    }
+
+    private void OnLinesChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        switch (e.Action)
+        {
+            case NotifyCollectionChangedAction.Add:
+                _rows.Replace(e.NewStartingIndex, 0, [.. e.NewItems!.Cast<ChatLine>()]);
+                break;
+            case NotifyCollectionChangedAction.Remove:
+                _rows.Replace(e.OldStartingIndex, e.OldItems!.Count, []);
+                break;
+            case NotifyCollectionChangedAction.Replace:
+                _rows.Replace(e.NewStartingIndex, e.OldItems!.Count, [.. e.NewItems!.Cast<ChatLine>()]);
+                break;
+            default:
+                _rows.Fill([.. _conversation!.Lines]);
+                break;
+        }
+    }
+
+    /// <summary>Once for however many lines came. With focus in the list, only while the user is at its end.</summary>
+    private void ScrollToEnd()
+    {
+        if (_isScrollWaiting)
+        {
+            return;
+        }
+
+        _isScrollWaiting = true;
+        Widgets.Later(() =>
+        {
+            _isScrollWaiting = false;
+            if (_isFollowing && (!HasFocus || _rows.Items.Count - _rows.Index < 8))
+            {
+                _rows.ScrollTo(_rows.Items.Count - 1);
+            }
+        });
+    }
+}

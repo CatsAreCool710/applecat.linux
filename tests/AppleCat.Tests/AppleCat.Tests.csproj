@@ -14,6 +14,7 @@
     <PackageReference Include="xunit.v3.mtp-v2" />
     <ProjectReference Include="../../applecat.core/src/AppleCat.Core/AppleCat.Core.csproj" />
     <ProjectReference Include="../../src/AppleCat.Forms/AppleCat.Forms.csproj" />
+    <ProjectReference Include="../../src/AppleCat.Gtk/AppleCat.Gtk.csproj" />
     <ProjectReference Include="../../src/AppleCat.Linux/AppleCat.Linux.csproj" />
     <ProjectReference Include="../../src/AppleCat.Terminal/AppleCat.Terminal.csproj" />
     <Compile Include="../../applecat.core/tests/AppleCat.Core.Tests/Helpers.cs" Link="Helpers.cs" />
