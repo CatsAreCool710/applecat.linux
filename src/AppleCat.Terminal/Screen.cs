@@ -32,16 +32,17 @@ internal static class Screen
 {
     /// <summary>What to send so that the rows appear. The cursor ends up where it was.</summary>
     /// <param name="height">How many rows the terminal has.</param>
-    public static string Insert(IReadOnlyList<string> rows, int height)
+    /// <param name="below">How many rows at the end stay there: the line itself, and the status bar when there is one.</param>
+    public static string Insert(IReadOnlyList<string> rows, int height, int below = 1)
     {
         var all = new StringBuilder();
 
-        // The line itself has to stay on the screen, so only so many fit at once.
-        foreach (var part in rows.Chunk(Math.Max(1, height - 1)))
+        // What stays has to be on the screen, so only so many fit at once.
+        foreach (var part in rows.Chunk(Math.Max(1, height - below)))
         {
             all.Append("\e7");
             all.Append('\n', part.Length);
-            all.Append(CultureInfo.InvariantCulture, $"\e[{part.Length}A\r\e[{part.Length}L");
+            all.Append(CultureInfo.InvariantCulture, $"\e[{part.Length + below - 1}A\r\e[{part.Length}L");
             all.AppendJoin("\r\n", part);
             all.Append("\e8");
         }
@@ -61,6 +62,24 @@ internal static class Screen
     public const string AskBackground = "\e]11;?\e\\";
 
     public const string Clear = "\e[2J";
+
+    /// <summary>Writes the status bar in the row above the line that is typed in, across the whole width.</summary>
+    public static string Bar(string text, int width)
+    {
+        var row = new StringBuilder();
+        var cells = 0;
+        var letters = StringInfo.GetTextElementEnumerator(Plain(text));
+        while (letters.MoveNext() && Paint.Width(letters.GetTextElement()) is var one && cells + one <= width)
+        {
+            row.Append(letters.GetTextElement());
+            cells += one;
+        }
+
+        return $"\e7\e[1A\r\e[7m{row}{new string(' ', width - cells)}\e[0m\e8";
+    }
+
+    /// <summary>Takes the status bar away. Its row stays empty until something is written over it.</summary>
+    public const string NoBar = "\e7\e[1A\r\e[2K\e8";
 
     public static string Title(string text) => $"\e]2;{Plain(text)}\a";
 

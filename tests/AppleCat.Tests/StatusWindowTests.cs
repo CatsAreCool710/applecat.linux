@@ -1,0 +1,141 @@
+// AppleCat, an accessible IRC client for Linux
+// Copyright (C) 2026 Jeremiah Ticket
+//
+// This program is free software: you can redistribute it and/or modify it under
+// the terms of the GNU General Public License as published by the Free Software
+// Foundation, either version 3 of the License, or (at your option) any later
+// version.
+//
+// This program is distributed in the hope that it will be useful, but WITHOUT ANY
+// WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+// PARTICULAR PURPOSE. See the GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License along with
+// this program. If not, see <https://www.gnu.org/licenses/>.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+using AppleCat.Core;
+using AppleCat.Core.Tests;
+using AppleCat.Terminal;
+
+namespace AppleCat.Tests;
+
+/// <summary>The window that is there before any network, and what is typed in it.</summary>
+public sealed class StatusWindowTests
+{
+    /// <summary>
+    /// The commands that work without a network. When the core has a new one, it goes in here or among
+    /// those that need a network, or it would do something odd in the status window.
+    /// </summary>
+    private static readonly string[] _everywhere =
+    [
+        "aaway", "alerts", "alias", "allchan", "allserv", "bind", "clear", "connect", "copy", "debugreport", "dehilight", "dnd", "echo", "eval",
+        "filter", "find", "ftts", "goto", "gsearch", "help", "hilight", "history", "hush", "ignore", "import", "last", "lastlog", "log", "markread",
+        "mentions", "network", "nick", "notifications", "plugin", "say", "script", "scrollback", "search", "server", "set", "soundprofile", "sounds",
+        "soundtheme", "speak", "speech", "speechfilter", "speechignore", "speechunignore", "spell", "timer", "title", "toggle", "unalias", "unignore",
+        "unread", "url", "urls", "variables", "version", "view", "window",
+    ];
+
+    [Fact]
+    public void It_is_always_the_first_window_and_never_saved() => OneThread.Run(async () =>
+    {
+        await using var app = new TestApp();
+        var status = new StatusWindow(app.App);
+        Assert.DoesNotContain(app.App.Settings.Networks, n => n.Name == StatusWindow.Name);
+        Assert.Equal([app.Network], app.App.Networks);
+        app.Network.IsShown = true;
+        var (ann, bob, joe) = (app.Network.OpenChat("ann"), app.Network.OpenChat("bob"), app.Network.OpenChat("joe"));
+        Assert.Equal([status.Window, ann, bob, joe], status.Numbered);
+        app.App.SetNumber(ann, 6);
+        Assert.Equal([status.Window, bob, joe, null, null, ann], status.Numbered);
+        app.App.SetNumber(ann, 1);
+        Assert.Equal([status.Window, ann, bob, joe], status.Numbered);
+        Assert.Equal(joe, status.Neighbor(status.Window, -1));
+        Assert.Equal(status.Window, status.Neighbor(joe, 1));
+        Assert.Equal(status.Window, status.ViewOf(app.Network.Server));
+        Assert.Equal(bob, status.ViewOf(bob));
+    });
+
+    [Fact]
+    public void What_every_server_says_is_in_it() => OneThread.Run(async () =>
+    {
+        await using var app = new TestApp();
+        var status = new StatusWindow(app.App);
+        app.Network.IsShown = true;
+        app.Network.Print(app.Network.Server, LineKind.Info, Levels.Crap, "one");
+        var first = status.Window.Lines[^1];
+        Assert.Equal("one", first.Text);
+        Assert.Equal(app.Network, status.NetworkOf(first));
+        Assert.Equal("", status.OriginOf(first));
+
+        // Which network it is only matters when there are several.
+        var other = app.App.AddNetwork(new NetworkConfig { Name = "Other", Host = "irc.example.org", Nick = "me" });
+        other.IsShown = true;
+        other.Print(other.Server, LineKind.Info, Levels.Crap, "two");
+        Assert.Equal("Other", status.OriginOf(status.Window.Lines[^1]));
+        Assert.Equal("Net", status.OriginOf(first));
+        Assert.Single(status.Window.Lines, l => l.Kind == LineKind.Day);
+
+        await Commands.TypedAsync(app.App, app.Network.Server, "/clear");
+        Assert.Empty(status.Window.Lines);
+    });
+
+    [Theory]
+    [InlineData("/con", "/connect ")]
+    [InlineData("/connect n", "/connect Net ")]
+    [InlineData("/network conn", "/network connect ")]
+    [InlineData("/set show_status", "/set show_statusbar ")]
+    [InlineData("/set show_statusbar of", "/set show_statusbar off ")]
+    [InlineData("/help jo", "/help join ")]
+    public void Tab_works_before_there_is_a_connection(string typed, string expected) => OneThread.Run(async () =>
+    {
+        await using var app = new TestApp();
+        var status = new StatusWindow(app.App);
+        var found = Completion.Start(status.Window, typed, typed.Length);
+        Assert.NotNull(found);
+        found.Move(1);
+        Assert.Equal(expected, found.Text);
+    });
+
+    [Fact]
+    public void Every_command_is_known_to_need_a_network_or_not()
+    {
+        Assert.All(Commands.All, c => Assert.True(new Typed(c.Name, "").NeedsNetwork != _everywhere.Contains(c.Name), c.Name));
+        Assert.True(new Typed("network", "set tls off").NeedsNetwork);
+        Assert.False(new Typed("network", "add Net irc.example.org").NeedsNetwork);
+    }
+
+    [Fact]
+    public void Short_names_are_read_as_the_command_they_stand_for() => OneThread.Run(async () =>
+    {
+        await using var app = new TestApp();
+        app.App.Settings.Aliases["w"] = "/window $*";
+        app.App.Settings.Aliases["nick"] = "/echo mine $*";
+        Assert.Equal(new Typed("window", "3"), Typed.Read(app.App, "/w 3"));
+        Assert.Equal(new Typed("quit", "good night"), Typed.Read(app.App, "/quit  good night "));
+
+        // What the user made goes first, and a message is no command.
+        Assert.Null(Typed.Read(app.App, "/nick ann"));
+        Assert.Null(Typed.Read(app.App, "//quit"));
+        Assert.Null(Typed.Read(app.App, "quit"));
+    });
+
+    [Theory]
+    [InlineData("ann", "ann")]
+    [InlineData("2ann.b c", "annbc")]
+    [InlineData("Åsa", "sa")]
+    [InlineData("42", "guest")]
+    public void The_nick_starts_as_the_name_on_the_computer(string name, string nick)
+    {
+        Assert.Equal(nick, TerminalApp.LoginNick(name));
+        Assert.True(TerminalApp.CanBeNick(nick));
+    }
+
+    [Theory]
+    [InlineData("irc.example.org 6697", true)]
+    [InlineData("localhost", true)]
+    [InlineData("-notls example", true)]
+    [InlineData("::1", true)]
+    [InlineData("nowhere", false)]
+    public void An_address_can_be_told_from_a_name(string text, bool isServer) => Assert.Equal(isServer, TerminalApp.LooksLikeServer(text));
+}

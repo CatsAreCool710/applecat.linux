@@ -48,6 +48,7 @@ internal sealed partial class TerminalApp
     private void OnKey(byte[] key, KeyKind kind)
     {
         (_lastKey, _lastKeyAt) = (kind, Stopwatch.GetTimestamp());
+        FinishChoice();
         if (_isLeaving)
         {
             return;
@@ -88,6 +89,7 @@ internal sealed partial class TerminalApp
     private void OnPasted(string text)
     {
         _lastKeyAt = Stopwatch.GetTimestamp();
+        FinishChoice();
         if (_questions.IsSecret)
         {
             _questions.PasteSecret(text);
@@ -111,7 +113,7 @@ internal sealed partial class TerminalApp
 
     private void FinishEmoji()
     {
-        if (_app.Preferences.WritesEmoji && _shown is { } here && !Commands.HasSecret(_app, here, Readline.Text)
+        if (_app.Preferences.WritesEmoji && !Commands.HasSecret(_app, Here, Readline.Text)
             && Emoji.Finish(Readline.Text, Readline.Caret, _app.Preferences.SkinTone) is { } finished)
         {
             Readline.Put(finished.Text, finished.Caret);
@@ -123,7 +125,7 @@ internal sealed partial class TerminalApp
     private void TellTyping(TypingState state)
     {
         // The library keeps "typing" from going out too often.
-        if (_shown is not { } here || (state == _typing && state != TypingState.Active) || (state == TypingState.Paused && _typing == TypingState.Done))
+        if (_shown is null || Here is not { IsTalk: true } here || (state == _typing && state != TypingState.Active) || (state == TypingState.Paused && _typing == TypingState.Done))
         {
             return;
         }
@@ -154,16 +156,8 @@ internal sealed partial class TerminalApp
 
     private async Task SendAsync(string text)
     {
-        // Without a network open there is still much to do, such as adding one.
-        if ((_shown ?? _app.Networks.FirstOrDefault()?.Server) is not { } here)
+        if (_shown is not { } here)
         {
-            Tell("Add a network first");
-            return;
-        }
-
-        if (_shown is null && !IsCommand(text))
-        {
-            Tell("Connect to a network first");
             return;
         }
 
@@ -171,7 +165,7 @@ internal sealed partial class TerminalApp
         Readline.Put("");
         Readline.Draw();
         var lines = text.TrimEnd().Split('\n').Length;
-        if (_app.Preferences.PasteAsksFrom is > 0 and var many && lines >= many && !await _questions.AgreesAsync($"Send {lines} lines to {here.Name}?"))
+        if (_app.Preferences.PasteAsksFrom is > 0 and var many && lines >= many && !await _questions.AgreesAsync($"Send {lines} lines to {here.Title}?"))
         {
             PutBack();
             return;
@@ -183,15 +177,7 @@ internal sealed partial class TerminalApp
         var isDone = false;
         try
         {
-            if (text.Trim().Equals("/history", StringComparison.OrdinalIgnoreCase))
-            {
-                await WriteEarlierAsync(here);
-                isDone = true;
-            }
-            else
-            {
-                isDone = await Commands.TypedAsync(_app, here, text, replyTo);
-            }
+            isDone = await DoAsync(text, replyTo);
         }
         finally
         {
@@ -209,7 +195,7 @@ internal sealed partial class TerminalApp
         // What couldn't be done comes back to be mended, unless something else is there by now.
         void PutBack()
         {
-            if ((_shown is null || _shown == here) && _questions.Written.Length == 0)
+            if (_shown == here && _questions.Written.Length == 0)
             {
                 _questions.Written = text;
             }
@@ -220,17 +206,26 @@ internal sealed partial class TerminalApp
         }
     }
 
+    /// <summary>What a question for a file is completed as.</summary>
+    private const string FileCommand = "/upload ";
+
+    /// <summary>Those that the user wrote with last, while Tab goes through them.</summary>
+    private (List<string> Nicks, int At, string Before, string Text)? _people;
+
     private void Complete(int step)
     {
-        if (_questions.IsAsking || !_app.Preferences.TabCompletes || _shown is null)
+        if (_shown is null || (_questions.IsAsking ? !_questions.IsFile : !_app.Preferences.TabCompletes) || CompletePeople(step))
         {
             return;
         }
 
         // Going on with the last one only counts while the cursor is still where that put it.
-        var here = (Readline.Text, Readline.Caret);
+        var before = _questions.IsAsking ? FileCommand : "";
+        var here = (Text: before + Readline.Text, Caret: before.Length + Readline.Caret);
         var known = _completion is { } last && last.Text == here.Text && last.Caret == here.Caret ? last : null;
-        known = known is null ? Completion.Start(_shown, here.Text, here.Caret) : known.Count == 1 ? null : known;
+
+        // After the only choice comes what follows it, such as the value of a setting.
+        known = known is null or { Count: 1 } ? Completion.Start(Here, here.Text, here.Caret) : known;
         _completion = known;
         if (known is null)
         {
@@ -244,8 +239,72 @@ internal sealed partial class TerminalApp
         }
 
         known.Move(step);
-        Readline.Put(known.Text, known.Caret);
-        Readline.Draw();
-        SpeakOnly(known.Chosen);
+        PutChoice(known.Text[before.Length..], known.Caret - before.Length, known.Chosen);
+    }
+
+    /// <summary>
+    /// Puts what Tab found in the line. Some screen readers compare the screen with how it was, and say
+    /// only the letters that differ: "trolpanel" when /controlpanel comes after /connect. So the word goes
+    /// away for a moment first, and is new as a whole. Orca is told instead.
+    /// </summary>
+    private async void PutChoice(string text, int caret, string spoken)
+    {
+        SpeakOnly(spoken);
+        _choice = (text, caret);
+        if (!_orca.IsThere)
+        {
+            var end = text.AsSpan(0, caret).TrimEnd().Length;
+            Readline.Put(text[..(text.AsSpan(0, end).LastIndexOf(' ') + 1)]);
+            Readline.Draw();
+            await Task.Delay(TimeSpan.FromMilliseconds(100));
+        }
+
+        FinishChoice();
+    }
+
+    private (string Text, int Caret)? _choice;
+
+    /// <summary>Puts the word there now, since something else is about to happen.</summary>
+    private void FinishChoice()
+    {
+        if (_choice is { } choice)
+        {
+            _choice = null;
+            Readline.Put(choice.Text, choice.Caret);
+            Readline.Draw();
+        }
+    }
+
+    /// <summary>Where nothing is typed yet, or only /msg, Tab goes through the people that the user wrote with last.</summary>
+    private bool CompletePeople(int step)
+    {
+        if (_questions.IsAsking || NetworkHere is not { } network || Readline.Caret != Readline.Text.Length)
+        {
+            return false;
+        }
+
+        var text = Readline.Text;
+        if (_people is not { } known || known.Text != text)
+        {
+            var command = text.Length == 0 ? "/msg " : text;
+            if (!command.EndsWith(' ') || Typed.Read(_app, command) is not { Rest: "", Name: "msg" or "query" or "whois" or "notice" or "ctcp" or "ping" or "ignore" })
+            {
+                return false;
+            }
+
+            var nicks = network.Conversations.Where(c => c.IsPrivate).OrderByDescending(c => c.Lines.LastOrDefault(l => l.IsChat)?.Time ?? DateTimeOffset.MinValue).Select(c => c.Nick).ToList();
+            if (nicks.Count == 0)
+            {
+                return false;
+            }
+
+            known = (nicks, step > 0 ? -1 : 0, command, "");
+        }
+
+        known.At = (known.At + step + known.Nicks.Count) % known.Nicks.Count;
+        known.Text = $"{known.Before}{known.Nicks[known.At]} ";
+        _people = known;
+        PutChoice(known.Text, known.Text.Length, known.Nicks[known.At]);
+        return true;
     }
 }

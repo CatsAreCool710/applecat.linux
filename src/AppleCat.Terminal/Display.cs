@@ -19,12 +19,17 @@ using System.Text;
 
 namespace AppleCat.Terminal;
 
-/// <summary>What is on the terminal: rows above, and the line that is typed in below them.</summary>
+/// <summary>
+/// What is on the terminal: rows above, and the line that is typed in below them. Between the two is
+/// a status bar, if the user wants one.
+/// </summary>
 internal sealed class Display
 {
     private readonly List<string> _rows = [];
     private int _height;
     private string _prompt = "";
+    private string? _bar;
+    private bool _isPaused;
 
     public int Width { get; private set; }
 
@@ -37,13 +42,14 @@ internal sealed class Display
         Native.Write(1, "\e[22;0t" + Screen.Begin);
         Readline.Start(prompt);
         Measure();
-        Settle();
+        Settle(hasRoomForBar: false);
     }
 
     /// <summary>Gives the terminal back, with everything that was written still in it.</summary>
     public void End(string? lastWords = null)
     {
         Flush();
+        Bar(null);
         Readline.Clear();
         Readline.End();
         Native.Write(1, Screen.End + "\e[23;0t\r" + (lastWords is null ? "" : lastWords + "\r\n"));
@@ -56,7 +62,7 @@ internal sealed class Display
     {
         if (_rows.Count > 0)
         {
-            Native.Write(1, Screen.Insert(_rows, _height));
+            Native.Write(1, Screen.Insert(_rows, _height, _bar is null ? 1 : 2));
             _rows.Clear();
         }
     }
@@ -72,6 +78,32 @@ internal sealed class Display
         }
     }
 
+    /// <summary>What the status bar says, or null for none.</summary>
+    public void Bar(string? text)
+    {
+        if (text == _bar)
+        {
+            return;
+        }
+
+        Flush();
+        var hadBar = _bar is not null;
+        _bar = text;
+        if (text is null)
+        {
+            Native.Write(1, Screen.NoBar);
+        }
+        else if (hadBar)
+        {
+            Native.Write(1, Screen.Bar(text, Width));
+        }
+        else
+        {
+            Readline.Clear();
+            Settle(hasRoomForBar: false);
+        }
+    }
+
     public static void Title(string text) => Native.Write(1, Screen.Title(text));
 
     public static void Send(string code) => Native.Write(1, code);
@@ -80,14 +112,25 @@ internal sealed class Display
     public void Resized()
     {
         Readline.Clear();
+        if (_bar is not null)
+        {
+            Native.Write(1, Screen.NoBar);
+        }
+
         Measure();
-        Settle();
+        Settle(hasRoomForBar: true);
     }
 
     public void Pause()
     {
+        _isPaused = true;
         Flush();
         Readline.Clear();
+        if (_bar is not null)
+        {
+            Native.Write(1, Screen.NoBar);
+        }
+
         Readline.Leave();
         Native.Write(1, Screen.End);
     }
@@ -96,7 +139,16 @@ internal sealed class Display
     {
         Readline.ComeBack();
         Native.Write(1, Screen.Begin);
-        Resized();
+        if (!_isPaused)
+        {
+            // Something else stopped us, and what was there still is.
+            Resized();
+            return;
+        }
+
+        _isPaused = false;
+        Measure();
+        Settle(hasRoomForBar: false);
     }
 
     /// <summary>Empties the screen. What went up before stays in the scrollback.</summary>
@@ -104,15 +156,21 @@ internal sealed class Display
     {
         Flush();
         Native.Write(1, Screen.Clear);
-        Settle();
+        Settle(hasRoomForBar: true);
     }
 
     private void Measure() => (_height, Width) = Readline.Size();
 
     /// <summary>Goes to the last row, below everything that is there, and writes the line anew.</summary>
-    private void Settle()
+    /// <param name="hasRoomForBar">Nothing that should stay is in the row above.</param>
+    private void Settle(bool hasRoomForBar)
     {
         Native.Write(1, Screen.ToBottom);
+        if (_bar is { } bar)
+        {
+            Native.Write(1, (hasRoomForBar ? "" : "\n") + Screen.Bar(bar, Width));
+        }
+
         Readline.DrawAgain(_prompt);
     }
 }

@@ -91,6 +91,13 @@ internal static unsafe partial class Readline
     /// <summary>Lets Readline take a key.</summary>
     public static void Take(ReadOnlySpan<byte> key)
     {
+        // For Readline, Ctrl+X only begins something, and it would wait for the next key.
+        if (key.Length == 1 && _keys.TryGetValue(((char)key[0]).ToString(), out var own) && IsBeginning(key[0]))
+        {
+            Try(own);
+            return;
+        }
+
         foreach (var one in key)
         {
             _bytes.Enqueue(one);
@@ -183,12 +190,19 @@ internal static unsafe partial class Readline
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static int Pressed(int count, int key)
     {
+        if (_keys.TryGetValue(Marshal.PtrToStringUTF8(*(nint*)Global("rl_executing_keyseq")) ?? "", out var action))
+        {
+            Try(action);
+        }
+
+        return 0;
+    }
+
+    private static void Try(Action action)
+    {
         try
         {
-            if (_keys.TryGetValue(Marshal.PtrToStringUTF8(*(nint*)Global("rl_executing_keyseq")) ?? "", out var action))
-            {
-                action();
-            }
+            action();
         }
 #pragma warning disable CA1031 // Nothing can go through native code.
         catch (Exception e)
@@ -196,8 +210,15 @@ internal static unsafe partial class Readline
         {
             Failed?.Invoke(e);
         }
+    }
 
-        return 0;
+    /// <summary>Whether a key by itself has others after it.</summary>
+    private static bool IsBeginning(byte key)
+    {
+        const int KeyMap = 1;
+        var type = 0;
+        _ = rl_function_of_keyseq(Escaped(((char)key).ToString()), rl_get_keymap(), &type);
+        return type == KeyMap;
     }
 
     [LibraryImport(Library)]

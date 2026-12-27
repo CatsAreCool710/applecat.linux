@@ -16,4 +16,5 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - Networks can be imported from other programs, and accounts registered.
 - Encryption, saved history and the raw log each have a window.
 - AppleCat for the desktop, with networks, conversations, the nick list, search, backups and every setting.
-- AppleCat in a terminal, with every command and setting of the Windows version.
+- AppleCat in a terminal, with every command and setting of the Windows version. It starts in a status window with a prompt, and asks nothing first.
+- In the terminal, Tab completes commands and what comes after them, windows have numbers, Page up and Page down go through messages, and a status bar can be turned on.

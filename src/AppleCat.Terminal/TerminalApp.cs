@@ -51,6 +51,8 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
     private readonly Questions _questions;
     private readonly string _folder;
     private readonly ChatApp _app;
+    private readonly StatusWindow _status;
+    private readonly TerminalSettings _own;
     private readonly Opened _opened;
     private readonly Outside _outside;
     private readonly ConnectionWatch _watch;
@@ -82,6 +84,8 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
         _questions = new(_display, text => Tell(text), Prompt);
         _opened = Start.Open(folder, this, loop.YieldAsync);
         _app = _opened.App;
+        _own = TerminalSettings.Load(folder);
+        _status = new(_app);
         _layout = NewLayout();
         _outside = new Outside(_app, where =>
         {
@@ -100,7 +104,7 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
         {
             if (e.PropertyName == nameof(ChatApp.Current))
             {
-                _ = ShowAsync(_app.Current);
+                _ = ShowAsync(_status.ViewOf(_app.Current));
             }
         };
         _app.PreferencesChanged += () =>
@@ -149,7 +153,11 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
 
     public async void Begin(string? link)
     {
+        // There is something to type in at once, and nothing has to be answered first.
+        _shown = _status.Window;
+        _shown.Lines.CollectionChanged += OnLines;
         _display.Begin(Prompt());
+        _display.Bar(_own.ShowsStatusBar ? StatusText() : null);
         BindKeys();
         if (_paint.HasColors)
         {
@@ -162,6 +170,9 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
             Tell(problem.Replace("\n\n", ". ", StringComparison.Ordinal));
         }
 
+        FillInNicks();
+        _app.Networks.CollectionChanged += (_, _) => FillInNicks();
+        Greet();
         await _app.StartAsync();
         if (_app.History.Problem is { } trouble)
         {
@@ -171,14 +182,6 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
         if (link is not null)
         {
             await OpenLinkAsync(link);
-        }
-        else if (!_app.Settings.IsSetUp && _app.Networks.All(n => n.Config.Nick.Length == 0))
-        {
-            await SetUpAsync();
-        }
-        else if (_app.Current is null)
-        {
-            TellNetworks();
         }
     }
 
@@ -206,6 +209,7 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
     /// <summary>Ctrl+C takes away what is there: a question, or what was written.</summary>
     public void Interrupted()
     {
+        FinishChoice();
         if (_questions.IsAsking)
         {
             _questions.Cancel();
@@ -217,7 +221,7 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
         }
         else
         {
-            Tell("Type /exit to leave AppleCat");
+            Tell("Type /quit to leave AppleCat");
         }
     }
 
@@ -375,9 +379,12 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
             return;
         }
 
-        _display.Add(_layout.Rows(line, _shown.Network.Rules, _display.Width));
+        _display.Add(RowsOf(line));
         _justWritten.Add((line, Stopwatch.GetTimestamp()));
     }
+
+    private List<string> RowsOf(ChatLine line) =>
+        _layout.Rows(line, (_status.NetworkOf(line) ?? _shown!.Network).Rules, _display.Width, _shown == _status.Window ? _status.OriginOf(line) : "");
 
     /// <summary>Mentions and private messages from elsewhere are written even when they aren't spoken.</summary>
     private void OnAlerted(Alert alert)
@@ -417,10 +424,11 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
 
     // ---- What is shown.
 
-    private string Prompt() => _shown is { } here ? Wording.Shorten(Screen.Plain(here.Title), 24) + "> " : "> ";
+    private string Prompt() => $"[{Wording.Shorten(Screen.Plain(_shown?.Title ?? StatusWindow.Name), 24)}] ";
 
     private void KeepDraft()
     {
+        FinishChoice();
         if (_shown is { } old)
         {
             old.Draft = _questions.Written;
@@ -428,7 +436,7 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
         }
     }
 
-    private async Task ShowAsync(Conversation? next)
+    private async Task ShowAsync(Conversation next)
     {
         if (_isLeaving || next == _shown)
         {
@@ -439,29 +447,24 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
         {
             KeepDraft();
             old.Lines.CollectionChanged -= OnLines;
+            _before = old;
         }
 
         _shown = next;
         _older.Clear();
-        _completion = null;
-        _questions.Written = next?.Draft ?? "";
+        (_completion, _people, _page) = (null, null, null);
+        _questions.Written = next.Draft;
         RefreshHistory();
         if (!_questions.IsAsking)
         {
             _display.Prompt(Prompt());
         }
 
-        Display.Title(next is null ? "AppleCat" : next.Title + " - AppleCat");
-        if (next is null)
-        {
-            return;
-        }
-
         // The number of unread messages is gone by the time they are here.
         next.Lines.CollectionChanged += OnLines;
         _isLoading = true;
-        _display.Add(_layout.Heading(next.Kind == ConversationKind.Server ? Wording.StateOf(next.Network) : next.Spoken, _display.Width));
-        Speak(next.Spoken, interrupts: true);
+        _display.Add(_layout.Heading(SpokenOf(next), _display.Width));
+        Speak(SpokenOf(next), interrupts: true);
         await LoadedAsync();
         if (_shown == next)
         {
@@ -521,7 +524,7 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
     private async Task WriteEarlierAsync(Conversation where)
     {
         const int Most = 50;
-        if (_shown != where || Written(where).First > 0 || await Commands.LoadOlderAsync(_app, where, says: false) is >= 0)
+        if (_shown != where || Written(where).First > 0 || where == _status.Window || await Commands.LoadOlderAsync(_app, where, says: false) is >= 0)
         {
             var end = Written(where).First;
             if (_shown != where || end <= 0)
@@ -551,6 +554,15 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
 
     private void OnLines(object? sender, NotifyCollectionChangedEventArgs e)
     {
+        if (e.Action == NotifyCollectionChangedAction.Reset && !_isLoading)
+        {
+            // Cleared, and here that means the screen.
+            _older.Clear();
+            _page = null;
+            _display.Wipe();
+            return;
+        }
+
         if (_isLoading || _shown is not { } here || e is not { Action: NotifyCollectionChangedAction.Add, NewItems: { } added })
         {
             return;
@@ -588,6 +600,7 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
     /// <summary>Writes a message with those after it, for a command that goes to one.</summary>
     private async Task ShowFromAsync(Conversation where, ChatLine line)
     {
+        where = _status.ViewOf(where);
         await LoadedAsync();
         _older.Clear();
         if (_shown != where)
@@ -612,6 +625,11 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
     private void OnIdle()
     {
         WriteOlder();
+        if (!_isLeaving && _shown is not null)
+        {
+            ShowStatus();
+        }
+
         _display.Flush();
     }
 
@@ -668,7 +686,7 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
 
     private void OnUploaded(Conversation where, string link)
     {
-        if (where == _shown)
+        if (where == Here)
         {
             var text = _questions.Written;
             _questions.Written = (text.Length == 0 ? "" : text.TrimEnd() + " ") + link + " ";

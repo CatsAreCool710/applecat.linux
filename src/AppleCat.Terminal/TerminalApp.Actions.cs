@@ -43,6 +43,9 @@ internal sealed partial class TerminalApp : IClientActions
     private sealed record Doing(string Id, string About, string Usual, Func<bool> Run)
     {
         public bool IsAdded { get; init; }
+
+        /// <summary>Another key that many know for it, as long as the user hasn't chosen one.</summary>
+        public string Also { get; init; } = "";
     }
 
     IReadOnlyList<ClientAction> IClientActions.Actions
@@ -58,8 +61,17 @@ internal sealed partial class TerminalApp : IClientActions
 
     string IClientActions.Input
     {
-        get => _questions.Written;
-        set => _questions.Written = value;
+        get
+        {
+            FinishChoice();
+            return _questions.Written;
+        }
+
+        set
+        {
+            FinishChoice();
+            _questions.Written = value;
+        }
     }
 
     string? IClientActions.Bind(string action, string? keys)
@@ -166,36 +178,23 @@ internal sealed partial class TerminalApp : IClientActions
         }));
 
         // What is a command of the core gets only a key.
-        void AddCommand(string id, string about, string keys, string command) => Add(id, about, keys, () => _ = Commands.TypedAsync(_app, _shown!, command), () => _shown is not null);
+        void AddCommand(string id, string about, string keys, string command) => Add(id, about, keys, () => _ = DoAsync(command));
 
-        void Go(Conversation? to, string otherwise)
-        {
-            if (to is null)
-            {
-                Tell(otherwise);
-            }
-            else if (to == _shown)
-            {
-                Tell(to.Spoken);
-            }
-            else
-            {
-                _app.Current = to;
-            }
-        }
-
-        Add("next-conversation", "Next conversation", "Alt+Right", () => Go(_app.Neighbor(1), "No conversations"));
-        Add("previous-conversation", "Previous conversation", "Alt+Left", () => Go(_app.Neighbor(-1), "No conversations"));
+        _actions.Add(new("next-conversation", "Next window", "Alt+Right", () => Go(_status.Neighbor(_shown!, 1), "")) { Also = "Ctrl+N" });
+        _actions.Add(new("previous-conversation", "Previous window", "Alt+Left", () => Go(_status.Neighbor(_shown!, -1), "")) { Also = "Ctrl+P" });
         Add("activity", "Next unread", "Alt+A", () => Go(_app.NextWithActivity(), "Nothing unread"));
-        Add("last-window", "Last viewed conversation", "Alt+Z", () => Go(_app.Previous, "No other conversation was open"));
+        Add("last-window", "Last viewed window", "Alt+Z", () => GoToLast());
+        Add("next-network", "Next network, which commands in the status window go to", "Ctrl+X", GoToNextNetwork);
         Add("last-query", "Last private chat", "Alt+Q", () => Go(_app.NextQuery(), "No private chats"));
         for (var i = 1; i <= 10; i++)
         {
             var number = i;
-            Add($"conversation-{i}", $"Conversation {i}", $"Alt+{i % 10}", () => Go(_app.Numbered.ElementAtOrDefault(number - 1), $"There is no conversation {number}"));
+            Add($"conversation-{i}", $"Window {i}", $"Alt+{i % 10}", () => GoToNumber(number));
         }
 
-        Add("conversations", "List conversations", "Alt+W", TellConversations);
+        Add("conversations", "List windows", "Alt+W", TellWindows);
+        Add("page-up", "The page of messages before", "Page up", () => _ = PageAsync(-1), () => _shown is not null);
+        Add("page-down", "The page of messages after", "Page down", () => _ = PageAsync(1), () => _shown is not null);
         Add("message-up", "Previous message", "Alt+Up", () => Read(-1), () => _shown is not null);
         Add("message-down", "Next message", "Alt+Down", () => Read(1), () => _shown is not null);
         Add("message-first", "First message", "Alt+Home", () => Read(-1_000_000), () => _shown is not null);
@@ -216,7 +215,7 @@ internal sealed partial class TerminalApp : IClientActions
         AddCommand("say-topic", "Topic", "Alt+T", "/topic");
         Add("first-unread", "First unread message", "Alt+J", () =>
         {
-            if (!_app.Finding.GoToFirstUnread(_shown!))
+            if (!_app.Finding.GoToFirstUnread(Here))
             {
                 Tell("Nothing unread here");
             }
@@ -224,7 +223,8 @@ internal sealed partial class TerminalApp : IClientActions
         AddCommand("mark-all-read", "Mark all as read", "", "/markread all");
         Add("older", "Older messages", "Alt+O", () => _ = WriteEarlierAsync(_shown!), () => _shown is not null);
         AddCommand("say-lag", "Lag", "", "/lag");
-        Add("status", "Status", "Alt+S", () => Tell(_shown is null ? "Not connected" : $"{_shown.Spoken}. {Wording.StateOf(_shown.Network)}"));
+        Add("status", "Status", "Alt+S", () => Tell(WhereText()));
+        Add("status-bar", "Status bar on or off", "", () => ShowStatusBar(!_own.ShowsStatusBar));
         Add("repeat", "Repeat last speech", "F12", _app.Announcer.Repeat);
         Add("do-not-disturb", "Do not disturb", "", () =>
         {
@@ -255,7 +255,7 @@ internal sealed partial class TerminalApp : IClientActions
         Add("restore", "Restore a backup", "", () => _ = RestoreAsync());
         Add("whats-new", "What's new in each version", "", () => Write(MorePages.WhatIsNew));
         Add("about", "About AppleCat", "", () => Tell($"AppleCat {ChatApp.Version} for Linux, in the terminal. Free software under the GNU General Public License, version 3 or later. Your data is in {_folder}"));
-        Add("exit", "Exit", "", () => _ = AskToLeaveAsync());
+        Add("exit", "Exit", "", () => _ = QuitAsync(""));
     }
 
     private void BindKeys()
@@ -285,17 +285,16 @@ internal sealed partial class TerminalApp : IClientActions
         foreach (var action in _actions)
         {
             Bind(KeyOf(action), () => action.Run());
+            if (action.Also.Length > 0 && !_app.Preferences.Keys.ContainsKey(OwnKeys + action.Id)
+                && TerminalKey.Parse(action.Also) is { } also && !_app.Preferences.CommandKeys.ContainsKey(also.Name) && !_actions.Exists(a => KeyOf(a)?.Name == also.Name))
+            {
+                Bind(also, () => action.Run());
+            }
         }
 
         foreach (var (keys, command) in _app.Preferences.CommandKeys)
         {
-            Bind(TerminalKey.Parse(keys), () =>
-            {
-                if (_shown is { } here)
-                {
-                    _ = Commands.TypedAsync(_app, here, command);
-                }
-            });
+            Bind(TerminalKey.Parse(keys), () => _ = DoAsync(command, isKey: true));
         }
 
         Readline.Bind("\r", Accept);
@@ -310,6 +309,11 @@ internal sealed partial class TerminalApp : IClientActions
         Readline.Insert(code.ToString());
         Readline.Draw();
     }
+
+    private string WhereText() => SpokenOf(_shown!)
+        + (NetworkHere is null ? $". No network is open. Your nick is {UsualNick}" : "")
+        + (NetworkHere is { } network && _shown != _status.Window ? ". " + Wording.StateOf(network) : "")
+        + (_status.Activity(_shown!) is { Length: > 0 } activity ? ". Unread: " + activity : "");
 
     // ---- Reading back.
 
@@ -329,22 +333,16 @@ internal sealed partial class TerminalApp : IClientActions
         _reading = lines[wanted];
 
         // It is written again, at the place where the user is, and doesn't count as new.
-        _display.Add(_layout.Rows(_reading, _shown.Network.Rules, _display.Width));
+        _display.Add(RowsOf(_reading));
         SpeakOnly(_reading.ToString());
     }
 
     // ---- Lists.
 
-    private void TellConversations()
-    {
-        var all = _app.Numbered.Index().Where(c => c.Item is not null).ToList();
-        Tell(all.Count == 0 ? "No conversations" : string.Join('\n', all.Select(c => $"{c.Index + 1}. {c.Item!.Spoken}{(c.Item == _shown ? ", open" : "")}")));
-    }
-
     private void TellNetworks()
     {
         var lines = _app.Networks.Select(n => Wording.StateOf(n)).ToList();
-        lines.Add(lines.Count == 0 ? "No networks. Type /network add NAME ADDRESS to add one" : "Type /network connect NAME to connect, or /network add NAME ADDRESS for another network");
+        lines.Add(lines.Count == 0 ? "No networks. Type /network add NAME ADDRESS to add one" : "Type /connect NAME to connect, or /network add NAME ADDRESS for another network");
         Tell(string.Join('\n', lines));
     }
 
@@ -355,10 +353,10 @@ internal sealed partial class TerminalApp : IClientActions
 
     private void TellKeys()
     {
-        var lines = _actions.Where(a => !a.Id.StartsWith("conversation-", StringComparison.Ordinal)).Select(a => (a.About, Key: KeyOf(a)?.Name)).Where(a => a.Key is not null).Select(a => $"{a.Key}: {a.About}").ToList();
-        lines.Insert(0, "Alt+1 to Alt+0: The first ten conversations");
+        var lines = _actions.Where(a => !a.Id.StartsWith("conversation-", StringComparison.Ordinal)).Select(a => (a.About, Key: KeyOf(a)?.Name + (a.Also.Length > 0 && !_app.Preferences.Keys.ContainsKey(OwnKeys + a.Id) ? " or " + a.Also : ""))).Where(a => a.Key.Length > 0).Select(a => $"{a.Key}: {a.About}").ToList();
+        lines.Insert(0, "Alt+1 to Alt+0: The first ten windows. The first is the status window");
         lines.AddRange(_app.Preferences.CommandKeys.Where(k => TerminalKey.Parse(k.Key) is not null).Select(k => $"{k.Key}: {k.Value}"));
-        lines.Add("Tab: Complete a nick, channel or command");
+        lines.Add("Tab: Complete a nick, channel, command or what comes after one. In an empty line, write to whoever you wrote with last");
         lines.Add("Up and Down: What you sent before");
         lines.Add("To change one, type /bind");
         Tell(string.Join('\n', lines));
@@ -459,49 +457,24 @@ internal sealed partial class TerminalApp : IClientActions
 
     // ---- Longer things.
 
-    /// <summary>Asks what matters most at the start. The rest is in the settings.</summary>
+    /// <summary>Asks what matters most, for those who would rather be asked. Nothing asks it by itself.</summary>
     private async Task SetUpAsync()
     {
-        var question = "Welcome to AppleCat. Which nick do you want to use?";
-        while (true)
+        var nick = UsualNick;
+        do
         {
-            var nick = (await _questions.AskAsync(question, "Nick: ", _app.UsualNick))?.Trim() ?? "";
-            if (nick.Length == 0)
-            {
-                break;
-            }
-
-            if (nick.Any(char.IsWhiteSpace) || char.IsAsciiDigit(nick[0]) || nick[0] is '#' or '&' or ':' or '@' or '+')
-            {
-                question = "A nick is one word that starts with a letter, such as ann or ann_away.";
-                continue;
-            }
-
-            _app.UseNick(nick);
-            break;
+            nick = (await _questions.AskAsync("Which nick do you want to use?", "Nick: ", nick))?.Trim() ?? "";
         }
+        while (nick.Length > 0 && !ChangeNick(nick));
 
         _app.Settings.IsSetUp = true;
         _app.ApplyPreferences();
-        if (_app.Current is null)
-        {
-            TellNetworks();
-        }
-
-        Tell("Type /help for the commands, and /set for the settings");
-    }
-
-    private async Task AskToLeaveAsync()
-    {
-        if (!_app.Preferences.AsksBeforeExit || await _questions.AgreesAsync("Exit AppleCat?"))
-        {
-            await LeaveAsync();
-        }
+        TellNetworks();
     }
 
     private async Task<string?> AskFileAsync(string question, string usual = "")
     {
-        var path = (await _questions.AskAsync(question, "File: ", usual))?.Trim().Trim('"', '\'') ?? "";
+        var path = (await _questions.AskAsync(question, "File: ", usual, isFile: true))?.Trim().Trim('"', '\'') ?? "";
         return path.Length == 0 ? null
             : Path.GetFullPath(path.StartsWith("~/", StringComparison.Ordinal) ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), path[2..]) : path);
     }

@@ -1,0 +1,441 @@
+// AppleCat, an accessible IRC client for Linux
+// Copyright (C) 2026 Jeremiah Ticket
+//
+// This program is free software: you can redistribute it and/or modify it under
+// the terms of the GNU General Public License as published by the Free Software
+// Foundation, either version 3 of the License, or (at your option) any later
+// version.
+//
+// This program is distributed in the hope that it will be useful, but WITHOUT ANY
+// WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+// PARTICULAR PURPOSE. See the GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License along with
+// this program. If not, see <https://www.gnu.org/licenses/>.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+using System.Globalization;
+using AppleCat.Core;
+
+namespace AppleCat.Terminal;
+
+/// <summary>The windows with their numbers, the status, and the commands that mean something else in a terminal.</summary>
+internal sealed partial class TerminalApp
+{
+    private const string NoNetwork = "No network is open. Type /connect and the name of a network, or its address. /network lists those you have";
+
+    /// <summary>The window that was open before this one.</summary>
+    private Conversation? _before;
+    private string _title = "";
+
+    /// <summary>
+    /// Where commands go: the open conversation, and in the status window the network that was used
+    /// last. Without one, a place that is on no network.
+    /// </summary>
+    private Conversation Here => _shown is { } open && open != _status.Window ? open
+        : _app.Current is { Kind: ConversationKind.Server } server && _status.Networks.Contains(server.Network) ? server : _status.Window;
+
+    /// <summary>The network that commands go to, or null.</summary>
+    private ChatNetwork? NetworkHere => Here is var here && here != _status.Window ? here.Network : null;
+
+    private void Greet()
+    {
+        foreach (var text in new[]
+        {
+            $"AppleCat {ChatApp.Version}. Your nick is {UsualNick}",
+            "Type /connect and the name of a network to start, or /help for the commands",
+        })
+        {
+            _status.Print(text);
+            Speak(text, interrupts: false);
+        }
+    }
+
+    // ---- The nick.
+
+    private string UsualNick => _app.UsualNick is { Length: > 0 } known ? known : _nick;
+
+    /// <summary>For networks that are still to come, while there are none.</summary>
+    private string _nick = LoginNick(Environment.UserName);
+
+    /// <summary>The name of the user on this computer, as far as it can be a nick.</summary>
+    internal static string LoginNick(string name)
+    {
+        var nick = string.Concat(name.Where(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '[' or ']' or '{' or '}' or '\\' or '|' or '^' or '`')).TrimStart('-', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9');
+        return nick.Length > 0 ? nick : "guest";
+    }
+
+    internal static bool CanBeNick(string nick) =>
+        nick.Length > 0 && !nick.Any(char.IsWhiteSpace) && !char.IsAsciiDigit(nick[0]) && nick[0] is not ('#' or '&' or ':' or '@' or '+' or '/' or '-');
+
+    private void FillInNicks() => _app.UseNick(UsualNick);
+
+    /// <summary>Changes the nick to connect with, everywhere where it was the same.</summary>
+    private bool ChangeNick(string nick)
+    {
+        if (!CanBeNick(nick))
+        {
+            Tell("A nick is one word that starts with a letter, such as ann or ann_away");
+            return false;
+        }
+
+        var old = UsualNick;
+        _nick = nick;
+        foreach (var network in _app.Networks.Where(n => n.Config.Nick == old).ToList())
+        {
+            var changed = network.Config.Copy();
+            changed.Nick = nick;
+            _app.ChangeNetwork(network, changed);
+        }
+
+        FillInNicks();
+        Tell($"Your nick is {nick}{(_app.Networks.Any(n => n.IsConnected) ? " the next time you connect" : "")}");
+        return true;
+    }
+
+    // ---- What is where.
+
+    /// <summary>A window as it is spoken when it opens.</summary>
+    private string SpokenOf(Conversation window) => window != _status.Window ? window.Spoken
+        : "Status" + (NetworkHere is { } network ? ", " + Wording.StateOf(network) : "") + (_status.UnreadOf(window) is > 0 and var unread && window != _shown ? $", {unread} unread" : "");
+
+    /// <summary>What a status bar says, which is in the title of the terminal too.</summary>
+    private string StatusText()
+    {
+        var network = NetworkHere;
+        List<string> parts = [_shown == _status.Window || network is null ? _shown?.Title ?? StatusWindow.Name : $"{_shown!.Title} on {network.Title}"];
+        if (_shown == _status.Window && network is not null)
+        {
+            parts.Add($"{network.Title}{(network.IsConnected ? "" : ", " + Wording.State(network.State).ToLowerInvariant())}");
+        }
+        else if (network is { IsConnected: false })
+        {
+            parts.Add(Wording.State(network.State).ToLowerInvariant());
+        }
+
+        parts.Add((network?.Nick is { Length: > 0 } nick ? nick : UsualNick) + (network?.IsAway == true ? ", away" : ""));
+        if (network is { IsConnected: true, Lag: { TotalSeconds: >= 2 } lag })
+        {
+            parts.Add($"lag {lag.TotalSeconds.ToString("0", CultureInfo.CurrentCulture)} s");
+        }
+
+        if (_status.Activity(_shown!) is { Length: > 0 } activity)
+        {
+            parts.Add("unread: " + activity);
+        }
+
+        return string.Join(" | ", parts);
+    }
+
+    /// <summary>
+    /// Brings the title of the terminal up to date, and the status bar when there is one. The title is
+    /// for everyone: screen readers read it when they are asked to, and not each time it changes.
+    /// </summary>
+    private void ShowStatus()
+    {
+        if (_shown == _status.Window && _app.IsActive)
+        {
+            _status.MarkRead();
+        }
+
+        var text = StatusText();
+        if (text != _title)
+        {
+            _title = text;
+            Display.Title(text + " - AppleCat");
+        }
+
+        _display.Bar(_own.ShowsStatusBar ? text : null);
+    }
+
+    private void ShowStatusBar(bool shows)
+    {
+        _own.ShowsStatusBar = shows;
+        _own.Save();
+        ShowStatus();
+        Tell("Status bar " + (shows ? "on" : "off"));
+    }
+
+    // ---- Going around.
+
+    /// <summary>Goes to a window, and says where the user is when it is open already.</summary>
+    private bool Go(Conversation? to, string otherwise)
+    {
+        if (to is null)
+        {
+            Tell(otherwise);
+            return false;
+        }
+
+        to = _status.ViewOf(to);
+        if (to == _shown)
+        {
+            Tell(SpokenOf(to));
+        }
+        else if (to == _status.Window)
+        {
+            // Commands go on to the network that the user was at.
+            _app.Current = (_status.Networks.FirstOrDefault(n => n == _shown?.Network) ?? (_status.Networks is [var first, ..] ? first : null))?.Server;
+        }
+        else
+        {
+            _app.Current = to;
+        }
+
+        return true;
+    }
+
+    private bool GoToNumber(int number) => Go(_status.Numbered.ElementAtOrDefault(number - 1), $"There is no window {number}");
+
+    private bool GoToLast() => Go(_status.Numbered.Contains(_before) ? _before : null, "No other window was open");
+
+    /// <summary>Has commands in the status window go to the next network. Elsewhere, goes to what was open there.</summary>
+    private void GoToNextNetwork()
+    {
+        var all = _status.Networks;
+        if (all.Count == 0)
+        {
+            Tell(NoNetwork);
+        }
+        else if (_shown != _status.Window)
+        {
+            Go(_app.NeighborNetwork(1), "No other network is open");
+        }
+        else
+        {
+            var next = all[(all.ToList().IndexOf(NetworkHere!) + 1) % all.Count];
+            _app.Current = next.Server;
+            Tell(Wording.StateOf(next));
+        }
+    }
+
+    private void TellWindows() => Tell(string.Join('\n', _status.Numbered.Index().Where(w => w.Item is not null)
+        .Select(w => $"{w.Index + 1}. {SpokenOf(w.Item!)}{(w.Item == _shown ? ", open" : "")}")));
+
+    // ---- Commands.
+
+    /// <summary>Does what was typed, or what a key was given to do.</summary>
+    private Task<bool> DoAsync(string text, ChatLine? replyTo = null, bool isKey = false) =>
+        Typed.Read(_app, text) is { } typed && Own(typed) is { } own ? own
+            : isKey ? Commands.KeyedAsync(_app, Here, text) : Commands.TypedAsync(_app, Here, text, replyTo);
+
+    /// <summary>What a command does here, or null when it does what it does everywhere.</summary>
+    private Task<bool>? Own(Typed typed)
+    {
+        var (isStatus, isNowhere) = (_shown == _status.Window, Here == _status.Window);
+        Task<bool> Problem(string text)
+        {
+            Tell(text);
+            return Task.FromResult(false);
+        }
+
+        static Task<bool> Done(bool isDone = true) => Task.FromResult(isDone);
+        switch (typed.Name)
+        {
+            case "window":
+                return Window(typed) is { } went ? Done(went) : null;
+            case "goto" when IsStatus(typed.Rest):
+                return Done(Go(_status.Window, ""));
+            case "close" or "wc" when isStatus:
+                return Problem("The status window stays open. /disconnect disconnects from a network, and /quit leaves AppleCat");
+            case "quit":
+                return QuitAsync(typed.Rest);
+            case "help" when typed.Rest.TrimStart('/').Equals("quit", StringComparison.OrdinalIgnoreCase):
+                Tell("/quit [REASON]. Disconnects from every network and leaves AppleCat. The reason is for the others to see. To disconnect from one network only, type /disconnect");
+                return Done();
+            case "nick" when typed.Rest.Length == 0:
+                Tell("Your nick is " + (NetworkHere is { IsConnected: true } there ? there.Nick : UsualNick));
+                return Done();
+            case "nick" when NetworkHere is not { IsConnected: true }:
+                return Done(ChangeNick(typed.Rest));
+            case "set" when typed.First == "NICK":
+                if (typed.After.Length > 0)
+                {
+                    return Done(ChangeNick(typed.After));
+                }
+
+                Write("nick: " + UsualNick);
+                return null;
+            case "connect" when typed.Rest.Length == 0 && isNowhere:
+                return Problem("Type /connect and the name of a network, or its address. You have " + NamesOfNetworks());
+            case "connect" when typed.Rest.Length > 0 && !_app.Networks.Any(n => n.Title.StartsWith(typed.Rest, StringComparison.OrdinalIgnoreCase)):
+                return LooksLikeServer(typed.Rest) ? Commands.TypedAsync(_app, Here, "/server " + typed.Rest)
+                    : Problem($"There is no network {Wording.Shorten(typed.Rest, 40)}. You have {NamesOfNetworks()}. An address works too, such as irc.example.org");
+            case "history" when typed.Rest.Length == 0:
+                return EarlierAsync();
+            case "version" when typed.Rest.Length == 0 && isNowhere:
+                Tell("AppleCat " + ChatApp.Version);
+                return Done();
+            case "status-bar" or "statusbar" when typed.First is "ON" or "OFF" or "":
+                ShowStatusBar(typed.First.Length == 0 ? !_own.ShowsStatusBar : typed.First == "ON");
+                return Done();
+            default:
+                return isNowhere && typed.NeedsNetwork ? Problem(NoNetwork) : null;
+        }
+    }
+
+    private async Task<bool> EarlierAsync()
+    {
+        await WriteEarlierAsync(_shown!);
+        return true;
+    }
+
+    private bool? Window(Typed typed)
+    {
+        if (int.TryParse(typed.Rest, NumberStyles.None, CultureInfo.InvariantCulture, out var number))
+        {
+            return GoToNumber(number);
+        }
+
+        switch (typed.First)
+        {
+            case "" or "LIST":
+                TellWindows();
+                return true;
+            case "NEXT":
+                return Go(_status.Neighbor(_shown!, 1), "");
+            case "PREV" or "PREVIOUS":
+                return Go(_status.Neighbor(_shown!, -1), "");
+            case "LAST":
+                return GoToLast();
+            case "GOTO" when int.TryParse(typed.After, NumberStyles.None, CultureInfo.InvariantCulture, out var wanted):
+                return GoToNumber(wanted);
+            case "GOTO" when IsStatus(typed.After):
+                return Go(_status.Window, "");
+            case "CLOSE" or "NUMBER" when _shown == _status.Window:
+                Tell("The status window stays open, and is always number 1");
+                return false;
+            default:
+                return null;
+        }
+    }
+
+    private static bool IsStatus(string name) => name.Trim('(', ')').Equals("status", StringComparison.OrdinalIgnoreCase);
+
+    internal static bool LooksLikeServer(string text) =>
+        text.StartsWith('-') || text.Split(' ')[0] is var host && (host.Contains('.', StringComparison.Ordinal) || host.Contains(':', StringComparison.Ordinal) || host.Equals("localhost", StringComparison.OrdinalIgnoreCase));
+
+    private string NamesOfNetworks() => _app.Networks.Count == 0 ? "no networks yet" : string.Join(", ", _app.Networks.Select(n => n.Title));
+
+    private async Task<bool> QuitAsync(string reason)
+    {
+        if (_app.Preferences.AsksBeforeExit && !await _questions.AgreesAsync("Leave AppleCat?"))
+        {
+            return true;
+        }
+
+        if (reason.Length > 0)
+        {
+            // Each is told why. One that doesn't answer isn't waited for.
+            try
+            {
+                await Task.WhenAll(_app.Networks.Where(n => n.IsConnected).Select(n => n.DisconnectAsync(reason))).WaitAsync(TimeSpan.FromSeconds(5));
+            }
+            catch (TimeoutException)
+            {
+            }
+        }
+
+        await LeaveAsync();
+        return true;
+    }
+
+    // ---- Page by page.
+
+    /// <summary>The first and last line of the page that was written last.</summary>
+    private (ChatLine First, ChatLine Last)? _page;
+
+    /// <summary>Writes the page before or after the last one. The first is the one before what fits on the screen.</summary>
+    private async Task PageAsync(int step)
+    {
+        var where = _shown!;
+        var first = _page is { } known ? where.Lines.IndexOf(known.First) : -1;
+        var last = _page is { } old ? where.Lines.IndexOf(old.Last) : -1;
+        if (step > 0)
+        {
+            if (last < 0 || last + 1 >= where.Lines.Count)
+            {
+                _page = null;
+                Tell("No newer messages");
+                return;
+            }
+
+            Show(last + 1, FitsFrom(where, last + 1));
+            return;
+        }
+
+        var end = first >= 0 ? first : FitsBefore(where, where.Lines.Count);
+        if (end <= 0)
+        {
+            if (where != _status.Window && await Commands.LoadOlderAsync(_app, where, says: false) > 0 && _shown == where)
+            {
+                end = _page is { } still ? where.Lines.IndexOf(still.First) : FitsBefore(where, where.Lines.Count);
+            }
+
+            if (_shown != where)
+            {
+                return;
+            }
+
+            if (end <= 0 && _page is not null)
+            {
+                Tell("No older messages");
+                return;
+            }
+        }
+
+        // All of a short conversation is one page.
+        if (end <= 0)
+        {
+            end = where.Lines.Count;
+        }
+
+        Show(FitsBefore(where, end), end);
+
+        void Show(int from, int to)
+        {
+            if (from >= to)
+            {
+                Tell("No older messages");
+                return;
+            }
+
+            _page = (where.Lines[from], where.Lines[to - 1]);
+            Write($"From {Wording.Moment(where.Lines[from].Time)}:");
+            for (var i = from; i < to; i++)
+            {
+                _display.Add(RowsOf(where.Lines[i]));
+            }
+
+            Write(to == where.Lines.Count ? "End, nothing newer" : "End of the page");
+        }
+    }
+
+    /// <summary>How many rows of messages a page has. Two more say where it begins and ends.</summary>
+    private int PageRows => Math.Max(3, _display.Height - (_own.ShowsStatusBar ? 4 : 3));
+
+    /// <summary>The first line of a page that ends before a place.</summary>
+    private int FitsBefore(Conversation where, int end)
+    {
+        var (at, rows) = (end, 0);
+        while (at > 0 && (rows += RowsOf(where.Lines[at - 1]).Count) <= PageRows)
+        {
+            at--;
+        }
+
+        // One that is longer than the screen is a page by itself.
+        return at == end && end > 0 ? end - 1 : at;
+    }
+
+    /// <summary>The end of a page that begins at a place.</summary>
+    private int FitsFrom(Conversation where, int start)
+    {
+        var (at, rows) = (start, 0);
+        while (at < where.Lines.Count && (rows += RowsOf(where.Lines[at]).Count) <= PageRows)
+        {
+            at++;
+        }
+
+        return at == start ? start + 1 : at;
+    }
+}

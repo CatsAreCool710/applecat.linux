@@ -36,6 +36,9 @@ internal sealed class Questions(Display display, Action<string> say, Func<string
     /// <summary>What is typed must not appear anywhere.</summary>
     public bool IsSecret => IsAsking && _isSecret;
 
+    /// <summary>The answer is the path of a file, so Tab can complete it.</summary>
+    public bool IsFile { get; private set; }
+
     /// <summary>What is typed there for the message now, also while a question is open.</summary>
     public string Written
     {
@@ -55,7 +58,7 @@ internal sealed class Questions(Display display, Action<string> say, Func<string
     }
 
     /// <summary>Gives what was typed, or null when the user didn't want to answer.</summary>
-    public async Task<string?> AskAsync(string question, string label = "Answer: ", string usual = "", bool isSecret = false)
+    public async Task<string?> AskAsync(string question, string label = "Answer: ", string usual = "", bool isSecret = false, bool isFile = false)
     {
         await _turn.WaitAsync();
         _before = (Readline.Text, Readline.Caret);
@@ -63,7 +66,7 @@ internal sealed class Questions(Display display, Action<string> say, Func<string
         {
             say(question);
             _answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            _isSecret = isSecret;
+            (_isSecret, IsFile) = (isSecret, isFile);
             _secret.Clear();
             Readline.Put(usual);
             display.Prompt(label);
@@ -74,7 +77,7 @@ internal sealed class Questions(Display display, Action<string> say, Func<string
         {
             _answer = null;
             _secret.Clear();
-            _isSecret = false;
+            (_isSecret, IsFile) = (false, false);
             Readline.Put(_before.Text, _before.Caret);
             display.Prompt(prompt());
             Readline.Draw();

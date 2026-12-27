@@ -31,9 +31,15 @@ internal sealed class LineLayout(Preferences preferences, Paint paint, Rgb backg
     private readonly LineComposer _composer = new(preferences, paint.HasColors, background);
 
     /// <summary>The rows of a line.</summary>
-    public List<string> Rows(ChatLine line, ServerRules rules, int width)
+    /// <param name="origin">The network it is from, where lines of several are together.</param>
+    public List<string> Rows(ChatLine line, ServerRules rules, int width, string origin = "")
     {
         var body = new List<Piece>();
+        if (origin.Length > 0 && !line.IsSeparator)
+        {
+            body.Add(new($"[{origin}] ", new(_composer.Chat("event"))));
+        }
+
         var time = _composer.Time(line);
         if (preferences.Layout == MessageLayout.Custom && !line.IsSeparator)
         {

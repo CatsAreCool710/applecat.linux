@@ -38,6 +38,21 @@ public sealed class ScreenTests
     }
 
     [Fact]
+    public void The_status_bar_stays_above_that_line()
+    {
+        var screen = new SmallTerminal(12, 5);
+        screen.Write(Screen.ToBottom + "\n" + Screen.Bar("#cats", 12) + "[#cats] ha");
+        screen.Write(Screen.Insert(["one", "two"], 5, below: 2));
+        screen.Write("y");
+        Assert.Equal(["", "one", "two", "#cats", "[#cats] hay"], screen.Rows);
+        screen.Write(Screen.Bar("#cats | unread", 12));
+        screen.Write(Screen.Insert(["three", "four", "five", "six"], 5, below: 2));
+        Assert.Equal(["four", "five", "six", "#cats | unre"], screen.Rows[..4]);
+        screen.Write(Screen.NoBar);
+        Assert.Equal("", screen.Rows[3]);
+    }
+
+    [Fact]
     public void The_line_that_is_typed_in_isnt_written_again() =>
         Assert.DoesNotContain("hallo", Screen.Insert(["one"], 5), StringComparison.Ordinal);
 
@@ -179,6 +194,11 @@ public sealed class ScreenTests
                         _rows.Insert(_at.Row, Empty(width));
                     }
 
+                    break;
+                case 'K':
+                    _rows[_at.Row] = Empty(width);
+                    break;
+                case 'm':
                     break;
                 default:
                     throw new InvalidOperationException("Not in here: " + letter);
