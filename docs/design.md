@@ -47,7 +47,7 @@ How it is used here:
 - **What is in a window is written once,** in `AppleCat.Forms`, which knows no toolkit: fields, pages, menus and shortcuts. GTK only shows it, and the Mac version shows the same with its own controls.
 - **Lists are GTK's list views,** which only have the rows that are in sight, so thousands of messages stay quick.
 - **Tabs are a row of buttons** above the page. Tab stops at the open one, Left and Right go along them, and Ctrl+Tab says the name of the tab it goes to.
-- **Orca is spoken to directly** over D-Bus, where version 49 or later runs, because an announcement from a window is dropped by some versions while another window is in front. Otherwise GTK announces.
+- **Orca is spoken to directly** over D-Bus, where version 49 or later runs, and so is Cthulhu, which comes from Orca, because an announcement from a window is dropped by some versions while another window is in front. Otherwise GTK announces.
 - **Shortcuts are looked at by the window itself,** because the user can change them. The menus only show them.
 
 What trying it with Orca 51.2 and GTK 4.24 on a display without a screen has shown:
@@ -56,9 +56,10 @@ What trying it with Orca 51.2 and GTK 4.24 on a display without a screen has sho
 - What a row shows has the role "presentation". Otherwise Orca reads the parts once more after the row's own name.
 - Scrolling a list to a row and focusing it only marks the row. The list has to be given the keyboard too.
 - The first field of a window is focused by name, since GTK looks for it by place, which it doesn't have before it is shown.
+- Labels are left with Up and Down, and have all their text selected when they get the keyboard. Here the arrows go through their lines instead. Text to read starts at its beginning.
 - The text of a box can't be changed while GTK reports a change. It is done right after.
 
-Not tried: Wayland, a real desktop with its window manager, sounds, notifications, and a keyring.
+Not tried: Cthulhu itself (its D-Bus names were tried with a stand-in), Wayland, a real desktop with its window manager, sounds, notifications, and a keyring.
 
 What was left out, and why:
 

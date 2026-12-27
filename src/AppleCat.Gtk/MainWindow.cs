@@ -604,7 +604,10 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IDisposab
     private void ShowTopic()
     {
         var topic = FormattedText.Strip(_shown?.Topic ?? "");
-        _topic.GetBuffer().SetText(topic, -1);
+        var buffer = _topic.GetBuffer();
+        buffer.SetText(topic, -1);
+        buffer.GetStartIter(out var start);
+        buffer.PlaceCursor(start);
         if (_app.Preferences.ShowsTopic && topic.Length > 0)
         {
             _topicPart.Visible = true;

@@ -21,12 +21,17 @@ using Tmds.DBus.Protocol;
 namespace AppleCat.Linux;
 
 /// <summary>
-/// Gives text straight to the Orca screen reader, in speech and braille, whatever program is in front.
-/// Orca has this since version 49, and under another name since version 51.
+/// Gives text straight to the screen reader, in speech and braille, whatever program is in front.
+/// Orca has this since version 49, and under another name since version 51. Cthulhu comes from Orca
+/// and takes text the same way, also under two names.
 /// </summary>
 public sealed class Orca : IDisposable
 {
-    private static readonly string[] _names = ["org.gnome.Orca1.Service", "org.gnome.Orca.Service"];
+    private static readonly string[] _names =
+    [
+        "org.gnome.Orca1.Service", "org.gnome.Orca.Service",
+        "org.stormux.Cthulhu1.Service", "org.stormux.Cthulhu.Service",
+    ];
     private readonly string? _address;
     private readonly Lock _lock = new();
     private DBusConnection? _bus;
@@ -35,10 +40,10 @@ public sealed class Orca : IDisposable
     /// <param name="address">The bus to use instead of the session's, for tests.</param>
     public Orca(string? address = null) => _address = address ?? DBusAddress.Session;
 
-    /// <summary>Orca is running, and takes text.</summary>
+    /// <summary>One of them is running, and takes text.</summary>
     public bool IsThere => _name is not null;
 
-    /// <summary>Starts to look out for Orca, which can come and go.</summary>
+    /// <summary>Starts to look out for them, as they can come and go.</summary>
     public async Task WatchAsync()
     {
         if (_address is null)
@@ -79,7 +84,7 @@ public sealed class Orca : IDisposable
         }
     }
 
-    /// <summary>Speaks, or returns false when Orca isn't there.</summary>
+    /// <summary>Speaks, or returns false when none is there.</summary>
     public bool Say(string text)
     {
         if (_bus is not { } bus || _name is not { } name)

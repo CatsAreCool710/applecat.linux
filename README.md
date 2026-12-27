@@ -2,7 +2,7 @@
 
 An IRC client that works as well with a screen reader as without one, for the desktop and for the terminal. It is written in C#. Everything but what you see is in [AppleCat.Core](https://github.com/CatsAreCool710/applecat.core), which the [Windows version](https://github.com/CatsAreCool710/applecat.windows) uses too, and IRC itself is in [AppleCat.Irc](https://github.com/CatsAreCool710/applecat.irc).
 
-Status: written, and not released yet. Both versions were tried automatically, against a real Ergo server on the same computer. The desktop version was tried on a display without a screen, by keyboard, with Orca 51 and GTK 4.24, reading what Orca would say. Nobody has used either day to day yet. Not tried: hearing it, braille displays, sounds, notifications, Wayland, and the keyring of a desktop.
+Status: written, and not released yet. Both versions were tried automatically, against a real Ergo server on the same computer. The desktop version was tried on a display without a screen, by keyboard, with Orca 51 and GTK 4.24, reading what Orca would say. It is meant to be fully accessible with Orca and Cthulhu, and the terminal version with Fenrir; Cthulhu and Fenrir themselves have not been tried yet. Nobody has used either day to day yet. Not tried: hearing it, braille displays, sounds, notifications, Wayland, and the keyring of a desktop.
 
 ## Running it
 
@@ -30,7 +30,7 @@ Passwords are encrypted in a file. The key is in your keyring, or is protected b
 Conversations are on the left, messages with the message box below them in the middle, and the nick list on the right. F6 goes from one to the next. The commands, shortcuts, menus and settings are those of the Windows version, and F1 lists every command.
 
 - Each message is one item of a list, with one sentence for a screen reader.
-- With Orca 49 or later, what is announced is spoken and shown in braille whatever window is in front. Other screen readers get it from the window.
+- With Orca 49 or later, or Cthulhu, what is announced is spoken and shown in braille whatever window is in front. Other screen readers get it from the window.
 - It follows the dark or light style of your desktop, unless you choose one in the settings.
 - The settings have a page for accessibility, with zoom, high contrast, bold text, shapes before nicks, larger buttons, a frame around the window for mentions, and the system's own voice.
 

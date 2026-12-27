@@ -38,6 +38,11 @@ internal sealed class Theme
     {
         Gtk.StyleContext.AddProviderForDisplay(display, _style, Gtk.Constants.STYLE_PROVIDER_PRIORITY_APPLICATION);
         _wasDark = Gtk.Settings.GetDefault()?.GtkApplicationPreferDarkTheme == true;
+        if (Gtk.Settings.GetDefault() is { } settings)
+        {
+            // Text to read is gone through from its start, and isn't all selected when it gets the keyboard.
+            settings.GtkLabelSelectOnFocus = false;
+        }
     }
 
     /// <summary>The system says that the user wants a dark theme. Null when it doesn't say.</summary>

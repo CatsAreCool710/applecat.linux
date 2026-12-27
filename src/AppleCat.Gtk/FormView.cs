@@ -15,6 +15,7 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+using System.Text;
 using AppleCat.Core;
 using AppleCat.Forms;
 
@@ -171,11 +172,23 @@ internal sealed class FormView
     {
         var view = Gtk.TextView.New();
         var buffer = view.GetBuffer();
-        buffer.SetText(field.Value, -1);
+        Write();
         view.Editable = !field.IsReadOnly;
         view.AcceptsTab = false;
         view.WrapMode = Gtk.WrapMode.WordChar;
         view.Margin(2);
+
+        // What is only read is read from its start.
+        void Write()
+        {
+            buffer.SetText(field.Value, -1);
+            if (field.IsReadOnly)
+            {
+                buffer.GetStartIter(out var start);
+                buffer.PlaceCursor(start);
+            }
+        }
+
         string Read()
         {
             buffer.GetBounds(out var start, out var end);
@@ -187,7 +200,7 @@ internal sealed class FormView
         {
             if (Read() != field.Value)
             {
-                buffer.SetText(field.Value, -1);
+                Write();
             }
         };
         var frame = Widgets.Scrolled(view, hasFrame: true);
@@ -208,8 +221,26 @@ internal sealed class FormView
     {
         var label = Widgets.Text(field.Name);
         label.Selectable = true;
+        label.OnKey(keys => keys.Modifiers == KeyModifiers.None && keys.Key is "Up" or "Down" && MoveLine(label, keys.Key == "Up" ? -1 : 1));
         _controls[field] = label;
         return label;
+    }
+
+    /// <summary>Goes to another line as it is shown. A label does that only by letter and word, and leaves with these keys.</summary>
+    private static bool MoveLine(Gtk.Label label, int by)
+    {
+        var text = Encoding.UTF8.GetBytes(label.GetText());
+        label.GetSelectionBounds(out _, out var caret);
+        var layout = label.GetLayout();
+        layout.IndexToLineX(label.GetText().EnumerateRunes().Take(caret).Sum(r => r.Utf8SequenceLength), false, out var line, out var x);
+        if (line + by >= 0 && line + by < layout.GetLineCount() && layout.GetLineReadonly(line + by) is { } to)
+        {
+            to.XToIndex(x, out var index, out var trailing);
+            var at = Encoding.UTF8.GetString(text, 0, index).EnumerateRunes().Count() + trailing;
+            label.SelectRegion(at, at);
+        }
+
+        return true;
     }
 
     private Gtk.Box Buttons(ButtonsField field)
