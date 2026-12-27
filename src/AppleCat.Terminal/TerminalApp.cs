@@ -38,7 +38,7 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
 
     private const int MostLines = 100;
 
-    /// <summary>A message of the user's is spoken when the server has it, which can take a while.</summary>
+    /// <summary>What an answer has in it was written right before.</summary>
     private static readonly TimeSpan JustNow = TimeSpan.FromSeconds(10);
 
     private readonly Loop _loop;
@@ -61,7 +61,7 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
     /// <summary>Lines that were just written, and so needn't be again when they are spoken.</summary>
     private readonly List<(ChatLine Line, long At)> _justWritten = [];
 
-    private readonly List<(string Text, bool Interrupts)> _saidMeanwhile = [];
+    private readonly List<(string Text, bool Interrupts, ChatLine? About)> _saidMeanwhile = [];
 
     /// <summary>Lines from between those that were written, which come many at once.</summary>
     private readonly List<ChatLine> _older = [];
@@ -258,20 +258,25 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
 
     // ---- What is written.
 
+    public void Say(string text, bool interrupts) => Say(text, interrupts, null);
+
     /// <summary>
     /// What the core says goes on the screen, where a screen reader finds it. A line of the open
     /// conversation is there already.
     /// </summary>
-    public void Say(string text, bool interrupts)
+    public void Say(string text, bool interrupts, ChatLine? about)
     {
         if (_isLoading)
         {
             // Such as who is in a channel that was just joined. Its lines come first.
-            _saidMeanwhile.Add((text, interrupts));
+            _saidMeanwhile.Add((text, interrupts, about));
             return;
         }
 
-        if (Unwritten(text) is { Length: > 0 } rest)
+        // An answer about a line, such as reading it again, is written again too.
+        var rest = about is null ? Unwritten(text, _justWritten.Where(l => !l.Line.IsChat).Select(l => l.Line.LaidText ?? l.Line.ShownPlainText))
+            : !interrupts && _shown?.Lines.Contains(about) == true ? "" : text;
+        if (rest.Length > 0)
         {
             Write(rest);
         }
@@ -279,42 +284,30 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
         Speak(text, interrupts);
     }
 
-    /// <summary>What of a text isn't on the screen yet. When that isn't clear, all of it: twice is better than not at all.</summary>
-    private string Unwritten(string text)
+    /// <summary>
+    /// What of a text isn't on the screen yet, such as how many there are of what was just listed.
+    /// When that isn't clear, all of it: twice is better than not at all.
+    /// </summary>
+    internal static string Unwritten(string text, IEnumerable<string> written)
     {
-        foreach (var (line, _) in _justWritten)
+        var rest = text;
+        foreach (var line in written.Where(l => l.Length > 0).Reverse())
         {
-            if ((line.LaidText ?? line.ShownPlainText) is not { Length: > 0 } its)
-            {
-                continue;
-            }
-
-            if (line.IsChat)
-            {
-                if (text.EndsWith(its, StringComparison.Ordinal) && IsHere(text[..^its.Length], line.Sender))
-                {
-                    return "";
-                }
-            }
-            else if (its.Contains(text, StringComparison.Ordinal))
+            if (line.Contains(text, StringComparison.Ordinal))
             {
                 return "";
             }
-            else if (text.EndsWith(its, StringComparison.Ordinal))
+
+            // In a list that is read as a whole, each line has a stop after it.
+            var its = rest.EndsWith(line, StringComparison.Ordinal) ? line : line + ".";
+            if (rest.EndsWith(its, StringComparison.Ordinal))
             {
-                // How many are in a channel is said together with its topic, for example.
-                var before = text[..^its.Length];
-                return before.EndsWith(". ", StringComparison.Ordinal) ? before[..^2] : "";
+                rest = rest[..^its.Length].TrimEnd();
             }
         }
 
-        return text;
+        return rest.Length == text.Length ? text : rest.EndsWith('.') ? rest[..^1] : "";
     }
-
-    /// <summary>What comes before a message is about the sender, and about no conversation but the open one.</summary>
-    private bool IsHere(string before, string sender) => before.Contains(sender, StringComparison.OrdinalIgnoreCase)
-        && !_app.Conversations.Any(c => c != _shown && c.IsTalk && !c.Name.Equals(sender, StringComparison.OrdinalIgnoreCase) && before.Contains(c.SpokenTitle, StringComparison.OrdinalIgnoreCase))
-        && (_shown?.Kind == ConversationKind.Chat || !_app.Conversations.Any(c => c.Kind == ConversationKind.Chat && c.Lines.LastOrDefault()?.Sender == sender && before.Contains("rivate", StringComparison.Ordinal)));
 
     public void Silence()
     {
@@ -473,9 +466,9 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
         {
             _isLoading = false;
             WriteNew(next);
-            foreach (var (text, interrupts) in _saidMeanwhile)
+            foreach (var (text, interrupts, about) in _saidMeanwhile)
             {
-                Say(text, interrupts);
+                Say(text, interrupts, about);
             }
 
             _saidMeanwhile.Clear();

@@ -49,6 +49,16 @@ public sealed class ScreenTests
         Assert.Equal("Ünïcödé 日本 👍", Screen.Plain("Ünïcödé 日本 👍"));
     }
 
+    [Theory]
+    [InlineData("No topic", "No topic", "Cats")]
+    [InlineData("", "ann joined", "ann joined #cats")]
+    [InlineData("", "#cats: ann joined", "ann joined")]
+    [InlineData("3 users", "3 users. Cats and more", "Cats and more")]
+    [InlineData("2 networks", "2 networks. one: connected. two: not connected.", "one: connected", "two: not connected")]
+    [InlineData("", "/part: Parts a channel. It is closed. See also /help join.", "/part: Parts a channel", "It is closed.", "See also /help join")]
+    public void What_is_said_is_only_written_when_it_isnt_there(string expected, string said, params string[] written) =>
+        Assert.Equal(expected, TerminalApp.Unwritten(said, written));
+
     [Fact]
     public void Rows_break_between_words()
     {
