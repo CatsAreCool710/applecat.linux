@@ -4,9 +4,20 @@ An IRC client that works as well with a screen reader as without one, for the de
 
 Status: written, and not released yet. Both versions were tried automatically, against a real Ergo server on the same computer. The desktop version was tried on a display without a screen, by keyboard, with Orca 51 and GTK 4.24, reading what Orca would say. It is meant to be fully accessible with Orca and Cthulhu, and the terminal version with Fenrir; Cthulhu and Fenrir themselves have not been tried yet. Nobody has used either day to day yet. How the terminal version reads was worked out from the way NVDA compares what is on the screen, not heard. Not tried: hearing it, braille displays, sounds, notifications, Wayland, and the keyring of a desktop.
 
-## Running it
+## Installing
 
-It needs 64-bit Linux and the .NET 11 SDK. Get it with its libraries, which are submodules:
+It needs 64-bit Linux, on an x86-64 or ARM processor. There is no release yet, only [development builds](https://github.com/CatsAreCool710/applecat.linux/releases), made from every change that passes the tests. They may break.
+
+- **On Arch Linux,** build a package from [applecat-pkgbuilds](https://github.com/CatsAreCool710/applecat-pkgbuilds): the desktop version, the terminal version, or both.
+- **Elsewhere,** download `applecat` for the desktop or `applecat-cli` for the terminal, unpack it, and run the `install.sh` in it. It goes into `~/.local`, or where you say, and `install.sh --uninstall` takes it away again. .NET is in it. It also needs the libraries ICU and OpenSSL, which nearly every system has.
+
+The desktop version adds itself to the menu, and `irc:` links and `.applecat` packages can open in it. [What else each needs](#what-it-uses) is on most systems too.
+
+GitHub signs for each download which commit and workflow made it: `gh attestation verify FILE --repo CatsAreCool710/applecat.linux`.
+
+## Building it
+
+It needs the .NET 11 SDK. Get it with its libraries, which are submodules:
 
 ```sh
 git clone --recurse-submodules https://github.com/CatsAreCool710/applecat.linux
@@ -19,7 +30,11 @@ dotnet run --project src/AppleCat.Gtk
 dotnet run --project src/AppleCat.Terminal
 ```
 
-The first is `applecat`, for the desktop, and the second `applecat-cli`, for the terminal. The desktop version needs GTK 4.14 or later, and the terminal version GNU Readline, which is on nearly every system. What else is used when it is there: the keyring of your desktop, or systemd, for passwords; PipeWire or PulseAudio for sounds; Speech Dispatcher for the system's own voice; and libotr for Off-the-Record.
+The first is `applecat`, for the desktop, and the second `applecat-cli`, for the terminal.
+
+## What it uses
+
+The desktop version needs GTK 4.14 or later, and the terminal version GNU Readline, which is on nearly every system. What else is used when it is there: the keyring of your desktop, or systemd, for passwords; PipeWire or PulseAudio for sounds; Speech Dispatcher for the system's own voice; and libotr for Off-the-Record.
 
 Settings, history and errors are kept in `~/.local/share/applecat`, or in `$XDG_DATA_HOME/applecat`. To keep them elsewhere, add `-- --data FOLDER`. A folder named `Data` beside the program makes it portable. Both versions use the same folder, one at a time. An `irc:` link or a package given to a second one is opened by the first.
 

@@ -37,6 +37,13 @@ public sealed class SystemTests : IDisposable
         // A link comes from anywhere, so what follows it is no option.
         Assert.NotEqual("/tmp/cats", Start.Read(["irc://irc.example.org/cats", "--data", "/tmp/cats"]).Folder);
         Assert.Null(Start.Read(["https://example.org/"]).Link);
+
+        // File managers give a file as an address.
+        var package = Path.Combine(_folder, "my cats.applecat");
+        File.WriteAllText(package, "");
+        Assert.Equal(package, Start.Read([package]).Link);
+        Assert.Equal(package, Start.Read([new Uri(package).AbsoluteUri]).Link);
+        Assert.Null(Start.Read(["file:///nowhere/dogs.applecat"]).Link);
     }
 
     [Fact]

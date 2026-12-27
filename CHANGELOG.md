@@ -6,6 +6,8 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Added
 
+- Downloads for the desktop and for the terminal, for x86-64 and ARM, with a script that installs them. For Arch Linux there are packages.
+- Packages of scripts and plugins open from the file manager.
 - Scripts and plugins can show windows of their own, with lists, texts, buttons, questions and pictures. An Extras menu is there when one of them adds something to it.
 - Before a link is opened that looks fake, or goes to a site you want to be asked about, AppleCat says why and asks.
 - A picture that a link goes to can be shown in a window, and saved.

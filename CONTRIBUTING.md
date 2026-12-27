@@ -65,10 +65,13 @@ A change that people would notice also gets a line in `CHANGELOG.md`, in the sam
 
 ## Releases
 
-1. On `dev`, set `Version` in `Directory.Build.props` and date the section in `CHANGELOG.md`, in one commit: `Release X.Y.Z`.
-2. Merge it: `git switch main && git merge --no-ff dev`.
-3. Tag it: `git tag -a vX.Y.Z -m "X.Y.Z"`.
-4. Bring `dev` along: `git switch dev && git merge main`.
+Every push to `dev` that changes the program becomes a development build, `X.Y.Z-dev.N`, once the tests pass. The newest three stay on GitHub. `scripts/pack.sh` makes the same downloads here, on Linux, and `scripts/try-pack.sh` installs, starts and uninstalls them in a folder of its own.
+
+`CHANGELOG.md` is where every version's notes come from. `scripts/release.py check` says whether it is in order.
+
+1. On `dev`: `python3 scripts/release.py X.Y.Z` dates the newest section and commits it.
+2. `git switch main && git merge --no-ff dev && git push origin main`. GitHub tests it, builds it and publishes it with that section as its notes. The Arch packages follow within a few hours.
+3. `git switch dev && git merge main`, then `python3 scripts/release.py next X.Y.Z` with the version after it.
 
 ## License
 

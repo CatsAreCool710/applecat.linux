@@ -1,13 +1,14 @@
 name: CI
 
+# Pushes to dev and main are checked by the workflows that build what people download.
 on:
-  push:
-    branches: [main, dev]
   pull_request:
+  workflow_call:
   workflow_dispatch:
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # Called by another workflow, this has the name of that one, and must not cancel it.
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -46,7 +47,14 @@ jobs:
           fetch-depth: 0
           submodules: recursive
           persist-credentials: false
-      - run: shellcheck scripts/*.sh .githooks/*
+      - run: shellcheck scripts/*.sh packaging/*.sh .githooks/*
+      - name: Scripts may be run
+        run: |
+          if git ls-files -s '*.sh' .githooks | grep -v '^100755'; then
+            echo 'Use git update-index --chmod=+x on these.'
+            exit 1
+          fi
+      - run: python3 scripts/release.py check
       - name: actionlint
         run: >
           docker run --rm -v "$PWD:/repo" -w /repo

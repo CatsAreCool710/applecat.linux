@@ -37,10 +37,12 @@ if [ ! -d applecat.core/applecat.irc/src ]; then
 fi
 
 if has gitleaks; then gitleaks git . --no-banner --redact --log-level warn; fi
-if has shellcheck; then shellcheck scripts/*.sh .githooks/*; fi
+if has shellcheck; then shellcheck scripts/*.sh packaging/*.sh .githooks/*; fi
 if has actionlint; then actionlint; fi
 scripts/commit-lint.sh HEAD
 scripts/headers.sh
+if has python3; then python3 scripts/release.py check; fi
+if has desktop-file-validate; then desktop-file-validate packaging/*.desktop; fi
 
 # Leaves nothing running afterwards. To keep some of the computer free, set how many
 # things are built at once: git config applecat.jobs 4

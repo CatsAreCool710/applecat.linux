@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=AppleCat
+GenericName=IRC Client
+Comment=Chat on IRC, with or without a screen reader
+Exec=applecat %u
+TryExec=applecat
+Icon=io.github.applecat.AppleCat
+Terminal=false
+Categories=Network;Chat;IRCClient;GTK;
+Keywords=IRC;chat;screen reader;accessibility;
+MimeType=x-scheme-handler/irc;x-scheme-handler/ircs;application/x-applecat-package;
+StartupNotify=true

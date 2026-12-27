@@ -45,6 +45,11 @@ public sealed record Start(string Folder, string? Link)
             {
                 link = Path.GetFullPath(args[i]);
             }
+            else if (Uri.TryCreate(args[i], UriKind.Absolute, out var file) && file.IsFile && file.LocalPath.EndsWith(ExtensionPackage.Ending, StringComparison.OrdinalIgnoreCase) && File.Exists(file.LocalPath))
+            {
+                // As file managers give it.
+                link = file.LocalPath;
+            }
             else if (IrcLink.Parse(args[i]) is not null)
             {
                 // Others write links, so nothing after one is an option.

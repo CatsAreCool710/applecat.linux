@@ -12,6 +12,7 @@
     </AssemblyAttribute>
     <PackageReference Include="Tmds.DBus.Protocol" />
     <ProjectReference Include="../../applecat.core/src/AppleCat.Core/AppleCat.Core.csproj" />
+    <None Include="Licenses/*.txt" CopyToOutputDirectory="PreserveNewest" />
     <InternalsVisibleTo Include="AppleCat.Tests" />
   </ItemGroup>
 </Project>

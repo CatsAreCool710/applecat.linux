@@ -72,9 +72,9 @@ public static class Registration
         try
         {
             var file = Path.Combine(Folder("XDG_DATA_HOME", ".local/share"), "applications", Id + ".desktop");
-            if (!File.Exists(file))
+            if (!File.Exists(file) && !IsInstalled())
             {
-                // A package brings its own. This is for a copy that was only unpacked.
+                // This is for a copy that was only unpacked.
                 Directory.CreateDirectory(Path.GetDirectoryName(file)!);
                 File.WriteAllText(file, Entry(" %u"));
             }
@@ -87,6 +87,10 @@ public static class Registration
 
         return _kinds.All(k => Ask("default", Id + ".desktop", k) is not null) && OpensLinks ? null : "The system didn't take AppleCat for irc: links. You can choose it in the settings of your desktop";
     }
+
+    /// <summary>A package or install.sh has brought a desktop entry for everyone.</summary>
+    private static bool IsInstalled() => (Environment.GetEnvironmentVariable("XDG_DATA_DIRS") is { Length: > 0 } set ? set : "/usr/local/share:/usr/share")
+        .Split(':', StringSplitOptions.RemoveEmptyEntries).Any(f => File.Exists(Path.Combine(f, "applications", Id + ".desktop")));
 
     /// <summary>A desktop entry that starts this copy of AppleCat.</summary>
     /// <param name="arguments">What follows the program, ready to be written.</param>
