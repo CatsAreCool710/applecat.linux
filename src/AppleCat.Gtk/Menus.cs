@@ -74,9 +74,15 @@ internal static class Menus
         popover.SetPointingTo(place);
 
         // What was chosen runs when the menu is gone and the keyboard is back where it was.
+        var before = (box.GetRoot() as Gtk.Window)?.GetFocus();
         popover.OnClosed += (_, _) => Widgets.Later(() =>
         {
             popover.Unparent();
+            if (before?.GetMapped() == true)
+            {
+                before.GrabFocus();
+            }
+
             chosen?.Invoke();
         });
         popover.Popup();

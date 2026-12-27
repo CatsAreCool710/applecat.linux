@@ -33,6 +33,7 @@ internal sealed class MessageList
     private bool _isReading;
     private bool _isScrollWaiting;
     private double _height;
+    private double _value;
 
     public MessageList(Func<MessageLook> look)
     {
@@ -53,14 +54,19 @@ internal sealed class MessageList
         var bar = _rows.Widget.GetVadjustment()!;
         bar.OnValueChanged += (_, _) =>
         {
-            // Rows being added isn't the user moving.
-            var upper = bar.GetUpper();
-            if (Math.Abs(upper - _height) < 1)
+            // GTK guesses how high rows are that it hasn't shown yet, and corrects itself as it goes. So
+            // only going up, with the height as it was, is the user leaving the end.
+            var (value, upper) = (bar.GetValue(), bar.GetUpper());
+            if (value + bar.GetPageSize() >= upper - 4)
             {
-                _isFollowing = bar.GetValue() + bar.GetPageSize() >= upper - 4;
+                _isFollowing = true;
+            }
+            else if (value < _value - 1 && Math.Abs(upper - _height) < 1)
+            {
+                _isFollowing = false;
             }
 
-            _height = upper;
+            (_value, _height) = (value, upper);
         };
         bar.OnChanged += (_, _) =>
         {
@@ -110,6 +116,8 @@ internal sealed class MessageList
             }
         }
 
+        // Whoever goes on from here to another conversation stays in the messages.
+        var hadFocus = HasFocus;
         _conversation = conversation;
         _isReading = false;
         _rows.Replace(0, _rows.Items.Count, conversation is null ? [] : [.. conversation.Lines]);
@@ -131,6 +139,11 @@ internal sealed class MessageList
         else
         {
             GoToEnd();
+        }
+
+        if (hadFocus)
+        {
+            Focus();
         }
     }
 

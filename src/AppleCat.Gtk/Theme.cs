@@ -55,7 +55,15 @@ internal sealed class Theme
         };
         if (Gtk.Settings.GetDefault() is { } settings)
         {
-            settings.GtkApplicationPreferDarkTheme = IsDark;
+            // GTK 4.20 has a new setting for it, and doesn't like the old one.
+            if (Gtk.Functions.GetMinorVersion() >= 20)
+            {
+                settings.GtkInterfaceColorScheme = IsDark ? Gtk.InterfaceColorScheme.Dark : Gtk.InterfaceColorScheme.Light;
+            }
+            else
+            {
+                settings.GtkApplicationPreferDarkTheme = IsDark;
+            }
         }
 
         _style.LoadFromString(Css(p, IsDark));
@@ -75,11 +83,11 @@ internal sealed class Theme
 
         // A window that belongs to another isn't inside it, so nothing gets larger twice.
         Rule(".messages, .messages listview", $"background-color: {Hex(back)}; color: {Hex(text)};");
-        Rule(".messages row:selected", $"background-color: {(isDark ? "#264f78" : "#cce4f7")}; color: {Hex(text)};");
+        Rule("listview row:selected", $"background-color: {(isDark ? "#264f78" : "#cce4f7")}; color: {Hex(text)};");
         Rule(".messages", FontOf(p.Font));
         Rule(".message", $"padding: {p.Spacing switch { MessageSpacing.Tight => 0, MessageSpacing.Relaxed => 6, _ => 2 }}px 6px;");
         Rule(".shaded", $"background-color: {(isDark ? "#2a2a2a" : "#f3f3f3")};");
-        Rule(".messages row:selected .shaded", "background-color: transparent;");
+        Rule("listview row:selected .shaded", "background-color: transparent;");
         Rule(".time, .dim", $"color: {(p.HasFullContrast || p.HasHighContrast ? "inherit" : isDark ? "#a8a8a8" : "#5c5c5c")};");
         Rule(".unread", $"font-weight: bold; border-top: 2px solid {(isDark ? "#ff9d5c" : "#b34700")}; margin-top: 4px;");
         Rule(".unread-count", "font-weight: bold;");

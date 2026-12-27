@@ -65,6 +65,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IDisposab
     private readonly HashSet<ChatNetwork> _networks = [];
 
     private Gtk.PopoverMenuBar? _menuBar;
+    private Gtk.Widget? _beforeMenus;
     private Action _updateMenus = static () => { };
     private MessageLook _look;
     private Conversation? _shown;
@@ -191,7 +192,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IDisposab
 
         if (_opened.Problem is { } problem)
         {
-            await TellAsync($"Your settings couldn't be read, so AppleCat starts with {(_opened.IsOlder ? "the ones saved before" : "the defaults")}. A copy of the file is in {_folder}.\n\n{problem}");
+            await TellAsync(problem);
         }
 
         await _app.StartAsync();
@@ -278,7 +279,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IDisposab
 
     private void BuildMenus()
     {
-        var (menu, update) = Menus.Bar(_actions, _window, Widgets.Later);
+        var (menu, update) = Menus.Bar(_actions, _window, RunFromMenu);
         var bar = Gtk.PopoverMenuBar.NewFromModel(menu);
         if (_menuBar is not null)
         {
@@ -377,6 +378,13 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IDisposab
         keys.OnKeyPressed += (_, e) => OnKey(e.Keyval, e.State);
         keys.OnKeyReleased += (_, _) => _down = null;
         _window.AddController(keys);
+        _window.OnNew("focus-widget", () =>
+        {
+            if (_window.GetFocus() is { } focus && !IsInPopover(focus))
+            {
+                _beforeMenus = focus;
+            }
+        });
         _window.OnCloseRequest += (_, _) =>
         {
             _ = RunAsync(ExitAsync());

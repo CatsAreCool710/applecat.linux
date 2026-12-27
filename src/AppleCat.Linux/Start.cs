@@ -79,7 +79,7 @@ public sealed record Start(string Folder, string? Link)
         {
             // What it has done so far stays, and the next start goes on with the rest.
             ErrorLog.Write(e);
-            problem = "The backup isn't completely restored yet. AppleCat tries again when it next starts. " + e.Message;
+            problem = "The backup isn't completely restored yet\n\nAppleCat tries again when it next starts. " + e.Message;
         }
 
         var store = new SettingsStore(folder);
@@ -93,7 +93,13 @@ public sealed record Start(string Folder, string? Link)
         };
         app.Files.UsualFolder = Programs.Downloads();
         app.Failed += ErrorLog.Write;
-        return new(app, store.Problem ?? problem ?? secrets.Problem, store.IsOlder);
+        if (store.Problem is { } unread)
+        {
+            problem = $"Your settings couldn't be read\n\nAppleCat starts with {(store.IsOlder ? "the ones saved before" : "the defaults")}. A copy of the file is in {folder}. {unread}"
+                + (problem is null ? "" : "\n" + problem);
+        }
+
+        return new(app, problem);
     }
 
     private static string UsualFolder()
@@ -111,5 +117,5 @@ public sealed record Start(string Folder, string? Link)
 }
 
 /// <summary>An opened data folder, and what to tell the user about it.</summary>
-/// <param name="IsOlder">The settings are from before the last ones, which couldn't be read.</param>
-public sealed record Opened(ChatApp App, string? Problem, bool IsOlder);
+/// <param name="Problem">Trouble with the settings or a backup. After an empty line comes what it means.</param>
+public sealed record Opened(ChatApp App, string? Problem);

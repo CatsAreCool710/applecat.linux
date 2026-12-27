@@ -35,6 +35,19 @@ internal static class Widgets
     /// <summary>More about it, which is read after its name.</summary>
     public static void SetDescription(Gtk.Widget widget, string text) => Set(widget, Gtk.AccessibleProperty.Description, new Value(text));
 
+    /// <summary>
+    /// For what is on the screen only, because something around it says it already. It has to be said
+    /// before the widget is shown.
+    /// </summary>
+    public static void HideFromScreenReaders(Gtk.Widget widget)
+    {
+        widget.AccessibleRole = Gtk.AccessibleRole.Presentation;
+        for (var inner = widget.GetFirstChild(); inner is not null; inner = inner.GetNextSibling())
+        {
+            HideFromScreenReaders(inner);
+        }
+    }
+
     private static void Set(Gtk.Widget widget, Gtk.AccessibleProperty property, Value value)
     {
         using (value)

@@ -24,6 +24,7 @@ namespace AppleCat.Desktop;
 internal sealed class FormView
 {
     private readonly Dictionary<Field, Gtk.Widget> _controls = [];
+    private readonly Form _form;
     private readonly Action _accept;
     private readonly Func<Task, Task> _run;
 
@@ -31,7 +32,7 @@ internal sealed class FormView
     /// <param name="run">Runs what a button does, and says what went wrong.</param>
     public FormView(Form form, Action accept, Func<Task, Task> run)
     {
-        (_accept, _run) = (accept, run);
+        (_form, _accept, _run) = (form, accept, run);
         var box = Widgets.Column(8).Margin(12);
         foreach (var field in form.Fields)
         {
@@ -44,12 +45,30 @@ internal sealed class FormView
 
         Widget = Widgets.Scrolled(box);
         Widget.Vexpand = Widget.Hexpand = true;
+
+        // A window is as high as what is in it, up to this, and scrolls the rest.
+        (Widget.PropagateNaturalHeight, Widget.MaxContentHeight) = (true, 560);
     }
 
     public Gtk.ScrolledWindow Widget { get; }
 
     /// <summary>Gives a field the keyboard. False when it isn't in this form.</summary>
     public bool Focus(Field field) => _controls.TryGetValue(field, out var control) && (control.GrabFocus() || true);
+
+    /// <summary>
+    /// Gives the first field the keyboard. GTK's own way to find it goes by where things are, which isn't
+    /// known before a window is on the screen.
+    /// </summary>
+    public void FocusFirst()
+    {
+        foreach (var field in _form.Fields)
+        {
+            if (field.IsShown && field.IsEnabled && Focus(field))
+            {
+                return;
+            }
+        }
+    }
 
     private Gtk.Widget Make(Field field) => field switch
     {
@@ -207,6 +226,7 @@ internal sealed class FormView
             row.Append(button);
         }
 
+        _controls[field] = row;
         return row;
     }
 

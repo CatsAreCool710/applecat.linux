@@ -45,6 +45,13 @@ internal sealed partial class MainWindow
     {
         if (_window.GetFocus() is { } focus && IsInPopover(focus))
         {
+            if (focus.GetAncestor(Gtk.Popover.GetGType()) is null && KeyNames.From(value, state)?.ToString() == "Escape")
+            {
+                // It is in the menu bar with no menu open, and GTK has no way out of there.
+                LeaveMenus();
+                return true;
+            }
+
             return false;
         }
 
@@ -80,6 +87,29 @@ internal sealed partial class MainWindow
             default:
                 return _actions.Press(keys, isRepeat) || GoOnInBox(value, state);
         }
+    }
+
+    /// <summary>Gives the keyboard back to what had it before the menus.</summary>
+    private void LeaveMenus() => GoBackTo(_beforeMenus);
+
+    private void GoBackTo(Gtk.Widget? before)
+    {
+        if (before?.GetMapped() != true || !before.GrabFocus())
+        {
+            FocusBox();
+        }
+    }
+
+    /// <summary>Does what was chosen in the menu bar, with the keyboard where it was before.</summary>
+    private void RunFromMenu(Action action)
+    {
+        // When the menu closes, GTK gives the keyboard to the first thing in the window.
+        var before = _beforeMenus;
+        Widgets.Later(() =>
+        {
+            GoBackTo(before);
+            action();
+        });
     }
 
     /// <summary>What is typed in the messages is meant for the message box.</summary>

@@ -68,6 +68,9 @@ internal sealed class RowsView<T>
             var bound = new Bound(this, item, row);
             _bound[item.Handle.DangerousGetHandle()] = bound;
             item.SetChild(row.Widget);
+
+            // The row itself has a name that says all of it, so its parts aren't read once more.
+            Widgets.HideFromScreenReaders(row.Widget);
             Listen(bound, opensOnClick);
         };
         factory.OnBind += (_, e) => BoundOf(e.Object)?.Bind();
@@ -154,6 +157,11 @@ internal sealed class RowsView<T>
         else if (scrolls || focuses)
         {
             View.ScrollTo((uint)at, Gtk.ListScrollFlags.Select | (focuses ? Gtk.ListScrollFlags.Focus : Gtk.ListScrollFlags.None), null);
+            if (focuses)
+            {
+                // That only says which row is the current one, and the list still has to get the keyboard.
+                View.GrabFocus();
+            }
         }
         else
         {

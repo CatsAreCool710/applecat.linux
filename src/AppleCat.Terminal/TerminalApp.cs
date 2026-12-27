@@ -158,7 +158,7 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
         _ = _orca.WatchAsync();
         if (_opened.Problem is { } problem)
         {
-            Tell($"Your settings couldn't be read, so AppleCat starts with {(_opened.IsOlder ? "the ones saved before" : "the defaults")}. A copy of the file is in {_folder}. {problem}");
+            Tell(problem.Replace("\n\n", ". ", StringComparison.Ordinal));
         }
 
         await _app.StartAsync();

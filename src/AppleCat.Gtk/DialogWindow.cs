@@ -66,6 +66,7 @@ internal sealed class DialogWindow
                 var switcher = Gtk.StackSwitcher.New().Named(title).Margin(12, 6);
                 switcher.SetStack(tabs);
                 switcher.Halign = Gtk.Align.Start;
+                MakeOneStop(switcher, tabs);
                 page = Widgets.Column(0, switcher, tabs);
             }
 
@@ -124,10 +125,46 @@ internal sealed class DialogWindow
         }
         else
         {
-            _stack.ChildFocus(Gtk.DirectionType.TabForward);
+            _views[0].Forms[0].FocusFirst();
         }
 
         return _answer.Task;
+    }
+
+    /// <summary>Tab goes to the tab that is open and then on, and Left and Right go from one tab to the next.</summary>
+    private static void MakeOneStop(Gtk.StackSwitcher switcher, Gtk.Stack tabs)
+    {
+        List<Gtk.ToggleButton> All()
+        {
+            var all = new List<Gtk.ToggleButton>();
+            for (var at = switcher.GetFirstChild(); at is not null; at = at.GetNextSibling())
+            {
+                if (at is Gtk.ToggleButton button)
+                {
+                    all.Add(button);
+                }
+            }
+
+            return all;
+        }
+
+        void Update() => All().ForEach(b => b.Focusable = b.Active);
+        Update();
+        tabs.OnNew("visible-child", () => Widgets.Later(Update));
+        switcher.OnKey(keys =>
+        {
+            var by = keys.ToString() switch { "Right" => 1, "Left" => -1, _ => 0 };
+            var all = All();
+            if (by != 0)
+            {
+                var next = all[Math.Clamp(all.FindIndex(b => b.Active) + by, 0, all.Count - 1)];
+                next.Focusable = true;
+                next.Active = true;
+                next.GrabFocus();
+            }
+
+            return by != 0;
+        });
     }
 
     private static string Name(int page) => page.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -167,7 +204,7 @@ internal sealed class DialogWindow
         var tab = _views[page].Tabs is { } tabs ? _pages.All[page].Tabs.ToList().FindIndex(t => t.Title == tabs.GetVisibleChildName()) : 0;
         var next = all[(all.IndexOf((page, tab)) + by + all.Count) % all.Count];
         Reveal(next.Page, next.Tab);
-        _views[next.Page].Forms[next.Tab].Widget.ChildFocus(Gtk.DirectionType.TabForward);
+        _views[next.Page].Forms[next.Tab].FocusFirst();
         var title = _pages.All[next.Page].Tabs[next.Tab].Title;
         _dialogs.Say(next.Page == page && title.Length > 0 ? title : title.Length > 0 ? $"{_pages.All[next.Page].Title}, {title}" : _pages.All[next.Page].Title);
         return true;
