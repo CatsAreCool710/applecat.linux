@@ -697,6 +697,9 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
             case WindowRequest.Copy:
                 _ = CopyAsync(text);
                 break;
+            case WindowRequest.Settings:
+                Tell($"Type /set to see and change the settings of {text}");
+                break;
         }
     }
 

@@ -18,14 +18,9 @@
 using System.Globalization;
 using System.Text;
 using AppleCat.Core;
+using AppleCat.Forms;
 
 namespace AppleCat.Terminal;
-
-/// <summary>How a piece of text looks, and where it leads.</summary>
-internal readonly record struct Look(
-    Rgb? Front = null, Rgb? Back = null, bool IsBold = false, bool IsItalic = false, bool IsUnderlined = false, bool IsStruck = false, bool IsReversed = false, string? Link = null);
-
-internal readonly record struct Piece(string Text, Look Look = default);
 
 /// <summary>How many colors the terminal has.</summary>
 internal enum ColorDepth

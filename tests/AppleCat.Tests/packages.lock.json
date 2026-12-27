@@ -221,6 +221,7 @@
       "applecat-cli": {
         "type": "Project",
         "dependencies": {
+          "AppleCat.Forms": "[0.1.0, )",
           "AppleCat.Linux": "[0.1.0, )"
         }
       },
@@ -235,6 +236,12 @@
           "MimeMapping": "[4.0.0, )",
           "NuGet.Versioning": "[8.0.1, )",
           "System.Security.Cryptography.Pkcs": "[11.0.1, )"
+        }
+      },
+      "applecat.forms": {
+        "type": "Project",
+        "dependencies": {
+          "AppleCat.Core": "[0.1.0, )"
         }
       },
       "applecat.irc": {

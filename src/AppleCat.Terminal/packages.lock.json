@@ -106,6 +106,12 @@
           "System.Security.Cryptography.Pkcs": "[11.0.1, )"
         }
       },
+      "applecat.forms": {
+        "type": "Project",
+        "dependencies": {
+          "AppleCat.Core": "[0.1.0, )"
+        }
+      },
       "applecat.irc": {
         "type": "Project"
       },

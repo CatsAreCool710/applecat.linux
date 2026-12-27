@@ -14,6 +14,7 @@
       <_Parameter1>linux</_Parameter1>
     </AssemblyAttribute>
     <None Include="../../LICENSE" CopyToOutputDirectory="PreserveNewest" Link="Licenses/GPL-3.0.txt" />
+    <ProjectReference Include="../AppleCat.Forms/AppleCat.Forms.csproj" />
     <ProjectReference Include="../AppleCat.Linux/AppleCat.Linux.csproj" />
     <InternalsVisibleTo Include="AppleCat.Tests" />
   </ItemGroup>
