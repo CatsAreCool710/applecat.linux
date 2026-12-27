@@ -29,6 +29,8 @@ internal sealed class WriteBox : ITextBox
 {
     private readonly Gtk.TextBuffer _buffer;
     private bool _isPutting;
+    private bool _isChanged;
+    private bool _isTyped;
     private bool _isComposing;
     private int _letters;
 
@@ -46,7 +48,16 @@ internal sealed class WriteBox : ITextBox
             _letters = _buffer.GetCharCount();
             if (!_isPutting)
             {
-                Writing.Changed(isTyped: _letters == before + 1);
+                _isTyped = _letters == before + 1;
+                _isChanged = true;
+
+                // An emoji can take the place of what was typed, which GTK doesn't allow while it is still
+                // putting that in. This comes before the next key.
+                GLib.Functions.IdleAdd(GLib.Constants.PRIORITY_HIGH, () =>
+                {
+                    Tell();
+                    return false;
+                });
             }
         };
 
@@ -65,6 +76,15 @@ internal sealed class WriteBox : ITextBox
         Widget.PropagateNaturalHeight = true;
         Widget.MinContentHeight = 34;
         Widget.MaxContentHeight = 160;
+
+        void Tell()
+        {
+            if (_isChanged)
+            {
+                _isChanged = false;
+                Writing.Changed(_isTyped);
+            }
+        }
 
         bool Send()
         {
@@ -114,7 +134,7 @@ internal sealed class WriteBox : ITextBox
 
     public void Put(string text, int caret)
     {
-        _isPutting = true;
+        (_isPutting, _isChanged) = (true, false);
         if (text != Text)
         {
             _buffer.SetText(text, -1);

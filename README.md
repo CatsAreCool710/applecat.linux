@@ -2,7 +2,7 @@
 
 An IRC client that works as well with a screen reader as without one, for the desktop and for the terminal. It is written in C#. Everything but what you see is in [AppleCat.Core](https://github.com/CatsAreCool710/applecat.core), which the [Windows version](https://github.com/CatsAreCool710/applecat.windows) uses too, and IRC itself is in [AppleCat.Irc](https://github.com/CatsAreCool710/applecat.irc).
 
-Status: the terminal version is written and is tried automatically and by hand against a small local server. Nobody has used it day to day yet, or with Orca. The desktop version is written as far as described below, but **has never been started**: so far it is only built, and what it does without GTK is tested.
+Status: written, and not released yet. Both versions were tried automatically, against a real Ergo server on the same computer. The desktop version was tried on a display without a screen, by keyboard, with Orca 51 and GTK 4.24, reading what Orca would say. Nobody has used either day to day yet. Not tried: hearing it, braille displays, sounds, notifications, Wayland, and the keyring of a desktop.
 
 ## Running it
 
@@ -76,7 +76,7 @@ What is in AppleCat.Core is listed [there](applecat.core/README.md).
 
 ## How it is made
 
-Much of AppleCat's code and text is written with AI coding tools, mainly Claude, directed by its maintainer, a programmer who uses a screen reader every day and decides what goes in and how it works. Changes are built and tested automatically before they are committed. The maintainer decides after trying it by hand, which for this version hasn't happened yet. Encryption uses established libraries, and no ciphers of its own.
+Much of AppleCat's code and text is written with AI coding tools, mainly Claude, directed by its maintainer, a programmer who uses a screen reader every day and decides what goes in and how it works. Changes are built and tested automatically before they are committed. The maintainer hasn't tried this version by hand yet. Encryption uses established libraries, and no ciphers of its own.
 
 Even so, AI can get things wrong in ways that aren't obvious. If software made with AI isn't for you, that's completely fine, and no hard feelings.
 

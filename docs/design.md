@@ -38,7 +38,7 @@ What speaks for it:
 What to look out for:
 
 - Gir.Core is not at 1.0 yet, so it can change, and objects have to be let go of with care ([1228](https://github.com/gircore/gir.core/issues/1228)).
-- Items of pop-up menus have had empty names for Orca since GTK 4.18 ([8459](https://gitlab.gnome.org/GNOME/gtk/-/issues/8459)).
+- Items of pop-up menus are reported to have empty names for Orca since GTK 4.18 ([8459](https://gitlab.gnome.org/GNOME/gtk/-/issues/8459)).
 - Changing the tab of a notebook is silent ([3552](https://gitlab.gnome.org/GNOME/gtk/-/issues/3552), [5616](https://gitlab.gnome.org/GNOME/gtk/-/issues/5616)), so settings have a list at the side instead.
 - Some rows of libadwaita have the wrong role or no name ([1136](https://gitlab.gnome.org/GNOME/libadwaita/-/issues/1136), [803](https://gitlab.gnome.org/GNOME/libadwaita/-/issues/803)), so plain GTK controls are used where that matters.
 
@@ -46,11 +46,19 @@ How it is used here:
 
 - **What is in a window is written once,** in `AppleCat.Forms`, which knows no toolkit: fields, pages, menus and shortcuts. GTK only shows it, and the Mac version shows the same with its own controls.
 - **Lists are GTK's list views,** which only have the rows that are in sight, so thousands of messages stay quick.
-- **Tabs are a row of buttons** above the page, and Ctrl+Tab says the name of the tab it goes to.
+- **Tabs are a row of buttons** above the page. Tab stops at the open one, Left and Right go along them, and Ctrl+Tab says the name of the tab it goes to.
 - **Orca is spoken to directly** over D-Bus, where version 49 or later runs, because an announcement from a window is dropped by some versions while another window is in front. Otherwise GTK announces.
 - **Shortcuts are looked at by the window itself,** because the user can change them. The menus only show them.
 
-Not tried: all of it. It has been built, but never started.
+What trying it with Orca 51.2 and GTK 4.24 on a display without a screen has shown:
+
+- What is announced, messages, lists, menus, settings and questions are each read once and with their names. The empty names of menu items didn't happen.
+- What a row shows has the role "presentation". Otherwise Orca reads the parts once more after the row's own name.
+- Scrolling a list to a row and focusing it only marks the row. The list has to be given the keyboard too.
+- The first field of a window is focused by name, since GTK looks for it by place, which it doesn't have before it is shown.
+- The text of a box can't be changed while GTK reports a change. It is done right after.
+
+Not tried: Wayland, a real desktop with its window manager, sounds, notifications, and a keyring.
 
 What was left out, and why:
 
