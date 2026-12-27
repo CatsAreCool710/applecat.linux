@@ -1,0 +1,115 @@
+// AppleCat, an accessible IRC client for Linux
+// Copyright (C) 2026 Jeremiah Ticket
+//
+// This program is free software: you can redistribute it and/or modify it under
+// the terms of the GNU General Public License as published by the Free Software
+// Foundation, either version 3 of the License, or (at your option) any later
+// version.
+//
+// This program is distributed in the hope that it will be useful, but WITHOUT ANY
+// WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+// PARTICULAR PURPOSE. See the GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License along with
+// this program. If not, see <https://www.gnu.org/licenses/>.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+using AppleCat.Core;
+using AppleCat.Core.Extensions;
+using AppleCat.Irc.Protocol;
+
+namespace AppleCat.Linux;
+
+/// <summary>What AppleCat was started with: where its data is, and a link or a package to open.</summary>
+public sealed record Start(string Folder, string? Link)
+{
+    private const string DataName = "Data";
+
+    /// <summary>
+    /// Reads <c>--data FOLDER</c> and an irc: link or a package. Without a folder, it is the one named
+    /// Data beside the program when there is one, and otherwise the usual place for the user's data.
+    /// </summary>
+    public static Start Read(IReadOnlyList<string> args)
+    {
+        ArgumentNullException.ThrowIfNull(args);
+        string? folder = null;
+        string? link = null;
+        for (var i = 0; i < args.Count && link is null; i++)
+        {
+            if (args[i] == "--data" && i + 1 < args.Count)
+            {
+                folder = Path.GetFullPath(args[++i]);
+            }
+            else if (args[i].EndsWith(ExtensionPackage.Ending, StringComparison.OrdinalIgnoreCase) && File.Exists(args[i]))
+            {
+                link = Path.GetFullPath(args[i]);
+            }
+            else if (IrcLink.Parse(args[i]) is not null)
+            {
+                // Others write links, so nothing after one is an option.
+                link = args[i];
+            }
+        }
+
+        return new(folder ?? UsualFolder(), link);
+    }
+
+    /// <summary>The folder that the user's logs go to when no other was chosen.</summary>
+    public static string LogFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments, Environment.SpecialFolderOption.DoNotVerify), "AppleCat logs");
+
+    /// <summary>Makes the folder, which only the user can look into.</summary>
+    public static void Make(string folder)
+    {
+        if (!Directory.Exists(folder))
+        {
+            Directory.CreateDirectory(folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+    }
+
+    /// <summary>Opens what is in a data folder. Its settings, passwords and history are read, but nothing is connected to yet.</summary>
+    public static Opened Open(string folder, ISpeaker speaker, Func<Task> pause)
+    {
+        string? problem = null;
+        try
+        {
+            Backup.Finish(folder);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // What it has done so far stays, and the next start goes on with the rest.
+            ErrorLog.Write(e);
+            problem = "The backup isn't completely restored yet. AppleCat tries again when it next starts. " + e.Message;
+        }
+
+        var store = new SettingsStore(folder);
+        var settings = store.Load();
+        var secrets = LinuxSecrets.Open(folder);
+        var app = new ChatApp(settings, store, secrets, new PromiseStore(folder), new HistoryStore(Path.Combine(folder, "history.db")), speaker)
+        {
+            DataFolder = folder,
+            UsualLogFolder = LogFolder,
+            Pause = pause,
+        };
+        app.Files.UsualFolder = Programs.Downloads();
+        app.Failed += ErrorLog.Write;
+        return new(app, store.Problem ?? problem ?? secrets.Problem, store.IsOlder);
+    }
+
+    private static string UsualFolder()
+    {
+        if (Path.Combine(AppContext.BaseDirectory, DataName) is var beside && Directory.Exists(beside))
+        {
+            return beside;
+        }
+
+        // The specification says to ignore a path that isn't whole.
+        var data = Environment.GetEnvironmentVariable("XDG_DATA_HOME");
+        return Path.Combine(
+            Path.IsPathFullyQualified(data ?? "") ? data! : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "share"), "applecat");
+    }
+}
+
+/// <summary>An opened data folder, and what to tell the user about it.</summary>
+/// <param name="IsOlder">The settings are from before the last ones, which couldn't be read.</param>
+public sealed record Opened(ChatApp App, string? Problem, bool IsOlder);

@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- What only Linux has. The terminal version is tried in a pseudoterminal. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- It says so itself, or the compiler warns about everything that only Linux has. -->
+    <AssemblyAttribute Include="System.Runtime.Versioning.SupportedOSPlatformAttribute">
+      <_Parameter1>linux</_Parameter1>
+    </AssemblyAttribute>
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+    <PackageReference Include="xunit.v3.mtp-v2" />
+    <ProjectReference Include="../../applecat.core/src/AppleCat.Core/AppleCat.Core.csproj" />
+    <ProjectReference Include="../../src/AppleCat.Linux/AppleCat.Linux.csproj" />
+    <ProjectReference Include="../../src/AppleCat.Terminal/AppleCat.Terminal.csproj" />
+    <Compile Include="../../applecat.core/tests/AppleCat.Core.Tests/Helpers.cs" Link="Helpers.cs" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+</Project>

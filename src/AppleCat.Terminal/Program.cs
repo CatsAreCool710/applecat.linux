@@ -1,0 +1,127 @@
+// AppleCat, an accessible IRC client for Linux
+// Copyright (C) 2026 Jeremiah Ticket
+//
+// This program is free software: you can redistribute it and/or modify it under
+// the terms of the GNU General Public License as published by the Free Software
+// Foundation, either version 3 of the License, or (at your option) any later
+// version.
+//
+// This program is distributed in the hope that it will be useful, but WITHOUT ANY
+// WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+// PARTICULAR PURPOSE. See the GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License along with
+// this program. If not, see <https://www.gnu.org/licenses/>.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+using System.Runtime.InteropServices;
+using AppleCat.Core;
+using AppleCat.Linux;
+
+namespace AppleCat.Terminal;
+
+internal static class Program
+{
+    private const string Usage = """
+        Usage: applecat-cli [--data FOLDER] [irc: LINK or PACKAGE]
+
+        AppleCat for IRC in a terminal. Inside, type /help for the commands.
+
+          --data FOLDER  keeps settings, history and passwords in that folder
+          --version      says which version this is
+          --help         says this
+        """;
+
+    private static int Main(string[] args)
+    {
+        if (args.Contains("--help") || args.Contains("-h"))
+        {
+            return Say(1, Usage, 0);
+        }
+
+        if (args.Contains("--version"))
+        {
+            return Say(1, "AppleCat " + ChatApp.Version, 0);
+        }
+
+        if (Native.isatty(0) == 0 || Native.isatty(1) == 0)
+        {
+            return Say(2, "AppleCat needs a terminal to run in.", 2);
+        }
+
+        if (Environment.GetEnvironmentVariable("TERM") is null or "" or "dumb")
+        {
+            return Say(2, "This terminal can't move its cursor, which AppleCat needs. TERM says which kind it is.", 2);
+        }
+
+        var start = Start.Read(args);
+        try
+        {
+            Start.Make(start.Folder);
+            ErrorLog.Path = Path.Combine(start.Folder, "errors.log");
+            using var instance = SingleInstance.Start(start.Folder, start.Link ?? "");
+            if (instance is null)
+            {
+                return Say(1, "AppleCat is already running with this data folder." + (start.Link is null ? "" : " It opens the link."), start.Link is null ? 1 : 0);
+            }
+
+            if (!Run(start, instance))
+            {
+                return 0;
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or DllNotFoundException)
+        {
+            ErrorLog.Write(e);
+            return Say(2, "AppleCat can't start: " + e.Message, 1);
+        }
+
+        Native.StartOver(["--data", start.Folder]);
+        return Say(1, "The backup is restored. Start AppleCat again.", 0);
+    }
+
+    /// <summary>Runs until the user leaves. Gives whether to start again.</summary>
+    private static bool Run(Start start, SingleInstance instance)
+    {
+        var loop = new Loop();
+        SynchronizationContext.SetSynchronizationContext(loop);
+        using var app = new TerminalApp(loop, start.Folder);
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+        {
+            if (e.ExceptionObject is Exception problem)
+            {
+                ErrorLog.Write(problem);
+            }
+        };
+
+        PosixSignalRegistration On(PosixSignal signal, Action action) => PosixSignalRegistration.Create(signal, context =>
+        {
+            context.Cancel = true;
+            loop.Post(action);
+        });
+        using var interrupt = On(PosixSignal.SIGINT, app.Interrupted);
+        using var resize = On(PosixSignal.SIGWINCH, app.Resized);
+        using var stop = On(PosixSignal.SIGTSTP, app.Pause);
+
+        // Left alone, .NET would set the terminal back to how it was at first.
+        using var goOn = On(PosixSignal.SIGCONT, app.Resume);
+        using var terminate = On(PosixSignal.SIGTERM, () => _ = app.LeaveAsync());
+        using var hangUp = On(PosixSignal.SIGHUP, () => _ = app.LeaveAsync());
+        using var quit = On(PosixSignal.SIGQUIT, () => _ = app.LeaveAsync());
+
+        loop.Post(() =>
+        {
+            app.Begin(start.Link);
+            _ = instance.ListenAsync(app.Called);
+        });
+        loop.Run();
+        return app.StartsAgain;
+    }
+
+    private static int Say(int file, string text, int code)
+    {
+        Native.Write(file, text + "\n");
+        return code;
+    }
+}

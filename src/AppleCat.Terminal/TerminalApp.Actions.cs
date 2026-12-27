@@ -1,0 +1,659 @@
+// AppleCat, an accessible IRC client for Linux
+// Copyright (C) 2026 Jeremiah Ticket
+//
+// This program is free software: you can redistribute it and/or modify it under
+// the terms of the GNU General Public License as published by the Free Software
+// Foundation, either version 3 of the License, or (at your option) any later
+// version.
+//
+// This program is distributed in the hope that it will be useful, but WITHOUT ANY
+// WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+// PARTICULAR PURPOSE. See the GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License along with
+// this program. If not, see <https://www.gnu.org/licenses/>.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+using System.Globalization;
+using AppleCat.Core;
+using AppleCat.Core.Extensions;
+using AppleCat.Irc.Protocol;
+using AppleCat.Irc.Session;
+using AppleCat.Irc.Text;
+using AppleCat.Linux;
+
+namespace AppleCat.Terminal;
+
+/// <summary>What can be done besides the commands of the core, and the keys for all of it.</summary>
+internal sealed partial class TerminalApp : IClientActions
+{
+    /// <summary>The window has other keys for actions of the same names, and both use the same settings.</summary>
+    private const string OwnKeys = "terminal/";
+
+    private const string NotAKey = "isn't a shortcut that a terminal can send. Type it as in Alt+A, Ctrl+T or F9";
+
+    private readonly List<Doing> _actions = [];
+    private readonly List<string> _bound = [];
+    private TaskCompletionSource<ChatNetwork>? _listed;
+    private bool _isBinding;
+
+    /// <summary>Something that can be done.</summary>
+    private sealed record Doing(string Id, string About, string Usual, Func<bool> Run)
+    {
+        public bool IsAdded { get; init; }
+    }
+
+    IReadOnlyList<ClientAction> IClientActions.Actions
+    {
+        get
+        {
+            MakeActions();
+            return [.. _actions.Select(a => new ClientAction(a.Id, a.About, KeyOf(a)?.Name ?? "", a.Run))];
+        }
+    }
+
+    TimeSpan? IClientActions.IdleTime => System.Diagnostics.Stopwatch.GetElapsedTime(_lastKeyAt);
+
+    string IClientActions.Input
+    {
+        get => _questions.Written;
+        set => _questions.Written = value;
+    }
+
+    string? IClientActions.Bind(string action, string? keys)
+    {
+        var changed = _app.Preferences.Keys;
+        if (keys is null)
+        {
+            changed.Remove(OwnKeys + action);
+        }
+        else if (keys.Length == 0)
+        {
+            changed[OwnKeys + action] = "";
+        }
+        else if (TerminalKey.Parse(keys) is not { } key)
+        {
+            return $"{keys} {NotAKey}";
+        }
+        else if (key.IsReserved)
+        {
+            return $"{key.Name} is reserved";
+        }
+        else
+        {
+            // Whatever had it has none now.
+            foreach (var other in _actions.Where(a => a.Id != action && KeyOf(a)?.Name == key.Name).ToList())
+            {
+                changed[OwnKeys + other.Id] = "";
+            }
+
+            changed[OwnKeys + action] = key.Name;
+        }
+
+        _app.ApplyPreferences();
+        return null;
+    }
+
+    string? IClientActions.BindCommand(string keys, string? command)
+    {
+        if (TerminalKey.Parse(keys) is not { } key)
+        {
+            return $"{keys} {NotAKey}";
+        }
+
+        if (key.IsReserved)
+        {
+            return $"{key.Name} is reserved";
+        }
+
+        if (command is not null && _actions.Find(a => KeyOf(a)?.Name == key.Name) is { } other)
+        {
+            return $"{key.Name} is the shortcut for {other.About}. To free it, type /bind {other.Id} none";
+        }
+
+        if (command is null)
+        {
+            _app.Preferences.CommandKeys.Remove(key.Name);
+        }
+        else
+        {
+            _app.Preferences.CommandKeys[key.Name] = command;
+        }
+
+        _app.ApplyPreferences();
+        return null;
+    }
+
+    async Task<string?> IClientActions.PickFileAsync(string title, IReadOnlyList<string> types)
+    {
+        // Not inside the script that asks, which would count the time until something is chosen.
+        await _loop.YieldAsync();
+        return await AskFileAsync(title + (types.Count > 0 ? $" ({string.Join(", ", types)})" : ""));
+    }
+
+    private TerminalKey? KeyOf(Doing action)
+    {
+        var keys = _app.Preferences.Keys.GetValueOrDefault(OwnKeys + action.Id) ?? action.Usual;
+        return keys.Length == 0 ? null : TerminalKey.Parse(keys);
+    }
+
+    private void MakeActions()
+    {
+        if (_actions.Count == 0)
+        {
+            AddOwn();
+        }
+
+        // Scripts and plugins come and go.
+        _actions.RemoveAll(a => a.IsAdded);
+        _actions.AddRange(_app.Extensions.Actions.Where(a => !_actions.Exists(o => o.Id.Equals(a.Name, StringComparison.OrdinalIgnoreCase))).ToList()
+            .Select(a => new Doing(a.Name, a.About, a.Keys, a.Run) { IsAdded = true }));
+    }
+
+    private void AddOwn()
+    {
+        void Add(string id, string about, string keys, Action run, Func<bool>? canRun = null) => _actions.Add(new(id, about, keys, () =>
+        {
+            if (canRun?.Invoke() == false)
+            {
+                return false;
+            }
+
+            run();
+            return true;
+        }));
+
+        // What is a command of the core gets only a key.
+        void AddCommand(string id, string about, string keys, string command) => Add(id, about, keys, () => _ = Commands.TypedAsync(_app, _shown!, command), () => _shown is not null);
+
+        void Go(Conversation? to, string otherwise)
+        {
+            if (to is null)
+            {
+                Tell(otherwise);
+            }
+            else if (to == _shown)
+            {
+                Tell(to.Spoken);
+            }
+            else
+            {
+                _app.Current = to;
+            }
+        }
+
+        Add("next-conversation", "Next conversation", "Alt+Right", () => Go(_app.Neighbor(1), "No conversations"));
+        Add("previous-conversation", "Previous conversation", "Alt+Left", () => Go(_app.Neighbor(-1), "No conversations"));
+        Add("activity", "Next unread", "Alt+A", () => Go(_app.NextWithActivity(), "Nothing unread"));
+        Add("last-window", "Last viewed conversation", "Alt+Z", () => Go(_app.Previous, "No other conversation was open"));
+        Add("last-query", "Last private chat", "Alt+Q", () => Go(_app.NextQuery(), "No private chats"));
+        for (var i = 1; i <= 10; i++)
+        {
+            var number = i;
+            Add($"conversation-{i}", $"Conversation {i}", $"Alt+{i % 10}", () => Go(_app.Numbered.ElementAtOrDefault(number - 1), $"There is no conversation {number}"));
+        }
+
+        Add("conversations", "List conversations", "Alt+W", TellConversations);
+        Add("message-up", "Previous message", "Alt+Up", () => Read(-1), () => _shown is not null);
+        Add("message-down", "Next message", "Alt+Down", () => Read(1), () => _shown is not null);
+        Add("message-first", "First message", "Alt+Home", () => Read(-1_000_000), () => _shown is not null);
+        Add("message-last", "Last message", "Alt+End", () => Read(1_000_000), () => _shown is not null);
+        Add("answer", "Reply to the message last read", "Alt+R", () =>
+        {
+            var line = _reading is { } read && _shown!.Lines.Contains(read) ? read : _shown!.Lines.LastOrDefault(l => l is { IsChat: true, IsOwn: false });
+            if (line is not { IsChat: true })
+            {
+                Tell("No message");
+                return;
+            }
+
+            _shown.ReplyingTo = _shown.ReplyingTo == line ? null : line;
+            Tell(_shown.ReplyingTo is null ? "No longer replying" : $"Replying to {line.Sender}: {Wording.Shorten(line.ShownPlainText)}");
+        }, () => _shown is not null);
+        AddCommand("nick-list", "Nick list", "Alt+N", "/names");
+        AddCommand("say-topic", "Topic", "Alt+T", "/topic");
+        Add("older", "Older messages", "Alt+O", () => _ = WriteEarlierAsync(_shown!), () => _shown is not null);
+        AddCommand("say-lag", "Lag", "", "/lag");
+        Add("status", "Status", "Alt+S", () => Tell(_shown is null ? "Not connected" : $"{_shown.Spoken}. {Wording.StateOf(_shown.Network)}"));
+        Add("repeat", "Repeat last speech", "F12", _app.Announcer.Repeat);
+        Add("do-not-disturb", "Do not disturb", "", () =>
+        {
+            _app.Quiet.Toggle();
+            Tell(_app.Quiet.Text);
+        });
+        Add("new-line", "Start a new line in the message", "Alt+Enter", () =>
+        {
+            Readline.Insert("\n");
+            Readline.Draw();
+        }, () => !_questions.IsAsking);
+        Add("bold", "Bold", "", () => Format('\u0002'));
+        Add("italic", "Italic", "", () => Format('\u001d'));
+        Add("underline", "Underline", "", () => Format('\u001f'));
+        Add("color", "Color, with its number after it", "", () => Format('\u0003'));
+        Add("plain", "Plain text", "", () => Format('\u000f'));
+        Add("redraw", "Empty the screen", "Ctrl+L", _display.Wipe);
+        Add("raw-log", "Raw log on or off", "", () =>
+        {
+            _app.ShowRawLines(!_app.ShowsRawLines);
+            Tell("Raw log " + (_app.ShowsRawLines ? "on" : "off"));
+        });
+        Add("networks", "List networks", "", TellNetworks);
+        Add("commands-in-full", "List all commands with what they do", "", () => Write(string.Join('\n', Commands.All.Select(c => $"/{c.Name} {c.Usage}".TrimEnd() + $". {c.About}"))));
+        Add("shortcuts", "List keyboard shortcuts", "Alt+K", TellKeys);
+        Add("setup", "Setup", "", () => _ = SetUpAsync());
+        Add("backup", "Back up", "", () => _ = BackUpAsync());
+        Add("restore", "Restore a backup", "", () => _ = RestoreAsync());
+        Add("about", "About AppleCat", "", () => Tell($"AppleCat {ChatApp.Version} for Linux, in the terminal. Free software under the GNU General Public License, version 3 or later. Your data is in {_folder}"));
+        Add("exit", "Exit", "", () => _ = AskToLeaveAsync());
+    }
+
+    private void BindKeys()
+    {
+        if (_isBinding)
+        {
+            return;
+        }
+
+        _isBinding = true;
+        MakeActions();
+        foreach (var sequence in _bound)
+        {
+            Readline.Unbind(sequence);
+        }
+
+        _bound.Clear();
+        void Bind(TerminalKey? key, Action run)
+        {
+            foreach (var sequence in key?.Sequences ?? [])
+            {
+                Readline.Bind(sequence, run);
+                _bound.Add(sequence);
+            }
+        }
+
+        foreach (var action in _actions)
+        {
+            Bind(KeyOf(action), () => action.Run());
+        }
+
+        foreach (var (keys, command) in _app.Preferences.CommandKeys)
+        {
+            Bind(TerminalKey.Parse(keys), () =>
+            {
+                if (_shown is { } here)
+                {
+                    _ = Commands.TypedAsync(_app, here, command);
+                }
+            });
+        }
+
+        Readline.Bind("\r", Accept);
+        Readline.Bind("\n", Accept);
+        Readline.Bind("\t", () => Complete(1));
+        Readline.Bind("\e[Z", () => Complete(-1));
+        _isBinding = false;
+    }
+
+    private static void Format(char code)
+    {
+        Readline.Insert(code.ToString());
+        Readline.Draw();
+    }
+
+    // ---- Reading back.
+
+    private ChatLine? _reading;
+
+    private void Read(int step)
+    {
+        var lines = _shown!.Lines;
+        if (lines.Count == 0)
+        {
+            Tell("No messages");
+            return;
+        }
+
+        var at = _reading is null ? -1 : lines.IndexOf(_reading);
+        var wanted = at < 0 ? (step is -1 or 1 ? lines.Count - 1 : step < 0 ? 0 : lines.Count - 1) : Math.Clamp(at + step, 0, lines.Count - 1);
+        _reading = lines[wanted];
+
+        // It is written again, at the place where the user is, and doesn't count as new.
+        _display.Add(_layout.Rows(_reading, _shown.Network.Rules, _display.Width));
+        SpeakOnly(_reading.ToString());
+    }
+
+    // ---- Lists.
+
+    private void TellConversations()
+    {
+        var all = _app.Numbered.Index().Where(c => c.Item is not null).ToList();
+        Tell(all.Count == 0 ? "No conversations" : string.Join('\n', all.Select(c => $"{c.Index + 1}. {c.Item!.Spoken}{(c.Item == _shown ? ", open" : "")}")));
+    }
+
+    private void TellNetworks()
+    {
+        var lines = _app.Networks.Select(n => Wording.StateOf(n)).ToList();
+        lines.Add(lines.Count == 0 ? "No networks. Type /network add NAME ADDRESS to add one" : "Type /network connect NAME to connect, or /network add NAME ADDRESS for another network");
+        Tell(string.Join('\n', lines));
+    }
+
+    private void TellCommands() => Tell(
+        $"Commands: {string.Join(", ", Commands.All.Select(c => c.Name).Order(StringComparer.Ordinal))}\n"
+        + $"In the terminal: {string.Join(", ", _actions.Where(a => !a.Id.StartsWith("conversation-", StringComparison.Ordinal)).Select(a => a.Id).Order(StringComparer.Ordinal))}\n"
+        + "Type /help and a command to see how to use it, /shortcuts for the keys, and /set for the settings");
+
+    private void TellKeys()
+    {
+        var lines = _actions.Where(a => !a.Id.StartsWith("conversation-", StringComparison.Ordinal)).Select(a => (a.About, Key: KeyOf(a)?.Name)).Where(a => a.Key is not null).Select(a => $"{a.Key}: {a.About}").ToList();
+        lines.Insert(0, "Alt+1 to Alt+0: The first ten conversations");
+        lines.AddRange(_app.Preferences.CommandKeys.Where(k => TerminalKey.Parse(k.Key) is not null).Select(k => $"{k.Key}: {k.Value}"));
+        lines.Add("Tab: Complete a nick, channel or command");
+        lines.Add("Up and Down: What you sent before");
+        lines.Add("To change one, type /bind");
+        Tell(string.Join('\n', lines));
+    }
+
+    private async Task SearchAsync(Conversation where, string text)
+    {
+        if (text.Length == 0)
+        {
+            text = (await _questions.AskAsync("What to search for in the history?", "Search: "))?.Trim() ?? "";
+        }
+
+        if (text.Length == 0)
+        {
+            return;
+        }
+
+        const int Most = 50;
+        var found = await _app.History.SearchAsync(text, limit: Most);
+        if (found.IsEmpty)
+        {
+            Tell("Nothing found");
+            return;
+        }
+
+        // The newest is last, right above the question.
+        for (var i = found.Length; i > 0; i--)
+        {
+            var one = found[i - 1];
+            var network = _app.Networks.Count > 1 ? _app.Networks.FirstOrDefault(n => n.Config.Id == one.NetworkId)?.Title : null;
+            Write($"{i}. {one.Conversation}{(network is null ? "" : " on " + network)}, {one.Line.Sender}{(one.Line.Kind == LineKind.Action ? " " : ": ")}{FormattedText.Strip(one.Line.Text)}, {Wording.Moment(one.Line.Time)}");
+        }
+
+        var answer = await _questions.AskAsync(
+            $"{(found.Length == Most ? "The newest " : "")}{Wording.Count(found.Length, "message", "messages")} found. Type the number of one to go there, or press Enter.", "Go to: ");
+        if (int.TryParse(answer, NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number >= 1 && number <= found.Length)
+        {
+            if (await _app.OpenAsync(found[number - 1]) is { } line && _app.Current is { } there)
+            {
+                await ShowFromAsync(there, line);
+            }
+            else
+            {
+                Tell("That message isn't there any more");
+            }
+        }
+    }
+
+    private async Task ListChannelsAsync(ChatNetwork network, string text)
+    {
+        Tell("Loading channels");
+        var listed = _listed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (!await network.ListChannelsAsync())
+        {
+            Tell("Not connected");
+            return;
+        }
+
+        while (await listed.Task != network)
+        {
+            // Another network's list came first.
+            listed = _listed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        }
+
+        const int Most = 50;
+        while (true)
+        {
+            var all = network.FindChannels(text, isByName: false);
+            for (var i = Math.Min(all.Count, Most); i > 0; i--)
+            {
+                var one = all[i - 1];
+                Write($"{i}. {one.Channel}, {Wording.Count(one.Users, "user", "users")}{(one.Topic.Length > 0 ? ": " + one.Topic : "")}");
+            }
+
+            var answer = (await _questions.AskAsync(
+                $"{Wording.Count(all.Count, "channel", "channels")}{(all.Count > Most ? $", the largest {Most} listed" : "")}. Type the number of one to join it, words to look for, or press Enter to close the list.",
+                "Channel: "))?.Trim() ?? "";
+            if (answer.Length == 0)
+            {
+                return;
+            }
+
+            if (int.TryParse(answer, NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number >= 1 && number <= Math.Min(all.Count, Most))
+            {
+                await _app.JoinAsync(network, all[number - 1].Channel);
+                return;
+            }
+
+            if (network.Rules.IsChannel(answer))
+            {
+                await _app.JoinAsync(network, answer);
+                return;
+            }
+
+            text = answer;
+        }
+    }
+
+    // ---- Longer things.
+
+    /// <summary>Asks what matters most at the start. The rest is in the settings.</summary>
+    private async Task SetUpAsync()
+    {
+        var question = "Welcome to AppleCat. Which nick do you want to use?";
+        while (true)
+        {
+            var nick = (await _questions.AskAsync(question, "Nick: ", _app.UsualNick))?.Trim() ?? "";
+            if (nick.Length == 0)
+            {
+                break;
+            }
+
+            if (nick.Any(char.IsWhiteSpace) || char.IsAsciiDigit(nick[0]) || nick[0] is '#' or '&' or ':' or '@' or '+')
+            {
+                question = "A nick is one word that starts with a letter, such as ann or ann_away.";
+                continue;
+            }
+
+            _app.UseNick(nick);
+            break;
+        }
+
+        _app.Settings.IsSetUp = true;
+        _app.ApplyPreferences();
+        if (_app.Current is null)
+        {
+            TellNetworks();
+        }
+
+        Tell("Type /help for the commands, and /set for the settings");
+    }
+
+    private async Task AskToLeaveAsync()
+    {
+        if (!_app.Preferences.AsksBeforeExit || await _questions.AgreesAsync("Exit AppleCat?"))
+        {
+            await LeaveAsync();
+        }
+    }
+
+    private async Task<string?> AskFileAsync(string question, string usual = "")
+    {
+        var path = (await _questions.AskAsync(question, "File: ", usual))?.Trim().Trim('"', '\'') ?? "";
+        return path.Length == 0 ? null
+            : Path.GetFullPath(path.StartsWith("~/", StringComparison.Ordinal) ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), path[2..]) : path);
+    }
+
+    private async Task BackUpAsync()
+    {
+        var hasHistory = await _questions.AgreesAsync("Settings and scripts are always in the backup. Put the history in it too? It is not encrypted there.");
+        var password = await _questions.AskAsync(
+            "Saved passwords and encryption keys are only in the backup when you type a password for it. Type one, or press Enter to leave them out. It isn't shown.", "Password: ", isSecret: true);
+        if (password is null || (password.Length > 0 && password != await _questions.AskAsync("Type the password again.", "Password: ", isSecret: true)))
+        {
+            Tell(password is null ? "No backup made" : "The two passwords are not the same. No backup made");
+            return;
+        }
+
+        var path = await AskFileAsync("Where should the backup go?", Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), $"AppleCat backup {_app.Clock.GetLocalNow():yyyy-MM-dd}.zip"));
+        if (path is null || (File.Exists(path) && !await _questions.AgreesAsync($"There is a file {path} already. Replace it?")))
+        {
+            Tell("No backup made");
+            return;
+        }
+
+        Tell("Backing up");
+        try
+        {
+            await Backup.CreateAsync(_app, path, hasHistory, password);
+            Tell($"Backup saved in {path}{(password.Length > 0 ? ", with your saved passwords" : ", without saved passwords")}");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            ErrorLog.Write(e);
+            Tell("The backup couldn't be made: " + e.Message);
+        }
+    }
+
+    private async Task RestoreAsync()
+    {
+        if (await AskFileAsync("Which backup do you want to restore?") is not { } path)
+        {
+            return;
+        }
+
+        while (true)
+        {
+            try
+            {
+                var contents = Backup.Look(path);
+                var what = "settings" + (contents.HasScripts ? ", scripts" : "") + (contents.HasHistory ? ", history" : "");
+                if (!await _questions.AgreesAsync($"This replaces: {what}. AppleCat restarts to do it. What you have now is kept in the folder {Backup.Replaced}, beside your settings, until the next time you restore. Restore the backup?"))
+                {
+                    return;
+                }
+
+                var password = !contents.HasPasswords ? ""
+                    : await _questions.AskAsync("Type the password of the backup, or press Enter to leave saved passwords as they are. It isn't shown.", "Password: ", isSecret: true);
+                if (password is null)
+                {
+                    return;
+                }
+
+                Tell("Restoring");
+                await Backup.PrepareAsync(path, _folder, password, LinuxSecrets.Open);
+                StartsAgain = true;
+                await LeaveAsync();
+                return;
+            }
+            catch (WrongPasswordException)
+            {
+                Tell("That isn't the password of this backup");
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
+            {
+                ErrorLog.Write(e);
+                Tell("The backup can't be used, and nothing was changed: " + e.Message);
+                return;
+            }
+        }
+    }
+
+    // ---- Links and packages that AppleCat was started with.
+
+    private async Task OpenLinkAsync(string text)
+    {
+        if (text.EndsWith(ExtensionPackage.Ending, StringComparison.OrdinalIgnoreCase))
+        {
+            await InstallAsync(text);
+            return;
+        }
+
+        if (IrcLink.Parse(text) is not { } link)
+        {
+            return;
+        }
+
+        var plan = LinkPlan.For(_app, link);
+        if (plan.Place is { } place)
+        {
+            _app.Current = place;
+        }
+        else if (plan.ToAdd is { } config)
+        {
+            // Links come from anywhere, so the network isn't connected to before the user says so.
+            if (!await _questions.AgreesAsync($"Add the network {config.Host}, port {config.Port}{(config.UseTls ? "" : ", without encryption")}, and connect to it{(link.Channel is null ? "" : $" to join {link.Channel}")}?"))
+            {
+                return;
+            }
+
+            config.Name = config.Host;
+            config.Nick = _app.UsualNick;
+            if (config.Nick.Length == 0)
+            {
+                await SetUpAsync();
+                config.Nick = _app.UsualNick;
+            }
+
+            config.ConnectAtStart = false;
+            var network = _app.AddNetwork(config);
+            if (link.Channel is { } channel)
+            {
+                await _app.ConnectToJoinAsync(network, channel, link.Key);
+            }
+            else
+            {
+                await network.ConnectAsync();
+            }
+        }
+        else if (await _questions.AgreesAsync(plan.Question))
+        {
+            await plan.FollowAsync(link);
+        }
+    }
+
+    private async Task InstallAsync(string path)
+    {
+        ExtensionPackage package;
+        try
+        {
+            package = ExtensionPackage.Open(path);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            Tell(e.Message);
+            return;
+        }
+
+        var info = package.Info;
+        var problem = _app.Extensions.WhyNot(package);
+        Write($"{info.Name} {info.Version}, {info.Kind}. {info.About}");
+        Write($"Author: {(info.Author.Length > 0 ? info.Author : "not given")}. License: {(info.License.Length > 0 ? info.License : "not given")}");
+        Write("Uses: " + (info.IsPlugin ? "anything, as every plugin can" : package.Uses.Count == 0 ? "nothing outside AppleCat" : string.Join(", ", package.Uses)));
+        if (problem is not null)
+        {
+            Tell($"It can't be installed: {problem}");
+            return;
+        }
+
+        if (!await _questions.AgreesAsync($"These details come from the package, and nobody has checked them. Only install what you trust. {(_app.Extensions.Has(package) ? "Replace the one you have with" : "Install and load")} {info.Name}?"))
+        {
+            return;
+        }
+
+        Tell(_app.Extensions.Install(package, loads: true) ?? $"{info.Name} installed{(_app.Extensions.Find(info.Name) is null ? "" : " and loaded")}");
+    }
+}

@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- What the graphical app and the terminal version share: the parts of Linux that both use. -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <!-- For the generated code that calls the system's libraries. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- It says so itself, or the compiler warns about everything that only Linux has. -->
+    <AssemblyAttribute Include="System.Runtime.Versioning.SupportedOSPlatformAttribute">
+      <_Parameter1>linux</_Parameter1>
+    </AssemblyAttribute>
+    <PackageReference Include="Tmds.DBus.Protocol" />
+    <ProjectReference Include="../../applecat.core/src/AppleCat.Core/AppleCat.Core.csproj" />
+    <InternalsVisibleTo Include="AppleCat.Tests" />
+  </ItemGroup>
+</Project>

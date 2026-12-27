@@ -1,0 +1,193 @@
+// AppleCat, an accessible IRC client for Linux
+// Copyright (C) 2026 Jeremiah Ticket
+//
+// This program is free software: you can redistribute it and/or modify it under
+// the terms of the GNU General Public License as published by the Free Software
+// Foundation, either version 3 of the License, or (at your option) any later
+// version.
+//
+// This program is distributed in the hope that it will be useful, but WITHOUT ANY
+// WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+// PARTICULAR PURPOSE. See the GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License along with
+// this program. If not, see <https://www.gnu.org/licenses/>.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+using System.Diagnostics;
+using System.Text;
+
+namespace AppleCat.Terminal;
+
+/// <summary>What a key does to what a screen reader says next.</summary>
+internal enum KeyKind
+{
+    /// <summary>A letter or another sign.</summary>
+    Typing,
+
+    /// <summary>Enter, Tab or the space bar.</summary>
+    Enter,
+
+    /// <summary>An arrow, Backspace, or a key with Ctrl or Alt.</summary>
+    Other,
+}
+
+/// <summary>
+/// Cuts what the terminal sends into keys, pasted text and answers. A key can be several bytes, which
+/// don't always come together.
+/// </summary>
+internal sealed class Input
+{
+    private const byte Escape = 0x1B;
+    private const byte Bell = 0x07;
+    private static readonly byte[] _pasteStart = "\e[200~"u8.ToArray();
+    private static readonly byte[] _pasteEnd = "\e[201~"u8.ToArray();
+    private readonly List<byte> _waiting = [];
+
+    /// <summary>One key.</summary>
+    public event Action<byte[], KeyKind>? Key;
+
+    public event Action<string>? Pasted;
+
+    /// <summary>The terminal came to the front, or went to the back.</summary>
+    public event Action<bool>? Focused;
+
+    /// <summary>The terminal answered a question, such as which background it has.</summary>
+    public event Action<string>? Answered;
+
+    /// <summary>Only the beginning of a key has come. More of it can follow at once.</summary>
+    public bool IsWaiting => _waiting.Count > 0;
+
+    public void Add(ReadOnlySpan<byte> bytes)
+    {
+        _waiting.AddRange(bytes);
+        Work(isOver: false);
+    }
+
+    /// <summary>Nothing more came, so what there is was all: Escape by itself, for example.</summary>
+    public void Finish() => Work(isOver: true);
+
+    private void Work(bool isOver)
+    {
+        while (_waiting.Count > 0)
+        {
+            var bytes = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_waiting);
+            if (bytes.StartsWith(_pasteStart))
+            {
+                var end = bytes.IndexOf(_pasteEnd);
+                if (end < 0)
+                {
+                    if (!isOver || bytes.Length > _pasteStart.Length)
+                    {
+                        // The rest is still on its way, however long it is.
+                        return;
+                    }
+
+                    _waiting.Clear();
+                    return;
+                }
+
+                var text = Encoding.UTF8.GetString(bytes[_pasteStart.Length..end]);
+                _waiting.RemoveRange(0, end + _pasteEnd.Length);
+                Pasted?.Invoke(text.ReplaceLineEndings("\n"));
+                continue;
+            }
+
+            var length = LengthOf(bytes);
+            if (length == 0)
+            {
+                if (!isOver)
+                {
+                    return;
+                }
+
+                length = bytes.Length;
+            }
+
+            var key = bytes[..length].ToArray();
+            _waiting.RemoveRange(0, length);
+            switch (key)
+            {
+                case [Escape, (byte)'[', (byte)'I']:
+                    Focused?.Invoke(true);
+                    break;
+                case [Escape, (byte)'[', (byte)'O']:
+                    Focused?.Invoke(false);
+                    break;
+                case [Escape, (byte)']' or (byte)'P', _, ..]:
+                    Answered?.Invoke(Encoding.UTF8.GetString(key).TrimEnd('\a', '\\', '\e')[2..]);
+                    break;
+                default:
+                    Key?.Invoke(key, KindOf(key));
+                    break;
+            }
+        }
+    }
+
+    /// <summary>How many bytes the first key has, or 0 when it isn't all there.</summary>
+    internal static int LengthOf(ReadOnlySpan<byte> bytes)
+    {
+        if (bytes[0] != Escape)
+        {
+            var length = bytes[0] switch { < 0xC0 => 1, < 0xE0 => 2, < 0xF0 => 3, _ => 4 };
+            return bytes.Length >= length ? length : 0;
+        }
+
+        if (bytes.Length == 1)
+        {
+            return 0;
+        }
+
+        switch (bytes[1])
+        {
+            case (byte)'[':
+                for (var i = 2; i < bytes.Length; i++)
+                {
+                    // The function keys of the Linux console have a second bracket.
+                    if (i == 2 && bytes[i] == '[')
+                    {
+                        return bytes.Length > 3 ? 4 : 0;
+                    }
+
+                    if (bytes[i] is >= 0x40 and <= 0x7E)
+                    {
+                        return i + 1;
+                    }
+                }
+
+                return 0;
+            case (byte)'O':
+                return bytes.Length > 2 ? 3 : 0;
+            case (byte)']' or (byte)'P':
+                for (var i = 2; i < bytes.Length; i++)
+                {
+                    if (bytes[i] == Bell)
+                    {
+                        return i + 1;
+                    }
+
+                    if (bytes[i] == Escape && i + 1 < bytes.Length)
+                    {
+                        return i + 2;
+                    }
+                }
+
+                return 0;
+            case Escape:
+                // Alt with an arrow is sent as two of them by some.
+                var rest = bytes.Length > 2 ? LengthOf(bytes[1..]) : 0;
+                return rest == 0 ? 0 : rest + 1;
+            default:
+                var letter = LengthOf(bytes[1..]);
+                return letter == 0 ? 0 : letter + 1;
+        }
+    }
+
+    private static KeyKind KindOf(byte[] key) => key[0] switch
+    {
+        (byte)'\r' or (byte)'\n' or (byte)'\t' or (byte)' ' => KeyKind.Enter,
+        < 0x20 or 0x7F => KeyKind.Other,
+        _ => KeyKind.Typing,
+    };
+}

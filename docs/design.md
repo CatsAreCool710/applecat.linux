@@ -1,0 +1,65 @@
+# Design
+
+Why AppleCat for Linux is built the way it is. The [README](../README.md) says what it does, and [CONTRIBUTING](../CONTRIBUTING.md) how to work on it. What all versions share is described in the core.
+
+Bugs and versions named here were looked up on 26 December 2026. "Not tried" means that we only read about it.
+
+## Aims
+
+- **As good with a screen reader as without one,** and good to look at too.
+- **The same AppleCat as in Windows:** the same commands, settings, words and files. Only what is around them differs.
+- **At home on Linux:** its folders, keyring, notifications, sound and voice, and its way of installing and updating.
+
+## The terminal
+
+- **Plain lines, and no full screen.** A program that draws its whole window again and again is hard on a screen reader, which can't tell what is new. Here a message is written once and stays. The terminal's own scrollback, search and copying work on it.
+- **The line that is typed in stays in the last row.** For a new message, the rows above move up and it is written between. The line itself is only moved, so it isn't read out again.
+- **GNU Readline does the typing.** It has the keys that people know, their own `~/.inputrc`, and years of work with every kind of terminal and screen reader. Its license, GPL 3 or later, is ours.
+- **One row for typing,** which goes sideways when the text is long. A row that grows would have to move everything above it.
+- **What the core says is written too,** unless it is about a line that is there already. So the speech settings also decide what is seen of other conversations.
+- **Older messages come below,** between two lines that say so, because nothing above can be changed.
+- **Everything others write is cleaned** of what a terminal would take as a command.
+- **The terminal says whether it is in front,** where it can. Then notifications come only when it isn't.
+
+Orca 51 reads new text of a terminal by itself after a letter, Enter, Tab or the space bar. After other keys, such as an arrow, it only does so when the text ends at the cursor, which ours doesn't. In that case AppleCat hands the line to Orca directly, over D-Bus. This comes from reading Orca's source. Not tried with Orca yet.
+
+A library for full-screen terminal programs would have brought windows and lists that are drawn, which is what this avoids.
+
+## The desktop: GTK 4
+
+The choice is GTK 4 with [Gir.Core](https://github.com/gircore/gir.core), its bindings for .NET. GTK's own controls tell Orca what they are, and Orca is tested with them more than with any others.
+
+What speaks for it:
+
+- A row of a list can have one name of its own, so a message with a colored nick and links is one item with one sentence, as in Windows.
+- Programs can have text announced, since GTK 4.14 and Orca 45.2, also while another window is in front.
+- It works on Wayland, where today's desktops are.
+
+What to look out for:
+
+- Gir.Core is not at 1.0 yet, so it can change, and objects have to be let go of with care ([1228](https://github.com/gircore/gir.core/issues/1228)).
+- Items of pop-up menus have had empty names for Orca since GTK 4.18 ([8459](https://gitlab.gnome.org/GNOME/gtk/-/issues/8459)).
+- Changing the tab of a notebook is silent ([3552](https://gitlab.gnome.org/GNOME/gtk/-/issues/3552), [5616](https://gitlab.gnome.org/GNOME/gtk/-/issues/5616)), so settings have a list at the side instead.
+- Some rows of libadwaita have the wrong role or no name ([1136](https://gitlab.gnome.org/GNOME/libadwaita/-/issues/1136), [803](https://gitlab.gnome.org/GNOME/libadwaita/-/issues/803)), so plain GTK controls are used where that matters.
+
+What was left out, and why:
+
+- **Avalonia** would have done Linux and the Mac at once. In version 12.2.2, Orca 51 ignores its programs ([22697](https://github.com/AvaloniaUI/Avalonia/issues/22697)), most changes of focus aren't told ([23188](https://github.com/AvaloniaUI/Avalonia/issues/23188)), on Wayland nothing is told at all ([22696](https://github.com/AvaloniaUI/Avalonia/issues/22696)), and in text boxes the cursor is always said to be at the start ([22168](https://github.com/AvaloniaUI/Avalonia/issues/22168)). Worth another look when these are closed.
+- **A web view** is heavy, and browse mode gets in the way.
+
+## Passwords
+
+They are in a file, encrypted with AES-GCM. The key is somewhere else, in the first of these that works:
+
+1. The keyring of the desktop, through libsecret.
+2. systemd, which encrypts it for this user on this computer. That helps on servers without a desktop.
+
+Without either, they are kept in memory only, and the user is told. A key beside the file would protect nothing.
+
+## One at a time
+
+Both versions share a data folder, and only one of them can have it open, because each keeps the settings and history in memory. The lock is on a file, so it goes away with the program however that ends.
+
+## Updates
+
+The updater of the Windows version isn't used here. On Linux, programs come from the system's package manager or a store, which also updates them, checks signatures and can go back. A program that replaces its own files gets in the way of that. So AppleCat doesn't look for new versions of itself.

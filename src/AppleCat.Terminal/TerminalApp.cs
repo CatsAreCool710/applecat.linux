@@ -1,0 +1,713 @@
+// AppleCat, an accessible IRC client for Linux
+// Copyright (C) 2026 Jeremiah Ticket
+//
+// This program is free software: you can redistribute it and/or modify it under
+// the terms of the GNU General Public License as published by the Free Software
+// Foundation, either version 3 of the License, or (at your option) any later
+// version.
+//
+// This program is distributed in the hope that it will be useful, but WITHOUT ANY
+// WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+// PARTICULAR PURPOSE. See the GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License along with
+// this program. If not, see <https://www.gnu.org/licenses/>.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+using System.Collections.Specialized;
+using System.Diagnostics;
+using AppleCat.Core;
+using AppleCat.Core.Extensions;
+using AppleCat.Irc.Net;
+using AppleCat.Irc.Protocol;
+using AppleCat.Irc.Session;
+using AppleCat.Irc.Text;
+using AppleCat.Linux;
+
+namespace AppleCat.Terminal;
+
+/// <summary>
+/// AppleCat in a terminal. New messages of the open conversation, and what is said about the others,
+/// come as plain lines above the one that is typed in. Nothing that was written is changed afterwards.
+/// </summary>
+internal sealed partial class TerminalApp : ISpeaker, IDisposable
+{
+    /// <summary>How many lines of a conversation that wasn't seen before are shown.</summary>
+    private const int FirstLines = 10;
+
+    private const int MostLines = 100;
+
+    /// <summary>A message of the user's is spoken when the server has it, which can take a while.</summary>
+    private static readonly TimeSpan JustNow = TimeSpan.FromSeconds(10);
+
+    private readonly Loop _loop;
+    private readonly Input _input = new();
+    private readonly Display _display = new();
+    private readonly Paint _paint = Paint.For(Environment.GetEnvironmentVariable);
+    private readonly Orca _orca = new();
+    private readonly SystemVoice _voice = new();
+    private readonly Questions _questions;
+    private readonly string _folder;
+    private readonly ChatApp _app;
+    private readonly Opened _opened;
+    private readonly Outside _outside;
+    private readonly ConnectionWatch _watch;
+    private readonly Queue<CertificateQuestion> _certificates = new();
+
+    /// <summary>The first and last line of each conversation that were written, to go on from there.</summary>
+    private readonly Dictionary<Conversation, (ChatLine First, ChatLine Last)> _written = [];
+
+    /// <summary>Lines that were just written, and so needn't be again when they are spoken.</summary>
+    private readonly List<(ChatLine Line, long At)> _justWritten = [];
+
+    private readonly List<(string Text, bool Interrupts)> _saidMeanwhile = [];
+
+    /// <summary>Lines from between those that were written, which come many at once.</summary>
+    private readonly List<ChatLine> _older = [];
+
+    private Rgb? _background;
+    private LineLayout _layout;
+    private Conversation? _shown;
+    private bool _isLoading;
+    private KeyKind _lastKey;
+    private long _lastKeyAt = Stopwatch.GetTimestamp();
+    private bool _isLeaving;
+
+    public TerminalApp(Loop loop, string folder)
+    {
+        _loop = loop;
+        _folder = folder;
+        _questions = new(_display, text => Tell(text), Prompt);
+        _opened = Start.Open(folder, this, loop.YieldAsync);
+        _app = _opened.App;
+        _layout = NewLayout();
+        _outside = new Outside(_app, where =>
+        {
+            // A program can't bring its terminal to the front, but the conversation is there when the user comes.
+            if (where is not null)
+            {
+                _app.Current = where;
+            }
+        });
+        _outside.Alerted += OnAlerted;
+        _watch = new(_app);
+        _app.IsActive = true;
+        _app.Client = this;
+        _app.MayOpen = () => _questions.Written.Trim().Length == 0;
+        _app.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ChatApp.Current))
+            {
+                _ = ShowAsync(_app.Current);
+            }
+        };
+        _app.PreferencesChanged += () =>
+        {
+            _layout = NewLayout();
+            BindKeys();
+        };
+        _app.Extensions.Changed += BindKeys;
+        _app.WhoisArrived += (_, whois) => Tell(string.Join('\n', Wording.Whois(whois, _app.Clock.GetUtcNow())));
+        _app.WindowAsked += OnWindowAsked;
+        _app.LineAsked += (where, line) => _ = ShowFromAsync(where, line);
+        _app.RawLine += (network, line) => Write($"{network.Title} {(line.IsFromServer ? "received" : "sent")}: {line.Line}");
+        _app.ChannelsListed += network => _listed?.TrySetResult(network);
+        _app.CertificateAsked += question =>
+        {
+            _certificates.Enqueue(question);
+            _ = AskAboutCertificatesAsync();
+        };
+        _app.Uploads.Finished += OnUploaded;
+        _app.Failed += e => Tell("Something went wrong: " + e.Message);
+
+        _input.Key += OnKey;
+        _input.Pasted += OnPasted;
+        _input.Focused += isActive =>
+        {
+            _app.IsActive = isActive;
+            if (isActive)
+            {
+                _ = AskAboutCertificatesAsync();
+            }
+        };
+        _input.Answered += OnAnswered;
+        Readline.Failed += OnFailed;
+        loop.Failed += OnFailed;
+        loop.Typed += OnTyped;
+        loop.Waited += _input.Finish;
+        loop.Ticked += OnTick;
+        loop.Idle += OnIdle;
+    }
+
+    /// <summary>What to start with again after ending, when a backup was restored.</summary>
+    public bool StartsAgain { get; private set; }
+
+    /// <summary>Somebody hears what is said. Only Orca can be asked whether it is there.</summary>
+    public bool IsHeard => _orca.IsThere;
+
+    public async void Begin(string? link)
+    {
+        _display.Begin(Prompt());
+        BindKeys();
+        if (_paint.HasColors)
+        {
+            Display.Send(Screen.AskBackground);
+        }
+
+        _ = _orca.WatchAsync();
+        if (_opened.Problem is { } problem)
+        {
+            Tell($"Your settings couldn't be read, so AppleCat starts with {(_opened.IsOlder ? "the ones saved before" : "the defaults")}. A copy of the file is in {_folder}. {problem}");
+        }
+
+        await _app.StartAsync();
+        if (_app.History.Problem is { } trouble)
+        {
+            Tell("The history can't be used: " + trouble);
+        }
+
+        if (link is not null)
+        {
+            await OpenLinkAsync(link);
+        }
+        else if (!_app.Settings.IsSetUp && _app.Networks.All(n => n.Config.Nick.Length == 0))
+        {
+            await SetUpAsync();
+        }
+        else if (_app.Current is null)
+        {
+            TellNetworks();
+        }
+    }
+
+    /// <summary>AppleCat was started again while it was running.</summary>
+    public void Called(string text)
+    {
+        if (!_isLeaving && text.Length > 0)
+        {
+            _ = OpenLinkAsync(text);
+        }
+    }
+
+    public void Resized() => _display.Resized();
+
+    /// <summary>The shell gets the terminal back until it calls us again.</summary>
+    public void Pause()
+    {
+        _display.Pause();
+        _ = Native.kill(Native.getpid(), Native.SignalStop);
+    }
+
+    /// <summary>The shell called us, whether Ctrl+Z stopped us or something else did.</summary>
+    public void Resume() => _display.Resume();
+
+    /// <summary>Ctrl+C takes away what is there: a question, or what was written.</summary>
+    public void Interrupted()
+    {
+        if (_questions.IsAsking)
+        {
+            _questions.Cancel();
+        }
+        else if (Readline.Text.Length > 0)
+        {
+            Readline.Put("");
+            Readline.Draw();
+        }
+        else
+        {
+            Tell("Type /exit to leave AppleCat");
+        }
+    }
+
+    public async Task LeaveAsync()
+    {
+        if (_isLeaving)
+        {
+            return;
+        }
+
+        _isLeaving = true;
+        Tell("Leaving");
+        _display.Flush();
+        KeepDraft();
+        try
+        {
+            // Saying goodbye takes a moment, but a server that doesn't answer isn't waited for.
+            await _app.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(10));
+        }
+#pragma warning disable CA1031 // Whatever goes wrong, the user gets the terminal back.
+        catch (Exception e)
+#pragma warning restore CA1031
+        {
+            ErrorLog.Write(e);
+        }
+
+        _display.End();
+        _loop.End();
+    }
+
+    public void Dispose()
+    {
+        _watch.Dispose();
+        _outside.Dispose();
+        _orca.Dispose();
+        _voice.Dispose();
+        _questions.Dispose();
+    }
+
+    // ---- What is written.
+
+    /// <summary>
+    /// What the core says goes on the screen, where a screen reader finds it. A line of the open
+    /// conversation is there already.
+    /// </summary>
+    public void Say(string text, bool interrupts)
+    {
+        if (_isLoading)
+        {
+            // Such as who is in a channel that was just joined. Its lines come first.
+            _saidMeanwhile.Add((text, interrupts));
+            return;
+        }
+
+        if (Unwritten(text) is { Length: > 0 } rest)
+        {
+            Write(rest);
+        }
+
+        Speak(text, interrupts);
+    }
+
+    /// <summary>What of a text isn't on the screen yet. When that isn't clear, all of it: twice is better than not at all.</summary>
+    private string Unwritten(string text)
+    {
+        foreach (var (line, _) in _justWritten)
+        {
+            if ((line.LaidText ?? line.ShownPlainText) is not { Length: > 0 } its)
+            {
+                continue;
+            }
+
+            if (line.IsChat)
+            {
+                if (text.EndsWith(its, StringComparison.Ordinal) && IsHere(text[..^its.Length], line.Sender))
+                {
+                    return "";
+                }
+            }
+            else if (its.Contains(text, StringComparison.Ordinal))
+            {
+                return "";
+            }
+            else if (text.EndsWith(its, StringComparison.Ordinal))
+            {
+                // How many are in a channel is said together with its topic, for example.
+                var before = text[..^its.Length];
+                return before.EndsWith(". ", StringComparison.Ordinal) ? before[..^2] : "";
+            }
+        }
+
+        return text;
+    }
+
+    /// <summary>What comes before a message is about the sender, and about no conversation but the open one.</summary>
+    private bool IsHere(string before, string sender) => before.Contains(sender, StringComparison.OrdinalIgnoreCase)
+        && !_app.Conversations.Any(c => c != _shown && c.IsTalk && !c.Name.Equals(sender, StringComparison.OrdinalIgnoreCase) && before.Contains(c.SpokenTitle, StringComparison.OrdinalIgnoreCase))
+        && (_shown?.Kind == ConversationKind.Chat || !_app.Conversations.Any(c => c.Kind == ConversationKind.Chat && c.Lines.LastOrDefault()?.Sender == sender && before.Contains("rivate", StringComparison.Ordinal)));
+
+    public void Silence()
+    {
+        _voice.Silence();
+        if (_orca.IsThere)
+        {
+            // It has no way to stop, but something new takes the place of what it says.
+            _orca.Say("");
+        }
+    }
+
+    /// <summary>Something to know at once, whatever is on or off.</summary>
+    private void Tell(string text)
+    {
+        Write(text);
+        Speak(text, interrupts: true);
+    }
+
+    private void Write(string text)
+    {
+        foreach (var line in text.Split('\n'))
+        {
+            _display.Add(_layout.Rows(line.TrimEnd('\r'), _display.Width));
+        }
+    }
+
+    /// <summary>
+    /// A screen reader reads new rows by itself, but some only while the user types. After an arrow or
+    /// Backspace, Orca takes them for something else, so then it is told.
+    /// </summary>
+    private void Speak(string text, bool interrupts)
+    {
+        if (_app is { IsActive: true } && _lastKey == KeyKind.Other && _orca.Say(text))
+        {
+            return;
+        }
+
+        if (_app is { Preferences.UsesWindowsVoice: true } && !_orca.IsThere)
+        {
+            _voice.Say(text, interrupts);
+        }
+    }
+
+    /// <summary>Something about what is being typed, which is on the screen already.</summary>
+    private void SpeakOnly(string text)
+    {
+        if (!_orca.Say(text) && _app.Preferences.UsesWindowsVoice)
+        {
+            _voice.Say(text, interrupts: true);
+        }
+    }
+
+    private void WriteLine(ChatLine line)
+    {
+        if (_shown is null)
+        {
+            return;
+        }
+
+        _display.Add(_layout.Rows(line, _shown.Network.Rules, _display.Width));
+        _justWritten.Add((line, Stopwatch.GetTimestamp()));
+    }
+
+    /// <summary>Mentions and private messages from elsewhere are written even when they aren't spoken.</summary>
+    private void OnAlerted(Alert alert)
+    {
+        if (!alert.IsSeen && alert.Conversation != _app.Current && alert.Kind is AlertKind.Mention or AlertKind.PrivateMessage
+            && !(_app.Preferences.Speaks && _app.Preferences.SpeaksInBackground))
+        {
+            Write($"{alert.Title}: {alert.Line.ShownPlainText}");
+        }
+    }
+
+    private LineLayout NewLayout()
+    {
+        var p = _app.Preferences;
+        return new(p, _paint, p.Theme switch
+        {
+            _ when _background is { } known => known,
+            ThemeChoice.Light => Rgb.White,
+            _ => Rgb.Black,
+        });
+    }
+
+    private void OnAnswered(string text)
+    {
+        // Such as 11;rgb:1e1e/1e1e/1e1e.
+        if (text.StartsWith("11;rgb:", StringComparison.Ordinal) && text[7..].Split('/') is [{ Length: >= 2 } r, { Length: >= 2 } g, { Length: >= 2 } b])
+        {
+            static bool Read(string part, out byte value) =>
+                byte.TryParse(part.AsSpan(0, 2), System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture, out value);
+            if (Read(r, out var red) && Read(g, out var green) && Read(b, out var blue))
+            {
+                _background = new Rgb(red, green, blue);
+                _layout = NewLayout();
+            }
+        }
+    }
+
+    // ---- What is shown.
+
+    private string Prompt() => _shown is { } here ? Wording.Shorten(Screen.Plain(here.Title), 24) + "> " : "> ";
+
+    private void KeepDraft()
+    {
+        if (_shown is { } old)
+        {
+            old.Draft = _questions.Written;
+            TellTyping(TypingState.Done);
+        }
+    }
+
+    private async Task ShowAsync(Conversation? next)
+    {
+        if (_isLeaving || next == _shown)
+        {
+            return;
+        }
+
+        if (_shown is { } old)
+        {
+            KeepDraft();
+            old.Lines.CollectionChanged -= OnLines;
+        }
+
+        _shown = next;
+        _older.Clear();
+        _completion = null;
+        _questions.Written = next?.Draft ?? "";
+        RefreshHistory();
+        if (!_questions.IsAsking)
+        {
+            _display.Prompt(Prompt());
+        }
+
+        Display.Title(next is null ? "AppleCat" : next.Title + " - AppleCat");
+        if (next is null)
+        {
+            return;
+        }
+
+        // The number of unread messages is gone by the time they are here.
+        next.Lines.CollectionChanged += OnLines;
+        _isLoading = true;
+        _display.Add(_layout.Heading(next.Kind == ConversationKind.Server ? Wording.StateOf(next.Network) : next.Spoken, _display.Width));
+        Speak(next.Spoken, interrupts: true);
+        await LoadedAsync();
+        if (_shown == next)
+        {
+            _isLoading = false;
+            WriteNew(next);
+            foreach (var (text, interrupts) in _saidMeanwhile)
+            {
+                Say(text, interrupts);
+            }
+
+            _saidMeanwhile.Clear();
+        }
+    }
+
+    /// <summary>
+    /// Waits for what is kept of a conversation. The history does one thing after the other, so when it
+    /// is done with this question, it has given what was asked for before.
+    /// </summary>
+    private async Task LoadedAsync()
+    {
+        await _app.History.ReadyAsync();
+        await _loop.YieldAsync();
+    }
+
+    /// <summary>Writes what the user hasn't seen, or the last lines of a conversation that wasn't open before.</summary>
+    private void WriteNew(Conversation where)
+    {
+        var lines = where.Lines;
+        var (first, last) = Written(where);
+        var from = last >= 0 ? last + 1
+            : where.FirstUnread is { } unread && lines.IndexOf(unread) is >= 0 and var at ? Math.Min(at, Math.Max(0, lines.Count - FirstLines))
+            : Math.Max(0, lines.Count - FirstLines);
+        if (lines.Count - from > MostLines)
+        {
+            Write($"{Wording.Count(lines.Count - from - MostLines, "line", "lines")} before these. /history shows them");
+            from = lines.Count - MostLines;
+        }
+
+        for (var i = from; i < lines.Count; i++)
+        {
+            WriteLine(lines[i]);
+        }
+
+        if (lines.Count > 0)
+        {
+            _written[where] = (lines[first >= 0 ? first : Math.Min(from, lines.Count - 1)], lines[^1]);
+        }
+    }
+
+    /// <summary>Where the first and last line are that were written, or -1 for none.</summary>
+    private (int First, int Last) Written(Conversation where) => !_written.TryGetValue(where, out var seen) ? (-1, -1)
+        : where.Lines.IndexOf(seen.Last) is >= 0 and var last ? (Math.Max(0, where.Lines.IndexOf(seen.First)), last) : (-1, -1);
+
+    /// <summary>Goes further back than what was written, and loads more when there is no more here.</summary>
+    private async Task WriteEarlierAsync(Conversation where)
+    {
+        const int Most = 50;
+        if (_shown != where || Written(where).First > 0 || await Commands.LoadOlderAsync(_app, where, says: false) is >= 0)
+        {
+            var end = Written(where).First;
+            if (_shown != where || end <= 0)
+            {
+                Tell("No older messages");
+                return;
+            }
+
+            var from = Math.Max(0, end - Most);
+            WriteBlock(where.Lines.Skip(from).Take(end - from).ToList());
+            _written[where] = (where.Lines[from], _written[where].Last);
+            Tell(Wording.Count(end - from, "older line", "older lines"));
+        }
+    }
+
+    /// <summary>Lines can't go above what is there already, so older ones come below, together and in their order.</summary>
+    private void WriteBlock(IReadOnlyList<ChatLine> lines)
+    {
+        Write("Older messages:");
+        foreach (var line in lines)
+        {
+            WriteLine(line);
+        }
+
+        Write("End of older messages");
+    }
+
+    private void OnLines(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (_isLoading || _shown is not { } here || e is not { Action: NotifyCollectionChangedAction.Add, NewItems: { } added })
+        {
+            return;
+        }
+
+        var at = e.NewStartingIndex;
+        foreach (ChatLine line in added)
+        {
+            var (first, last) = Written(here);
+            if (at > last)
+            {
+                WriteLine(line);
+                _written[here] = (first >= 0 ? here.Lines[first] : line, line);
+            }
+            else if (at > first)
+            {
+                // What was missed while the connection was gone, for example.
+                _older.Add(line);
+            }
+
+            at++;
+        }
+    }
+
+    private void WriteOlder()
+    {
+        if (_older.Count > 0 && _shown is { } here)
+        {
+            WriteBlock([.. _older.Where(l => here.Lines.Contains(l)).OrderBy(here.Lines.IndexOf)]);
+        }
+
+        _older.Clear();
+    }
+
+    /// <summary>Writes a message with those after it, for a command that goes to one.</summary>
+    private async Task ShowFromAsync(Conversation where, ChatLine line)
+    {
+        await LoadedAsync();
+        _older.Clear();
+        if (_shown != where)
+        {
+            return;
+        }
+
+        var at = Math.Max(0, where.Lines.IndexOf(line));
+        var rest = where.Lines.Count - at;
+        Write($"From {Wording.Moment(line.Time)}:");
+        foreach (var one in where.Lines.Skip(at).Take(FirstLines))
+        {
+            WriteLine(one);
+        }
+
+        if (rest > FirstLines)
+        {
+            Write($"{Wording.Count(rest - FirstLines, "line", "lines")} after these");
+        }
+    }
+
+    private void OnIdle()
+    {
+        WriteOlder();
+        _display.Flush();
+    }
+
+    private void OnTick()
+    {
+        if (_isLeaving)
+        {
+            return;
+        }
+
+        _justWritten.RemoveAll(l => Stopwatch.GetElapsedTime(l.At) > JustNow);
+        _app.ListWidth = Math.Max(20, _display.Width - 10);
+        _app.Tick();
+        _watch.Tick();
+        _outside.Clean();
+        if (_typing == TypingState.Active && Stopwatch.GetElapsedTime(_lastKeyAt) > TimeSpan.FromSeconds(5))
+        {
+            TellTyping(TypingState.Paused);
+        }
+    }
+
+    private void OnFailed(Exception e)
+    {
+        ErrorLog.Write(e);
+        Tell("Something went wrong: " + e.Message);
+    }
+
+    // ---- Questions from the core.
+
+    private async Task AskAboutCertificatesAsync()
+    {
+        // Only while the user is here: a question mustn't come out of nowhere.
+        while (_app.IsActive && !_isLeaving && _certificates.TryDequeue(out var question))
+        {
+            var (network, certificate) = question;
+            if (!_app.Networks.Contains(network) || network.IsConnected)
+            {
+                continue;
+            }
+
+            if (await _questions.AgreesAsync(
+                $"The certificate of {network.Title} can't be trusted: {certificate.Problems}\n"
+                + $"Someone could be listening in, or the server made its own certificate. It says it is for {certificate.Subject}.\n"
+                + $"SHA-256 fingerprint: {certificate.Fingerprint}\nTrust this certificate from now on?"))
+            {
+                await network.AcceptCertificateAsync(certificate.Fingerprint);
+            }
+            else
+            {
+                Tell("Not trusted");
+            }
+        }
+    }
+
+    private void OnUploaded(Conversation where, string link)
+    {
+        if (where == _shown)
+        {
+            var text = _questions.Written;
+            _questions.Written = (text.Length == 0 ? "" : text.TrimEnd() + " ") + link + " ";
+        }
+        else
+        {
+            where.Draft = where.Draft.Length == 0 ? link + " " : $"{where.Draft.TrimEnd()} {link} ";
+        }
+
+        Tell($"{link} is the link, and it is in the message{(where == _app.Current ? "" : " for " + where.Title)}");
+    }
+
+    private void OnWindowAsked(WindowRequest request, Conversation where, string text)
+    {
+        switch (request)
+        {
+            case WindowRequest.Help:
+                TellCommands();
+                break;
+            case WindowRequest.Search:
+                _ = SearchAsync(where, text);
+                break;
+            case WindowRequest.ChannelList:
+                _ = ListChannelsAsync(where.Network, text);
+                break;
+            case WindowRequest.Browse:
+                Tell(Programs.Browse(text) ?? "Opening " + text);
+                break;
+            case WindowRequest.Copy:
+                _ = CopyAsync(text);
+                break;
+        }
+    }
+
+    private async Task CopyAsync(string text)
+    {
+        // Over SSH the terminal on the other end can do it. Whether it does, it doesn't say.
+        if (!await Programs.CopyAsync(text))
+        {
+            Display.Send(Screen.Copy(text));
+        }
+
+        Tell("Copied " + text);
+    }
+}

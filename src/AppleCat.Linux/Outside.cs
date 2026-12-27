@@ -1,0 +1,103 @@
+// AppleCat, an accessible IRC client for Linux
+// Copyright (C) 2026 Jeremiah Ticket
+//
+// This program is free software: you can redistribute it and/or modify it under
+// the terms of the GNU General Public License as published by the Free Software
+// Foundation, either version 3 of the License, or (at your option) any later
+// version.
+//
+// This program is distributed in the hope that it will be useful, but WITHOUT ANY
+// WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+// PARTICULAR PURPOSE. See the GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License along with
+// this program. If not, see <https://www.gnu.org/licenses/>.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+using AppleCat.Core;
+
+namespace AppleCat.Linux;
+
+/// <summary>Sounds and notifications: what reaches a user who is doing something else.</summary>
+public sealed class Outside : IDisposable
+{
+    private readonly ChatApp _app;
+    private readonly Action<Conversation?> _open;
+    private readonly Notifications _notifications;
+    private IReadOnlyDictionary<SoundEvent, string>? _files;
+
+    /// <param name="open">Brings AppleCat to the front, with a conversation if one is given.</param>
+    public Outside(ChatApp app, Action<Conversation?> open, Notifications? notifications = null)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        (_app, _open, _notifications) = (app, open, notifications ?? new Notifications());
+        _notifications.Chosen += Chosen;
+        app.Alerted += OnAlert;
+        app.Sounded += OnSound;
+        app.PreferencesChanged += ForgetFiles;
+    }
+
+    public SoundPlayer Player { get; } = new();
+
+    /// <summary>Something to do besides, when an alert comes that the user hasn't seen.</summary>
+    public event Action<Alert>? Alerted;
+
+    /// <summary>Takes away the notifications about what was read since.</summary>
+    public void Clean() => _notifications.Clean(_app.IsActive);
+
+    public void Dispose()
+    {
+        _app.Alerted -= OnAlert;
+        _app.Sounded -= OnSound;
+        _app.PreferencesChanged -= ForgetFiles;
+        _notifications.Dispose();
+        Player.Dispose();
+    }
+
+    private void OnAlert(Alert alert)
+    {
+        if (alert.IsSeen || _app.IsActive)
+        {
+            return;
+        }
+
+        Alerted?.Invoke(alert);
+        var p = _app.Preferences;
+        if (p.ShowsNotifications && (p.PopsUpSpoken || !alert.IsSpoken))
+        {
+            _ = _notifications.ShowAsync(alert, _app.Networks.Count(n => n.IsConnected) > 1);
+        }
+    }
+
+    private void OnSound(SoundEvent sound) =>
+        Player.Play(sound, _files ??= SoundThemes.FilesOf(_app.DataFolder, _app.Preferences.SoundTheme, _app.Preferences.SoundFiles), _app.Preferences.SoundVolume);
+
+    private void ForgetFiles() => _files = null;
+
+    private void Chosen(Alert alert, string what, string text)
+    {
+        var where = alert.Conversation;
+        switch (what)
+        {
+            case "reply":
+                if (text.Trim().Length > 0)
+                {
+                    _ = alert.ReplyAsync(text);
+                }
+
+                break;
+            case "read":
+                where.MarkAllRead();
+                _app.Announcer.Answer($"{where.SpokenTitle} marked as read");
+                break;
+            case "mute":
+                where.NotificationsMutedUntil = _app.Clock.GetUtcNow().AddHours(1);
+                _app.Announcer.Answer($"{where.SpokenTitle}: notifications off for 1 hour");
+                break;
+            default:
+                _open(_app.Conversations.Contains(where) ? where : null);
+                break;
+        }
+    }
+}
