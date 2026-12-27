@@ -133,7 +133,7 @@ public sealed class ActionTests
         Assert.True(actions.Press(Keys("Ctrl+B")));
         Assert.Contains("format Bold", window.Did);
         Assert.False(actions.Press(Keys("Ctrl+Shift+F12")));
-        Assert.True(actions.Press(Keys("Shift+F1")));
+        Assert.True(actions.Press(Keys("Ctrl+Slash")));
         Assert.Contains("Ctrl+Shift+Tab", window.Did[^1], StringComparison.Ordinal);
     });
 
