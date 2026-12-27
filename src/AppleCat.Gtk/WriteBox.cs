@@ -34,7 +34,8 @@ internal sealed class WriteBox : ITextBox
     private bool _isComposing;
     private int _letters;
 
-    public WriteBox(ChatApp app, IDialogs dialogs, Func<Task, Task> run)
+    /// <param name="paste">Pastes files or a picture. False when there are none.</param>
+    public WriteBox(ChatApp app, IDialogs dialogs, Func<Task, Task> run, Func<bool> paste)
     {
         View = Gtk.TextView.New().Named("Message");
         View.WrapMode = Gtk.WrapMode.WordChar;
@@ -66,6 +67,7 @@ internal sealed class WriteBox : ITextBox
         View.OnKey(keys => !_isComposing && keys.ToString() switch
         {
             "Enter" => Send(),
+            "Ctrl+V" or "Shift+Insert" => paste(),
             "Tab" => Writing.Complete(1),
             "Shift+Tab" => Writing.Complete(-1),
             "Up" => !CanMove(-1) && Writing.GoBack(1),

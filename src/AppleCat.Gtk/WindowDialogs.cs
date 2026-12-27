@@ -16,6 +16,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 using AppleCat.Forms;
+using AppleCat.Linux;
 
 namespace AppleCat.Desktop;
 
@@ -23,6 +24,8 @@ namespace AppleCat.Desktop;
 internal class WindowDialogs(Func<Gtk.Window> owner, Action<string> say) : IDialogs
 {
     public Task<bool> ShowAsync(Func<IDialogs, Pages> make) => new DialogWindow(owner(), say, make, isModal: true).ShowAsync();
+
+    public void Open(Func<IDialogs, Pages> make) => _ = new DialogWindow(owner(), say, make, isModal: false).ShowAsync();
 
     public async Task<bool> AgreesAsync(string question, bool isRisky = false) => await ChooseAsync(question, isRisky ? 0 : 1, "No", "Yes") == 1;
 
@@ -46,6 +49,21 @@ internal class WindowDialogs(Func<Gtk.Window> owner, Action<string> say) : IDial
         }
 
         return await PickAsync(dialog.OpenAsync(owner()));
+    }
+
+    public async Task<IReadOnlyList<string>> OpenFilesAsync(string title)
+    {
+        using var dialog = Make(title);
+        try
+        {
+            var picked = await dialog.OpenMultipleAsync(owner());
+            return picked is null ? [] : [.. Enumerable.Range(0, (int)picked.GetNItems()).Select(i => (picked.GetObject((uint)i) as Gio.File)?.GetPath()).OfType<string>()];
+        }
+        catch (GLib.GException)
+        {
+            // Cancelled.
+            return [];
+        }
     }
 
     public async Task<string?> SaveFileAsync(string title, string name)
@@ -109,6 +127,28 @@ internal class WindowDialogs(Func<Gtk.Window> owner, Action<string> say) : IDial
     }
 
     public void Say(string text) => say(text);
+
+    public void Copy(string text, string said)
+    {
+        owner().GetClipboard().SetText(text);
+        say(said);
+    }
+
+    public void Browse(string address)
+    {
+        if (Programs.Browse(address) is { } problem)
+        {
+            say(problem);
+        }
+    }
+
+    public void OpenPath(string folder)
+    {
+        if ((Directory.Exists(folder) ? Programs.Open(folder) : "That folder isn't there any more") is { } problem)
+        {
+            say(problem);
+        }
+    }
 
     private static Gtk.FileDialog Make(string title)
     {

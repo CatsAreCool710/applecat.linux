@@ -205,7 +205,10 @@ internal sealed class FormView
         };
         var frame = Widgets.Scrolled(view, hasFrame: true);
         frame.HeightRequest = 90;
-        return Labeled(field, view, frame);
+        frame.Vexpand = field.Fills;
+        var box = Labeled(field, view, frame);
+        box.Vexpand = field.Fills;
+        return box;
     }
 
     private static Gtk.Label Heading(HeadingField field)
@@ -219,7 +222,14 @@ internal sealed class FormView
     /// <summary>It can be reached with Tab, so that nobody misses it.</summary>
     private Gtk.Label Note(NoteField field)
     {
-        var label = Widgets.Text(field.Name);
+        var label = Widgets.Text(field.Text);
+        field.Changed += () =>
+        {
+            if (label.GetText() != field.Text)
+            {
+                label.SetText(field.Text);
+            }
+        };
         label.Selectable = true;
         label.OnKey(keys => keys.Modifiers == KeyModifiers.None && keys.Key is "Up" or "Down" && MoveLine(label, keys.Key == "Up" ? -1 : 1));
         _controls[field] = label;
@@ -249,6 +259,24 @@ internal sealed class FormView
         foreach (var action in field.Buttons)
         {
             var button = Widgets.Button(action.Label, () => _ = _run(action.Run()));
+            void Update()
+            {
+                var hadFocus = button.HasFocus;
+                button.Sensitive = action.CanRun?.Invoke() ?? true;
+                if (hadFocus && !button.Sensitive)
+                {
+                    // The keyboard would be nowhere.
+                    Focus(_form.Fields.Take(_form.Fields.IndexOf(field)).LastOrDefault(f => f is ListField) ?? _form.Fields[0]);
+                }
+
+                if (action.LabelNow?.Invoke() is { } now && now != button.Label)
+                {
+                    button.Label = now;
+                }
+            }
+
+            field.Changed += Update;
+            Update();
             if (action.Spoken is { } spoken)
             {
                 Widgets.SetName(button, spoken);
@@ -263,14 +291,16 @@ internal sealed class FormView
 
     private Gtk.Box Make(ListField field)
     {
-        // Two rows can have the same text, so each is told apart by its number.
         var rows = new RowsView<Line>(field.Name, r => r.Text, () => new TextRow<Line>(r => r.Text));
         var isFilling = false;
         void Fill(bool focuses)
         {
             isFilling = true;
-            rows.Fill([.. field.Rows.Select((text, at) => new Line(at, text))]);
-            rows.Select(field.Selected, focuses);
+
+            // While it was empty, the list itself had the keyboard.
+            var goesIn = rows.Items.Count == 0 && rows.HasFocus;
+            rows.Fill([.. field.Rows.Select(text => new Line(text))]);
+            rows.Select(field.Selected, focuses || goesIn);
             isFilling = false;
         }
 
@@ -292,7 +322,7 @@ internal sealed class FormView
         };
         rows.Chosen += line =>
         {
-            field.Selected = line.At;
+            field.Selected = rows.Index;
             if (field.Chosen is { } chosen)
             {
                 _ = _run(chosen());
@@ -309,10 +339,32 @@ internal sealed class FormView
             return act is not null;
         });
         rows.Widget.HasFrame = true;
-        rows.Widget.HeightRequest = 200;
+        rows.Widget.HeightRequest = field.IsShort ? 110 : 200;
+        rows.Widget.Vexpand = !field.IsShort;
         var box = Labeled(field, rows.View, rows.Widget);
-        box.Vexpand = true;
+        box.Vexpand = !field.IsShort;
+        rows.MenuWanted += (x, y) => ShowMenu(box, x, y, field);
+        rows.View.OnKey(keys =>
+        {
+            if (keys.ToString() is not ("Menu" or "Shift+F10") || field.Menu is null || field.Selected < 0)
+            {
+                return false;
+            }
+
+            var from = (rows.View.GetRoot() as Gtk.Window)?.GetFocus() ?? rows.View;
+            from.TranslateCoordinates(box, 20, from.GetHeight(), out var x, out var y);
+            ShowMenu(box, x, y, field);
+            return true;
+        });
         return box;
+    }
+
+    private static void ShowMenu(Gtk.Box box, double x, double y, ListField field)
+    {
+        if (field.Menu is { } menu && field.Selected >= 0)
+        {
+            Menus.Show(box, x, y, menu());
+        }
     }
 
     private static Gtk.Box Preview(PreviewField field)
@@ -335,5 +387,5 @@ internal sealed class FormView
         return Widgets.Column(3, Widgets.Text(field.Name).Styled("heading"), box);
     }
 
-    private sealed record Line(int At, string Text);
+    private sealed record Line(string Text);
 }

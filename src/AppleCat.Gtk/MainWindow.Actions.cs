@@ -15,6 +15,7 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+using System.Globalization;
 using AppleCat.Core;
 using AppleCat.Forms;
 using AppleCat.Linux;
@@ -174,8 +175,14 @@ internal sealed partial class MainWindow
         if (conversation != _app.Current)
         {
             // Taken before it is opened, which marks it as read.
-            _arriving = said ?? conversation.Spoken;
+            Main._arriving = said ?? conversation.Spoken;
             _app.Current = conversation;
+        }
+
+        if (Front != this)
+        {
+            Front._window.Present();
+            Front.FocusBox();
         }
     }
 
@@ -185,15 +192,20 @@ internal sealed partial class MainWindow
 
     public void GoToLine(ChatLine line)
     {
-        _window.Present();
-        _messages.GoTo(line, focuses: true);
+        Front._window.Present();
+        Front._messages.GoTo(line, focuses: true);
     }
 
     public ChatLine? MoveMessage(int by) => _messages.Move(by);
 
     public void MoveArea(int by)
     {
-        List<(Gtk.Widget Area, Action Focus)> areas = [(_conversations.View, () => _conversations.Focus())];
+        List<(Gtk.Widget Area, Action Focus)> areas = [];
+        if (_main is null)
+        {
+            areas.Add((_conversations.View, () => _conversations.Focus()));
+        }
+
         if (_topicPart.Visible)
         {
             areas.Add((_topic, () => _topic.GrabFocus()));
@@ -239,11 +251,30 @@ internal sealed partial class MainWindow
         FocusBox();
     }
 
+    /// <summary>Files and pictures that were copied are sent. Text is for the message box itself.</summary>
+    private bool Paste()
+    {
+        var clipboard = _window.GetClipboard();
+        if (!Files.AreIn(clipboard))
+        {
+            return false;
+        }
+
+        _ = RunAsync(PasteAsync());
+        return true;
+
+        async Task PasteAsync()
+        {
+            var (paths, picture) = await Files.ReadAsync(clipboard);
+            await (picture is null ? _actions.OfferAsync(paths) : _actions.OfferPictureAsync(picture));
+        }
+    }
+
     private void OnUploaded(Conversation where, string link)
     {
-        if (where == _shown)
+        if (All.FirstOrDefault(w => w._shown == where) is { } window)
         {
-            _box.Writing.InsertText(link);
+            window._box.Writing.InsertText(link);
         }
         else
         {
@@ -269,32 +300,18 @@ internal sealed partial class MainWindow
 
     public Task BackUpAsync() => MorePages.BackUpAsync(this, _app);
 
-    public Task InstallAsync(string package) => MorePages.InstallAsync(this, _app, package);
+    public Task InstallAsync(string package) => ExtensionPages.InstallAsync(this, _app, package);
 
     public async Task RestoreAsync()
     {
         if (await MorePages.RestoreAsync(this, _folder, LinuxSecrets.Open))
         {
-            StartsAgain = true;
+            Main.StartsAgain = true;
             await LeaveAsync();
         }
     }
 
     public void ShowAbout() => ShowPages(About.Make(_folder));
-
-    public void Copy(string text, string said)
-    {
-        _window.GetClipboard().SetText(text);
-        Say(said);
-    }
-
-    public void Browse(string address)
-    {
-        if (Programs.Browse(address) is { } problem)
-        {
-            Say(problem);
-        }
-    }
 
     private async Task SearchAsync(Conversation where, string text)
     {
@@ -306,8 +323,24 @@ internal sealed partial class MainWindow
 
     private void OnWindowAsked(WindowRequest request, Conversation where, string text)
     {
+        if (Front != this)
+        {
+            Front.OnWindowAsked(request, where, text);
+            return;
+        }
+
         switch (request)
         {
+            case WindowRequest.View:
+                if (RecentMessages.At(where, int.Parse(text, CultureInfo.InvariantCulture)) is { } viewed)
+                {
+                    _actions.View(viewed);
+                }
+
+                break;
+            case WindowRequest.DebugReport:
+                MorePages.ShowDebugReport(this, _app);
+                break;
             case WindowRequest.Help:
                 ShowPages(MorePages.CommandHelp(_app));
                 break;
@@ -343,7 +376,7 @@ internal sealed partial class MainWindow
         {
             while (_certificates.TryDequeue(out var question))
             {
-                await MorePages.AskAsync(this, question);
+                await MorePages.AskAsync(Front, question);
             }
         }
         finally
@@ -394,29 +427,32 @@ internal sealed partial class MainWindow
 
     public async Task ExitAsync()
     {
-        if (_leaving is null && (!_app.Preferences.AsksBeforeExit || !_app.Networks.Any(n => n.IsConnected) || await AgreesAsync("Exit AppleCat?")))
+        if (_main is not null)
+        {
+            await _main.ExitAsync();
+        }
+        else if (_leaving is null && (!_app.Preferences.AsksBeforeExit || !_app.Networks.Any(n => n.IsConnected) || await AgreesAsync("Exit AppleCat?")))
         {
             await LeaveAsync();
         }
     }
 
-    public Task LeaveAsync() => _leaving ??= LeaveNowAsync();
+    public Task LeaveAsync() => _main?.LeaveAsync() ?? (_leaving ??= LeaveNowAsync());
 
     private async Task LeaveNowAsync()
     {
         try
         {
-            _box.Writing.Keep();
-            KeepWidths();
-            var place = _app.Settings.Window;
-            place.IsMaximized = _window.Maximized;
-            if (!_window.Maximized && !_window.Fullscreened && _window.GetWidth() > 0)
+            foreach (var window in All)
             {
-                (place.Width, place.Height) = (_window.GetWidth(), _window.GetHeight());
+                window.KeepPlace();
             }
 
             _app.SaveSoon();
-            _window.Visible = false;
+            foreach (var window in All)
+            {
+                window._window.Visible = false;
+            }
 
             // Saying goodbye takes a moment, but a server that doesn't answer isn't waited for.
             await _app.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(10));
@@ -433,7 +469,7 @@ internal sealed partial class MainWindow
 
     private void KeepWidths()
     {
-        if (_outer.GetWidth() > 0)
+        if (_main is null && _outer.GetWidth() > 0)
         {
             _app.Preferences.TreeWidth = _outer.Position;
         }

@@ -76,6 +76,10 @@ internal static class Program
         // Which copy is running depends on the data folder, so GTK doesn't look for one itself.
         var program = Gtk.Application.New(Registration.Id, Gio.ApplicationFlags.NonUnique);
         MainWindow? window = null;
+
+        // Without this, GTK doesn't tell when the session ends or the screen is locked.
+        program.RegisterSession = true;
+        program.OnNew("screensaver-active", () => window?.ScreenLocked(program.ScreensaverActive));
         GLib.UnhandledException.SetHandler(e =>
         {
             ErrorLog.Write(e);

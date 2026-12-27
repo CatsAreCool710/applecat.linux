@@ -32,6 +32,7 @@ internal sealed class DialogWindow
     private readonly Gtk.Stack _stack = Gtk.Stack.New();
     private readonly List<(Gtk.Stack? Tabs, List<FormView> Forms)> _views = [];
     private readonly RowsView<string>? _categories;
+    private readonly FormView? _below;
 
     /// <param name="isModal">The window it belongs to waits for it.</param>
     public DialogWindow(Gtk.Window? owner, Action<string> say, Func<IDialogs, Pages> make, bool isModal)
@@ -44,7 +45,8 @@ internal sealed class DialogWindow
         Window.SetTransientFor(owner);
         Window.DestroyWithParent = true;
         var isLarge = _pages.All.Count > 1;
-        Window.SetDefaultSize(isLarge ? 760 : 520, isLarge ? 600 : -1);
+        var isTall = _pages.All.Any(p => p.Tabs.Any(t => t.Fields.Any(f => f is TextField { Fills: true })));
+        Window.SetDefaultSize(isLarge ? 760 : isTall ? 640 : 520, isLarge ? 600 : isTall ? 480 : -1);
 
         foreach (var (title, forms) in _pages.All)
         {
@@ -75,6 +77,9 @@ internal sealed class DialogWindow
         }
 
         _stack.Hexpand = _stack.Vexpand = true;
+        _stack.OnNew("visible-child", FindOpenForm);
+        _views.ForEach(v => v.Tabs?.OnNew("visible-child", FindOpenForm));
+        FindOpenForm();
         var middle = Widgets.Row(0);
         if (isLarge)
         {
@@ -96,11 +101,23 @@ internal sealed class DialogWindow
         var buttons = Widgets.Row(6).Margin(12, 8);
         buttons.Halign = Gtk.Align.End;
         buttons.Append(Widgets.Button(_pages.IsReading ? "_Close" : "Cancel", () => End(false)));
+        foreach (var extra in Enumerable.Reverse(_pages.Extras))
+        {
+            buttons.Prepend(Widgets.Button(extra.Label, () => _ = RunAsync(extra.Run())));
+        }
+
         if (!_pages.IsReading)
         {
             var ok = Widgets.Button(_pages.Ok, Accept).Styled("suggested-action");
             buttons.Append(ok);
             Window.SetDefaultWidget(ok);
+        }
+
+        if (_pages.Below is { } below)
+        {
+            _below = new FormView(below, Accept, RunAsync);
+            _below.Widget.Vexpand = false;
+            middle = Widgets.Column(0, middle, Gtk.Separator.New(Gtk.Orientation.Horizontal), _below.Widget);
         }
 
         Window.SetChild(Widgets.Column(0, middle, Gtk.Separator.New(Gtk.Orientation.Horizontal), buttons));
@@ -111,6 +128,20 @@ internal sealed class DialogWindow
             _answer.TrySetResult(false);
             return false;
         };
+        Window.OnDestroy += (_, _) =>
+        {
+            _answer.TrySetResult(false);
+            _pages.OnClosed();
+        };
+        Window.OnNew("is-active", () =>
+        {
+            if (Window.IsActive && !_pages.IsClosed)
+            {
+                _pages.Activated?.Invoke();
+            }
+        });
+        _pages.Closing += () => End(false);
+        _pages.Going += field => GoTo(field);
     }
 
     public Gtk.Window Window { get; }
@@ -121,9 +152,14 @@ internal sealed class DialogWindow
         Window.Present();
         if (_categories is not null)
         {
-            _categories.Select(Math.Max(0, _pages.All.ToList().FindIndex(p => p.Title == _pages.Start)), focuses: true);
+            _categories.Select(Math.Max(0, _pages.All.ToList().FindIndex(p => p.Title == _pages.Start)), focuses: _pages.StartField is null);
         }
-        else
+
+        if (_pages.StartField is { } field)
+        {
+            GoTo(field);
+        }
+        else if (_categories is null)
         {
             _views[0].Forms[0].FocusFirst();
         }
@@ -167,10 +203,24 @@ internal sealed class DialogWindow
         });
     }
 
+    private void FindOpenForm()
+    {
+        if (int.TryParse(_stack.GetVisibleChildName(), out var page))
+        {
+            var tabs = _pages.All[page].Tabs;
+            _pages.OpenForm = tabs.FirstOrDefault(t => t.Title == _views[page].Tabs?.GetVisibleChildName()) ?? tabs[0];
+        }
+    }
+
     private static string Name(int page) => page.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     private bool OnKey(KeyChord keys)
     {
+        if (_pages.Pressed?.Invoke(keys) == true)
+        {
+            return true;
+        }
+
         switch (keys.ToString())
         {
             case "Escape":
@@ -217,6 +267,24 @@ internal sealed class DialogWindow
         _views[page].Tabs?.SetVisibleChildName(_pages.All[page].Tabs[tab].Title);
     }
 
+    /// <summary>Opens the tab that a field is on, and gives it the keyboard.</summary>
+    private bool GoTo(Field field)
+    {
+        for (var page = 0; page < _views.Count; page++)
+        {
+            for (var tab = 0; tab < _views[page].Forms.Count; tab++)
+            {
+                if (_pages.All[page].Tabs[tab].Fields.Contains(field))
+                {
+                    Reveal(page, tab);
+                    return _views[page].Forms[tab].Focus(field);
+                }
+            }
+        }
+
+        return _below?.Focus(field) == true;
+    }
+
     private async void Accept()
     {
         if (_answer.Task.IsCompleted || _pages.IsReading)
@@ -231,21 +299,9 @@ internal sealed class DialogWindow
             return;
         }
 
-        for (var page = 0; page < _views.Count; page++)
-        {
-            for (var tab = 0; tab < _views[page].Forms.Count; tab++)
-            {
-                if (_pages.All[page].Tabs[tab].Fields.Contains(problem.Field))
-                {
-                    Reveal(page, tab);
-                    await _dialogs.TellAsync(problem.Text);
-                    _views[page].Forms[tab].Focus(problem.Field);
-                    return;
-                }
-            }
-        }
-
+        GoTo(problem.Field);
         await _dialogs.TellAsync(problem.Text);
+        GoTo(problem.Field);
     }
 
     private void End(bool isAgreed)

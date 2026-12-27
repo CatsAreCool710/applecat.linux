@@ -89,6 +89,7 @@ public sealed record Start(string Folder, string? Link)
         {
             DataFolder = folder,
             UsualLogFolder = LogFolder,
+            MayCheckForUpdates = true,
             Pause = pause,
         };
         app.Files.UsualFolder = Programs.Downloads();

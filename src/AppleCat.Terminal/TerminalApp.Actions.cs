@@ -18,6 +18,7 @@
 using System.Globalization;
 using AppleCat.Core;
 using AppleCat.Core.Extensions;
+using AppleCat.Forms;
 using AppleCat.Irc.Protocol;
 using AppleCat.Irc.Session;
 using AppleCat.Irc.Text;
@@ -213,6 +214,14 @@ internal sealed partial class TerminalApp : IClientActions
         }, () => _shown is not null);
         AddCommand("nick-list", "Nick list", "Alt+N", "/names");
         AddCommand("say-topic", "Topic", "Alt+T", "/topic");
+        Add("first-unread", "First unread message", "Alt+J", () =>
+        {
+            if (!_app.Finding.GoToFirstUnread(_shown!))
+            {
+                Tell("Nothing unread here");
+            }
+        }, () => _shown is not null);
+        AddCommand("mark-all-read", "Mark all as read", "", "/markread all");
         Add("older", "Older messages", "Alt+O", () => _ = WriteEarlierAsync(_shown!), () => _shown is not null);
         AddCommand("say-lag", "Lag", "", "/lag");
         Add("status", "Status", "Alt+S", () => Tell(_shown is null ? "Not connected" : $"{_shown.Spoken}. {Wording.StateOf(_shown.Network)}"));
@@ -244,6 +253,7 @@ internal sealed partial class TerminalApp : IClientActions
         Add("setup", "Setup", "", () => _ = SetUpAsync());
         Add("backup", "Back up", "", () => _ = BackUpAsync());
         Add("restore", "Restore a backup", "", () => _ = RestoreAsync());
+        Add("whats-new", "What's new in each version", "", () => Write(MorePages.WhatIsNew));
         Add("about", "About AppleCat", "", () => Tell($"AppleCat {ChatApp.Version} for Linux, in the terminal. Free software under the GNU General Public License, version 3 or later. Your data is in {_folder}"));
         Add("exit", "Exit", "", () => _ = AskToLeaveAsync());
     }

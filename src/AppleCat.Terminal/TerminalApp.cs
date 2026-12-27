@@ -17,6 +17,7 @@
 
 using System.Collections.Specialized;
 using System.Diagnostics;
+using System.Globalization;
 using AppleCat.Core;
 using AppleCat.Core.Extensions;
 using AppleCat.Irc.Net;
@@ -701,6 +702,17 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
                 break;
             case WindowRequest.Settings:
                 Tell($"Type /set to see and change the settings of {text}");
+                break;
+            case WindowRequest.View:
+                // Everything is text here, that can be gone through by letter as it is.
+                if (RecentMessages.At(where, int.Parse(text, CultureInfo.InvariantCulture)) is { } line)
+                {
+                    Tell(Wording.Viewed(line).Text);
+                }
+
+                break;
+            case WindowRequest.DebugReport:
+                Tell(DebugReport.Of(_app, "Terminal"));
                 break;
         }
     }

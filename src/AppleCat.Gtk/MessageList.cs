@@ -32,6 +32,8 @@ internal sealed class MessageList
     private bool _isFollowing = true;
     private bool _isReading;
     private bool _isScrollWaiting;
+    private bool _isCheckWaiting;
+    private ChatLine? _visited;
     private double _height;
     private double _value;
 
@@ -42,7 +44,15 @@ internal sealed class MessageList
         _rows.SelectionChanged += OnSelected;
         _rows.Chosen += line => Chosen?.Invoke(line);
         var focus = Gtk.EventControllerFocus.New();
-        focus.OnEnter += (_, _) => _isReading = true;
+        focus.OnEnter += (_, _) =>
+        {
+            _isReading = true;
+            if (_rows.Index < 0)
+            {
+                // Tab only goes to a row. Commands, and going on from there, need it to be selected.
+                _rows.Select(_rows.Items.Count - 1, scrolls: false);
+            }
+        };
         focus.OnLeave += (_, _) =>
         {
             if (_rows.Index == _rows.Items.Count - 1)
@@ -67,6 +77,7 @@ internal sealed class MessageList
             }
 
             (_value, _height) = (value, upper);
+            CheckSoon();
         };
         bar.OnChanged += (_, _) =>
         {
@@ -75,6 +86,8 @@ internal sealed class MessageList
             {
                 ScrollToEnd();
             }
+
+            CheckSoon();
         };
         _rows.Widget.OnEdgeReached += (_, e) =>
         {
@@ -99,6 +112,47 @@ internal sealed class MessageList
 
     /// <summary>Older messages are wanted. True when that was by keyboard, and so has to be said.</summary>
     public event Action<bool>? OlderWanted;
+
+    /// <summary><see cref="IsFarBack"/> or <see cref="IsUnreadAway"/> changed.</summary>
+    public event Action? PlaceChanged;
+
+    /// <summary>So far up that a whole screen or more is below, and at least ten lines.</summary>
+    public bool IsFarBack { get; private set; }
+
+    /// <summary>The first unread line is out of sight, and the user hasn't been there yet.</summary>
+    public bool IsUnreadAway { get; private set; }
+
+    /// <summary>Looks at what is in sight.</summary>
+    public void CheckPlace()
+    {
+        var (isFar, isAway) = (false, false);
+        var bar = _rows.Widget.GetVadjustment()!;
+        if (_conversation is { } here && _rows.Items.Count > 0 && bar.GetUpper() > 0 && bar.GetPageSize() > 0)
+        {
+            var below = bar.GetUpper() - bar.GetValue() - bar.GetPageSize();
+            isFar = below >= bar.GetPageSize() && below / bar.GetUpper() * _rows.Items.Count >= 10;
+            if (here.FirstUnread is { } first && first != _visited && here.Lines.Contains(first))
+            {
+                var isInView = _rows.IsInView(first);
+
+                // Behind other windows, nobody sees it.
+                if (Selected == first || (isInView && here.Network.App.IsReading(here)))
+                {
+                    _visited = first;
+                }
+                else
+                {
+                    isAway = !isInView;
+                }
+            }
+        }
+
+        if ((isFar, isAway) != (IsFarBack, IsUnreadAway))
+        {
+            (IsFarBack, IsUnreadAway) = (isFar, isAway);
+            PlaceChanged?.Invoke();
+        }
+    }
 
     public void AskForOlder() => OlderWanted?.Invoke(true);
 
@@ -199,8 +253,22 @@ internal sealed class MessageList
         _isReading = true;
     }
 
+    private void CheckSoon()
+    {
+        if (!_isCheckWaiting)
+        {
+            _isCheckWaiting = true;
+            Widgets.Later(() =>
+            {
+                _isCheckWaiting = false;
+                CheckPlace();
+            });
+        }
+    }
+
     private void OnSelected()
     {
+        CheckSoon();
         if (_conversation is { } here && _rows.Selected is { } line)
         {
             here.Place = line;
@@ -238,9 +306,14 @@ internal sealed class MessageList
         Widgets.Later(() =>
         {
             _isScrollWaiting = false;
-            if (_isFollowing && (!HasFocus || _rows.Items.Count - _rows.Index < 8))
+            var newest = _rows.Items.Count - 1;
+            if (_isFollowing && !HasFocus && _rows.Index < 0)
             {
-                _rows.ScrollTo(_rows.Items.Count - 1);
+                _rows.StartAt(newest);
+            }
+            else if (_isFollowing && (!HasFocus || newest - _rows.Index < 7))
+            {
+                _rows.ScrollTo(newest);
             }
         });
     }

@@ -179,6 +179,22 @@ internal sealed class RowsView<T>
         }
     }
 
+    /// <summary>
+    /// Shows a row, and makes it the one that Tab goes to. Otherwise that is one the list chose long
+    /// ago, which can be far out of sight. For when the keyboard is elsewhere.
+    /// </summary>
+    public void StartAt(int at)
+    {
+        if (at >= 0 && at < _items.Count)
+        {
+            View.ScrollTo((uint)at, Gtk.ListScrollFlags.Focus, null);
+        }
+    }
+
+    /// <summary>The user can see the row of this, or a part of it.</summary>
+    public bool IsInView(T item) => _bound.Values.FirstOrDefault(b => ReferenceEquals(b.Item, item))?.Row.Widget is { } row
+        && row.GetMapped() && row.TranslateCoordinates(Widget, 0, 0, out _, out var y) && y + row.GetHeight() > 0 && y < Widget.GetHeight();
+
     /// <summary>Gives the list the keyboard, at the selected row or else the one that is given.</summary>
     public void Focus(int otherwise = 0)
     {
