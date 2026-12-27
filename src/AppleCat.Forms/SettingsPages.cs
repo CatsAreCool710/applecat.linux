@@ -220,7 +220,12 @@ public sealed class SettingsPages
 
         f.Check("_Ask before exiting while connected", _p.AsksBeforeExit, v => _p.AsksBeforeExit = v);
         System(f, _host, _dialogs);
-        f.Check("Check for _updates of scripts and plugins once a day", _p.ChecksForUpdates, v => _p.ChecksForUpdates = v);
+        if (_app.MayCheckForUpdates)
+        {
+            f.Choice("Check for _updates", ["Never", "At start", "Once a day", "Once a week"], (int)_p.UpdateCheck, v => _p.UpdateCheck = (UpdateCheck)v);
+            f.Check("Check for updates of scri_pts and plugins too", _p.ChecksExtensions, v => _p.ChecksExtensions = v);
+        }
+
         f.Choice("_OTR requests", ["Accept from verified nicks, ask about others", "Accept all", "Ignore all"], (int)_p.OtrAnswer, v => _p.OtrAnswer = (OtrAnswer)v);
         return f;
     }
@@ -475,7 +480,7 @@ public sealed class SettingsPages
         f.Choice("Lin_ks", ["Whole address", "Site only", "Only \"link\""], (int)_p.SpokenLinks, v => _p.SpokenLinks = (SpokenLinks)v);
         f.Check("_Quoted message in replies", _p.SpeaksReplies, v => _p.SpeaksReplies = v);
         f.Check("Roles _before nicks, such as op or bot", _p.SpeaksRoles, v => _p.SpeaksRoles = v);
-        f.Check("Always _include the network name", _p.AlwaysSpeaksNetwork, v => _p.AlwaysSpeaksNetwork = v);
+        f.Choice("_Include the network name", ["Always", "Never", "While several are connected"], (int)_p.SpokenNetwork, v => _p.SpokenNetwork = (SpokenNetwork)v);
         f.Check("Leave out symbols in channel n_ames", _p.SpeaksPlainNames, v => _p.SpeaksPlainNames = v);
         f.Check("Use the system's _voice when no screen reader is running", _p.UsesWindowsVoice, v => _p.UsesWindowsVoice = v);
         return f;

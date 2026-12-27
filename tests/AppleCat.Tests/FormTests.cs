@@ -300,7 +300,7 @@ public sealed class FormTests
     [Fact]
     public void No_two_things_in_a_form_have_the_same_access_key() => OneThread.Run(async () =>
     {
-        await using var app = new TestApp();
+        await using var app = new TestApp(checksForUpdates: true);
         static char? KeyOf(string label)
         {
             var at = label.Replace("__", "..", StringComparison.Ordinal).IndexOf('_', StringComparison.Ordinal);
