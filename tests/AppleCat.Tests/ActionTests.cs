@@ -208,3 +208,34 @@ public sealed class ActionTests
         Assert.True(actions.PersonMenu(chat, "ann").First(m => m.Title == "_Friend").IsOn);
     });
 }
+
+/// <summary>By itself, because it changes what the keys are called for the whole program.</summary>
+[CollectionDefinition(nameof(KeyStyleTests), DisableParallelization = true)]
+[Collection(nameof(KeyStyleTests))]
+public sealed class KeyStyleTests
+{
+    [Fact]
+    public void A_system_can_have_other_names_and_keys() => OneThread.Run(async () =>
+    {
+        var (names, taken, usual) = (KeyStyle.Names, KeyStyle.Taken, KeyStyle.Usual);
+        try
+        {
+            KeyStyle.Names = ("Command", "Option");
+            KeyStyle.Taken = new HashSet<string> { "Ctrl+M" };
+            KeyStyle.Usual = new Dictionary<string, string> { ["messages"] = "Ctrl+Shift+M" };
+            var keys = KeyChord.Parse("Command+Option+Up")!.Value;
+            Assert.Equal("Ctrl+Alt+Up", keys.ToString());
+            Assert.Equal("Command+Option+Up", keys.Shown);
+            Assert.Equal("Command+M is reserved", KeyChord.Parse("Cmd+M")!.Value.Problem);
+            await using var app = new TestApp();
+            IClientActions actions = new ChatActions(app.App, new TestWindow(app.App));
+            Assert.Equal("Command+Shift+M", actions.Actions.First(a => a.Name == "messages").Keys);
+            Assert.Null(actions.Bind("join", "Option+F9"));
+            Assert.Equal("Alt+F9", app.App.Preferences.Keys["join"]);
+        }
+        finally
+        {
+            (KeyStyle.Names, KeyStyle.Taken, KeyStyle.Usual) = (names, taken, usual);
+        }
+    });
+}

@@ -866,7 +866,7 @@ public sealed class SettingsPages
         void Fill(bool focuses)
         {
             var map = new KeyMap(actions, keys);
-            list.Fill(actions.Select(a => $"{a.Name}: {map.KeysOf(a)?.ToString() ?? "no shortcut"}"), Math.Max(0, list.Selected), focuses);
+            list.Fill(actions.Select(a => $"{a.Name}: {map.KeysOf(a)?.Shown ?? "no shortcut"}"), Math.Max(0, list.Selected), focuses);
         }
 
         void Set(string? text, bool isInList)
@@ -898,7 +898,7 @@ public sealed class SettingsPages
 
             if (new KeyMap(actions, keys).Find(chosen) is { } other && other != action)
             {
-                if (!await _dialogs.AgreesAsync($"{chosen} is the shortcut for {other.Name}. Use it for {action.Name} instead?"))
+                if (!await _dialogs.AgreesAsync($"{chosen.Shown} is the shortcut for {other.Name}. Use it for {action.Name} instead?"))
                 {
                     return;
                 }
@@ -908,7 +908,7 @@ public sealed class SettingsPages
 
             if (commands.TryGetValue(chosen.ToString(), out var command))
             {
-                if (!await _dialogs.AgreesAsync($"{chosen} is the shortcut for {command}. Use it for {action.Name} instead?"))
+                if (!await _dialogs.AgreesAsync($"{chosen.Shown} is the shortcut for {command}. Use it for {action.Name} instead?"))
                 {
                     return;
                 }

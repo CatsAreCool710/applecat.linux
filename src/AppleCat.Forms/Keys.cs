@@ -26,6 +26,26 @@ public enum KeyModifiers
     Shift = 4,
 }
 
+/// <summary>What is different about the keys of this system. A program sets it once, when it starts.</summary>
+public static class KeyStyle
+{
+    /// <summary>What the keys that count as Ctrl and Alt are called.</summary>
+    public static (string Ctrl, string Alt) Names { get; set; } = ("Ctrl", "Alt");
+
+    /// <summary>Keys that belong to the system besides the reserved ones, as they are saved.</summary>
+    public static IReadOnlySet<string> Taken { get; set; } = new HashSet<string>();
+
+    /// <summary>Usual keys that are others here, by the id of what they do. Empty for none.</summary>
+    public static IReadOnlyDictionary<string, string> Usual { get; set; } = new Dictionary<string, string>();
+
+    /// <summary>Changes the names in a text that has shortcuts in it.</summary>
+    public static string In(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        return text.Replace("Ctrl", Names.Ctrl, StringComparison.Ordinal).Replace("Alt", Names.Alt, StringComparison.Ordinal);
+    }
+}
+
 /// <summary>
 /// A key with what is held down with it, such as Ctrl+Shift+A. The names are those of the Windows
 /// version, so that settings can go from one system to another. On a Mac, Ctrl stands for Command.
@@ -54,11 +74,17 @@ public readonly record struct KeyChord(string Key, KeyModifiers Modifiers)
     /// <summary>These always do the same, in every program or in this one.</summary>
     public bool IsReserved => ConversationNumber > 0 || MessageNumber > 0
         || (Modifiers == KeyModifiers.Ctrl && Key is "A" or "C" or "V" or "X" or "Z" or "Y")
-        || (Modifiers == KeyModifiers.Alt && Key is "F4" or "Tab" or "Space");
+        || (Modifiers == KeyModifiers.Alt && Key is "F4" or "Tab" or "Space") || KeyStyle.Taken.Contains(ToString());
 
     /// <summary>Whether the user can choose them. A letter alone is for typing, and Ctrl with Alt types letters on many keyboards.</summary>
     public bool IsUsable => !IsReserved && !(Modifiers.HasFlag(KeyModifiers.Ctrl) && Modifiers.HasFlag(KeyModifiers.Alt))
         && (IsFunctionKey ? Key != "F10" : (Modifiers & (KeyModifiers.Ctrl | KeyModifiers.Alt)) != 0);
+
+    /// <summary>As the user knows the keys. <see cref="ToString"/> is the same on every system.</summary>
+    public string Shown => KeyStyle.In(ToString());
+
+    /// <summary>What to tell someone who chose keys that can't be a shortcut, or null.</summary>
+    public string? Problem => IsUsable ? null : IsReserved ? $"{Shown} is reserved" : $"{Shown} can't be a shortcut. {KeyStyle.In("Use Ctrl or Alt, but not both, or an F key")}";
 
     private bool IsFunctionKey => Key.Length > 1 && Key[0] == 'F' && int.TryParse(Key.AsSpan(1), out _);
 
@@ -71,8 +97,8 @@ public readonly record struct KeyChord(string Key, KeyModifiers Modifiers)
         {
             var modifier = text[..plus].Trim().ToUpperInvariant() switch
             {
-                "CTRL" => KeyModifiers.Ctrl,
-                "ALT" => KeyModifiers.Alt,
+                "CTRL" or "COMMAND" or "CMD" => KeyModifiers.Ctrl,
+                "ALT" or "OPTION" => KeyModifiers.Alt,
                 "SHIFT" => KeyModifiers.Shift,
                 _ => KeyModifiers.None,
             };

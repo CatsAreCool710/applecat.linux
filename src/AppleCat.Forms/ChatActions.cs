@@ -257,7 +257,7 @@ public sealed class ChatActions : IClientActions
 
     // ---- For commands and scripts.
 
-    IReadOnlyList<ClientAction> IClientActions.Actions => [.. _all.Select(a => new ClientAction(a.Id, a.Name, _keys.KeysOf(a)?.ToString() ?? "", () =>
+    IReadOnlyList<ClientAction> IClientActions.Actions => [.. _all.Select(a => new ClientAction(a.Id, a.Name, _keys.KeysOf(a)?.Shown ?? "", () =>
     {
         if (!a.CanRun())
         {
@@ -319,7 +319,7 @@ public sealed class ChatActions : IClientActions
         }
         else if (_keys.Find(chord) is { } other)
         {
-            return $"{chord} is the shortcut for {other.Name}. To free it, type /bind {other.Id} none";
+            return $"{chord.Shown} is the shortcut for {other.Name}. To free it, type /bind {other.Id} none";
         }
         else
         {
@@ -340,7 +340,7 @@ public sealed class ChatActions : IClientActions
     private static string? WhyNot(string keys, out KeyChord chord)
     {
         chord = KeyChord.Parse(keys) ?? default;
-        return chord.Key is null ? $"{keys} {NotAKey}" : chord.IsUsable ? null : chord.IsReserved ? $"{chord} is reserved" : $"{chord} can't be a shortcut. Use Ctrl or Alt, but not both, or an F key";
+        return chord.Key is null ? $"{keys} {KeyStyle.In(NotAKey)}" : chord.Problem;
     }
 
     // ---- The actions.
@@ -348,7 +348,7 @@ public sealed class ChatActions : IClientActions
     private void Make()
     {
         void Add(string id, string title, string keys, Action run, Func<bool>? canRun = null, Func<bool>? isOn = null) =>
-            _all.Add(new AppAction(id, title, keys, run) { CanRun = canRun ?? (static () => true), IsOn = isOn });
+            _all.Add(new AppAction(id, title, KeyStyle.Usual.GetValueOrDefault(id, keys), run) { CanRun = canRun ?? (static () => true), IsOn = isOn });
         bool HasShown() => Shown is not null;
         bool IsChannel() => Shown?.Kind == ConversationKind.Channel;
         bool HasMessage() => Message is not null;
@@ -681,19 +681,19 @@ public sealed class ChatActions : IClientActions
     private void ShowKeys()
     {
         List<(string Category, IEnumerable<(string Name, string About)> Entries)> all =
-            [.. Menus.Select(m => (Field.Plain(m.Title), m.Actions.OfType<AppAction>().Where(a => KeysOf(a) is not null).Select(a => (KeysOf(a)!.Value.ToString(), a.Name))))];
-        all.Add(("Messages", _all.Where(a => !a.IsAdded && KeysOf(a) is not null && !Array.Exists(MenuBar, m => m.Ids.Contains(a.Id))).Select(a => (KeysOf(a)!.Value.ToString(), a.Name)).Concat(
+            [.. Menus.Select(m => (Field.Plain(m.Title), m.Actions.OfType<AppAction>().Where(a => KeysOf(a) is not null).Select(a => (KeysOf(a)!.Value.Shown, a.Name))))];
+        all.Add(("Messages", _all.Where(a => !a.IsAdded && KeysOf(a) is not null && !Array.Exists(MenuBar, m => m.Ids.Contains(a.Id))).Select(a => (KeysOf(a)!.Value.Shown, a.Name)).Concat(
         [
-            ("Ctrl+1 to Ctrl+0", "Say the newest ten messages, and copy them when pressed twice"),
+            (KeyStyle.In("Ctrl+1 to Ctrl+0"), "Say the newest ten messages, and copy them when pressed twice"),
         ])));
-        all.Add(("Conversations", [("Alt+1 to Alt+0, Alt+Q to Alt+P, Alt+A to Alt+Semicolon", "Go to conversations 1 to 30")]));
+        all.Add(("Conversations", [(KeyStyle.In("Alt+1 to Alt+0, Alt+Q to Alt+P, Alt+A to Alt+Semicolon"), "Go to conversations 1 to 30")]));
         all.Add(("Message box",
         [
             ("Enter", "Send"), ("Shift+Enter", "New line"), ("Tab", "Complete a nick, channel or command"), ("Up and Down", "What you sent before"), ("Escape", "Cancel a reply"),
         ]));
         if (_app.Preferences.CommandKeys.Count > 0)
         {
-            all.Add(("Your commands", _app.Preferences.CommandKeys.Select(k => (k.Key, k.Value))));
+            all.Add(("Your commands", _app.Preferences.CommandKeys.Select(k => (KeyStyle.In(k.Key), k.Value))));
         }
 
         var pages = new Pages("Keyboard shortcuts") { IsReading = true };

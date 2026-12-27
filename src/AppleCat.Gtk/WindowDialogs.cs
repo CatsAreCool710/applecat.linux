@@ -92,7 +92,7 @@ internal class WindowDialogs(Func<Gtk.Window> owner, Action<string> say) : IDial
             }
             else if (keys.Key != "Tab" || keys.Modifiers != KeyModifiers.None)
             {
-                var problem = keys.IsReserved ? $"{keys} is reserved" : $"{keys} can't be a shortcut. Use Ctrl or Alt, but not both, or an F key";
+                var problem = keys.Problem!;
                 text.SetText(problem + ". Press other keys, or Escape to cancel.");
                 say(problem);
             }
