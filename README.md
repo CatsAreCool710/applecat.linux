@@ -2,7 +2,7 @@
 
 An IRC client that works as well with a screen reader as without one, for the desktop and for the terminal. It is written in C#. Everything but what you see is in [AppleCat.Core](https://github.com/CatsAreCool710/applecat.core), which the [Windows version](https://github.com/CatsAreCool710/applecat.windows) uses too, and IRC itself is in [AppleCat.Irc](https://github.com/CatsAreCool710/applecat.irc).
 
-Status: written, and not released yet. Both versions were tried automatically, against a real Ergo server on the same computer. The desktop version was tried on a display without a screen, by keyboard, with Orca 51 and GTK 4.24, reading what Orca would say. It is meant to be fully accessible with Orca and Cthulhu, and the terminal version with Fenrir; Cthulhu and Fenrir themselves have not been tried yet. Nobody has used either day to day yet. Not tried: hearing it, braille displays, sounds, notifications, Wayland, and the keyring of a desktop.
+Status: written, and not released yet. Both versions were tried automatically, against a real Ergo server on the same computer. The desktop version was tried on a display without a screen, by keyboard, with Orca 51 and GTK 4.24, reading what Orca would say. It is meant to be fully accessible with Orca and Cthulhu, and the terminal version with Fenrir; Cthulhu and Fenrir themselves have not been tried yet. Nobody has used either day to day yet. How the terminal version reads was worked out from the way NVDA compares what is on the screen, not heard. Not tried: hearing it, braille displays, sounds, notifications, Wayland, and the keyring of a desktop.
 
 ## Running it
 
@@ -40,16 +40,24 @@ What the Windows version has and this one doesn't: suggestions while you type, p
 
 New messages are plain lines above the one you type in, and nothing that was written changes afterwards. So it reads well with a screen reader and in braille, your terminal's own scrollback and search work, and the conversation is still there when AppleCat has ended.
 
-You see the open conversation, and what is said about the others: mentions, private messages, and whatever else you choose in the speech settings. Going to another conversation shows what you haven't seen there.
+It starts in the status window, which is there before any network is, and asks nothing. What every server says comes there, and commands typed there go to the network you used last; Ctrl+X goes to the next one. Channels and private chats each have a window of their own. The line you type in begins with where you are, such as `[(status)]` or `[#cats]`.
 
+    [(status)] /connect Libera.Chat
+    [(status)] /join #cats
+    [#cats] Hello!
+
+You see the open window, and what is said about the others: mentions, private messages, and whatever else you choose in the speech settings. Going to another one shows what you haven't seen there.
+
+- `/connect` takes the name of a network, or an address. `/network` lists those you have, `/network add NAME ADDRESS` adds one, and `/network set` changes the one that is open.
+- `/nick` changes your nick, also before you connect. It starts as your name on the computer.
 - `/help` lists the commands, and `/help join` says how to use one.
 - `/set` lists the settings, and `/set NAME VALUE` changes one. They are the same as in Windows.
-- `/network add NAME ADDRESS`, then `/network connect NAME`. `/network set` changes the network that is open.
-- `/shortcuts` lists the keys, and `/bind` changes them. Alt+1 to Alt+0 go to the first ten conversations, Alt+A to the next unread one, and Alt+Left and Alt+Right to those beside.
+- `/shortcuts` lists the keys, and `/bind` changes them. Alt+1 to Alt+0 go to the first ten windows, Alt+A to the next unread one, and Alt+Left and Alt+Right, or Ctrl+P and Ctrl+N, to those beside. `/window` lists them, and `/window 12` goes to one.
 - Alt+Up and Alt+Down read message by message, and Alt+J goes to the first unread one. Alt+R replies to the one last read.
-- Tab completes nicks, channels, commands and more. Up and Down go through what you sent.
-- `/history` shows older messages, below what is there.
-- `/backup` and `/restore`, `/setup` and `/exit`.
+- Tab completes nicks, channels, commands, and what comes after a command: networks, settings and their values, files. In an empty line it goes through the people you wrote with last. Up and Down go through what you sent, and Ctrl+R searches it.
+- Page up and Page down show earlier messages page by page, and `/history` more of them, below what is there.
+- `/status`, or Alt+S, says where you are, how you are connected and what is unread. The title of the terminal always says it too. `/status-bar` shows it above the line you type in. It is off at first, because a screen reader reads it each time it changes. A `!` after a window there means that someone wants you.
+- `/backup` and `/restore`, `/setup` for those who would rather be asked, and `/quit`.
 
 The line you type in is GNU Readline's, so it has the keys of your shell and those in your `~/.inputrc`. Alt+Enter starts a new line in a message, and pasted lines are sent only when you press Enter.
 
@@ -76,7 +84,7 @@ What is in AppleCat.Core is listed [there](applecat.core/README.md).
 
 ## How it is made
 
-Much of AppleCat's code and text is written with AI coding tools, mainly Claude, directed by its maintainer, a programmer who uses a screen reader every day and decides what goes in and how it works. Changes are built and tested automatically before they are committed. The maintainer hasn't tried this version by hand yet. Encryption uses established libraries, and no ciphers of its own.
+Much of AppleCat's code and text is written with AI coding tools, mainly Claude, directed by its maintainer, a programmer who uses a screen reader every day and decides what goes in and how it works. Changes are built and tested automatically before they are committed. The maintainer has only begun to try this version by hand. Encryption uses established libraries, and no ciphers of its own.
 
 Even so, AI can get things wrong in ways that aren't obvious. If software made with AI isn't for you, that's completely fine, and no hard feelings.
 

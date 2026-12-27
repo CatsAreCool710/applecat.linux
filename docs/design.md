@@ -14,6 +14,9 @@ Bugs and versions named here were looked up on 26 December 2026. "Not tried" mea
 
 - **Plain lines, and no full screen.** A program that draws its whole window again and again is hard on a screen reader, which can't tell what is new. Here a message is written once and stays. The terminal's own scrollback, search and copying work on it.
 - **The line that is typed in stays in the last row.** For a new message, the rows above move up and it is written between. The line itself is only moved, so it isn't read out again.
+- **It starts in a window of its own,** the status window, with nothing to answer first. The core knows no conversation without a network, so behind that window is one that is in no list and never connects. What the servers say is all shown there, so a network has no window here, as it does on the desktop.
+- **The status is in the title of the terminal,** which screen readers read when asked. A status bar can be turned on. It isn't on at first, because NVDA and others read whatever changes on the screen, and can't be told to leave out a row.
+- **What Tab finds is written as a whole.** NVDA compares lines, and says only the letters that differ when there are few. So the old word goes away for a tenth of a second before the new one comes. Orca is told the word instead.
 - **GNU Readline does the typing.** It has the keys that people know, their own `~/.inputrc`, and years of work with every kind of terminal and screen reader. Its license, GPL 3 or later, is ours.
 - **One row for typing,** which goes sideways when the text is long. A row that grows would have to move everything above it.
 - **What the core says is written too,** unless it is about a line that is there already. So the speech settings also decide what is seen of other conversations.
