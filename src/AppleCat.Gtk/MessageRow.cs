@@ -32,7 +32,6 @@ internal sealed record MessageLook(Preferences Preferences, bool IsDark, Func<Ch
 internal sealed class MessageRow : IRow<ChatLine>
 {
     private readonly Func<MessageLook> _look;
-    private readonly Gtk.Label _unread = Widgets.Text("New messages").Styled("unread");
     private readonly Gtk.Label _time = Widgets.Text("", wraps: false).Styled("time");
     private readonly Gtk.Label _head = Widgets.Text("", wraps: false);
     private readonly Gtk.Label _text = Widgets.Text("");
@@ -47,7 +46,7 @@ internal sealed class MessageRow : IRow<ChatLine>
         _head.Valign = Gtk.Align.Start;
         _text.Hexpand = true;
         _first = Widgets.Row(6, _time, _head, _text);
-        _whole = Widgets.Column(0, _unread, _first).Styled("message");
+        _whole = Widgets.Column(0, _first).Styled("message");
         foreach (var label in new[] { _head, _text })
         {
             // Links open with the mouse. By keyboard, Enter opens those of the message, so that Tab doesn't stop at each.
@@ -65,7 +64,15 @@ internal sealed class MessageRow : IRow<ChatLine>
         var p = look.Preferences;
         var (time, head, text) = look.Composer.Compose(line, look.Rules(line));
         var isGrouped = p.Layout == MessageLayout.Grouped && line.IsChat;
-        _unread.Visible = line.IsFirstUnread;
+        if (line.Kind == LineKind.NewMessages)
+        {
+            _whole.AddCssClass("unread");
+        }
+        else
+        {
+            _whole.RemoveCssClass("unread");
+        }
+
         _time.SetText(time);
         _time.Visible = time.Length > 0;
         _head.SetMarkup(Markup.Of(head));

@@ -498,7 +498,7 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
         var lines = where.Lines;
         var (first, last) = Written(where);
         var from = last >= 0 ? last + 1
-            : where.FirstUnread is { } unread && lines.IndexOf(unread) is >= 0 and var at ? Math.Min(at, Math.Max(0, lines.Count - FirstLines))
+            : where.FirstUnread is { } unread && lines.IndexOf(unread) is >= 0 and var at ? Math.Min(at > 0 && lines[at - 1].IsSeparator ? at - 1 : at, Math.Max(0, lines.Count - FirstLines))
             : Math.Max(0, lines.Count - FirstLines);
         if (lines.Count - from > MostLines)
         {
@@ -513,7 +513,9 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
 
         if (lines.Count > 0)
         {
-            _written[where] = (lines[first >= 0 ? first : Math.Min(from, lines.Count - 1)], lines[^1]);
+            // The line that says "New messages" moves, so it is no place to remember.
+            var start = lines.Skip(first >= 0 ? first : from).FirstOrDefault(l => l.Kind != LineKind.NewMessages) ?? lines[^1];
+            _written[where] = (start, lines[^1]);
         }
     }
 
@@ -569,7 +571,7 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
                 WriteLine(line);
                 _written[here] = (first >= 0 ? here.Lines[first] : line, line);
             }
-            else if (at > first)
+            else if (at > first && line.Kind != LineKind.NewMessages)
             {
                 // What was missed while the connection was gone, for example.
                 _older.Add(line);

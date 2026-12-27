@@ -35,49 +35,39 @@ internal sealed class LineLayout(Preferences preferences, Paint paint, Rgb backg
     {
         var body = new List<Piece>();
         var time = _composer.Time(line);
-        if (line.IsFirstUnread)
+        if (preferences.Layout == MessageLayout.Custom && !line.IsSeparator)
         {
-            return [.. paint.Rows([new("New messages", new(IsBold: true))], width), .. Whole()];
+            _composer.AddCustom(body, line, rules);
+            return paint.Rows(body, width);
         }
 
-        return Whole();
-
-        List<string> Whole()
+        if (!line.IsChat)
         {
-            if (preferences.Layout == MessageLayout.Custom && line.Kind != LineKind.Day)
-            {
-                _composer.AddCustom(body, line, rules);
-                return paint.Rows(body, width);
-            }
-
-            if (!line.IsChat)
-            {
-                _composer.AddFrom(body, line);
-                body.Add(new(line.LaidText ?? line.PlainText, _composer.LookOf(line)));
-                return Timed(time, body, width);
-            }
-
             _composer.AddFrom(body, line);
-            var head = new List<Piece>();
-            var isApart = preferences.Layout is MessageLayout.Columns or MessageLayout.Grouped;
-            _composer.AddHead(isApart ? head : body, line, isApart);
-            var text = new List<Piece>();
-            _composer.AddAnswered(text, line);
-            _composer.AddMessage(text, line, rules);
-            _composer.AddState(text, line);
-            switch (preferences.Layout)
-            {
-                case MessageLayout.Grouped when line.IsContinued:
-                    return paint.Rows(text, width);
-                case MessageLayout.Grouped:
-                    return [.. Timed(time, [.. body, .. head], width), .. paint.Rows(text, width)];
-                case MessageLayout.Columns:
-                    var column = Math.Clamp(preferences.NickColumnWidth / PointsPerCell, 4, width / 2);
-                    var free = column - head.Sum(p => Cells(p.Text));
-                    return Timed(time, [.. body, new(new string(' ', Math.Max(0, free))), .. head, new(" "), .. text], width, column + 1);
-                default:
-                    return Timed(time, [.. body, .. text], width);
-            }
+            body.Add(new(line.LaidText ?? line.PlainText, _composer.LookOf(line)));
+            return Timed(time, body, width);
+        }
+
+        _composer.AddFrom(body, line);
+        var head = new List<Piece>();
+        var isApart = preferences.Layout is MessageLayout.Columns or MessageLayout.Grouped;
+        _composer.AddHead(isApart ? head : body, line, isApart);
+        var text = new List<Piece>();
+        _composer.AddAnswered(text, line);
+        _composer.AddMessage(text, line, rules);
+        _composer.AddState(text, line);
+        switch (preferences.Layout)
+        {
+            case MessageLayout.Grouped when line.IsContinued:
+                return paint.Rows(text, width);
+            case MessageLayout.Grouped:
+                return [.. Timed(time, [.. body, .. head], width), .. paint.Rows(text, width)];
+            case MessageLayout.Columns:
+                var column = Math.Clamp(preferences.NickColumnWidth / PointsPerCell, 4, width / 2);
+                var free = column - head.Sum(p => Cells(p.Text));
+                return Timed(time, [.. body, new(new string(' ', Math.Max(0, free))), .. head, new(" "), .. text], width, column + 1);
+            default:
+                return Timed(time, [.. body, .. text], width);
         }
     }
 
