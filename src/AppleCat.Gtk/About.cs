@@ -37,6 +37,7 @@ internal static class About
         "GTK, copyright the GTK Team, LGPL-2.1 or later. It comes with the system",
         "Jint, copyright Sebastien Ros, BSD-2-Clause",
         "libotr, copyright Ian Goldberg, David Goulet and others, LGPL-2.1",
+        "Markdig, copyright Alexandre Mutel, BSD-2-Clause",
         "Microsoft.Data.Sqlite, copyright Microsoft Corporation, MIT",
         "MimeMapping, copyright Matthew Little, MIT",
         "Sounds, by Jeremiah Ticket and Storm Dragon",

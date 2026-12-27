@@ -29,6 +29,8 @@ internal sealed partial class MainWindow
         Play = (sound, files, volume) => _outside.Player.Play(sound, files, volume),
         WhyNotSound = file => File.Exists(file) ? _outside.Player.Problem : "There is no such file",
         Fonts = Fonts(),
+        Traits = WindowTraits.ThickFocus | WindowTraits.LargeTargets | WindowTraits.Frame,
+        Voice = _speaker.Voices,
         Switches =
         [
             new("_Start AppleCat when I log in", () => Registration.StartsAtLogin, isOn => Registration.SetStartsAtLogin(isOn, _folder)),

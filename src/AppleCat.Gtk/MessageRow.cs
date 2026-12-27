@@ -25,7 +25,7 @@ namespace AppleCat.Desktop;
 /// <summary>How messages look, by the settings. It is made again when they change.</summary>
 internal sealed record MessageLook(Preferences Preferences, bool IsDark, Func<ChatLine, ServerRules> Rules, Func<string, ChatLine, bool> Open)
 {
-    public LineComposer Composer { get; } = new(Preferences, hasColors: true, IsDark ? Theme.Dark : Theme.Light);
+    public LineComposer Composer { get; } = new(Preferences, hasColors: true, Theme.Background(Preferences, IsDark));
 }
 
 /// <summary>A message in the list.</summary>
@@ -62,38 +62,9 @@ internal sealed class MessageRow : IRow<ChatLine>
     {
         _line = line;
         var look = _look();
-        var (p, composer) = (look.Preferences, look.Composer);
-        var rules = look.Rules(line);
-        var (head, text) = (new List<Piece>(), new List<Piece>());
-        var time = composer.Time(line);
-        var isApart = p.Layout is MessageLayout.Columns or MessageLayout.Grouped;
-        if (p.Layout == MessageLayout.Custom && line.Kind != LineKind.Day)
-        {
-            composer.AddCustom(text, line, rules);
-            time = "";
-        }
-        else if (line.IsChat)
-        {
-            var from = isApart ? head : text;
-            composer.AddFrom(from, line);
-            composer.AddHead(from, line, isApart);
-            composer.AddAnswered(text, line);
-            composer.AddMessage(text, line, rules);
-            composer.AddState(text, line);
-        }
-        else
-        {
-            composer.AddFrom(text, line);
-            text.Add(new(line.LaidText ?? line.PlainText, composer.LookOf(line)));
-        }
-
+        var p = look.Preferences;
+        var (time, head, text) = look.Composer.Compose(line, look.Rules(line));
         var isGrouped = p.Layout == MessageLayout.Grouped && line.IsChat;
-        if (isGrouped && line.IsContinued)
-        {
-            head.Clear();
-            time = "";
-        }
-
         _unread.Visible = line.IsFirstUnread;
         _time.SetText(time);
         _time.Visible = time.Length > 0;

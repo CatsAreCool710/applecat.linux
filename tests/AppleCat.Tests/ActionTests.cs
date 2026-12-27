@@ -34,6 +34,8 @@ internal sealed class TestWindow(ChatApp app) : Answers, IChatWindow
 
     public bool IsFullScreen { get; set; }
 
+    public bool CanStayOnTop { get; init; } = true;
+
     public string Input { get; set; } = "";
 
     public bool IsInMessages { get; set; }

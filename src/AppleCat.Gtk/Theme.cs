@@ -61,13 +61,16 @@ internal sealed class Theme
         _style.LoadFromString(Css(p, IsDark));
     }
 
+    /// <summary>What messages are written on.</summary>
+    public static Rgb Background(Preferences p, bool isDark) => !isDark ? Light : p.HasHighContrast ? Rgb.Black : Dark;
+
     internal static string Css(Preferences p, bool isDark)
     {
         var css = new StringBuilder();
         void Rule(string about, string what) => css.Append(about).Append(" { ").Append(what).Append(" }\n");
         static string Number(double value) => value.ToString("0.###", CultureInfo.InvariantCulture);
         static string Hex(Rgb c) => string.Create(CultureInfo.InvariantCulture, $"#{c.R:x2}{c.G:x2}{c.B:x2}");
-        var (back, text) = isDark ? (Dark, Rgb.White) : (Light, Rgb.Black);
+        var (back, text) = (Background(p, isDark), isDark ? Rgb.White : Rgb.Black);
         Rule("window", $"font-size: {Number(p.TextScale)}em;");
 
         // A window that belongs to another isn't inside it, so nothing gets larger twice.
@@ -77,12 +80,25 @@ internal sealed class Theme
         Rule(".message", $"padding: {p.Spacing switch { MessageSpacing.Tight => 0, MessageSpacing.Relaxed => 6, _ => 2 }}px 6px;");
         Rule(".shaded", $"background-color: {(isDark ? "#2a2a2a" : "#f3f3f3")};");
         Rule(".messages row:selected .shaded", "background-color: transparent;");
-        Rule(".time, .dim", $"color: {(p.HasFullContrast ? "inherit" : isDark ? "#a8a8a8" : "#5c5c5c")};");
+        Rule(".time, .dim", $"color: {(p.HasFullContrast || p.HasHighContrast ? "inherit" : isDark ? "#a8a8a8" : "#5c5c5c")};");
         Rule(".unread", $"font-weight: bold; border-top: 2px solid {(isDark ? "#ff9d5c" : "#b34700")}; margin-top: 4px;");
         Rule(".unread-count", "font-weight: bold;");
         Rule(".nicks", $"font-size: {Number(p.NickListSize / 100d)}em;");
         Rule(".topic, .status", "padding: 3px 6px;");
         Rule(".heading", "font-weight: bold; margin-top: 6px;");
+        Rule(".mentioned", $"outline: 6px solid {(isDark ? "#ff9d5c" : "#b34700")}; outline-offset: -6px;");
+        if (p.HasHighContrast)
+        {
+            Rule("window, popover, list, listview, textview, entry, button", $"background-color: {Hex(back)}; background-image: none; color: {Hex(text)};");
+            Rule("entry, button, textview, checkbutton check, popover contents", $"border: 1px solid {Hex(text)};");
+            Rule("row:selected, button:checked", $"background-color: {Hex(text)}; color: {Hex(back)};");
+        }
+
+        if (p.HasLargeTargets)
+        {
+            Rule("button, entry, checkbutton, dropdown, list row, listview row", "min-height: 44px;");
+        }
+
         if (p.HasThickFocus)
         {
             Rule(":focus-visible, row:focus, textview:focus", "outline: 3px solid currentColor; outline-offset: -3px;");

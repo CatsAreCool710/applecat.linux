@@ -71,6 +71,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IDisposab
     private ChatNetwork? _shownNetwork;
     private string? _arriving;
     private long _captionAt;
+    private long _frameAt;
     private KeyChord? _down;
     private bool _isLoadingOlder;
     private bool _isAsking;
@@ -89,12 +90,12 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IDisposab
         });
         _watch = new ConnectionWatch(_app);
         speaker.Window = window;
-        speaker.UsesVoice = () => _app.Preferences.UsesWindowsVoice;
+        speaker.Preferences = () => _app.Preferences;
 
         _look = NewLook();
         _conversations = new RowsView<Conversation>("Conversations", c => c.Spoken, () => new ConversationRow(), opensOnClick: true);
         _messages = new MessageList(() => _look);
-        _people = new RowsView<Person>("Nick list", p => p.Spoken, () => new TextRow<Person>(p => PersonText(p, _app.Preferences)));
+        _people = new RowsView<Person>("Nick list", p => p.Spoken, () => new TextRow<Person>(p => MorePages.TextOf(p, _app.Preferences)));
         _box = new WriteBox(_app, this, RunAsync);
         (_conversationBox, _messageBox, _peopleBox) = (Widgets.Column(0, _conversations.Widget), Widgets.Column(0, _messages.Rows.Widget), Widgets.Column(0, _people.Widget).Styled("nicks"));
         (_topic.Editable, _topic.WrapMode, _topic.AcceptsTab) = (false, Gtk.WrapMode.WordChar, false);
@@ -128,6 +129,9 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IDisposab
         get => _box.Text;
         set => _box.Writing.Put(value);
     }
+
+    /// <summary>No: that is for the desktop to decide, which has it in the menu of a window's title.</summary>
+    public bool CanStayOnTop => false;
 
     public bool IsFullScreen
     {
@@ -338,6 +342,15 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IDisposab
             Widgets.Later(() => _ = AskAboutCertificatesAsync());
         };
         _app.Uploads.Finished += OnUploaded;
+        _app.Alerted += alert =>
+        {
+            // One frame that goes away again. Nothing blinks, which some people can't have.
+            if (_app.Preferences.FlashesWindow && alert.Kind is AlertKind.Mention or AlertKind.PrivateMessage)
+            {
+                _window.AddCssClass("mentioned");
+                _frameAt = Environment.TickCount64;
+            }
+        };
         _app.Sounded += sound =>
         {
             if (_app.Preferences.ShowsSounds)
@@ -390,6 +403,11 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IDisposab
         _app.Tick();
         _watch.Tick();
         _outside.Clean();
+        if (_frameAt > 0 && Environment.TickCount64 - _frameAt > 1000)
+        {
+            _window.RemoveCssClass("mentioned");
+            _frameAt = 0;
+        }
         _box.Writing.Tick();
         _updateMenus();
         Measure();
@@ -611,18 +629,6 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IDisposab
     {
         _window.Title = MorePages.TitleOf(_shown);
         _status.SetText(MorePages.StatusOf(_app, _shown));
-    }
-
-    private static string PersonText(Person person, Preferences p)
-    {
-        var user = person.Member.User;
-        var roles = RoleMark.Of(person.Status, user.IsServerOperator, user.IsBot);
-
-        // Signs stand for icons.
-        var hasSigns = p.NickListRoles is RoleStyle.Signs or RoleStyle.Icons;
-        var words = p.NickListRoles == RoleStyle.Words ? roles.Select(r => r.Name) : hasSigns ? roles.Where(r => r.Sign.Length == 0).Select(r => r.Name) : [];
-        var more = string.Join(", ", user.IsAway ? words.Append(person.Away) : words);
-        return (hasSigns ? string.Concat(roles.Select(r => r.Sign)) : "") + person.Nick + (more.Length > 0 ? $" ({more})" : "");
     }
 
     /// <summary>A conversation in the list at the left, below its network.</summary>

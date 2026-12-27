@@ -354,7 +354,7 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
 
         if (_app is { Preferences.UsesWindowsVoice: true } && !_orca.IsThere)
         {
-            _voice.Say(text, interrupts);
+            SpeakAloud(text, interrupts);
         }
     }
 
@@ -363,8 +363,15 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
     {
         if (!_orca.Say(text) && _app.Preferences.UsesWindowsVoice)
         {
-            _voice.Say(text, interrupts: true);
+            SpeakAloud(text, interrupts: true);
         }
+    }
+
+    private void SpeakAloud(string text, bool interrupts)
+    {
+        var p = _app.Preferences;
+        _voice.Use(p.Voice, p.VoiceSpeed, p.VoiceVolume);
+        _voice.Say(text, interrupts);
     }
 
     private void WriteLine(ChatLine line)

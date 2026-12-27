@@ -1,6 +1,6 @@
 # AppleCat for Linux
 
-An IRC client that works as well with a screen reader as without one, for the desktop and for the terminal. It is written in C#. Everything but what you see is in [AppleCat.Core](../applecat.core), which the [Windows version](../applecat.windows) uses too, and IRC itself is in [AppleCat.Irc](../applecat.irc).
+An IRC client that works as well with a screen reader as without one, for the desktop and for the terminal. It is written in C#. Everything but what you see is in [AppleCat.Core](https://github.com/CatsAreCool710/applecat.core), which the [Windows version](https://github.com/CatsAreCool710/applecat.windows) uses too, and IRC itself is in [AppleCat.Irc](https://github.com/CatsAreCool710/applecat.irc).
 
 Status: the terminal version is written and is tried automatically and by hand against a small local server. Nobody has used it day to day yet, or with Orca. The desktop version is written as far as described below, but **has never been started**: so far it is only built, and what it does without GTK is tested.
 
@@ -32,6 +32,7 @@ Conversations are on the left, messages with the message box below them in the m
 - Each message is one item of a list, with one sentence for a screen reader.
 - With Orca 49 or later, what is announced is spoken and shown in braille whatever window is in front. Other screen readers get it from the window.
 - It follows the dark or light style of your desktop, unless you choose one in the settings.
+- The settings have a page for accessibility, with zoom, high contrast, bold text, shapes before nicks, larger buttons, a frame around the window for mentions, and the system's own voice.
 
 What the Windows version has and this one doesn't yet: a window of its own for a conversation, the windows for scripts and plugins, file transfers, channel settings, server operators, bouncers and the raw log, dragging and pasting files, spelling, and an icon in the tray. Much of it can be done with commands, which `/help` lists.
 
@@ -72,6 +73,12 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for how it is put together, [docs/design.
 These are used when they are on the system, and don't come with it: GTK 4 (LGPL 2.1 or later), GNU Readline (GPL 3 or later), libsecret (LGPL 2.1 or later) and Speech Dispatcher's library (LGPL 2.1 or later).
 
 What is in AppleCat.Core is listed [there](applecat.core/README.md).
+
+## How it is made
+
+Much of AppleCat's code and text is written with AI coding tools, mainly Claude, directed by its maintainer, a programmer who uses a screen reader every day and decides what goes in and how it works. Changes are built and tested automatically before they are committed. The maintainer decides after trying it by hand, which for this version hasn't happened yet. Encryption uses established libraries, and no ciphers of its own.
+
+Even so, AI can get things wrong in ways that aren't obvious. If software made with AI isn't for you, that's completely fine, and no hard feelings.
 
 ## License
 

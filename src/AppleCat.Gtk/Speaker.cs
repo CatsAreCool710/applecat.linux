@@ -16,6 +16,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 using AppleCat.Core;
+using AppleCat.Forms;
 using AppleCat.Linux;
 
 namespace AppleCat.Desktop;
@@ -32,7 +33,14 @@ internal sealed class Speaker : ISpeaker, IDisposable
     /// <summary>What announces things to a screen reader that isn't Orca.</summary>
     public Gtk.Widget? Window { get; set; }
 
-    public Func<bool> UsesVoice { get; set; } = static () => false;
+    public Func<Preferences?> Preferences { get; set; } = static () => null;
+
+    /// <summary>For choosing a voice.</summary>
+    public VoiceChoice Voices => new(_voice.Names(), (name, speed, volume) =>
+    {
+        _voice.Use(name, speed, volume);
+        _voice.Say(VoiceChoice.Example, interrupts: true);
+    });
 
     public bool IsHeard => _orca.IsThere;
 
@@ -46,8 +54,9 @@ internal sealed class Speaker : ISpeaker, IDisposable
         }
 
         Window?.Announce(text, interrupts ? Gtk.AccessibleAnnouncementPriority.High : Gtk.AccessibleAnnouncementPriority.Medium);
-        if (UsesVoice())
+        if (Preferences() is { UsesWindowsVoice: true } p)
         {
+            _voice.Use(p.Voice, p.VoiceSpeed, p.VoiceVolume);
             _voice.Say(text, interrupts);
         }
     }

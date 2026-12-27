@@ -47,6 +47,39 @@ public sealed class LineComposer(Preferences preferences, bool hasColors, Rgb ba
             _ => line.ShownTime,
         };
 
+    /// <summary>The time, who wrote it where that is apart from the text, and the text, in the user's layout.</summary>
+    public (string Time, IReadOnlyList<Piece> Head, IReadOnlyList<Piece> Text) Compose(ChatLine line, ServerRules rules)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        var (head, text) = (new List<Piece>(), new List<Piece>());
+        if (preferences.Layout == MessageLayout.Custom && line.Kind != LineKind.Day)
+        {
+            // It has a place for the time itself.
+            AddCustom(text, line, rules);
+            return ("", head, text);
+        }
+
+        var isApart = preferences.Layout is MessageLayout.Columns or MessageLayout.Grouped;
+        if (!line.IsChat)
+        {
+            AddFrom(text, line);
+            text.Add(new(line.LaidText ?? line.PlainText, LookOf(line)));
+            return (Time(line), head, text);
+        }
+
+        var isContinued = preferences.Layout == MessageLayout.Grouped && line.IsContinued;
+        if (!isContinued)
+        {
+            AddFrom(isApart ? head : text, line);
+            AddHead(isApart ? head : text, line, isApart);
+        }
+
+        AddAnswered(text, line);
+        AddMessage(text, line, rules);
+        AddState(text, line);
+        return (isContinued ? "" : Time(line), head, text);
+    }
+
     /// <summary>One of the colors of chat. What looks like any other text keeps the usual color, unless the user chose one.</summary>
     public Rgb? Chat(string name)
     {
@@ -77,9 +110,16 @@ public sealed class LineComposer(Preferences preferences, bool hasColors, Rgb ba
         }
     }
 
-    private Piece Nick(ChatLine line) => new(line.Sender, new(
-        !hasColors ? null : preferences.ColorsNicks && !line.IsOwn ? ReadableColors.ForNick(line.Sender, background) : Chat(line.IsOwn ? "own_nick" : "nick"),
-        IsBold: true));
+    private double Contrast => preferences.HasHighContrast ? ReadableColors.Strong : ReadableColors.Enough;
+
+    private Piece Nick(ChatLine line)
+    {
+        // The shape only helps the eye. What is said about a message is without it.
+        var shape = preferences.ShowsNickShapes && line.Sender.Length > 0 ? ReadableColors.ShapeOf(line.Sender) + " " : "";
+        return new(shape + line.Sender, new(
+            !hasColors ? null : preferences.ColorsNicks && !line.IsOwn ? ReadableColors.ForNick(line.Sender, background, Contrast) : Chat(line.IsOwn ? "own_nick" : "nick"),
+            IsBold: true));
+    }
 
     /// <summary>Who wrote it.</summary>
     /// <param name="isApart">It isn't in one line with the text.</param>
@@ -256,11 +296,11 @@ public sealed class LineComposer(Preferences preferences, bool hasColors, Rgb ba
             return look with
             {
                 Back = behind,
-                Front = front is not { } f ? ReadableColors.On(behind, _isDark ? Rgb.White : Rgb.Black) : f == b ? behind : ReadableColors.On(behind, ReadableColors.From(f)),
+                Front = front is not { } f ? ReadableColors.On(behind, _isDark ? Rgb.White : Rgb.Black, Contrast) : f == b ? behind : ReadableColors.On(behind, ReadableColors.From(f), Contrast),
             };
         }
 
-        return front is { } own ? look with { Front = ReadableColors.On(background, ReadableColors.From(own)) } : look;
+        return front is { } own ? look with { Front = ReadableColors.On(background, ReadableColors.From(own), Contrast) } : look;
     }
 
     /// <summary>In the order that the user's own formats give.</summary>
