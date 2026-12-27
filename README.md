@@ -9,7 +9,7 @@ Status: written, and not released yet. Both versions were tried automatically, a
 It needs 64-bit Linux and the .NET 11 SDK. Get it with its libraries, which are submodules:
 
 ```sh
-git clone --recurse-submodules ADDRESS
+git clone --recurse-submodules https://github.com/CatsAreCool710/applecat.linux
 ```
 
 Then, in its folder:
@@ -34,7 +34,7 @@ Conversations are on the left, messages with the message box below them in the m
 - It follows the dark or light style of your desktop, unless you choose one in the settings.
 - The settings have a page for accessibility, with zoom, high contrast, bold text, shapes before nicks, larger buttons, a frame around the window for mentions, and the system's own voice.
 
-What the Windows version has and this one doesn't yet: a window of its own for a conversation, the windows for scripts and plugins, file transfers, channel settings, server operators, bouncers and the raw log, dragging and pasting files, spelling, and an icon in the tray. Much of it can be done with commands, which `/help` lists.
+What the Windows version has and this one doesn't: suggestions while you type, pictures of links, checking the spelling, selecting several messages, and an icon in the tray. A plugin can also be for some systems only, and AppleCat says so.
 
 ## In the terminal
 
@@ -46,7 +46,7 @@ You see the open conversation, and what is said about the others: mentions, priv
 - `/set` lists the settings, and `/set NAME VALUE` changes one. They are the same as in Windows.
 - `/network add NAME ADDRESS`, then `/network connect NAME`. `/network set` changes the network that is open.
 - `/shortcuts` lists the keys, and `/bind` changes them. Alt+1 to Alt+0 go to the first ten conversations, Alt+A to the next unread one, and Alt+Left and Alt+Right to those beside.
-- Alt+Up and Alt+Down read message by message. Alt+R replies to the one last read.
+- Alt+Up and Alt+Down read message by message, and Alt+J goes to the first unread one. Alt+R replies to the one last read.
 - Tab completes nicks, channels, commands and more. Up and Down go through what you sent.
 - `/history` shows older messages, below what is there.
 - `/backup` and `/restore`, `/setup` and `/exit`.

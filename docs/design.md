@@ -48,6 +48,8 @@ How it is used here:
 - **Lists are GTK's list views,** which only have the rows that are in sight, so thousands of messages stay quick.
 - **Tabs are a row of buttons** above the page. Tab stops at the open one, Left and Right go along them, and Ctrl+Tab says the name of the tab it goes to.
 - **Orca is spoken to directly** over D-Bus, where version 49 or later runs, and so is Cthulhu, which comes from Orca, because an announcement from a window is dropped by some versions while another window is in front. Otherwise GTK announces.
+- **A conversation can have a window of its own.** The window in front decides which conversation is the open one, and windows that were open are opened again behind the main one at the next start.
+- **Files and pictures from the clipboard** are read with GTK's own functions, as Gir.Core has none for them yet.
 - **Shortcuts are looked at by the window itself,** because the user can change them. The menus only show them.
 
 What trying it with Orca 51.2 and GTK 4.24 on a display without a screen has shown:
@@ -57,9 +59,11 @@ What trying it with Orca 51.2 and GTK 4.24 on a display without a screen has sho
 - Scrolling a list to a row and focusing it only marks the row. The list has to be given the keyboard too.
 - The first field of a window is focused by name, since GTK looks for it by place, which it doesn't have before it is shown.
 - Labels are left with Up and Down, and have all their text selected when they get the keyboard. Here the arrows go through their lines instead. Text to read starts at its beginning.
+- Tab goes to the row that a list last chose for itself, which can be far out of sight, and doesn't select it. So the newest message is made that row while nobody reads the list, and is selected on the way in.
+- A list with nothing in it doesn't take Tab. The scrolling part around it does, without a name, so it hands the keyboard on.
 - The text of a box can't be changed while GTK reports a change. It is done right after.
 
-Not tried: Cthulhu itself (its D-Bus names were tried with a stand-in), Wayland, a real desktop with its window manager, sounds, notifications, and a keyring.
+Not tried: Cthulhu itself (its D-Bus names were tried with a stand-in), Wayland, a real desktop with its window manager, sounds, notifications, a keyring, dropping files with the mouse, and locking the screen.
 
 What was left out, and why:
 
@@ -81,4 +85,4 @@ Both versions share a data folder, and only one of them can have it open, becaus
 
 ## Updates
 
-The updater of the Windows version isn't used here. On Linux, programs come from the system's package manager or a store, which also updates them, checks signatures and can go back. A program that replaces its own files gets in the way of that. So AppleCat doesn't look for new versions of itself.
+The updater of the Windows version isn't used here. On Linux, programs come from the system's package manager or a store, which also updates them, checks signatures and can go back. A program that replaces its own files gets in the way of that. So AppleCat doesn't look for new versions of itself. It does look for those of scripts and plugins, as often as the settings say.
