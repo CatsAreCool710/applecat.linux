@@ -71,8 +71,19 @@ public sealed class ScreenTests
     [InlineData("3 users", "3 users. Cats and more", "Cats and more")]
     [InlineData("2 networks", "2 networks. one: connected. two: not connected.", "one: connected", "two: not connected")]
     [InlineData("", "/part: Parts a channel. It is closed. See also /help join.", "/part: Parts a channel", "It is closed.", "See also /help join")]
+    [InlineData("", "Test: Connected", "Connected")]
+    [InlineData("cats is new. Its file is /cats.js", "cats is new. Its file is /cats.js", "/cats.js")]
     public void What_is_said_is_only_written_when_it_isnt_there(string expected, string said, params string[] written) =>
         Assert.Equal(expected, TerminalApp.Unwritten(said, written));
+
+    [Theory]
+    [InlineData("Not connected", "13:44 Not connected")]
+    [InlineData("Not connected", "Not connected, 13:44")]
+    [InlineData("Not connected. No links here.", "13:44 Not connected. 13:44 No links here.")]
+    [InlineData("Not connected. No links here.", "Not connected, 13:44. No links here, 13:44.")]
+    [InlineData("13:44 Something else", "13:44 Something else")]
+    public void The_time_that_is_read_with_an_answer_isnt_new(string expected, string said) =>
+        Assert.Equal(expected, TerminalApp.Untimed(said, [("Not connected", "13:44"), ("No links here", "13:44")]));
 
     [Fact]
     public void Rows_break_between_words()

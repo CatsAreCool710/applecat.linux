@@ -288,7 +288,8 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
         }
 
         // An answer about a line, such as reading it again, is written again too.
-        var rest = about is null ? Unwritten(text, _justWritten.Where(l => !l.Line.IsChat).Select(l => l.Line.LaidText ?? l.Line.ShownPlainText))
+        var written = _justWritten.Where(l => !l.Line.IsChat).Select(l => (Text: l.Line.LaidText ?? l.Line.ShownPlainText, Time: _app.Wording.Time(l.Line))).ToList();
+        var rest = about is null ? Unwritten(Untimed(text, written), written.Select(l => l.Text))
             : !interrupts && (_shown?.Lines.Contains(about) == true || _group?.Known.Contains(about) == true) ? "" : text;
         if (rest.Length > 0)
         {
@@ -321,8 +322,14 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
             }
         }
 
-        return rest.Length == text.Length ? text : rest.EndsWith('.') ? rest[..^1] : "";
+        // What ends with a colon only says where it was, such as the name of a network.
+        return rest.Length == 0 || (rest.Length < text.Length && rest.EndsWith(':')) ? "" : rest.Length < text.Length && rest.EndsWith('.') ? rest[..^1] : text;
     }
+
+    /// <summary>An answer is read with the time of its lines, before or after each. On the screen it has a place of its own.</summary>
+    internal static string Untimed(string text, IEnumerable<(string Text, string Time)> written) =>
+        written.Where(l => l.Text.Length > 0 && l.Time.Length > 0).Aggregate(text, (all, l) =>
+            all.Replace($"{l.Time} {l.Text}", l.Text, StringComparison.Ordinal).Replace($"{l.Text}, {l.Time}", l.Text, StringComparison.Ordinal));
 
     public void Silence()
     {
