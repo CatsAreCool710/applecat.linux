@@ -583,6 +583,12 @@ internal sealed partial class TerminalApp : IClientActions
             }
         }
 
+        if (command.Length == 0)
+        {
+            _own.WasAskedForReader = true;
+            _own.Save();
+        }
+
         if (isWhole)
         {
             _app.Settings.IsSetUp = true;

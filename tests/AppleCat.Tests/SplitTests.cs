@@ -157,9 +157,7 @@ public sealed class SplitTests
     public void With_a_screen_reader_there_is_no_status_bar()
     {
         var preferences = new Preferences();
-        Assert.False(TerminalOptions.KnowsReader(preferences));
         Assert.Null(TerminalOptions.ScreenReader.Write(preferences, "on"));
-        Assert.True(TerminalOptions.KnowsReader(preferences));
         Assert.False(TerminalOptions.StatusBar.IsOn(preferences));
         Assert.Null(TerminalOptions.StatusBar.Write(preferences, "on"));
         Assert.True(TerminalOptions.StatusBar.IsOn(preferences));

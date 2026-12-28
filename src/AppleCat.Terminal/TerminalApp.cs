@@ -200,7 +200,7 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
         {
             await OpenLinkAsync(link);
         }
-        else if (isFirst || !TerminalOptions.KnowsReader(_app.Preferences))
+        else if (isFirst || !_own.WasAskedForReader)
         {
             await SetUpAsync(isWhole: isFirst);
         }

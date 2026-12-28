@@ -62,9 +62,6 @@ internal static class TerminalOptions
         Write = (p, value) => setting.Write(p, value) ?? StatusBar.Write(p, setting.Read(p) == "on" ? "off" : "on"),
     };
 
-    /// <summary>The user has said whether they use a screen reader, in one way or the other.</summary>
-    public static bool KnowsReader(Preferences preferences) => preferences.OfSystem.ContainsKey(ScreenReader.Name);
-
     public static bool IsOn(this NamedSetting<Preferences> setting, Preferences preferences) => setting.Read(preferences) is "on" or "windows";
 
     /// <summary>Those that the user chose, without what isn't known.</summary>

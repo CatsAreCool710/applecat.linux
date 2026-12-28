@@ -29,6 +29,9 @@ internal sealed partial class TerminalSettings
     /// <summary>How the screen was split.</summary>
     public SavedSplit? Splits { get; set; }
 
+    /// <summary>The user was asked whether they use a screen reader, whatever they said.</summary>
+    public bool WasAskedForReader { get; set; }
+
     public static TerminalSettings Load(string folder)
     {
         var path = Path.Combine(folder, FileName);
