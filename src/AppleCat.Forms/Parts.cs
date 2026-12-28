@@ -211,9 +211,9 @@ public static class Parts
         form.Buttons(new ButtonAction(label + "…", async () =>
         {
             var rows = all.Where(v => hasPlace || !v.NeedsPlace).ToList();
-            if (await dialogs.PickAsync("Variables", "_Variables", [.. rows.Select(v => $"{v.Name}: {v.About}")]) is { } picked)
+            if (await dialogs.PickAsync("Variables", "_Variables", [.. rows.Select(v => $"${v.Name}: {v.About}")]) is { } picked)
             {
-                dialogs.Say($"Type {rows[picked].Name} where you want it");
+                dialogs.Say($"Type ${rows[picked].Name} where you want it");
             }
         }));
     }

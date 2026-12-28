@@ -151,3 +151,6 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - In the terminal, answers and problems are shown with speech off.
 - In the terminal, Hindi, Thai, flags and other wide letters no longer break the end of a row.
 - The terminal is usable again after a crash. Without GNU Readline, AppleCat says what is missing instead of waiting forever.
+- Channel tools show the topic with its colors and styles, so that changing a word of it keeps them. The field follows a topic that someone else sets, unless you are typing there, and one that is the same as before isn't sent.
+- An alias, a timer or a channel to join on connecting can't take the name of another one any more, which was replaced without a word. The window says so.
+- The list of variables shows them as they are typed, with their $.

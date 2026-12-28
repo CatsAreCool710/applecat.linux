@@ -2020,7 +2020,7 @@ public sealed class SettingsPages
             if (!await _dialogs.ShowAsync(_ => Pages.Of(old is null ? "Add alias" : "Change alias", form =>
             {
                 form.Note("$* is all that you type after the name, $0 the first word of it, and $1- all from the second on. A ; goes between commands. /variables lists what else can be in it.");
-                form.Text("_Name, such as hi", old ?? "", v => name = v.TrimStart('/'), static t => Commands.AliasProblem(t.TrimStart('/')));
+                form.Text("_Name, such as hi", old ?? "", v => name = v.TrimStart('/'), t => WhyNotAlias(t.TrimStart('/'), aliases.Keys, old));
                 form.Text("_Command, such as /me waves at $*", old is null ? "" : aliases[old], v => text = v, Parts.Needed);
             })))
             {
@@ -2069,6 +2069,11 @@ public sealed class SettingsPages
         });
         return f;
     }
+
+    /// <summary>What is wrong with the name of an alias, or null. The one of another alias is taken.</summary>
+    internal static string? WhyNotAlias(string name, IEnumerable<string> taken, string? now) => Commands.AliasProblem(name)
+        ?? (taken.FirstOrDefault(t => t.Equals(name, StringComparison.OrdinalIgnoreCase) && !t.Equals(now, StringComparison.OrdinalIgnoreCase)) is { } other
+            ? $"There is an alias {other} already. Type another name, or change that one" : null);
 
     /// <summary>What matters most at the start. The rest is in the settings.</summary>
     public static Pages FirstSteps(SettingsHost host, IDialogs dialogs)

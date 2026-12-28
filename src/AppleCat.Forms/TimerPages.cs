@@ -87,7 +87,11 @@ public static class TimerPages
         TextField after = new("_After", "5") { WhyNot = Whole(1) };
         ChoiceField unit = new("_Unit", [.. Units.Select(u => u.Name)], 1);
         TextField times = new("How _often, or 0 until stopped", "1") { WhyNot = Whole(0) };
-        TextField name = new("_Name", $"timer{number}") { WhyNot = Parts.Word };
+        TextField name = new("_Name", $"timer{number}")
+        {
+            // One with the same name would end the other without a word.
+            WhyNot = n => Parts.Word(n) ?? (app.Timers.Exists(t => t.Name.Equals(n, StringComparison.OrdinalIgnoreCase)) ? $"There is a timer {n} already. Type another name, or stop that one first" : null),
+        };
         if (!await dialogs.AskFieldsAsync("Add timer", null, text, after, unit, times, name))
         {
             return false;
