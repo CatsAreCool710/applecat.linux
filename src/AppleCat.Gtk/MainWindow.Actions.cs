@@ -154,6 +154,76 @@ internal sealed partial class MainWindow
         });
     }
 
+    // ---- The usual editing, from the Edit menu.
+
+    IEditing IChatWindow.Editing => this;
+
+    private Gtk.Widget? Edited => _window.GetFocus() is { } focus && (_menuBar is null || !focus.IsAncestor(_menuBar)) ? focus : _beforeMenus;
+
+    bool IEditing.CanEdit(EditCommand command)
+    {
+        var (text, field) = (Edited as Gtk.TextView, Edited as Gtk.Text);
+        var buffer = text?.GetBuffer();
+        var isOpen = text?.Editable ?? field?.Editable ?? false;
+        return command switch
+        {
+            EditCommand.Undo => isOpen && buffer?.GetCanUndo() != false,
+            EditCommand.Redo => isOpen && buffer?.GetCanRedo() != false,
+            EditCommand.Cut => isOpen && HasSelection(Edited),
+            EditCommand.Copy => HasSelection(Edited) || _messages.Selected is not null,
+            EditCommand.Paste => true,
+            _ => text is not null || field is not null || _messages.Rows.Items.Count > 0,
+        };
+    }
+
+    private static bool HasSelection(Gtk.Widget? on) => on switch
+    {
+        Gtk.TextView text => text.GetBuffer().GetHasSelection(),
+        Gtk.Text field => field.GetSelectionBounds(out _, out _),
+        Gtk.Label label => label.GetSelectionBounds(out _, out _),
+        _ => false,
+    };
+
+    void IEditing.Edit(EditCommand command)
+    {
+        var on = _window.GetFocus();
+        var isText = on is Gtk.TextView or Gtk.Text;
+        switch (command)
+        {
+            case EditCommand.Copy when !HasSelection(on):
+                if (_messages.Selected is { } line)
+                {
+                    _actions.CopySelected(line);
+                }
+
+                break;
+            case EditCommand.SelectAll when !isText:
+                _messages.Rows.View.ActivateAction("list.select-all", null);
+                _actions.SaySelected();
+                break;
+            case EditCommand.Paste when !isText || on == _box.View:
+                // From the message list too, which has nowhere of its own to put it.
+                _box.View.GrabFocus();
+                if (!Paste())
+                {
+                    _box.View.ActivateAction("clipboard.paste", null);
+                }
+
+                break;
+            default:
+                on?.ActivateAction(command switch
+                {
+                    EditCommand.Undo => "text.undo",
+                    EditCommand.Redo => "text.redo",
+                    EditCommand.Cut => "clipboard.cut",
+                    EditCommand.Copy => "clipboard.copy",
+                    EditCommand.Paste => "clipboard.paste",
+                    _ => "selection.select-all",
+                }, null);
+                break;
+        }
+    }
+
     /// <summary>What is typed in the messages is meant for the message box.</summary>
     private bool GoOnInBox(uint value, Gdk.ModifierType state)
     {
@@ -342,7 +412,19 @@ internal sealed partial class MainWindow
 
     // ---- Other windows.
 
-    public void ShowText(string title, string text, bool startsAtEnd = false) => new TextWindow(_window, title, text, startsAtEnd).Window.Present();
+    public void ShowText(string title, string text, bool startsAtEnd = false)
+    {
+        var window = new TextWindow(_window, title, text, startsAtEnd).Window;
+        if (Activity.IsAny)
+        {
+            window.Present();
+        }
+        else
+        {
+            // Such as who someone is, which can take a while to come. Another program keeps the keyboard.
+            window.Show();
+        }
+    }
 
     public void ShowPages(Pages pages) => _ = new DialogWindow(_window, Say, _ => pages, isModal: false).ShowAsync();
 

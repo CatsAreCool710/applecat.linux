@@ -20,6 +20,7 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using AppleCat.Core;
 using AppleCat.Core.Tests;
+using AppleCat.Forms;
 using AppleCat.Linux;
 using AppleCat.Terminal;
 
@@ -28,6 +29,14 @@ namespace AppleCat.Tests;
 /// <summary>The names that only the Linux versions save.</summary>
 public sealed class LinuxNamesTests
 {
+    [Fact]
+    public void The_guide_has_the_keys_of_the_menus() => OneThread.Run(async () =>
+    {
+        await using var app = new TestApp();
+        using var actions = new ChatActions(app.App, new TestWindow(app.App) { Editing = new GuideTests.NoEditing() });
+        Assert.Equal("", string.Join('\n', GuideTests.WrongKeys(actions)));
+    });
+
     [Fact]
     public void No_setting_or_choice_goes_away() =>
         SavedNames.Check(SavedNamesTests.List, "/set ", LinuxSettings.All.AddRange(TerminalOptions.All)

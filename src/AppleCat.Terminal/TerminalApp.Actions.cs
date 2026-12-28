@@ -547,7 +547,6 @@ internal sealed partial class TerminalApp : IClientActions
 
     // ---- Longer things.
 
-    /// <summary>Asks what matters most, for those who would rather be asked. Nothing asks it by itself.</summary>
     /// <summary>What the first start asks, and /setup again. A command instead of an answer ends it.</summary>
     /// <param name="isWhole">Not only what nobody has been asked yet.</param>
     private async Task SetUpAsync(bool isWhole = true)

@@ -263,6 +263,19 @@ internal sealed class FormView
                 Write();
             }
         };
+        field.Going += place =>
+        {
+            buffer.GetIterAtOffset(out var at, InView(field.Value, place));
+            buffer.PlaceCursor(at);
+
+            // When its form was only just opened, GTK doesn't know yet how high its lines are.
+            var frames = 0;
+            view.AddTickCallback((_, _) =>
+            {
+                view.ScrollToMark(buffer.GetInsert(), 0, true, 0, 0);
+                return ++frames < 5;
+            });
+        };
         var frame = Widgets.Scrolled(view, hasFrame: true);
         frame.HeightRequest = 90;
         frame.Vexpand = field.Fills;

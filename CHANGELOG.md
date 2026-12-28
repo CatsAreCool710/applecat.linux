@@ -6,6 +6,8 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Added
 
+- F1 opens AppleCat help, a guide to all of it, which Ctrl+F searches. In the desktop version, the commands are on Ctrl+Shift+/ now.
+- In the desktop version, the Edit menu has Undo, Redo, Cut, Copy, Copy link, Paste and Select all. In the message list, Copy and Select all are about messages.
 - In the desktop version, a long message that shows only its start ends with Show more, which a click opens.
 - In the desktop version, the conversation list is a tree. Left puts away the conversations of a network, Right shows them again, and screen readers say the level. What is unread in them is then counted at the network. Space opens a conversation, like Enter.
 - The desktop version can keep running when you close its window, with `/set keep_running on` or on the General page of Settings. Where the desktop has a tray, AppleCat's icon is in it, with a menu to open AppleCat or exit. Without one, start AppleCat again to come back to its window.
@@ -42,7 +44,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - Terminals and systems without UTF-8 get the closest letters that they have, and emoji by their names. `/terminal_encoding` sets it.
 - The desktop version and the terminal version know of each other. Start one while the other runs, and it offers to close that one and go on with the same networks, conversation and unsent text. `--take-over` does it without asking.
 - Colors for what you write are all there: the 99 numbered ones by name, any exact color, and a background, with a line that shows how it looks. Ctrl+Shift+J finds an emoji by its name, for the message box and for reactions.
-- Color themes can be chosen, saved from the colors you have, added from a file, given to others and removed, on the new Colors page of Settings. There is an accent color, and every color can be changed there, also those of the windows and the 16 that people use in messages. The desktop window follows them, and high contrast, in all its parts.
+- Color themes can be chosen, saved from the colors you have, added from a file, given to others and removed, on the Colors tab of Appearance in Settings. There is an accent color, and every color can be changed there, also those of the windows and the 16 that people use in messages. The desktop window follows them, and high contrast, in all its parts.
 - How formatted text will look can be shown above the message box, and buttons for formatting, color and emoji below it. Text that people type as \*bold\* or \_underlined\_ is shown that way, with /slashes/ for italics if you like, and with or without the signs.
 - Conversations can be tabs in a row above or below the messages, besides the list.
 - What happens with a text that is too long for one message can be chosen on the new Writing page of Settings: ask, upload it, join it into one line, send it, or put it on a paste site. `/paste` puts a file or a text there. In the terminal, a word answers the question.
@@ -140,6 +142,8 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Fixed
 
+- In the desktop version, the back button of the mouse goes back once. It could end where it started.
+- In the desktop version, a window with who someone is no longer takes the keyboard from another program when the answer comes late.
 - In the desktop version, links that are opened while AppleCat asks you something wait until you have answered.
 - The desktop version comes back in full screen when you left it so, as do windows of conversations.
 - When you log out, the desktop asks the system to wait until your messages and settings are saved. What was said is saved after a crash too, and why the desktop version can't start is shown in a window.

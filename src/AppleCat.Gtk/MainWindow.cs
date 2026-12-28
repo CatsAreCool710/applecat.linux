@@ -30,7 +30,7 @@ namespace AppleCat.Desktop;
 /// The window: conversations on the left, messages with the box to write in below them, and the
 /// nick list on the right. The keyboard moves only when the user moves it.
 /// </summary>
-internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, IDisposable
+internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing, ICalled, IDisposable
 {
     /// <summary>The button at the side of the mouse that goes back in other programs.</summary>
     private const uint BackButton = 8;
@@ -611,14 +611,6 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
                 Front.ShowCaption("♪ " + Wording.Shorten(about, 100), seconds: 5);
             }
         };
-        _app.Extensions.StatusChanged += () =>
-        {
-            foreach (var window in All)
-            {
-                window.ShowState();
-            }
-        };
-
         _app.Avatars.Came += OnPictureCame;
         _app.Networks.CollectionChanged += OnNetworksChanged;
         _app.Windows.CollectionChanged += OnConversationsChanged;
@@ -728,16 +720,6 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
                 _actions.ForgetKeys();
             }
         });
-
-        if (_main is null)
-        {
-            // The button of the mouse that goes back.
-            var back = Gtk.GestureClick.New();
-            back.SetButton(8);
-            back.PropagationPhase = Gtk.PropagationPhase.Capture;
-            back.OnPressed += (_, _) => Go(_app.Previous);
-            _window.AddController(back);
-        }
 
         // What is dropped on the message box itself comes here too.
         _window.AddController(Files.WhenDropped(files => _ = RunAsync(_actions.OfferAsync(files))));

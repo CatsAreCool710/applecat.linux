@@ -87,8 +87,10 @@ key conversation_settings
 key copy
 key copy_link
 key copy_nick
+key copy_text
 key copy_with_time
 key copy_words
+key cut
 key default_zoom
 key delete
 key detach_channel
@@ -104,6 +106,7 @@ key find_older
 key first_unread
 key full_screen
 key go_to
+key help
 key history
 key ignored
 key italic
@@ -145,6 +148,7 @@ key open_irc_links
 key operator
 key own_profile
 key own_window
+key paste
 key pinned
 key plain
 key previous
@@ -155,6 +159,7 @@ key raw
 key react
 key read_as_text
 key reconnect
+key redo
 key register
 key repeat
 key reply
@@ -163,6 +168,7 @@ key reverse
 key saved_history
 key scripts
 key search
+key select_all
 key send_file
 key send_to_person
 key settings
@@ -181,6 +187,7 @@ key timers
 key topic
 key topic_bar
 key underline
+key undo
 key view_message
 key whats_new
 key zoom_in
