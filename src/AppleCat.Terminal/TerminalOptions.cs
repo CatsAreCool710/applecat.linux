@@ -34,7 +34,7 @@ internal static class TerminalOptions
 
     /// <summary>What the first start asks. It goes before the others, since it changes them.</summary>
     public static NamedSetting<Preferences> ScreenReader { get; } = WithEffect(Options.OfSystem(
-        Section, "screen_reader", "Leaves out what a screen reader would read all the time. On turns the status bar off, and off turns it on again. /status always says what is in it", "off", "on"));
+        Section, "screen_reader", "Leaves out what a screen reader would read all the time. On turns the status bar off, and off turns it on again. /status always says what is in it. While AppleCat isn't on the screen, on also lets the system's voice speak when no screen reader takes it", "off", "on"));
 
     public static NamedSetting<Preferences> StatusBar { get; } = Options.OfSystem(
         Section, "status_bar", "A status bar above the line you type in", "on", "off");

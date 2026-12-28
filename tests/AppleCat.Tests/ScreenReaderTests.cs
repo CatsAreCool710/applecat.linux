@@ -35,6 +35,18 @@ public sealed class ScreenReaderTests : IDisposable
     public void Dispose() => Directory.Delete(_folder, recursive: true);
 
     [Fact]
+    public void The_voice_stands_in_for_someone_who_uses_a_screen_reader()
+    {
+        var p = new Preferences();
+        Assert.False(TerminalApp.StandsIn(p, SpeechThrough.Auto, isRemote: false));
+        Assert.Null(TerminalOptions.ScreenReader.Write(p, "on"));
+        Assert.True(TerminalApp.StandsIn(p, SpeechThrough.Auto, isRemote: false));
+        Assert.True(TerminalApp.StandsIn(p, SpeechThrough.Orca, isRemote: false));
+        Assert.False(TerminalApp.StandsIn(p, SpeechThrough.None, isRemote: false));
+        Assert.False(TerminalApp.StandsIn(p, SpeechThrough.Auto, isRemote: true));
+    }
+
+    [Fact]
     public async Task Fenrir_gets_one_command_for_each_connection()
     {
         using var stand = new StandIn(_folder);

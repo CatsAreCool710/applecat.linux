@@ -485,11 +485,21 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
             return;
         }
 
-        if (_app is { Preferences.UsesWindowsVoice: true } && !_readers.IsThere)
+        if (_app is { Preferences: var p } && !_readers.IsThere && (p.UsesWindowsVoice || (!IsRead && StandsIn(p, _readers.Through, _isRemote))))
         {
             SpeakAloud(text, interrupts);
         }
     }
+
+    /// <summary>It runs on another computer than the one that the user sits at, and nobody hears that one.</summary>
+    private readonly bool _isRemote = Environment.GetEnvironmentVariable("SSH_CONNECTION") is { Length: > 0 };
+
+    /// <summary>
+    /// Whether the system's voice speaks what the user can't see, when no screen reader takes it. Whoever
+    /// uses a screen reader wants to hear it, unless they chose that nothing speaks.
+    /// </summary>
+    internal static bool StandsIn(Preferences preferences, SpeechThrough through, bool isRemote) =>
+        !isRemote && through != SpeechThrough.None && TerminalOptions.ScreenReader.IsOn(preferences);
 
     /// <summary>Something about what is being typed, which is on the screen already.</summary>
     private void SpeakOnly(string text)
