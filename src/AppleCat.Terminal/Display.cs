@@ -80,7 +80,7 @@ internal sealed class Display
     public void Begin(string prompt)
     {
         _prompt = prompt;
-        Native.Write(1, "\e[22;0t" + Screen.Begin);
+        Native.Write(1, Abilities.Now.KeepTitle + Screen.Begin);
         _isOurs = true;
         Readline.Start(prompt);
         Measure();
@@ -94,7 +94,7 @@ internal sealed class Display
         Bar(null);
         Readline.Clear();
         Readline.End();
-        Native.Write(1, Leaving + "\e[23;0t\r" + (lastWords is null ? "" : lastWords + "\r\n"));
+        Native.Write(1, Leaving + Abilities.Now.TitleBack + "\r" + (lastWords is null ? "" : lastWords + "\r\n"));
         _isOurs = false;
     }
 
@@ -105,7 +105,7 @@ internal sealed class Display
         {
             _isOurs = false;
             Readline.Leave();
-            Native.Write(1, Leaving + "\e[23;0t\r\n");
+            Native.Write(1, Leaving + Abilities.Now.TitleBack + "\r\n");
         }
     }
 

@@ -97,13 +97,19 @@ internal sealed class Frame
     /// <summary>Puts parts of one row beside each other. Those before the last are as wide as they should be.</summary>
     public static string Beside(IReadOnlyList<(string Text, int Width)> parts)
     {
-        var row = new StringBuilder();
+        var (row, at) = (new StringBuilder(), 0);
         for (var i = 0; i < parts.Count; i++)
         {
             row.Append(parts[i].Text);
             if (i < parts.Count - 1)
             {
                 row.Append(' ', Math.Max(0, parts[i].Width - WidthOf(parts[i].Text)));
+                at += parts[i].Width;
+                if (parts[i].Text.Any(l => l > '\x7F') && Abilities.Now.GoesToColumns)
+                {
+                    // Terminals don't agree on how wide some letters are.
+                    row.Append(CultureInfo.InvariantCulture, $"\e[{at + 1}G");
+                }
             }
         }
 

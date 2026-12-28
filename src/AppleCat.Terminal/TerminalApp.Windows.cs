@@ -298,7 +298,7 @@ internal sealed partial class TerminalApp
                 ShowStatusBar(typed.First.Length == 0 ? !ShowsBar : typed.First == "ON");
                 return Done();
             default:
-                return isNowhere && typed.NeedsNetwork ? Problem(NoNetwork) : null;
+                return DoOwnSetting(typed) ?? (isNowhere && typed.NeedsNetwork ? Problem(NoNetwork) : null);
         }
     }
 

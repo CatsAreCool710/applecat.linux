@@ -168,6 +168,7 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
         _shown = _status.Window;
         _shown.Lines.CollectionChanged += OnLines;
         _display.Begin(Prompt());
+        _hasBegun = true;
         BindKeys();
         UseLayout();
         if (_paint.HasColors)
@@ -298,6 +299,8 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
     /// </summary>
     public void Say(string text, bool interrupts, ChatLine? about)
     {
+        // The list of colors is said with its codes.
+        text = FormattedText.Strip(text);
         if (_unsaid.Count > 0)
         {
             // It comes right after it was announced, and is written from here.
@@ -569,7 +572,7 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
     }
 
     private List<string> RowsOf(ChatLine line) =>
-        _layout.Rows(line, (_status.NetworkOf(line) ?? _shown!.Network).Rules, _display.Width, _shown == _status.Window ? _status.OriginOf(line) : "");
+        _layout.Rows(line, (_status.NetworkOf(line) ?? _shown!.Network).Rules, _display.Width, _shown == _status.Window ? _status.OriginOf(line) : "", _status.NetworkOf(line) ?? _shown!.Network);
 
     /// <summary>Mentions and private messages from elsewhere are written even when they aren't spoken.</summary>
     private void OnAlerted(Alert alert)
@@ -583,10 +586,13 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
 
     private LineLayout NewLayout()
     {
+        var before = Abilities.Now;
+        UseLooks();
+        WearTheme(before);
         var p = _app.Preferences;
         return new(p, _paint, p.Theme switch
         {
-            _ when _background is { } known => known,
+            _ when KnownBackground is { } known => known,
             ThemeChoice.Light => Rgb.White,
             _ => Rgb.Black,
         });
@@ -594,17 +600,7 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
 
     private void OnAnswered(string text)
     {
-        // Such as 11;rgb:1e1e/1e1e/1e1e.
-        if (text.StartsWith("11;rgb:", StringComparison.Ordinal) && text[7..].Split('/') is [{ Length: >= 2 } r, { Length: >= 2 } g, { Length: >= 2 } b])
-        {
-            static bool Read(string part, out byte value) =>
-                byte.TryParse(part.AsSpan(0, 2), System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture, out value);
-            if (Read(r, out var red) && Read(g, out var green) && Read(b, out var blue))
-            {
-                _background = new Rgb(red, green, blue);
-                _layout = NewLayout();
-            }
-        }
+        LearnColors(text);
     }
 
     // ---- What is shown.
@@ -923,6 +919,7 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
         _watch.Tick();
         _awake.Tick();
         _ = _readers.TickAsync();
+        Readline.HasLongCodes = _readers.IsThere;
         _ = _sight.TickAsync();
         LookForDetaching();
         LookAround();

@@ -25,15 +25,29 @@ namespace AppleCat.Terminal;
 /// The line that is typed in, by GNU Readline: with the keys that people know from their shell, and
 /// those they set for themselves in ~/.inputrc. It is always one row high.
 /// </summary>
-/// <remarks>Readline has only one line, so there is only one of these. All of it runs on one thread.</remarks>
+/// <remarks>
+/// Readline has only one line, so there is only one of these. All of it runs on one thread. It has the
+/// text, the cursor and the keys, always as UTF-8, and <see cref="InputLine"/> puts them on the screen.
+/// </remarks>
 internal static unsafe partial class Readline
 {
     private const string Library = "libreadline.so.8";
     private static readonly string[] _maps = ["emacs", "vi-insert", "vi-command"];
     private static readonly Dictionary<string, Action> _keys = [];
     private static readonly Queue<byte> _bytes = new();
+    private static readonly InputLine _line = new();
+
+    /// <summary>What would write on the screen where it likes, or clear it. AppleCat has its own ways for these.</summary>
+    private static readonly string[] _unwanted =
+    [
+        "rl_clear_screen", "rl_clear_display", "rl_complete", "rl_possible_completions", "rl_insert_completions", "rl_menu_complete", "rl_backward_menu_complete",
+        "rl_dump_functions", "rl_dump_variables", "rl_dump_macros",
+    ];
+
+    private static readonly string[] _allMaps = ["emacs", "emacs-meta", "emacs-ctlx", "vi-insert", "vi-command"];
     private static nint _library;
     private static nint _prompt;
+    private static int _columns = 80;
 
     /// <summary>Something went wrong in what a key does. It can't go through Readline.</summary>
     public static event Action<Exception>? Failed;
@@ -47,21 +61,58 @@ internal static unsafe partial class Readline
         }
     }
 
+    /// <summary>Shows codes such as that for bold in two letters, for those who don't see which are in reverse.</summary>
+    public static bool HasLongCodes
+    {
+        get => _line.HasLongCodes;
+        set
+        {
+            if (value != _line.HasLongCodes)
+            {
+                _line.HasLongCodes = value;
+                if (_library != 0 && Text.Any(char.IsControl))
+                {
+                    Draw();
+                }
+            }
+        }
+    }
+
     public static void Start(string prompt)
     {
-        Native.UseUtf8();
         Load();
         Set("rl_readline_name", Marshal.StringToCoTaskMemUTF8("AppleCat"));
         Set("rl_getc_function", (nint)(delegate* unmanaged[Cdecl]<nint, int>)&NextByte);
         Set("rl_input_available_hook", (nint)(delegate* unmanaged[Cdecl]<int>)&HasByte);
+        Set("rl_redisplay_function", (nint)(delegate* unmanaged[Cdecl]<void>)&Redraw);
 
         // Signals, pasting and the size are ours to see to.
         *(int*)Global("rl_catch_signals") = 0;
         *(int*)Global("rl_catch_sigwinch") = 0;
         *(int*)Global("rl_change_environment") = 0;
-        _ = rl_initialize();
+        Native.InUtf8(() => _ = rl_initialize());
         _ = rl_variable_bind("horizontal-scroll-mode", "on");
         _ = rl_variable_bind("enable-bracketed-paste", "off");
+        foreach (var name in _allMaps)
+        {
+            var map = rl_get_keymap_by_name(name);
+            foreach (var unwanted in _unwanted)
+            {
+                _ = rl_unbind_function_in_map(Global(unwanted), map);
+            }
+
+            // Older versions don't know these by themselves.
+            if (name is "emacs" or "vi-insert" or "vi-command")
+            {
+                _ = rl_bind_keyseq_if_unbound_in_map("\\e[1;5C", Global("rl_forward_word"), map);
+                _ = rl_bind_keyseq_if_unbound_in_map("\\e[1;5D", Global("rl_backward_word"), map);
+                _ = rl_bind_keyseq_if_unbound_in_map("\\e[3;5~", Global("rl_kill_word"), map);
+                _ = rl_bind_keyseq_if_unbound_in_map("\\e[H", Global("rl_beg_of_line"), map);
+                _ = rl_bind_keyseq_if_unbound_in_map("\\e[F", Global("rl_end_of_line"), map);
+                _ = rl_bind_keyseq_if_unbound_in_map("\\e[3~", Global("rl_delete"), map);
+            }
+        }
+
         _prompt = Marshal.StringToCoTaskMemUTF8(prompt);
         rl_callback_handler_install(_prompt, &Accepted);
     }
@@ -95,7 +146,12 @@ internal static unsafe partial class Readline
     }
 
     /// <summary>Whether a key does anything, whether in Readline or here.</summary>
-    public static bool IsBound(string sequence) => rl_function_of_keyseq(Escaped(sequence), rl_get_keymap(), null) != 0;
+    public static bool IsBound(string sequence)
+    {
+        const int KeyMap = 1;
+        var type = 0;
+        return rl_function_of_keyseq(sequence, rl_get_keymap(), &type) != 0 && type != KeyMap;
+    }
 
     /// <summary>Lets Readline take a key.</summary>
     public static void Take(ReadOnlySpan<byte> key)
@@ -107,6 +163,12 @@ internal static unsafe partial class Readline
             return;
         }
 
+        // Of a key that means nothing, Readline would take the first part and type the rest.
+        if (key is [0x1B, (byte)'[' or (byte)'O', _, ..] && !IsBound(Encoding.UTF8.GetString(key)))
+        {
+            return;
+        }
+
         foreach (var one in key)
         {
             _bytes.Enqueue(one);
@@ -115,6 +177,13 @@ internal static unsafe partial class Readline
         while (_bytes.Count > 0)
         {
             rl_callback_read_char();
+        }
+
+        if (*(nint*)Global("rl_last_func") == Global("rl_refresh_line"))
+        {
+            // The key for drawing the line anew. Readline takes it for empty, and so it is taken away first.
+            *(nint*)Global("rl_last_func") = 0;
+            DrawAgain();
         }
     }
 
@@ -133,14 +202,11 @@ internal static unsafe partial class Readline
     /// <summary>Types a text where the cursor is.</summary>
     public static void Insert(string text) => _ = rl_insert_text(text);
 
-    public static void Draw() => rl_redisplay();
+    /// <summary>Shows what changed.</summary>
+    public static void Draw() => Native.Write(1, _line.Show(Prompt(), Text, Caret, _columns, Abilities.Now));
 
     /// <summary>Takes the line off the screen. What is in it stays.</summary>
-    public static void Clear()
-    {
-        _ = rl_clear_visible_line();
-        _ = rl_reset_line_state();
-    }
+    public static void Clear() => Native.Write(1, _line.Clear());
 
     /// <summary>Draws the line anew, with another prompt if one is given.</summary>
     public static void DrawAgain(string? prompt = null)
@@ -151,8 +217,36 @@ internal static unsafe partial class Readline
             _ = rl_set_prompt(prompt);
         }
 
-        rl_redisplay();
+        Draw();
     }
+
+    /// <summary>What is before the text: what was set, what Readline asks for while it searches, and the way of editing where ~/.inputrc says to show it.</summary>
+    private static string Prompt()
+    {
+        var shown = Seen(Marshal.PtrToStringUTF8(*(nint*)Global("rl_display_prompt")) ?? "");
+        if (Variable("show-mode-in-prompt") != "on")
+        {
+            return shown;
+        }
+
+        var way = *(int*)Global("rl_editing_mode") == 1 ? "emacs-mode-string"
+            : rl_get_keymap() == rl_get_keymap_by_name("vi-insert") ? "vi-ins-mode-string" : "vi-cmd-mode-string";
+        return Seen(Variable(way)) + shown;
+    }
+
+    /// <summary>What isn't seen is between two signs in a prompt, such as colors.</summary>
+    private static string Seen(string prompt)
+    {
+        while (prompt.IndexOf('\u0001', StringComparison.Ordinal) is >= 0 and var from)
+        {
+            var to = prompt.IndexOf('\u0002', from);
+            prompt = prompt.Remove(from, to < 0 ? 1 : to - from + 1);
+        }
+
+        return prompt;
+    }
+
+    private static string Variable(string name) => Marshal.PtrToStringUTF8(rl_variable_value(name)) ?? "";
 
     /// <summary>Asks the terminal for its size.</summary>
     public static (int Rows, int Columns) Size()
@@ -161,7 +255,8 @@ internal static unsafe partial class Readline
         int columns;
         rl_reset_screen_size();
         rl_get_screen_size(&rows, &columns);
-        return (Math.Max(2, rows), Math.Max(10, columns));
+        _columns = Math.Max(10, columns);
+        return (Math.Max(2, rows), _columns);
     }
 
     /// <summary>What the Up key and searching go through, oldest first.</summary>
@@ -189,6 +284,9 @@ internal static unsafe partial class Readline
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static int HasByte() => _bytes.Count > 0 ? 1 : 0;
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+    private static void Redraw() => Try(Draw);
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static void Accepted(byte* line)
@@ -226,7 +324,7 @@ internal static unsafe partial class Readline
     {
         const int KeyMap = 1;
         var type = 0;
-        _ = rl_function_of_keyseq(Escaped(((char)key).ToString()), rl_get_keymap(), &type);
+        _ = rl_function_of_keyseq(((char)key).ToString(), rl_get_keymap(), &type);
         return type == KeyMap;
     }
 
@@ -260,6 +358,16 @@ internal static unsafe partial class Readline
     [LibraryImport(Library)]
     private static partial nint rl_get_keymap();
 
+    [LibraryImport(Library)]
+    private static partial int rl_unbind_function_in_map(nint function, nint map);
+
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    private static partial int rl_bind_keyseq_if_unbound_in_map(string keys, nint function, nint map);
+
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    private static partial nint rl_variable_value(string name);
+
+    /// <summary>Takes the keys as they are, not in the form that binding them needs.</summary>
     [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
     private static partial nint rl_function_of_keyseq(string keys, nint map, int* type);
 
@@ -271,15 +379,6 @@ internal static unsafe partial class Readline
 
     [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
     private static partial int rl_set_prompt(string prompt);
-
-    [LibraryImport(Library)]
-    private static partial void rl_redisplay();
-
-    [LibraryImport(Library)]
-    private static partial int rl_clear_visible_line();
-
-    [LibraryImport(Library)]
-    private static partial int rl_reset_line_state();
 
     [LibraryImport(Library)]
     private static partial void rl_reset_screen_size();

@@ -45,6 +45,8 @@ internal sealed class Input
     private static readonly byte[] _pasteEnd = "\e[201~"u8.ToArray();
     private static readonly TimeSpan _together = TimeSpan.FromMilliseconds(50);
     private readonly List<byte> _waiting = [];
+    private readonly string _term = Environment.GetEnvironmentVariable("TERM") ?? "";
+    private (Charset Of, Decoder? Reader) _reading = (Charset.Utf8, null);
     private bool _marksPastes;
     private long? _pastedAt;
 
@@ -64,11 +66,36 @@ internal sealed class Input
 
     public void Add(ReadOnlySpan<byte> bytes)
     {
-        _waiting.AddRange(bytes);
+        _waiting.AddRange(ToUtf8(bytes));
+        if (_waiting.Count == 0)
+        {
+            return;
+        }
+
         if (_marksPastes || !TakeUnmarked())
         {
             Work(isOver: false);
         }
+    }
+
+    /// <summary>A terminal that doesn't use UTF-8 sends other bytes. A letter can be more than one of them, which may not come together.</summary>
+    private ReadOnlySpan<byte> ToUtf8(ReadOnlySpan<byte> bytes)
+    {
+        if (_reading.Of != Charset.Now)
+        {
+            _reading = (Charset.Now, Charset.Now.Reader());
+        }
+
+        if (_reading.Reader is not { } reader)
+        {
+            return bytes;
+        }
+
+        var letters = new char[reader.GetCharCount(bytes, flush: false)];
+        var count = reader.GetChars(bytes, letters, flush: false);
+
+        // Old terminals can send the two signs that begin a key as one.
+        return Encoding.UTF8.GetBytes(new string(letters, 0, count).Replace("\u009B", "\e[", StringComparison.Ordinal).Replace("\u008F", "\eO", StringComparison.Ordinal));
     }
 
     /// <summary>
@@ -156,7 +183,7 @@ internal sealed class Input
                 length = bytes.Length;
             }
 
-            var key = bytes[..length].ToArray();
+            var key = KeyForms.Usual(bytes[..length].ToArray(), _term);
             _waiting.RemoveRange(0, length);
             switch (key)
             {
@@ -201,7 +228,8 @@ internal sealed class Input
                         return bytes.Length > 3 ? 4 : 0;
                     }
 
-                    if (bytes[i] is >= 0x40 and <= 0x7E)
+                    // Some end keys with Shift in a dollar sign. Elsewhere it comes right before the end.
+                    if (bytes[i] is >= 0x40 and <= 0x7E || (bytes[i] == '$' && i > 2 && char.IsAsciiDigit((char)bytes[2]) && (i + 1 == bytes.Length || bytes[i + 1] is < 0x40 or > 0x7E)))
                     {
                         return i + 1;
                     }
@@ -209,7 +237,16 @@ internal sealed class Input
 
                 return 0;
             case (byte)'O':
-                return bytes.Length > 2 ? 3 : 0;
+                // Old forms have numbers here, for what is held down.
+                for (var i = 2; i < bytes.Length; i++)
+                {
+                    if (bytes[i] is not (>= (byte)'0' and <= (byte)'9' or (byte)';'))
+                    {
+                        return i + 1;
+                    }
+                }
+
+                return 0;
             case (byte)']' or (byte)'P':
                 for (var i = 2; i < bytes.Length; i++)
                 {

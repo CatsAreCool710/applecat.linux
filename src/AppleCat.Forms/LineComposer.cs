@@ -63,7 +63,7 @@ public sealed class LineComposer(Preferences preferences, bool hasColors, Rgb ba
         if (!line.IsChat)
         {
             AddFrom(text, line);
-            text.Add(new(line.LaidText ?? line.PlainText, LookOf(line)));
+            AddTold(text, line);
             return (Time(line), head, text);
         }
 
@@ -101,6 +101,19 @@ public sealed class LineComposer(Preferences preferences, bool hasColors, Rgb ba
         _ when (line.Level & (Levels.Parts | Levels.Quits | Levels.Kicks)) != 0 => new(Chat("part")),
         _ => new(Chat("event")),
     };
+
+    /// <summary>What a line says that isn't from a person. It can have colors too, as the list of them and what a script writes have.</summary>
+    public void AddTold(List<Piece> to, ChatLine line)
+    {
+        var usual = LookOf(line);
+        if (line.LaidText is not null || line.IsDeleted || line.Text == line.PlainText)
+        {
+            to.Add(new(line.LaidText ?? line.PlainText, usual));
+            return;
+        }
+
+        to.AddRange(FormattedText.Parse(line.Text).Select(s => new Piece(s.Text, Dress(usual, s.Style))));
+    }
 
     /// <summary>Where a line in a window of the user's is from.</summary>
     public void AddFrom(List<Piece> to, ChatLine line)
@@ -291,7 +304,8 @@ public sealed class LineComposer(Preferences preferences, bool hasColors, Rgb ba
 
         if (!preferences.ShowsColors || !hasColors)
         {
-            return look;
+            // Reversing needs no colors.
+            return look with { IsReversed = style.Reversed && preferences.ShowsColors };
         }
 
         var (front, back) = style.Reversed ? (style.Background, style.Foreground) : (style.Foreground, style.Background);
@@ -340,7 +354,7 @@ public sealed class LineComposer(Preferences preferences, bool hasColors, Rgb ba
                     AddMessage(to, line, rules);
                     break;
                 case "message":
-                    to.Add(new(line.LaidText ?? line.PlainText, LookOf(line)));
+                    AddTold(to, line);
                     break;
                 default:
                     to.Add(new(text));

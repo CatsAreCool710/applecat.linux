@@ -479,7 +479,7 @@ internal sealed partial class TerminalApp
         var (top, count) = (place.Y, place.Height);
         if (pane.Shown is { Kind: ConversationKind.Channel, Topic.Length: > 0 } channel && count >= 4 && TerminalOptions.TopicBar.IsOn(_app.Preferences))
         {
-            rows[top++].Add((place.X, _paint.Row([new(channel.Topic, new(IsReversed: true))], place.Width), place.Width));
+            rows[top++].Add((place.X, _paint.Row([new(channel.Topic, BarColors.Look(_paint, _app.Preferences, BarPart.Plain))], place.Width), place.Width));
             count--;
         }
 
@@ -517,11 +517,12 @@ internal sealed partial class TerminalApp
     private List<Piece> TitleOf(Pane pane)
     {
         var isActive = pane == _splits.Active;
+        var plain = BarColors.Look(_paint, _app.Preferences, BarPart.Plain);
         var name = pane.Shown is { } shown ? $"{_status.Numbered.ToList().IndexOf(shown) + 1} {shown.Title}" : pane.Awaited?.Name ?? "";
         return
         [
-            new(isActive ? $"[{name}]" : $" {name} ", new(IsBold: isActive, IsReversed: true)),
-            new((pane.IsStuck ? " stays" : "") + (pane.Top is not null ? $" {MoreOf(pane)}" : ""), new(IsReversed: true)),
+            new(isActive ? $"[{name}]" : $" {name} ", plain with { IsBold = isActive }),
+            new((pane.IsStuck ? " stays" : "") + (pane.Top is not null ? $" {MoreOf(pane)}" : ""), plain),
         ];
     }
 
@@ -576,7 +577,7 @@ internal sealed partial class TerminalApp
 
     private List<Piece> BarParts()
     {
-        var plain = new Look(IsReversed: true);
+        var plain = BarColors.Look(_paint, _app.Preferences, BarPart.Plain);
         List<Piece> pieces = [];
         void Add(string text)
         {
@@ -620,7 +621,7 @@ internal sealed partial class TerminalApp
                         foreach (var (i, (number, window, wantsUser)) in all.Index())
                         {
                             pieces.Add(new($"{(i > 0 ? ", " : "")}", plain));
-                            pieces.Add(new($"{number} {window.Title}{(wantsUser ? "!" : "")}", wantsUser ? plain with { IsBold = true, Front = _layout.Color("mention") } : plain));
+                            pieces.Add(new($"{number} {window.Title}{(wantsUser ? "!" : "")}", BarColors.Look(_paint, _app.Preferences, wantsUser ? BarPart.Mention : BarPart.Message)));
                         }
                     }
 

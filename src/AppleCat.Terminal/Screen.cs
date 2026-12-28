@@ -35,6 +35,11 @@ internal static class Screen
     /// <param name="below">How many rows at the end stay there: the line itself, and the status bar when there is one.</param>
     public static string Insert(IReadOnlyList<string> rows, int height, int below = 1)
     {
+        if (!Abilities.Now.InsertsRows)
+        {
+            return Abilities.InsertByScrolling(rows, height, below);
+        }
+
         var all = new StringBuilder();
 
         // What stays has to be on the screen, so only so many fit at once.
@@ -54,9 +59,9 @@ internal static class Screen
     public const string ToBottom = "\e[999;1H";
 
     /// <summary>Turns on reports of pasting and of the terminal coming to the front.</summary>
-    public const string Begin = "\e[?2004h\e[?1004h";
+    public static string Begin => Abilities.Now.Begin;
 
-    public const string End = "\e[?1004l\e[?2004l";
+    public static string End => Abilities.Now.End;
 
     /// <summary>Takes a screen of its own, so that what the shell had there comes back afterwards. A terminal without one is only emptied.</summary>
     public const string BeginFull = "\e[?1049h\e[2J";
@@ -69,7 +74,7 @@ internal static class Screen
     public const string EndMouse = "\e[?1006l\e[?1000l";
 
     /// <summary>Asks for the color of the background. Terminals that don't know this say nothing.</summary>
-    public const string AskBackground = "\e]11;?\e\\";
+    public static string AskBackground => Abilities.Now.AskColors;
 
     /// <summary>Asks the terminal behind GNU Screen whether it is there, which gets it only from the window that is shown.</summary>
     public const string AskThroughScreen = "\eP\e[5n\e\\";
@@ -83,15 +88,14 @@ internal static class Screen
     /// <summary>Takes the status bar away. Its row stays empty until something is written over it.</summary>
     public const string NoBar = "\e7\e[1A\r\e[2K\e8";
 
-    public static string Title(string text) => $"\e]2;{Plain(text)}\a";
+    public static string Title(string text) => Abilities.Now.Title(Plain(text));
 
     /// <summary>Puts text on the clipboard, also from another computer over SSH, where the terminal allows it.</summary>
-    public static string Copy(string text) => $"\e]52;c;{Convert.ToBase64String(Encoding.UTF8.GetBytes(text))}\a";
+    public static string Copy(string text) => Abilities.Now.Copy(text);
 
     /// <summary>
     /// Text without anything that a terminal would take as a command. Everything that others write goes
     /// through here.
     /// </summary>
-    public static string Plain(string text) => text.AsSpan().IndexOfAnyInRange('\0', '\x1F') < 0 && text.AsSpan().IndexOfAnyInRange('\x7F', '\x9F') < 0
-        ? text : string.Concat(text.Select(c => c is '\t' or '\n' or '\r' ? ' ' : char.IsControl(c) ? '\uFFFD' : c));
+    public static string Plain(string text) => Letters.Plain(text);
 }

@@ -51,18 +51,39 @@ internal static class TerminalOptions
     public static NamedSetting<Preferences> Mouse { get; } = Options.OfSystem(
         Section, "mouse", "With windows, a click goes to a part of the screen and the wheel scrolls. Selecting text then takes Shift in most terminals", "off", "on");
 
+    /// <summary>What isn't chosen by the user is found out from the terminal.</summary>
+    public const string Auto = "auto";
+
+    public static NamedSetting<Preferences> Colors { get; } = Options.OfSystem(
+        Section, "terminal_colors", "How many colors the terminal has", Auto, "all", "256", "88", "16", "8", "none");
+
+    public static NamedSetting<Preferences> Encoding { get; } = WithCheck(Options.OfSystem(
+        Section, "terminal_encoding", "The letters that the terminal can show: utf-8, ascii, or another encoding such as ISO-8859-1. auto or nothing goes by what the system says"));
+
+    public static NamedSetting<Preferences> Background { get; } = Options.OfSystem(
+        Section, "terminal_background", "The background of the terminal: its own, or that of the color theme", "own", "theme");
+
+    public static NamedSetting<Preferences> WideSigns { get; } = Options.OfSystem(
+        Section, "terminal_wide_signs", "On when the terminal shows signs such as arrows and Greek letters twice as wide, as some do for Chinese, Japanese and Korean", "off", "on");
+
     public static NamedSetting<Preferences> DetachedAway { get; } = Options.OfSystem(
         Section, "away_when_detached", "Marks you away while GNU Screen or tmux is detached, and back when you attach it again", "off", "on");
 
     public static ImmutableArray<NamedSetting<Preferences>> All { get; } =
-        [ScreenReader, Layout, StatusBar, StatusParts, TopicBar, NickList, NickListWidth, Mouse, DetachedAway];
+        [ScreenReader, Layout, StatusBar, StatusParts, TopicBar, NickList, NickListWidth, Mouse, DetachedAway, Colors, Encoding, Background, WideSigns];
 
     private static NamedSetting<Preferences> WithEffect(NamedSetting<Preferences> setting) => setting with
     {
         Write = (p, value) => setting.Write(p, value) ?? StatusBar.Write(p, setting.Read(p) == "on" ? "off" : "on"),
     };
 
-    public static bool IsOn(this NamedSetting<Preferences> setting, Preferences preferences) => setting.Read(preferences) is "on" or "windows";
+    private static NamedSetting<Preferences> WithCheck(NamedSetting<Preferences> encoding) => encoding with
+    {
+        Write = (p, value) => value.Length == 0 || value.Equals(Auto, StringComparison.OrdinalIgnoreCase) ? encoding.Write(p, "")
+            : Charset.Find(value) is { } known ? encoding.Write(p, known.Name) : $"There is no encoding {Wording.Shorten(value, 40)}. Most terminals have utf-8",
+    };
+
+    public static bool IsOn(this NamedSetting<Preferences> setting, Preferences preferences) => setting.Read(preferences) is "on" or "windows" or "theme";
 
     /// <summary>Those that the user chose, without what isn't known.</summary>
     public static IReadOnlyList<string> PartsOf(Preferences preferences)
