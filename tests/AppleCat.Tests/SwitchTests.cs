@@ -240,6 +240,36 @@ public sealed class SwitchTests : IDisposable
     }
 
     [Fact]
+    public async Task A_folder_can_be_reached_through_a_link()
+    {
+        using var first = SingleInstance.Start(_folder, out _)!;
+        _ = first.ListenAsync(AppKind.Desktop, new Called(first));
+        await FindAsync();
+        var place = Directory.CreateTempSubdirectory("applecat-test-");
+        try
+        {
+            // The folder itself, and one above it. The end of a path makes no difference either.
+            var link = Directory.CreateSymbolicLink(Path.Combine(place.FullName, "link"), _folder).FullName;
+            var above = Path.Combine(Directory.CreateSymbolicLink(Path.Combine(place.FullName, "above"), Path.GetDirectoryName(_folder)!).FullName, Path.GetFileName(_folder));
+            foreach (var path in new[] { link, above, _folder + "/" })
+            {
+                var other = await Task.Run(() => (SingleInstance.Start(path, out var found, Long), found), Cancel);
+                Assert.Null(other.Item1);
+                Assert.Equal(AppKind.Desktop, other.found!.Kind);
+                Assert.Equal(Socket, SingleInstance.SocketsFor(path)[0]);
+            }
+
+            // An older version made the name from the path as it was given, so that is looked for as well.
+            var older = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(link)), 0, 8);
+            Assert.Contains(SingleInstance.SocketsFor(link), s => s.EndsWith("applecat-" + older, StringComparison.Ordinal));
+        }
+        finally
+        {
+            place.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task After_a_crash_it_just_starts()
     {
         // The lock is free, and the socket is still there without anyone behind it.

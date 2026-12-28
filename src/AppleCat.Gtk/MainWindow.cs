@@ -768,7 +768,8 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
     private void ShowBar()
     {
         _status.Visible = _app.Preferences.ShowsStatusBar;
-        _bar.Visible = _status.Visible || _caption.GetText().Length > 0;
+        _caption.Visible = _caption.GetText().Length > 0;
+        _bar.Visible = _status.Visible || _caption.Visible;
     }
 
     /// <summary>The buttons below the messages are only there while they lead somewhere.</summary>
@@ -1138,7 +1139,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
     }
 
     // Its line stays when it is empty, so that the messages don't jump.
-    private void ShowTyping() => _typing.SetText(_shown?.TypingText is { Length: > 0 } text ? text : " ");
+    private void ShowTyping() => Widgets.SetLine(_typing, _shown?.TypingText ?? "");
 
     private void ShowReply()
     {

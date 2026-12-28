@@ -11,6 +11,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - In the desktop version, the title bar has the colors of a color theme, where the desktop leaves it to programs. `/set color_title_bar off` turns it off.
 - In the desktop version, lists, dialogs, the message box and the status bar can have another font than messages, with `/set window_font` or on the Window tab of Appearance.
 - In the desktop version, the window can let what is behind it shine through, with `/set window_opacity 90`, on desktops that can do it. Dialogs stay solid, and with high contrast everything does.
+- `/set alternate_nick`, also on the General page of Settings, has the nicks to take when yours is in use, for networks that have none of their own.
 - F1 opens AppleCat help, a guide to all of it, which Ctrl+F searches. In the desktop version, the commands are on Ctrl+Shift+/ now.
 - In the desktop version, the Edit menu has Undo, Redo, Cut, Copy, Copy link, Paste and Select all. In the message list, Copy and Select all are about messages.
 - In the desktop version, a long message that shows only its start ends with Show more, which a click opens.
@@ -150,8 +151,17 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Fixed
 
+- In the settings of scripts and plugins, the example under a format has the values of their own variables, instead of the variables as they are written.
 - `install.sh` copies a new version completely before it takes the place of the one that is there. When that fails, such as on a full disk, the earlier one stays. It replaces and takes away only the program's own files, so a data folder in there keeps its files and their permissions. It says when AppleCat is running.
 - After `install.sh`, AppleCat starts from the menu of the desktop also when that doesn't look for programs in `~/.local/bin`. Uninstalling also takes away what starts it at login and opens links in it.
+- In the desktop version, the time is shown after the message when you choose that. It always came first.
+- In the desktop version, the time, the icons and the nick stay on the same line as the message when lines are higher than usual.
+- In the desktop version, Show sound names in the status bar can be changed on the Hearing tab of Accessibility too. The Sounds page put it back.
+- In the desktop version, the raw log keeps to its last 5,000 lines after a burst of them.
+- In the desktop version, a network can't have the same server twice, which lost its password. Channels in its list compare as the network does, so #a[ and #a{ are the same, and one that is only kept open keeps its key and commands when you add it. When a name is refused, Cancel goes to the one in the list.
+- In the desktop version, saving a layout, or ignoring someone, asks before it replaces what is there.
+- In the desktop version, a network's name keeps its underscores when AppleCat asks whether to remove it and its history.
+- In the desktop version, a pasted command is asked about wherever it was pasted, also in front of, inside or after what you typed. It stays a pasted one when you type on, undo, or go to another conversation and back, which could make it run without the question.
 - In the desktop version, the back button of the mouse goes back once. It could end where it started.
 - In the desktop version, a window with who someone is no longer takes the keyboard from another program when the answer comes late.
 - In the desktop version, links that are opened while AppleCat asks you something wait until you have answered.
@@ -226,3 +236,11 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - Show in folder, for a file that was sent, selects the file where your file manager can do that.
 - Restoring a backup says when it has no saved passwords, and Back up says that its password is needed to restore them.
 - The text of a license that Acornima needs comes with AppleCat, and About names three libraries that were missing there.
+- In the terminal, AppleCat asks before every command that you pasted, as it should: also when you pasted it before or into other text, typed more, went to another conversation or said no at first, and when it is the answer to a question or a list. A command that was left in the message when AppleCat ended is asked about too.
+- In the terminal, a command that you type instead of an answer no longer takes away the message you were writing.
+- In the terminal, a password that AppleCat or a script asks for isn't shown while you type it.
+- In the terminal, `/list` on two networks at once shows both lists, whichever comes first, and says so when the connection is lost before the list is there.
+- With `away_when_detached`, a bouncer that AppleCat recognized by itself is left alone too, unless `auto_away_bouncers` is on. When you attach again before the server has answered, you are no longer left away.
+- In the terminal, `/shortcuts` lists only keys that work. It still had some that you gave to something else.
+- AppleCat finds the one that is running also when its data folder is reached through a symbolic link.
+- In the desktop version, screen readers no longer find empty labels, such as above the message box while nobody is typing.

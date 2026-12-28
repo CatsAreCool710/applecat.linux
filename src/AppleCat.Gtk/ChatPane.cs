@@ -82,7 +82,7 @@ internal sealed class ChatPane
 
     public Gtk.Box MessageBox { get; }
 
-    public Gtk.Label Typing { get; } = Widgets.Text(" ", wraps: false).Styled("dim").Margin(8, 2);
+    public Gtk.Label Typing { get; } = Widgets.Text("", wraps: false).Lasting().Styled("dim").Margin(8, 2);
 
     public Gtk.Label ReplyText { get; } = Widgets.Text("", wraps: false);
 
