@@ -310,7 +310,7 @@ internal sealed partial class TerminalApp : IClientActions
         Add("setup", "Setup", "", () => _ = SetUpAsync());
         Add("backup", "Back up", "", () => _ = BackUpAsync());
         Add("restore", "Restore a backup", "", () => _ = RestoreAsync());
-        Add("whats_new", "What's new in each version", "", () => Write(MorePages.TextOf(MorePages.WhatIsNew)));
+        Add("whats_new", "What's new in each version", "", () => Write(MorePages.TextOf(MorePages.WhatIsNew(_app))));
         Add("about", "About AppleCat", "", () => Tell($"AppleCat {ChatApp.Version} for Linux, in the terminal. Free software under the GNU General Public License, version 3 or later. Your data is in {_folder}"));
         Add("exit", "Exit", "", () => _ = QuitAsync(""));
     }

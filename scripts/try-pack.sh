@@ -17,32 +17,28 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Unpacks and installs what scripts/pack.sh made, in a folder of its own, asks each program for
-# its version, and uninstalls it. Opens no window.
+# Unpacks what scripts/pack.sh made, in a folder of its own, looks whether all of it is where a
+# package has it, and asks each program for its version. Opens no window.
 set -eu
 cd "$(dirname "$0")/.."
 
-scripts/try-install.sh
+wrong() { echo "try-pack: $1" >&2; exit 1; }
 
 place=$(mktemp -d)
 trap 'rm -rf "$place"' EXIT
 for file in artifacts/release/*.tar.gz; do
     tar -xzf "$file" -C "$place"
     folder=$place/$(basename "$file" .tar.gz)
+    [ "$(ls -A "$folder")" = usr ] || wrong "$file has more than the folder usr"
     case $(basename "$file") in
-        applecat-cli-*) name=applecat-cli ;;
-        *) name=applecat ;;
+        applecat-cli-*) name=applecat-cli; files= ;;
+        *) name=applecat; files="applications/io.github.applecat.AppleCat.desktop mime/packages/io.github.applecat.AppleCat.xml icons/hicolor/256x256/apps/io.github.applecat.AppleCat.png" ;;
     esac
-    "$folder/install.sh" "$place/there"
-    "$place/there/bin/$name" --version
-    mkdir -m 700 "$place/there/lib/$name/Data"
-    "$folder/install.sh" "$place/there"
-    "$folder/install.sh" --uninstall "$place/there"
-    # The desktop's own lists stay.
-    left=$(find "$place/there" ! -type d \( -ipath '*applecat*' -o -path '*/bin/*' \))
-    if [ -n "$left" ] || [ "$(stat -c %a "$place/there/lib/$name/Data")" != 700 ]; then
-        echo "After uninstalling $name, these are left, and its Data should be: $left" >&2
-        exit 1
-    fi
-    rm -r "$place/there" "$folder"
+    for its in "doc/$name/README.md" "doc/$name/CHANGELOG.md" "licenses/$name/" $files; do
+        [ -r "$folder/usr/share/$its" ] || wrong "usr/share/$its isn't in $file"
+    done
+    others=$(find "$folder" ! -type l ! -perm -o+r)
+    [ -z "$others" ] || wrong "Only the owner can read $others"
+    "$folder/usr/bin/$name" --version
+    rm -r "$folder"
 done

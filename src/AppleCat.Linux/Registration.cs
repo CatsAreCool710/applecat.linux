@@ -122,7 +122,7 @@ public static class Registration
 
     internal static string LinksEntry(string folder) => Entry($" --data {Quote(folder)} %u") + "NoDisplay=true\n";
 
-    /// <summary>A package or install.sh has brought a desktop entry for everyone.</summary>
+    /// <summary>A package has brought a desktop entry for everyone.</summary>
     private static bool IsInstalled() => (Environment.GetEnvironmentVariable("XDG_DATA_DIRS") is { Length: > 0 } set ? set : "/usr/local/share:/usr/share")
         .Split(':', StringSplitOptions.RemoveEmptyEntries).Any(f => File.Exists(Path.Combine(f, "applications", Id + ".desktop")));
 

@@ -18,7 +18,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # Makes what people download, in artifacts/release: a .tar.gz of each program for this kind of
-# processor, with .NET and an install.sh in it. Installs and starts nothing.
+# processor, with .NET in it. Its files are where a package has them, from usr on, so those who make
+# one only install what is in it. Installs and starts nothing.
 #
 #   scripts/pack.sh [--system] [PROGRAM...]    applecat, applecat-cli, or both
 #
@@ -58,33 +59,45 @@ for name in "$@"; do
     folder=artifacts/$name
     [ $kind = system ] || folder=artifacts/$name-$version-linux-$processor
     rm -rf "${folder:?}"
-    mkdir -p "$folder/program" "$folder/share"
+    program=$folder/usr/lib/$name
+    mkdir -p "$program" "$folder/usr/bin" "$folder/usr/share/doc/$name" "$folder/usr/share/licenses"
     if [ $kind = system ]; then
         # shellcheck disable=SC2086 # Several options.
-        dotnet publish "$project" --configuration Release --no-restore --output "$folder/program" "-p:Version=$version" -p:DebugType=none $quiet
+        dotnet publish "$project" --configuration Release --no-restore --output "$program" "-p:Version=$version" -p:DebugType=none $quiet
     else
         # Everything is compared with the lock files first. The other ones are for .NET itself.
         dotnet restore "$project" --locked-mode -verbosity:quiet
         # shellcheck disable=SC2086 # Several options.
-        dotnet publish "$project" --configuration Release --runtime "$runtime" --self-contained --output "$folder/program" \
+        dotnet publish "$project" --configuration Release --runtime "$runtime" --self-contained --output "$program" \
             "-p:Version=$version" -p:DebugType=none -p:NuGetLockFilePath=obj/linux.lock.json $quiet
         # Only for tracing .NET itself, with a library that hardly anyone has.
-        rm -f "$folder/program/libcoreclrtraceptprovider.so"
+        rm -f "$program/libcoreclrtraceptprovider.so"
     fi
 
     # The libraries' own documentation is for those who write programs with them.
-    rm -f "$folder"/program/*.xml
-    cp README.md CHANGELOG.md "$folder/"
-    cp packaging/install.sh "$folder/"
+    rm -f "$program"/*.xml
+    ln -s "../lib/$name/$name" "$folder/usr/bin/$name"
+    ln -s "../../lib/$name/Licenses" "$folder/usr/share/licenses/$name"
+    cp README.md CHANGELOG.md "$folder/usr/share/doc/$name/"
     if [ "$name" = applecat ]; then
-        cp packaging/io.github.applecat.AppleCat.desktop packaging/io.github.applecat.AppleCat.xml "$folder/share/"
-        cp -R packaging/icons "$folder/share/icons"
-    else
-        rmdir "$folder/share"
+        id=io.github.applecat.AppleCat
+        mkdir -p "$folder/usr/share/applications" "$folder/usr/share/mime/packages"
+        cp "packaging/$id.desktop" "$folder/usr/share/applications/"
+        cp "packaging/$id.xml" "$folder/usr/share/mime/packages/"
+        for icon in packaging/icons/*.png; do
+            size=$(basename "$icon" .png)
+            mkdir -p "$folder/usr/share/icons/hicolor/${size}x$size/apps"
+            cp "$icon" "$folder/usr/share/icons/hicolor/${size}x$size/apps/$id.png"
+        done
     fi
 
+    # Everyone can use it, whatever the rights are that this was started with.
+    find "$folder" -type d -exec chmod 755 {} +
+    find "$folder" -type f -exec chmod 644 {} +
+    chmod 755 "$program/$name"
+    [ ! -f "$program/createdump" ] || chmod 755 "$program/createdump"
+
     if [ $kind = download ]; then
-        chmod 755 "$folder/install.sh" "$folder/program/$name"
         tar -C artifacts --sort=name --owner=0 --group=0 --numeric-owner "--mtime=@$(git log -1 --format=%ct)" \
             -czf "artifacts/release/$name-$version-linux-$processor.tar.gz" "$(basename "$folder")"
         rm -r "${folder:?}"

@@ -39,7 +39,7 @@ To keep builds from taking the whole processor, `git config applecat.jobs 4` let
 
 One change per commit, with its tests. The first line is a plain sentence of 72 characters at most that says what changes for someone, such as `Copy over SSH from the terminal` or `Keep the place in a list when it changes`. Then comes an empty line, and why it was changed and how it was tried.
 
-A change that people would notice also gets a line in `CHANGELOG.md`, in the same commit: at the top of its heading, so that the newest comes first. The headings are Added, Changed, Removed, Fixed and Security, in this order. Fixed is only for what was wrong in a build that people could have.
+A change that people would notice also gets a line in `CHANGELOG.md`, in the same commit: at the top of its heading, so that the newest comes first. A line that is only about one of the two programs begins with `Desktop: ` or `Terminal: `, and only that program shows it. The headings are Added, Changed, Removed, Fixed and Security, in this order. Fixed is only for what was wrong in a build that people could have.
 
 ## Checks
 
@@ -66,7 +66,7 @@ A change that people would notice also gets a line in `CHANGELOG.md`, in the sam
 
 ## Releases
 
-Every push to `dev` that changes the program becomes a development build, `X.Y.Z-dev.N`, once the tests pass. The newest three stay on GitHub. `scripts/pack.sh` makes the same downloads here, on Linux, and `scripts/try-pack.sh` installs, starts and uninstalls them in a folder of its own.
+Every push to `dev` that changes the program becomes a development build, `X.Y.Z-dev.N`, once the tests pass. The newest three stay on GitHub. `scripts/pack.sh` makes the same downloads here, on Linux, and `scripts/try-pack.sh` looks whether all of it is in its place, and asks the programs for their version. There is no installer: how AppleCat gets into a system is up to its package manager. Those who make a package install the folder `usr` of a download, or of what `scripts/pack.sh --system` makes, where each file is in its place already.
 
 `CHANGELOG.md` is where every version's notes come from. `scripts/release.py check` says whether it is in order.
 
