@@ -125,10 +125,14 @@ internal sealed class MessageRow : IRow<ChatLine>
 
         // A text here has no room for pictures, so what stands between the words elsewhere goes before them.
         _icons.Show([.. head.Concat(text).Where(t => t.Icon is not null).Select(t => (t.Icon!, t.Look.Front ?? look.TextOf(line)))]);
-        _time.SetText(time);
+        string Spaced(string markup) => p.LineHeight == 100 ? markup : string.Create(CultureInfo.InvariantCulture, $"<span line_height=\"{p.LineHeight / 100d}\">{markup}</span>");
+        _time.SetMarkup(Spaced(Markup.Escape(time)));
         _time.TooltipText = time.Length > 0 ? line.Time.ToLocalTime().ToString("F", CultureInfo.CurrentCulture) : null;
         _time.Visible = time.Length > 0;
-        _head.SetMarkup(Markup.Of(head));
+        _head.SetMarkup(Spaced(Markup.Of(head)));
+
+        // Half of what a higher line has more is above its letters.
+        _icons.Widget.MarginTop = _icons.Widget.Visible && p.LineHeight > 100 ? LineOf(_time) * (p.LineHeight - 100) / 200 : 0;
         _head.Visible = head.Count > 0 || (p.Layout == MessageLayout.Columns && line.IsChat);
         _space.Visible = p.Layout == MessageLayout.Columns && line.IsChat;
 
@@ -141,12 +145,20 @@ internal sealed class MessageRow : IRow<ChatLine>
         _text.Wrap = !isArt;
         _text.Ellipsize = isArt ? Pango.EllipsizeMode.End : Pango.EllipsizeMode.None;
         _text.SetMarkup(isArt ? Whole(markup, look.Width() - (isGrouped ? 0 : Beside()) - 24)
-            : p.LineHeight == 100 ? markup : string.Create(CultureInfo.InvariantCulture, $"<span line_height=\"{p.LineHeight / 100d}\">{markup}</span>"));
+            : Spaced(markup));
         PutText(isGrouped);
 
         // After what is said it is at the edge, as clocks are. After a nick above its text it is beside that.
         _first.ReorderChildAfter(_time, p.ShownTime != TimePlace.After ? null : isGrouped ? _who : _text);
         ShowBelow(line, look);
+    }
+
+    /// <summary>How high a line is in the font of a label.</summary>
+    private static int LineOf(Gtk.Label label)
+    {
+        using var line = label.CreatePangoLayout("X");
+        line.GetPixelSize(out _, out var height);
+        return height;
     }
 
     private void ShowBelow(ChatLine line, MessageLook look)

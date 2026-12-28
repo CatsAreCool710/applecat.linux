@@ -61,7 +61,7 @@ Conversations are on the left, messages with the message box below them in the m
 - Each message is one item of a list, with one sentence for a screen reader.
 - With Orca 49 or later, or Cthulhu, what is announced is spoken and shown in braille whatever window is in front. On a text console, Fenrir speaks it, in its newer version that is written in Go. Other screen readers get it from the window.
 - It follows the dark or light style of your desktop, unless you choose one in the settings. Color themes, one for day and one for night if you like, an accent color and every single color are on the Colors tab of its Appearance page. Nicks and networks can have colors of your own.
-- Below the message box are buttons for formatting, color and emoji, which is one Tab stop with the arrow keys inside. Conversations can be tabs too, and pictures of people can be shown.
+- Below the message box are buttons for formatting, color and emoji, which is one Tab stop with the arrow keys inside. Conversations can be tabs too, or up to four beside each other, and pictures of people can be shown.
 - Spelling is checked where a hunspell dictionary for your language is installed, such as from the package hunspell-en_us, hunspell-en-us or hunspell-en-US. Without one, the Spelling tab of Settings says what is missing.
 - It can keep running when its window is closed, with an icon in the tray where the desktop has one. Starting AppleCat again always brings the window back.
 - The settings have a page for accessibility, with zoom, high contrast, bold text, shapes before nicks, larger buttons, a frame around the window for mentions, and the system's own voice.

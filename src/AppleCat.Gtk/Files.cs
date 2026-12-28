@@ -28,7 +28,8 @@ internal static partial class Files
     private const string Gio2 = "libgio-2.0.so.0";
 
     /// <summary>Something for a widget that takes files dropped on it.</summary>
-    public static Gtk.DropTarget WhenDropped(Action<IReadOnlyList<string>> run)
+    /// <param name="over">Told the place first, where it matters what they are dropped on.</param>
+    public static Gtk.DropTarget WhenDropped(Action<IReadOnlyList<string>> run, Action<double, double>? over = null)
     {
         var target = Gtk.DropTarget.New(Gdk.FileList.GetGType(), Gdk.DragAction.Copy);
         target.OnDrop += (_, e) =>
@@ -37,6 +38,8 @@ internal static partial class Files
             {
                 return false;
             }
+
+            over?.Invoke(e.X, e.Y);
 
             // The program that they come from waits until this is over.
             Widgets.Later(() => run(paths));

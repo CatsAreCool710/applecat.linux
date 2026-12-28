@@ -27,7 +27,7 @@ namespace AppleCat.Desktop;
 /// colors of their own or high contrast, and then all of the window follows those. The messages
 /// always have colors of their own, so that what is written on them can be read for certain.
 /// </summary>
-internal sealed class Theme
+internal sealed partial class Theme
 {
     /// <summary>What shows the messages of a preview, in the colors that it is about.</summary>
     public const string PreviewClass = "preview";
@@ -139,6 +139,7 @@ internal sealed class Theme
 
         css.Append(MessageCss(p, colors, ".messages"));
         MessagePane.AddStyle(Rule, colors, Hex);
+        AddFrame(Rule, p, colors);
         var attention = Follows(p) ? Hex(colors.Accent) : colors.IsDark ? "#ff9d5c" : "#b34700";
         Rule("listview row:selected", $"background-color: {Hex(colors.Selected)}; color: {Hex(colors.Text)};");
         Rule("listview row:selected .shaded, listview row:selected .mention", $"background-color: transparent; color: {Hex(colors.Text)};");
@@ -218,8 +219,8 @@ internal sealed class Theme
         string On(Rgb back, Rgb text) => $"background-color: {Hex(back)}; background-image: none; color: {Hex(text)};";
         var line = $"1px solid {Hex(c.Line)}";
         var hover = Hex(ReadableColors.Mix(c.Back, c.Selected, 0.6));
-        rule("window, headerbar, menubar, popover > contents, popover > arrow, list, listview, textview, textview text, entry, tooltip, tooltip.background, scrolledwindow, stackswitcher", On(c.Back, c.Text));
-        rule("button, dropdown > button, headerbar button", $"{On(c.Back, c.Text)} border: {line}; box-shadow: none; text-shadow: none;");
+        rule("window, menubar, popover > contents, popover > arrow, list, listview, textview, textview text, entry, tooltip, tooltip.background, scrolledwindow, stackswitcher", On(c.Back, c.Text));
+        rule("button, dropdown > button", $"{On(c.Back, c.Text)} border: {line}; box-shadow: none; text-shadow: none;");
         rule("button:hover, menubar > item:hover, listview row:hover", $"background-color: {hover};");
         rule("button:checked, button:active, button.suggested-action", $"{On(c.Accent, c.AccentText)} border-color: {Hex(c.Accent)};");
         rule("button:checked label, button.suggested-action label", $"color: {Hex(c.AccentText)};");

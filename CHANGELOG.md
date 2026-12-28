@@ -6,6 +6,11 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Added
 
+- Desktop: Up to four conversations can be beside each other or below each other in the main window, each with its messages and message box. Splits in the View menu opens them, Ctrl+F6 goes to the next, and they come back after a restart and with a layout.
+- Desktop: Conversations can be dragged into another order with the mouse, in the list and in the tabs. Ctrl+Shift+Page up and Page down do the same for the one that you are at in the list: they move it there, and not only its number.
+- Desktop: The title bar has the colors of a color theme, where the desktop leaves it to programs. `/set color_title_bar off` turns it off.
+- Desktop: Lists, dialogs, the message box and the status bar can have another font than messages, with `/set window_font` or on the Window tab of Appearance.
+- Desktop: The window can let what is behind it shine through, with `/set window_opacity 90`, on desktops that can do it. Dialogs stay solid, and with high contrast everything does.
 - Desktop: The Colors tab shows a small AppleCat in the colors that you choose, and says the same in words. You can have one color theme for day and one for night, and choose the accent color from a list, with that of your desktop, where it has one, among them.
 - Desktop: Color themes have a window of their own, with an example and the colors of each in words. The colors of a theme can be changed there. The color manager says how well each color stands out, makes it lighter or darker, and saves the colors as a theme.
 - Desktop: You can give a nick a color of your own, with Nick color in its menu, and a network one that marks its conversations. Conversations with something new are colored in the list and the tabs, by whether it is a message, a private message or a mention, and `/set activity_colors off` turns that off.
@@ -177,6 +182,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Fixed
 
+- Desktop: The time, the icons and the nick stay on the same line as the message when lines are higher than usual.
 - Desktop: New messages keep scrolling in after you read a few lines back, and when you leave a conversation and come back. A message that has focus is never moved out of sight, and pictures that load later no longer push the newest message away.
 - In the settings of scripts and plugins, the example under a format has the values of their own variables, instead of the variables as they are written.
 - Terminal: A command leaves the line when you press Enter, also when it fails or there is none by that name. Up brings it back.
