@@ -57,6 +57,9 @@ internal sealed class FormView
         return scroll;
     }
 
+    /// <summary>The field that has the keyboard, or null when none of these has it.</summary>
+    public Field? Focused => _controls.FirstOrDefault(c => c.Value.HasFocusWithin()).Key;
+
     /// <summary>Gives a field the keyboard. False when it isn't in this form.</summary>
     public bool Focus(Field field) => _controls.TryGetValue(field, out var control) && (control.GrabFocus() || true);
 
@@ -80,6 +83,7 @@ internal sealed class FormView
         CheckField check => Make(check),
         ChoiceField choice => Make(choice),
         TextField text => Make(text),
+        CodeField code => Make(code),
         HeadingField heading => Heading(heading),
         NoteField note => Note(note),
         ButtonsField buttons => Buttons(buttons),
@@ -188,6 +192,16 @@ internal sealed class FormView
                 _ = _run(entered());
             }
         };
+        entry.OnKey(keys =>
+        {
+            if (field.Finds is not { Rows.Count: > 0 } list || keys != new KeyChord("Down", KeyModifiers.None))
+            {
+                return false;
+            }
+
+            list.Focus();
+            return true;
+        });
         Both(field, entry, () => entry.GetText(), entry.SetText);
         return Labeled(field, entry);
     }
@@ -257,6 +271,102 @@ internal sealed class FormView
         return box;
     }
 
+    private Gtk.Box Make(CodeField field)
+    {
+        var view = Gtk.TextView.New();
+        var buffer = view.GetBuffer();
+        (view.AcceptsTab, view.Monospace, view.WrapMode) = (false, true, Gtk.WrapMode.None);
+        view.SetDirection(Gtk.TextDirection.Ltr);
+        view.Margin(2);
+        var isWriting = false;
+        void Write()
+        {
+            isWriting = true;
+            buffer.SetText(field.Value, -1);
+            buffer.GetStartIter(out var start);
+            buffer.PlaceCursor(start);
+            isWriting = false;
+        }
+
+        // GTK counts whole characters, and the field counts as .NET does, where an emoji is two.
+        void Keep()
+        {
+            if (!isWriting)
+            {
+                buffer.GetSelectionBounds(out var start, out var end);
+                var from = InText(field.Value, start.GetOffset());
+                field.Keep(from, InText(field.Value, end.GetOffset()) - from);
+            }
+        }
+
+        // Undo doesn't go back to an empty field.
+        buffer.EnableUndo = false;
+        Write();
+        buffer.EnableUndo = true;
+        buffer.OnChanged += (_, _) =>
+        {
+            if (!isWriting)
+            {
+                buffer.GetBounds(out var start, out var end);
+                field.Value = buffer.GetText(start, end, true);
+                Keep();
+            }
+        };
+        buffer.OnMarkSet += (_, _) => Keep();
+        field.Changed += () =>
+        {
+            buffer.GetBounds(out var start, out var end);
+            if (buffer.GetText(start, end, true) != field.Value)
+            {
+                Write();
+            }
+        };
+        field.Selecting += () =>
+        {
+            buffer.GetIterAtOffset(out var start, InView(field.Value, field.Start));
+            buffer.GetIterAtOffset(out var end, InView(field.Value, field.Start + field.Length));
+            buffer.SelectRange(start, end);
+            view.GrabFocus();
+            view.ScrollToMark(buffer.GetInsert(), 0.1, false, 0, 0);
+        };
+        view.OnKey(keys =>
+        {
+            if (keys != new KeyChord("Enter", KeyModifiers.None) || !view.Editable)
+            {
+                return false;
+            }
+
+            var line = field.NewLine;
+            buffer.BeginUserAction();
+            buffer.DeleteSelection(true, true);
+            buffer.InsertAtCursor(line, -1);
+            buffer.EndUserAction();
+            view.ScrollMarkOnscreen(buffer.GetInsert());
+            return true;
+        });
+        var frame = Widgets.Scrolled(view, hasFrame: true);
+        frame.SetPolicy(Gtk.PolicyType.Automatic, Gtk.PolicyType.Automatic);
+        (frame.HeightRequest, frame.Vexpand) = (200, true);
+        var box = Labeled(field, view, frame);
+        box.Vexpand = true;
+        return box;
+    }
+
+    /// <summary>Where a character of GTK's is in a text, and the other way around.</summary>
+    internal static int InText(string text, int characters)
+    {
+        var at = 0;
+        for (; characters > 0 && at < text.Length; characters--)
+        {
+            at += char.IsHighSurrogate(text[at]) && at + 1 < text.Length ? 2 : 1;
+        }
+
+        return at;
+    }
+
+    /// <inheritdoc cref="InText"/>
+    internal static int InView(string text, int at) => text.Take(at).Count(c => !char.IsLowSurrogate(c));
+
     private static Gtk.Label Heading(HeadingField field)
     {
         var label = Gtk.Label.NewWithProperties([new("accessible-role", new GObject.Value(Gtk.AccessibleRole.Heading))]);
@@ -310,9 +420,36 @@ internal sealed class FormView
         var picture = Gtk.Picture.NewForPaintable(texture);
         picture.AlternativeText = field.Name;
         picture.ContentFit = Gtk.ContentFit.ScaleDown;
-        picture.CanShrink = true;
-        picture.Vexpand = true;
-        return picture;
+
+        // In its full size, what doesn't fit is scrolled to.
+        var scroll = Gtk.ScrolledWindow.New();
+        scroll.SetChild(picture);
+        scroll.Vexpand = true;
+        void Resize()
+        {
+            var bars = field.IsFull ? Gtk.PolicyType.Automatic : Gtk.PolicyType.Never;
+            picture.CanShrink = !field.IsFull;
+            picture.Focusable = field.IsFull;
+            scroll.SetPolicy(bars, bars);
+        }
+
+        static bool Move(Gtk.Adjustment? along, int by)
+        {
+            along?.Value += by * along.PageSize / 10;
+            return true;
+        }
+
+        picture.OnKey(keys => keys.ToString() switch
+        {
+            "Up" => Move(scroll.Vadjustment, -1),
+            "Down" => Move(scroll.Vadjustment, 1),
+            "Left" => Move(scroll.Hadjustment, -1),
+            "Right" => Move(scroll.Hadjustment, 1),
+            _ => false,
+        });
+        field.Changed += Resize;
+        Resize();
+        return scroll;
     }
 
     private Gtk.Box Buttons(ButtonsField field)
@@ -344,6 +481,11 @@ internal sealed class FormView
                 Widgets.SetName(button, spoken);
             }
 
+            if (action.Keys is { } keys)
+            {
+                button.TooltipText = keys.Shown;
+            }
+
             row.Append(button);
         }
 
@@ -353,7 +495,7 @@ internal sealed class FormView
 
     private Gtk.Box Make(ListField field)
     {
-        var rows = new RowsView<Line>(field.Name, r => r.Text, () => field.Signs is null ? new TextRow<Line>(r => r.Text) : new SignedRow());
+        var rows = new RowsView<Line>(field.Name, r => r.Text, () => field.Signs is null ? new TextRow<Line>(r => r.Text) : new SignedRow(), takesSeveral: field.TakesSeveral);
         var isFilling = false;
         void Fill(bool focuses)
         {
@@ -363,11 +505,25 @@ internal sealed class FormView
             var goesIn = rows.Items.Count == 0 && rows.HasFocus;
             rows.Fill([.. field.Rows.Select((text, i) => new Line(text, field.Signs?.Invoke(i) ?? []))]);
             rows.Select(field.Selected, focuses || goesIn);
+            if (field.TakesSeveral && rows.View.GetModel() is { } model)
+            {
+                foreach (var at in field.AllSelected.Where(at => at != field.Selected))
+                {
+                    model.SelectItem((uint)at, false);
+                }
+            }
+
             isFilling = false;
         }
 
+        // There is no row to read in an empty list, so the list itself says why.
+        void TellEmpty() => Widgets.SetDescription(rows.View, field.Rows.Count == 0 ? field.Empty : "");
         Fill(focuses: false);
+        TellEmpty();
         field.Filled += Fill;
+        field.Filled += _ => TellEmpty();
+        field.Changed += TellEmpty;
+        field.Focusing += () => rows.Focus();
         field.Changed += () =>
         {
             if (!isFilling && rows.Index != field.Selected && field.Selected < rows.Items.Count)
@@ -377,14 +533,22 @@ internal sealed class FormView
         };
         rows.SelectionChanged += () =>
         {
-            if (!isFilling && rows.Index >= 0)
+            if (!isFilling && field.TakesSeveral && rows.View.GetModel()?.GetSelection() is { } all)
+            {
+                field.Select(rows.Index, [.. Enumerable.Range(0, (int)all.GetSize()).Select(i => (int)all.GetNth((uint)i))]);
+            }
+            else if (!isFilling && rows.Index >= 0)
             {
                 field.Selected = rows.Index;
             }
         };
         rows.Chosen += line =>
         {
-            field.Selected = rows.Index;
+            if (!field.AllSelected.Contains(rows.Index))
+            {
+                field.Selected = rows.Index;
+            }
+
             if (field.Chosen is { } chosen)
             {
                 _ = _run(chosen());

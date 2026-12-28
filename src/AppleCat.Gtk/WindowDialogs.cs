@@ -24,11 +24,41 @@ namespace AppleCat.Desktop;
 /// <summary>Questions that belong to a window.</summary>
 internal class WindowDialogs(Func<Gtk.Window> owner, Action<string> say) : IDialogs
 {
-    public Task<bool> ShowAsync(Func<IDialogs, Pages> make) => new DialogWindow(owner(), say, make, isModal: true).ShowAsync();
+    /// <summary>How many windows want an answer before anything else can be done.</summary>
+    private static int _questions;
 
-    public void Open(Func<IDialogs, Pages> make) => _ = new DialogWindow(owner(), say, make, isModal: false).ShowAsync();
+    /// <summary>Such a window came up while there was none, or the last one went.</summary>
+    public static event Action<bool>? Asking;
+
+    public Task<bool> ShowAsync(Func<IDialogs, Pages> make) => AskAsync(() => new DialogWindow(owner(), say, make, isModal: true).ShowAsync());
+
+    public Task<bool> ShowApartAsync(Func<IDialogs, Pages> make) => new DialogWindow(owner(), say, make, isModal: false).ShowAsync();
+
+    public void Open(Func<IDialogs, Pages> make) => _ = ShowApartAsync(make);
+
+    private static async Task<T> AskAsync<T>(Func<Task<T>> ask)
+    {
+        if (_questions++ == 0)
+        {
+            Asking?.Invoke(true);
+        }
+
+        try
+        {
+            return await ask();
+        }
+        finally
+        {
+            if (--_questions == 0)
+            {
+                Asking?.Invoke(false);
+            }
+        }
+    }
 
     public async Task<bool> AgreesAsync(string question, bool isRisky = false) => await ChooseAsync(question, isRisky ? 0 : 1, "No", "Yes") == 1;
+
+    public async Task<bool?> AskToSaveAsync(string question) => await ChooseAsync(question, 2, "Cancel", "_Don't save", "_Save") switch { 0 => null, var chosen => chosen == 2 };
 
     public async Task TellAsync(string problem) => await ChooseAsync(problem, 0, "OK");
 
@@ -139,6 +169,18 @@ internal class WindowDialogs(Func<Gtk.Window> owner, Action<string> say) : IDial
         say(said);
     }
 
+    public bool CopyPicture(ReadOnlyMemory<byte> picture, string said)
+    {
+        if (Pictures.Read(picture) is not { } texture)
+        {
+            return false;
+        }
+
+        owner().GetClipboard().SetTexture(texture);
+        say(said);
+        return true;
+    }
+
     public void Browse(string address)
     {
         if (Programs.Browse(address) is { } problem)
@@ -153,6 +195,27 @@ internal class WindowDialogs(Func<Gtk.Window> owner, Action<string> say) : IDial
         {
             say(problem);
         }
+    }
+
+    public async void ShowFile(string path)
+    {
+        if (File.Exists(path))
+        {
+            try
+            {
+                using var launcher = Gtk.FileLauncher.New(Gio.FileHelper.NewForPath(path));
+                if (await launcher.OpenContainingFolderAsync(owner()))
+                {
+                    return;
+                }
+            }
+            catch (GLib.GException)
+            {
+                // Not every program for files can select one. Then it is just the folder.
+            }
+        }
+
+        OpenPath(Path.GetDirectoryName(path) ?? "/");
     }
 
     private static Gtk.FileDialog Make(string title)
@@ -186,7 +249,7 @@ internal class WindowDialogs(Func<Gtk.Window> owner, Action<string> say) : IDial
         (dialog.CancelButton, dialog.DefaultButton, dialog.Modal) = (0, usual, true);
         try
         {
-            return await dialog.ChooseAsync(owner());
+            return await AskAsync(() => dialog.ChooseAsync(owner()));
         }
         catch (GLib.GException)
         {

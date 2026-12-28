@@ -368,7 +368,7 @@ internal sealed partial class MainWindow
         Widgets.Later(() => _ = LeaveAsync());
     }
 
-    public void ShowAbout() => ShowPages(About.Make(_folder));
+    public void ShowAbout() => About.Open(this, _app, _folder);
 
     private async Task SearchAsync(Conversation where, string text)
     {
@@ -411,7 +411,7 @@ internal sealed partial class MainWindow
                 _ = RunAsync(_actions.BrowseAsync(text));
                 break;
             case WindowRequest.Copy:
-                Copy(text, "Copied " + text + _app.CopyNotice(text));
+                Copy(text, (text.Split('\n') is { Length: > 1 } lines ? $"Copied {lines.Length} lines" : "Copied " + text) + _app.CopyNotice(text));
                 break;
             case WindowRequest.Settings:
                 // Not while the command that asked for it is still running.
@@ -505,6 +505,7 @@ internal sealed partial class MainWindow
                 window.KeepPlace();
             }
 
+            ScriptEditor.KeepAll();
             _app.SaveSoon();
             foreach (var window in All.Where(w => w != this || _why.Length == 0))
             {

@@ -6,6 +6,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Added
 
+- In the desktop version, the button of the mouse that goes back opens the conversation before.
 - In the desktop version, a shortcut can have any number of keys, such as Ctrl+K, C, X, also for what is in the menus. Each step is spoken, and Escape cancels it.
 - In the desktop version, pages of scripts and what is new have their headings in a list beside the text, and their links below it.
 - In the desktop version, Network settings is in the AppleCat menu. Starting at login and opening irc: links can have shortcuts too.
@@ -94,6 +95,14 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - AppleCat for the desktop, with networks, conversations, the nick list, search, backups and every setting.
 - AppleCat in a terminal, with every command and setting of the Windows version. It starts in a status window with a prompt, and asks nothing first.
 - In the terminal, Tab completes commands and what comes after them, windows have numbers, Page up and Page down go through messages, and a status bar can be turned on.
+- Settings has the other format for copying, with one of your own, on the Copying tab of Messages. The Events tab of Sounds says which profile its sounds belong to.
+- The settings of a conversation have its window number, its pin, the name of its log file, and joins and parts from inactive nicks.
+- The windows for formats explain the names in curly brackets, and the formats of a network can go by the settings again with one choice.
+- The first start asks whether to look for updates of scripts and plugins.
+- In the desktop version, the window of a picture can copy it, and show it in its full size, to go around in with the arrow keys.
+- Scripts and plugins has an editor for your scripts, with Edit and New script. Ctrl+S saves, F5 saves and loads, Ctrl+G goes to a line, and Ctrl+F and F3 find a text. A mistake is told with its line, and the cursor goes there. What you haven't saved is kept, also when AppleCat closes, and it asks before replacing what another program changed.
+- The tabs of Scripts and plugins say how many updates there are.
+- About AppleCat shows the license of everything that it is made with, copies the version, and opens the debug report and the folder with your data.
 
 ### Changed
 
@@ -109,6 +118,12 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - Shortcuts of your own go before the number keys, so Alt+Q and the like can do something else. Two uses of the number keys can't have the same keys.
 - Variables of scripts and plugins start with the name of what they are from, such as `$nowplaying.title`.
 - In the terminal, questions about something risky, such as trusting a certificate or restoring a backup, take the whole word yes. A letter typed by mistake doesn't do it any more.
+- In windows with categories, such as Settings, Ctrl+Page down and Ctrl+Page up go to the next and previous category, past its other tabs. Ctrl+Tab still goes through all the tabs.
+- Down goes from a field to search in to what was found.
+- The channel list has all the channels, and no longer only the first 500. How many there are is shown below it, and said once you pause typing.
+- Searching history shows below the list what came of it, and leaves you where you are when you went on to something else meanwhile.
+- Get scripts and plugins has a tab for plugins and one for scripts, with how many were found on each, and goes to the one that has what you look for.
+- A script or plugin that can't be installed shows its details with the reason.
 
 ### Removed
 
@@ -116,6 +131,10 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Fixed
 
+- In the desktop version without a status bar, answers to commands and the names of sounds come up at the bottom for a moment. They weren't shown at all.
+- After the network changes, connections are checked once it has settled, and not at each step.
+- In the desktop version, searching history and the channel list can stay open while you chat, and the raw log opens only once.
+- What a dialog says is no longer put among the messages when a command opened it.
 - In the desktop version, changing the topic starts from its colors and formatting, which were lost before.
 - In the desktop version, irc: links that may be fake are asked about first, as links to the web are.
 - In the desktop version, Reply is in the menu of messages from servers that give them no id.
@@ -164,3 +183,17 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - In the terminal, answers and problems are shown with speech off.
 - In the terminal, Hindi, Thai, flags and other wide letters no longer break the end of a row.
 - The terminal is usable again after a crash. Without GNU Readline, AppleCat says what is missing instead of waiting forever.
+- Channel tools show the topic with its colors and styles, so that changing a word of it keeps them. The field follows a topic that someone else sets, unless you are typing there, and one that is the same as before isn't sent.
+- An alias, a timer or a channel to join on connecting can't take the name of another one any more, which was replaced without a word. The window says so.
+- The list of variables shows them as they are typed, with their $.
+- Reset to default, for a shortcut, says so when a shortcut of two keys begins with the usual one. It was set and did nothing.
+- In the desktop version, the settings and questions of scripts and plugins have letters to go to them with Alt, and adding or removing a color theme says that it is done.
+- In the desktop version, a list of a script can be opened again after it was closed. Nothing came up, and the message box lost the keyboard.
+- An older search that took longer no longer replaces what a newer one found.
+- Typing in the filter of links, mentions, bookmarks or a list of a script says how many are left, once you pause.
+- Several rows can be selected in lists of scripts and plugins that are made for it, and an empty list says why it is empty.
+- In the Timers window, timers that have ended go away by themselves.
+- A new answer of the bouncer no longer takes you away from the one you are reading.
+- Show in folder, for a file that was sent, selects the file where your file manager can do that.
+- Restoring a backup says when it has no saved passwords, and Back up says that its password is needed to restore them.
+- The text of a license that Acornima needs comes with AppleCat, and About names three libraries that were missing there.

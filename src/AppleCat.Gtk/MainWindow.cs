@@ -297,7 +297,6 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
             AppKind.Terminal => "Going on in the terminal version",
             _ => "Going on in another AppleCat",
         };
-        _bar.Visible = true;
         ShowCaption(_why, seconds: 60);
         Say(_why);
         _ = LeaveAsync();
@@ -421,7 +420,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
         ShowPeople();
         ShowTopic();
         ShowState();
-        _bar.Visible = p.ShowsStatusBar;
+        ShowBar();
         _updateMenus();
     }
 
@@ -478,7 +477,10 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
                 window.ShowState();
             }
         };
-        _app.Announcer.Answered += text => Widgets.Later(() => Front.ShowCaption(text, seconds: 10));
+
+        // What is said in a dialog answers no command, so it isn't a line in the messages.
+        Asking += isAsking => _app.HasDialog = isAsking;
+        _app.Announcer.Answered += text => Widgets.Later(() => Front.ShowAnswer(text));
         _app.WhoisArrived += (network, whois) => ShowText(whois.User.Nick, string.Join('\n', network.DescribeWhois(whois)));
         _app.WindowAsked += OnWindowAsked;
         _app.LineAsked += (_, line) => GoToLine(line);
@@ -501,6 +503,13 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
             }
         };
         _app.Sounded += sound =>
+        {
+            if (_app.Preferences.ShowsSounds)
+            {
+                Front.ShowCaption("♪ " + Sounds.Of(sound).Name, seconds: 5);
+            }
+        };
+        _app.SoundTried += (sound, _) =>
         {
             if (_app.Preferences.ShowsSounds)
             {
@@ -611,6 +620,16 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
             }
         });
 
+        if (_main is null)
+        {
+            // The button of the mouse that goes back.
+            var back = Gtk.GestureClick.New();
+            back.SetButton(8);
+            back.PropagationPhase = Gtk.PropagationPhase.Capture;
+            back.OnPressed += (_, _) => Go(_app.Previous);
+            _window.AddController(back);
+        }
+
         // What is dropped on the message box itself comes here too.
         _window.AddController(Files.WhenDropped(files => _ = RunAsync(_actions.OfferAsync(files))));
     }
@@ -620,6 +639,25 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
     {
         _caption.SetText(text.ReplaceLineEndings(" "));
         _captionUntil = Environment.TickCount64 + (seconds * 1000);
+        ShowBar();
+    }
+
+    /// <summary>
+    /// What a screen reader is told is seen too, or a command that can't be done would seem to do
+    /// nothing. Without a status bar, only what answers a command brings it out for a moment.
+    /// </summary>
+    private void ShowAnswer(string text)
+    {
+        if (_app.Preferences.ShowsStatusBar || _box.Writing.WasCommanded)
+        {
+            ShowCaption(Wording.Shorten(text, 300), seconds: 10);
+        }
+    }
+
+    private void ShowBar()
+    {
+        _status.Visible = _app.Preferences.ShowsStatusBar;
+        _bar.Visible = _status.Visible || _caption.GetText().Length > 0;
     }
 
     /// <summary>The buttons below the messages are only there while they lead somewhere.</summary>
@@ -697,6 +735,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
         {
             _caption.SetText("");
             _captionUntil = 0;
+            ShowBar();
         }
     }
 

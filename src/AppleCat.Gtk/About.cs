@@ -15,8 +15,6 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-using System.Reflection;
-using System.Runtime.InteropServices;
 using AppleCat.Core;
 using AppleCat.Forms;
 
@@ -25,42 +23,15 @@ namespace AppleCat.Desktop;
 /// <summary>The version, who made it, and what it is made with.</summary>
 internal static class About
 {
-    private static readonly string[] Parts =
+    private static readonly MadeWith[] Parts =
     [
-        "AppleCat, copyright 2026 Jeremiah Ticket, GPL-3.0 or later",
-        ".NET, copyright .NET Foundation and Contributors, MIT",
-        "Acornima, copyright Adam Simon, BSD-3-Clause",
-        "BouncyCastle.Cryptography, copyright Legion of the Bouncy Castle Inc., MIT",
-        "CommunityToolkit.Mvvm, copyright .NET Foundation and Contributors, MIT",
-        "Emoji names, copyright Unicode, Inc., Unicode-3.0",
-        "Gir.Core, copyright Marcel Tiede and contributors, MIT",
-        "GTK, copyright the GTK Team, LGPL-2.1 or later. It comes with the system",
-        "Jint, copyright Sebastien Ros, BSD-2-Clause",
-        "libotr, copyright Ian Goldberg, David Goulet and others, LGPL-2.1",
-        "Markdig, copyright Alexandre Mutel, BSD-2-Clause",
-        "Microsoft.Data.Sqlite, copyright Microsoft Corporation, MIT",
-        "MimeMapping, copyright Matthew Little, MIT",
-        "Sounds, by Jeremiah Ticket and Storm Dragon",
-        "SQLitePCLRaw, copyright SourceGear, LLC, Apache-2.0. SQLite itself is in the public domain",
-        "NAudio, copyright Mark Heath, MIT",
-        "Tmds.DBus.Protocol, copyright Tom Deseyn, MIT",
+        new("Gir.Core", "Copyright © Marcel Tiede and contributors", "MIT"),
+        new("GTK", "Copyright © the GTK Team", "LGPL-2.1", IsOfSystem: true),
+        new("libotr", "Copyright © Ian Goldberg, David Goulet, Rob Smits, Chris Alexander, Willy Lew, Lisa Du and Nikita Borisov", "LGPL-2.1", IsOfSystem: true),
+        new("NAudio", "Copyright © Mark Heath", "MIT"),
+        new("Tmds.DBus.Protocol", "Copyright © Tom Deseyn", "MIT"),
     ];
 
-    public static Pages Make(string folder)
-    {
-        var whole = typeof(About).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "";
-        var commit = whole.IndexOf('+', StringComparison.Ordinal) is > 0 and var at ? whole[(at + 1)..] : "";
-        var pages = new Pages("About AppleCat") { IsReading = true };
-        var form = new Form();
-        form.Add(new TextField("_Version", $"AppleCat {ChatApp.Version}{(commit.Length >= 7 ? $" ({commit[..7]})" : "")}\n{RuntimeInformation.FrameworkDescription}, {RuntimeInformation.OSDescription}")
-        {
-            HasLines = true,
-            IsReadOnly = true,
-        });
-        form.Note("An IRC client for Linux. AppleCat is free software under the GNU General Public License, version 3 or later. It comes without any warranty.");
-        form.Note(Field.Escape($"Settings and history: {folder}"));
-        form.Add(new ListField("_Made with")).Fill(Parts, 0);
-        pages.Add("", form);
-        return pages;
-    }
+    public static void Open(IDialogs dialogs, ChatApp app, string folder) =>
+        dialogs.Open(own => AboutPages.Make(own, app, "Linux", folder, Parts, Path.Combine(AppContext.BaseDirectory, "Licenses")));
 }
