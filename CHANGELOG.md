@@ -142,6 +142,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Fixed
 
+- In the desktop version, a pasted command is asked about wherever it was pasted, also in front of, inside or after what you typed. It stays a pasted one when you type on, undo, or go to another conversation and back, which could make it run without the question.
 - In the desktop version, the back button of the mouse goes back once. It could end where it started.
 - In the desktop version, a window with who someone is no longer takes the keyboard from another program when the answer comes late.
 - In the desktop version, links that are opened while AppleCat asks you something wait until you have answered.
