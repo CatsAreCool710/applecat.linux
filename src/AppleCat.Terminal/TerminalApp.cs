@@ -196,7 +196,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         await Start.BeginAsync(_app, networks);
         if (MorePages.NewsAfterUpdate(_app) is { } news)
         {
-            Write(news);
+            Write(MorePages.TextOf(news));
         }
 
         if (_app.History.Problem is { } trouble)

@@ -240,7 +240,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
         await Start.BeginAsync(_app, networks);
         if (MorePages.NewsAfterUpdate(_app) is { } news)
         {
-            ShowText("What's new", news);
+            ShowPages(MarkdownPages.Of("What's new", news, _actions.OpenFromPage));
         }
 
         if (_app.History.Problem is { } trouble)
@@ -604,6 +604,10 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
             if (_window.GetIsActive())
             {
                 OnFront();
+            }
+            else
+            {
+                _actions.ForgetKeys();
             }
         });
 

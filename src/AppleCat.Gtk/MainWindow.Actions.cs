@@ -40,13 +40,22 @@ internal sealed partial class MainWindow
             new("Fen_rir's socket (blank to look for it)", LinuxSettings.FenrirSocket),
         ],
         SoundFields = [new("Play sounds w_ith", LinuxSettings.Sounds, "Whatever works", "PipeWire", "PulseAudio", "ALSA")],
-        Switches =
-        [
-            new("_Start AppleCat when I log in", () => Registration.StartsAtLogin, isOn => Registration.SetStartsAtLogin(isOn, Start.Unusual(_folder))),
-            new("Open irc: _links in AppleCat", () => Registration.OpensLinks(Start.Unusual(_folder)),
-                isOn => isOn ? Registration.OpenLinks(Start.Unusual(_folder)) : "Choose another program for irc: links in the settings of your desktop"),
-        ],
+        Switches = Switches,
     };
+
+    private SystemSwitch[] _switches = [];
+
+    /// <summary>The same ones each time, as the menus ask them often.</summary>
+    public IReadOnlyList<SystemSwitch> Switches => _switches.Length > 0 ? _switches : _switches =
+    [
+        new("start_at_login", "_Start AppleCat when I log in", () => Registration.StartsAtLogin, isOn => Registration.SetStartsAtLogin(isOn, Start.Unusual(_folder))),
+        new("open_irc_links", "Open irc: _links in AppleCat", () => Registration.OpensLinks(Start.Unusual(_folder)),
+            isOn => isOn ? Registration.OpenLinks(Start.Unusual(_folder)) : "Choose another program for irc: links in the settings of your desktop"),
+    ];
+
+    public bool IsOwnWindow => _main is not null;
+
+    public TimeSpan DoubleClickTime => TimeSpan.FromMilliseconds(Gtk.Settings.GetDefault()?.GtkDoubleClickTime ?? 0);
 
     // ---- Keys.
 
@@ -73,6 +82,11 @@ internal sealed partial class MainWindow
         // A key held down comes again and again without being let go.
         var isRepeat = _down == keys;
         _down = keys;
+        if (_actions.HasBegun)
+        {
+            return _actions.Press(keys, isRepeat);
+        }
+
         switch (keys.ToString())
         {
             case "Escape":

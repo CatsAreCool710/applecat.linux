@@ -6,6 +6,11 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Added
 
+- In the desktop version, a shortcut can have any number of keys, such as Ctrl+K, C, X, also for what is in the menus. Each step is spoken, and Escape cancels it.
+- In the desktop version, pages of scripts and what is new have their headings in a list beside the text, and their links below it.
+- In the desktop version, Network settings is in the AppleCat menu. Starting at login and opening irc: links can have shortcuts too.
+- In the desktop version, several files can be chosen to upload at once.
+- In the desktop version, Go to conversation says the first match while you type, and adds the network when there are several.
 - In the desktop version, the setup asks how often to look for updates of scripts and plugins.
 - In the desktop version, pictures of links can be shown below the messages, with the settings `link_pictures` and `link_picture_width`, or for one conversation with `pictures`. A click makes one larger. The title of a page is shown there too, with `link_titles`.
 - In the desktop version, joins, parts and other events, encrypted messages and conversations have icons, which `/set icons off` takes away. Roles can be icons too. Screen readers say what they mean, and not that there is an icon.
@@ -111,6 +116,10 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Fixed
 
+- In the desktop version, changing the topic starts from its colors and formatting, which were lost before.
+- In the desktop version, irc: links that may be fake are asked about first, as links to the web are.
+- In the desktop version, Reply is in the menu of messages from servers that give them no id.
+- In the desktop version, pressing a number key twice counts the time that the system has for a double click, if that is longer.
 - In the desktop version, `/clear` leaves the list empty. When it was longer than the window, older messages came back at once.
 - A command to run after joining keeps a semicolon in it, written as `;;`. It was split in two each time you saved the channel.
 - A password for NickServ, or in a command on connecting, isn't sent to another server of a network that has no encryption when the first one has.

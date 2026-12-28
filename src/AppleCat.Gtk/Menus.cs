@@ -54,7 +54,14 @@ internal static class Menus
                 }
 
                 var name = $"a{number++}";
-                inner.AppendItem(Item(action.Title, "win." + name, actions.KeysOf(action)));
+                var item = Item(action.Title, "win." + name, actions.KeysOf(action));
+                if (action.IsAdded)
+                {
+                    // What a script has for other conversations would only be in the way here.
+                    item.SetAttributeValue("hidden-when", GLib.Variant.NewString("action-disabled"));
+                }
+
+                inner.AppendItem(item);
                 updates.Add(Add(window, name, action.IsOn, () => action.CanRun(), () => run(action.Run)));
             }
 
