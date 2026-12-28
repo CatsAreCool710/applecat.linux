@@ -16,6 +16,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 using System.ComponentModel;
+using AppleCat.Core;
 using AppleCat.Forms;
 
 namespace AppleCat.Desktop;
