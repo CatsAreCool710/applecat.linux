@@ -131,7 +131,7 @@ public sealed class ScreenTests
     public void Colors_are_what_the_terminal_has(int depth, string code)
     {
         var row = Assert.Single(new Paint((ColorDepth)depth, hasLinks: false).Rows([new("x", new(Front: new(250, 0, 0)))], 9));
-        Assert.Equal(code.Length == 0 ? "\e[0mx\e[0m" : $"\e[0;{code}mx\e[0m", row);
+        Assert.Equal(code.Length == 0 ? "x" : $"\e[0;{code}mx\e[0m", row);
     }
 
     [Fact]
