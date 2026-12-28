@@ -6,6 +6,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Added
 
+- `/set alternate_nick`, also on the General page of Settings, has the nicks to take when yours is in use, for networks that have none of their own.
 - F1 opens AppleCat help, a guide to all of it, which Ctrl+F searches. In the desktop version, the commands are on Ctrl+Shift+/ now.
 - In the desktop version, the Edit menu has Undo, Redo, Cut, Copy, Copy link, Paste and Select all. In the message list, Copy and Select all are about messages.
 - In the desktop version, a long message that shows only its start ends with Show more, which a click opens.
@@ -145,6 +146,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Fixed
 
+- In the settings of scripts and plugins, the example under a format has the values of their own variables, instead of the variables as they are written.
 - `install.sh` copies a new version completely before it takes the place of the one that is there. When that fails, such as on a full disk, the earlier one stays. It replaces and takes away only the program's own files, so a data folder in there keeps its files and their permissions. It says when AppleCat is running.
 - After `install.sh`, AppleCat starts from the menu of the desktop also when that doesn't look for programs in `~/.local/bin`. Uninstalling also takes away what starts it at login and opens links in it.
 - In the desktop version, the back button of the mouse goes back once. It could end where it started.

@@ -28,11 +28,11 @@ internal readonly record struct Typed(string Name, string Rest)
         "accept", "admin", "ame", "amsg", "anick", "as", "away", "awaylist", "awaytell", "back", "ban", "bans", "bitlbee", "bookmark", "bot", "bouncer", "bouncerserv", "bridge", "bs",
         "cancel", "cap", "catchup", "certificate", "chanset", "clientinfo", "close", "controlpanel", "count", "cs", "ctcp", "ctcpreplies", "cycle",
         "dcc", "dehalfop", "deletehistory", "delkey", "deop", "describe", "detach", "devoice", "die", "disconnect", "dline", "dns", "eline", "exceptions",
-        "export", "finger", "friend", "gline", "globops", "halfop", "hs", "info", "invite", "invites", "ison", "join", "key", "keys", "kick",
+        "export", "finger", "friend", "gline", "globops", "gzline", "halfop", "hs", "info", "invite", "invites", "ison", "join", "key", "keys", "kick",
         "kickban", "kill", "kline", "knock", "knockout", "lag", "links", "list", "locops", "login", "lusers", "map", "me", "metadata", "mode",
         "monitor", "motd", "ms", "msg", "mute", "names", "nctcp", "nick_color", "notice", "ns", "onotice", "op", "oper", "operwall", "otr", "part", "partall", "paste",
         "persistence", "picture", "pin", "ping", "playback", "profile", "qline", "query", "quiets", "raw", "react", "reconnect", "recv", "redact", "register", "rehash", "reply", "requests", "resend", "restart",
-        "rmreconns", "rmrejoins", "rules", "sajoin", "samode", "sanick", "sapart", "sconnect", "servlist", "setkey", "setname", "shun", "silence", "slap", "source", "squery", "squit", "stats", "time",
+        "rmreconns", "rmrejoins", "rules", "sajoin", "samode", "sanick", "sapart", "sconnect", "servlist", "setkey", "setname", "shun", "silence", "slap", "source", "squery", "squit", "stats", "tempshun", "time",
         "topic", "trace", "typing", "umode", "unban", "unbridge", "unfriend", "unmute", "unpin", "unreact", "upload", "uptime", "userhost", "userinfo",
         "verify", "voice", "wait", "wall", "wallops", "wc", "who", "whois", "whowas", "wii", "x3", "zline", "znc",
     }.ToFrozenSet(StringComparer.Ordinal);
