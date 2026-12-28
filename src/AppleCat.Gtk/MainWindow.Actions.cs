@@ -53,6 +53,7 @@ internal sealed partial class MainWindow
     private bool OnKey(uint value, uint place, Gdk.ModifierType state)
     {
         _idle.Used();
+        _isByMouse = false;
         if (_window.GetFocus() is { } focus && IsInPopover(focus))
         {
             if (focus.GetAncestor(Gtk.Popover.GetGType()) is null && KeyNames.From(value, place, state)?.ToString() == "Escape")

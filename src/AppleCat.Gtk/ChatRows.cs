@@ -29,6 +29,31 @@ internal sealed class ConversationRow : IRow<Conversation>
     private readonly Gtk.Box _row;
     private readonly Func<Conversation?>? _open;
 
+    /// <summary>At a network in the tree: whether its conversations are shown, and what to click on to change that.</summary>
+    private readonly Gtk.Image _arrow = Gtk.Image.New();
+    private readonly ConversationTree? _tree;
+    private Conversation? _shown;
+
+    /// <param name="tree">The tree that it is in. A click on its arrow is told.</param>
+    public ConversationRow(ConversationTree tree, Action<Conversation> turned)
+        : this()
+    {
+        _tree = tree;
+        _row.Prepend(_arrow);
+        _arrow.AccessibleRole = Gtk.AccessibleRole.Presentation;
+        var click = Gtk.GestureClick.New();
+        click.OnPressed += (_, _) =>
+        {
+            // Or the click would open the network besides.
+            if (_shown is { } shown && tree.PlaceOf(shown).IsOpen is not null)
+            {
+                click.SetState(Gtk.EventSequenceState.Claimed);
+                turned(shown);
+            }
+        };
+        _arrow.AddController(click);
+    }
+
     /// <param name="open">For a tab, the conversation that is in the window.</param>
     public ConversationRow(Func<Conversation?>? open = null)
     {
@@ -43,6 +68,18 @@ internal sealed class ConversationRow : IRow<Conversation>
         // The count goes first, so that no name is too long for it.
         _row = Widgets.Row(6, _icon.Widget, _count, _name).Margin(6, 3);
         _row.Mark("tab", open is not null);
+        _name.HasTooltip = true;
+        _name.OnQueryTooltip += (_, e) =>
+        {
+            // The whole name, when there is no room for it.
+            if (!_name.GetLayout().IsEllipsized())
+            {
+                return false;
+            }
+
+            e.Tooltip.SetText(_name.GetText());
+            return true;
+        };
     }
 
     public Gtk.Widget Widget => _row;
@@ -50,15 +87,20 @@ internal sealed class ConversationRow : IRow<Conversation>
     public void Show(Conversation c)
     {
         _name.SetText(MorePages.NameOf(c));
-        _count.SetText(MorePages.UnreadOf(c));
-        _count.Visible = c.Unread > 0;
-        _name.Mark("unread-count", c.Unread > 0);
+        var unread = _tree?.UnreadOf(c) ?? MorePages.UnreadOf(c);
+        _count.SetText(unread);
+        _count.Visible = unread.Length > 0;
+        _name.Mark("unread-count", unread.Length > 0);
         _icon.Show(c.Kind == ConversationKind.Server ? c.Network.App.Avatars.OfNetwork(c.Network) : default);
-        if (_open is null)
+        if (_tree is not null)
         {
-            _row.MarginStart = c.IsTalk ? 20 : 6;
+            _shown = c;
+            var (level, isOpen) = _tree.PlaceOf(c);
+            _row.MarginStart = level == 1 ? 6 : 28;
+            _arrow.Visible = isOpen is not null;
+            _arrow.SetFromIconName(isOpen == false ? "pan-end-symbolic" : "pan-down-symbolic");
         }
-        else
+        else if (_open is not null)
         {
             // The one that is open stays marked while the user looks at others.
             _row.Mark("open", c == _open());

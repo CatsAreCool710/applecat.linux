@@ -32,6 +32,9 @@ namespace AppleCat.Desktop;
 /// </summary>
 internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, IDisposable
 {
+    /// <summary>The button at the side of the mouse that goes back in other programs.</summary>
+    private const uint BackButton = 8;
+
     private readonly Gtk.Application _program;
     private readonly Gtk.ApplicationWindow _window;
     private readonly Opened _opened;
@@ -46,6 +49,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
     private readonly Queue<CertificateQuestion> _certificates = [];
 
     private readonly Gtk.Box _whole = Widgets.Column(0);
+    private readonly ConversationTree _tree = new();
     private readonly RowsView<Conversation> _conversations;
     private readonly Gtk.Box _conversationBox;
 
@@ -85,6 +89,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
     private long _captionUntil;
     private long _frameAt;
     private KeyChord? _down;
+    private bool _isByMouse;
     private bool _isLoadingOlder;
     private bool _isAsking;
     private bool _isFillWaiting;
@@ -117,10 +122,10 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
         }
 
         _look = NewLook();
-        _conversations = new RowsView<Conversation>("Conversations", c => c.Spoken, () => new ConversationRow(), opensOnClick: true);
-        _tabs = new RowsView<Conversation>("Conversation tabs", c => c.Spoken, () => new ConversationRow(() => _shown), opensOnClick: true, isAcross: true);
+        _conversations = new RowsView<Conversation>("Conversations", _tree.Spoken, () => new ConversationRow(_tree, c => OpenBranch(c, _tree.PlaceOf(c).IsOpen == false)), opensOnClick: true) { PlaceOf = _tree.PlaceOf, NameOf = MorePages.NameOf };
+        _tabs = new RowsView<Conversation>("Conversation tabs", c => c.Spoken, () => new ConversationRow(() => _shown), opensOnClick: true, isAcross: true) { NameOf = MorePages.NameOf };
         _messages = new MessageList(() => _look);
-        _people = new RowsView<Person>("Nick list", p => p.Spoken, () => new PersonRow(() => _shown), takesSeveral: true);
+        _people = new RowsView<Person>("Nick list", p => p.Spoken, () => new PersonRow(() => _shown), takesSeveral: true) { NameOf = p => p.Nick };
         _box = new WriteBox(_app, this, RunAsync, Paste, step => _messages.Page(step, _app.Preferences.ScrollsHalfPages));
         (_conversationBox, _messageBox, _peopleBox) = (Widgets.Column(0, _conversations.Widget).Styled("conversations"), Widgets.Column(0, _messages.Rows.Widget), Widgets.Column(0, _people.Widget).Styled("nicks"));
         _tabBox = Widgets.Column(0, _tabs.Widget).Styled("conversations").Styled("tabs");
@@ -438,7 +443,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
         _whole.ReorderChildAfter(_tabBox, place == TabPlace.Bottom ? _outer : _menuBar);
         _tabBox.Visible = true;
         _tabs.Refresh();
-        SelectTab();
+        SelectShown();
     }
 
     /// <summary>
@@ -553,11 +558,15 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
         _tabs.Chosen += c => Go(c, focusesBox: true);
         _tabs.MiddleClicked += c => Widgets.Later(() => _actions.MiddleClick(c));
         _tabs.MenuWanted += (x, y) => Menus.Show(_tabBox, x, y, _actions.ConversationMenu(_tabs.Selected));
-        var tabs = Gtk.EventControllerFocus.New();
+        _conversations.OpenAsked += OpenBranch;
+        foreach (var list in new[] { _conversations.View, _tabs.View })
+        {
+            // Moving through them only looks. Whoever leaves finds the open one there the next time.
+            var focus = Gtk.EventControllerFocus.New();
+            focus.OnLeave += (_, _) => Widgets.Later(SelectShown);
+            list.AddController(focus);
+        }
 
-        // Moving through them only looks. Whoever leaves finds the open one there the next time.
-        tabs.OnLeave += (_, _) => Widgets.Later(SelectTab);
-        _tabs.View.AddController(tabs);
         _box.Moved += ShowPreview;
         _people.Chosen += p => _actions.ChooseNick(p.Nick);
         _messages.Chosen += _ => _actions.ChooseMessage();
@@ -579,6 +588,18 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
         var mouse = Gtk.EventControllerMotion.New();
         mouse.OnMotion += (_, _) => _idle.Used();
         _window.AddController(mouse);
+        var click = Gtk.GestureClick.New();
+        click.SetButton(0);
+        click.SetPropagationPhase(Gtk.PropagationPhase.Capture);
+        click.OnPressed += (_, _) =>
+        {
+            _isByMouse = true;
+            if (click.GetCurrentButton() == BackButton && _main is null)
+            {
+                Go(_app.Previous);
+            }
+        };
+        _window.AddController(click);
         _window.OnNew("focus-widget", () =>
         {
             if (_window.GetFocus() is { } focus && !IsInPopover(focus))
@@ -633,10 +654,19 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
         }
     }
 
+    /// <summary>To the newest message: to read it with the keyboard, or on to writing with the mouse.</summary>
     private void GoToLatest()
     {
-        _messages.Move(1_000_000);
-        _messages.Focus();
+        if (_isByMouse)
+        {
+            FocusBox();
+            _messages.GoToEnd();
+        }
+        else
+        {
+            _messages.Move(1_000_000);
+            _messages.Focus();
+        }
     }
 
     private void Tick()
@@ -683,6 +713,11 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
 
         _box.Writing.Tick();
         _updateMenus();
+        if (_tree.IsOld())
+        {
+            _conversations.Refresh();
+        }
+
         _messages.CheckPlace();
         if (Front == this)
         {
@@ -784,28 +819,51 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
         }
     }
 
-    private void SelectTab()
+    /// <summary>
+    /// Selects the open conversation in the lists that the keyboard isn't in. Whoever moves through one
+    /// keeps their place in it, also while they are in its menu.
+    /// </summary>
+    private void SelectShown()
     {
+        if (_window.GetFocus() is { } focus && IsInPopover(focus))
+        {
+            return;
+        }
+
         if (!_tabs.HasFocus && _tabBox.Visible)
         {
             _tabs.Select(_shown);
+        }
+
+        if (!_conversations.HasFocus && _shown is not null)
+        {
+            _conversations.Select(_tree.RowOf(_shown));
         }
     }
 
     private void FillConversations()
     {
-        _conversations.Fill([.. _app.Conversations]);
+        _conversations.Fill(_tree.Rows(_app.Conversations));
         if (_main is null)
         {
             _tabs.Fill([.. _app.Conversations]);
-            SelectTab();
         }
 
-        // Whoever moves through the list keeps their place in it.
-        if (!_conversations.HasFocus && _shown is not null)
+        SelectShown();
+    }
+
+    /// <summary>Shows the conversations of a network in the list, or puts them away.</summary>
+    private void OpenBranch(Conversation network, bool isOpen)
+    {
+        if (!isOpen && _conversations.Selected is { } selected && selected.Network == network.Network)
         {
-            _conversations.Select(_shown);
+            // The one that was selected goes, and its network stands for it.
+            _conversations.Select(network, _conversations.HasFocus);
         }
+
+        _tree.Open(network.Network, isOpen);
+        FillConversations();
+        _conversations.Refresh();
     }
 
     // ---- What is shown.
@@ -830,7 +888,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
         _tabs.Refresh();
         _box.Writing.Show(next);
         _messages.Show(next);
-        _people.Replace(0, _people.Items.Count, next is null ? [] : [.. next.People]);
+        _people.Swap(next is null ? [] : [.. next.People]);
         ShowPeople();
         ShowTopic();
         ShowTyping();

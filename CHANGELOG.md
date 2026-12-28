@@ -6,6 +6,8 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Added
 
+- In the desktop version, the conversation list is a tree. Left puts away the conversations of a network, Right shows them again, and screen readers say the level. What is unread in them is then counted at the network. Space opens a conversation, like Enter.
+- In the desktop version, typing the first letters goes to a nick or a conversation in its list. The back button of the mouse goes to the last viewed conversation, and pointing at a name that is cut short shows all of it.
 - In the desktop version, several messages can be selected, with Shift and the arrows, Ctrl+A or the mouse, and copied together with Ctrl+C. Several nicks can be selected in the same way, to mention, copy, invite, ignore, op or kick them all from their menu.
 - In the desktop version, while you type a command, or a word that starts with @, # or a colon, suggestions come up: commands, nicks, channels and emoji. Up and Down choose one, Tab uses it, and Escape puts them away. Focus stays in the message box. The first one is spoken when you pause. The Typing tab of Settings has it all, and `/set suggestions off` turns it off.
 - A network can have several servers, each with its own password, port and kind of address. They are tried in turn. The desktop version has them in a list in the network's settings, where you can choose which is the first.
@@ -89,6 +91,8 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Changed
 
+- In the desktop version, the conversation list goes back to the open conversation when you leave it. A click on Jump to latest goes on to the message box, and with the keyboard you stay in the messages.
+- In the desktop version, day lines and the line for new messages are told as separators, and aren't counted in the position that a screen reader says.
 - Keyboard shortcuts in Settings lists only what has one. Add takes an action or a command, typed or chosen from a list of everything, and a shortcut, typed or pressed. `/bind`, and `/shortcuts` in the terminal, list only those too, and `/bind -list` has every action.
 - What a command answers is a line in the messages too, and no longer only spoken.
 - The time of a new message is spoken before it, unless you turn that off. It was off at first.
@@ -108,6 +112,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Fixed
 
+- In the desktop version, what is selected in a list stays so when it moves, such as when someone takes a new nick. When it goes away, the one that takes its place is selected, and the keyboard is there.
 - A command to run after joining keeps a semicolon in it, written as `;;`. It was split in two each time you saved the channel.
 - A password for NickServ, or in a command on connecting, isn't sent to another server of a network that has no encryption when the first one has.
 - When Off-the-Record didn't start because the other person didn't answer, the first message after it is held back.

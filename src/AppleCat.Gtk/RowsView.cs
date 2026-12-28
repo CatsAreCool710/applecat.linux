@@ -55,7 +55,11 @@ internal sealed class RowsView<T>
     private T? _lead;
     private readonly Func<T, string> _spoken;
     private readonly Dictionary<nint, Bound> _bound = [];
+    private readonly LostRows<T> _lost = new();
+    private readonly FirstLetters _letters = new();
     private bool _isChanging;
+    private bool _isSettleWaiting;
+    private bool _isNumberWaiting;
 
     /// <param name="name">What the list is called.</param>
     /// <param name="spoken">What a screen reader says for a row.</param>
@@ -89,7 +93,11 @@ internal sealed class RowsView<T>
             Widgets.HideFromScreenReaders(row.Widget);
             Listen(bound, opensOnClick);
         };
-        factory.OnBind += (_, e) => BoundOf(e.Object)?.Bind();
+        factory.OnBind += (_, e) =>
+        {
+            BoundOf(e.Object)?.Bind();
+            Number();
+        };
         factory.OnUnbind += (_, e) => BoundOf(e.Object)?.Unbind();
         factory.OnTeardown += (_, e) => _bound.Remove(e.Object.Handle.DangerousGetHandle());
         View = Gtk.ListView.New((Gtk.SelectionModel?)_several ?? _one!, factory).Named(name);
@@ -114,9 +122,12 @@ internal sealed class RowsView<T>
         {
             _several.OnSelectionChanged += (_, _) =>
             {
-                // GTK moves the keyboard before it selects, and has no other way to ask where that is.
-                _lead = Focused ?? _lead;
-                OnSelected();
+                if (!_isChanging)
+                {
+                    // GTK moves the keyboard before it selects, and has no other way to ask where that is.
+                    _lead = Focused ?? _lead;
+                    OnSelected();
+                }
             };
             View.OnKey(keys =>
             {
@@ -141,6 +152,21 @@ internal sealed class RowsView<T>
         });
         View.AddController(focus);
         Widget = Widgets.Scrolled(View);
+        if (opensOnClick)
+        {
+            // Where a click opens, there is nothing else for Space to do.
+            View.OnKey(keys =>
+            {
+                if (keys.ToString() == "Space" && Selected is { } item)
+                {
+                    Chosen?.Invoke(item);
+                    return true;
+                }
+
+                return false;
+            });
+        }
+
         if (isAcross)
         {
             LieAcross();
@@ -165,16 +191,8 @@ internal sealed class RowsView<T>
             {
                 Select(Math.Clamp(Index + by, 0, _items.Count - 1), focuses: true);
             }
-            else if (keys.ToString() == "Space" && Selected is { } item)
-            {
-                Chosen?.Invoke(item);
-            }
-            else
-            {
-                return by != 0;
-            }
 
-            return true;
+            return by != 0;
         });
 
         // The wheel goes up and down, and these go across.
@@ -204,6 +222,42 @@ internal sealed class RowsView<T>
     public event Action<T>? Chosen;
 
     public event Action? SelectionChanged;
+
+    /// <summary>What a row is found by when its first letters are typed. Without it, letters aren't taken.</summary>
+    public Func<T, string>? NameOf
+    {
+        get;
+        init
+        {
+            field = value;
+            var keys = Gtk.EventControllerKey.New();
+            keys.OnKeyPressed += (_, e) => Find(e.Keyval, e.State);
+            View.AddController(keys);
+        }
+    }
+
+    /// <summary>What only divides the others: it isn't counted in "2 of 5".</summary>
+    public Func<T, bool> Divides { get; init; } = static _ => false;
+
+    /// <summary>Where a row is in a tree. Null for a plain list.</summary>
+    public Func<T, TreePlace>? PlaceOf
+    {
+        get;
+        init
+        {
+            field = value;
+            View.AccessibleRole = Gtk.AccessibleRole.Tree;
+            View.OnKey(keys => keys.ToString() switch
+            {
+                "Left" => MoveOut(),
+                "Right" => MoveIn(),
+                _ => false,
+            });
+        }
+    }
+
+    /// <summary>What belongs to a row of a tree is to be shown, or put away.</summary>
+    public event Action<T, bool>? OpenAsked;
 
     /// <summary>The right button of the mouse, on a row that is selected by then. The place is within the list.</summary>
     public event Action<double, double>? MenuWanted;
@@ -253,14 +307,158 @@ internal sealed class RowsView<T>
 
     public bool HasFocus => View.HasFocusWithin();
 
-    /// <summary>Takes out some rows and puts others in their place.</summary>
+    /// <summary>Takes out some rows and puts others in their place. What is selected stays so, also when it is put in again elsewhere.</summary>
     public void Replace(int at, int count, IReadOnlyList<T> added)
     {
         _isChanging = true;
+        List<T> gone = [.. Enumerable.Range(at, count).Where(i => ((Gtk.SelectionModel?)_several ?? _one!).IsSelected((uint)i)).Select(i => _items[i])];
+        if (gone.Count > 0)
+        {
+            _lost.Add(gone, at, Selected is { } lead && gone.Contains(lead) ? lead : null, HasFocus);
+        }
+
+        Splice(at, count, added);
+        var (wanted, hadFocus) = (_lost.Lead, _lost.HadFocus);
+        foreach (var item in _lost.Back(added))
+        {
+            var now = _items.IndexOf(item);
+            if (_one is not null)
+            {
+                _one.Selected = (uint)now;
+            }
+
+            _several?.SelectItem((uint)now, false);
+            if (item == wanted)
+            {
+                _lead = item;
+                if (hadFocus)
+                {
+                    View.ScrollTo((uint)now, Gtk.ListScrollFlags.Focus, null);
+                    View.GrabFocus();
+                }
+            }
+        }
+
+        _isChanging = false;
+        if (_lost.IsAny)
+        {
+            Settle();
+        }
+    }
+
+    /// <summary>Has other rows from now on, which have nothing to do with those before.</summary>
+    public void Swap(IReadOnlyList<T> items)
+    {
+        _isChanging = true;
+        _lost.Clear();
+        _lead = null;
+        Splice(0, _items.Count, items);
+        _isChanging = false;
+    }
+
+    private void Splice(int at, int count, IReadOnlyList<T> added)
+    {
         _items.RemoveRange(at, count);
         _items.InsertRange(at, added);
         _model.Splice((uint)at, (uint)count, [.. added.Select(_ => "")]);
-        _isChanging = false;
+        Number();
+    }
+
+    /// <summary>What was selected is gone for good, unless it comes back right away.</summary>
+    private void Settle()
+    {
+        if (_isSettleWaiting)
+        {
+            return;
+        }
+
+        _isSettleWaiting = true;
+        Widgets.Later(() =>
+        {
+            _isSettleWaiting = false;
+            var hadFocus = _lost.HadFocus;
+            if (_lost.End(_items.Count) is >= 0 and var at && Index < 0)
+            {
+                Select(at, hadFocus, scrolls: false);
+            }
+        });
+    }
+
+    /// <summary>
+    /// Tells which one of how many each row is. GTK does it when it makes a row, but not when others
+    /// come before that later, and it counts what only divides them.
+    /// </summary>
+    private void Number()
+    {
+        if (_isNumberWaiting)
+        {
+            return;
+        }
+
+        _isNumberWaiting = true;
+        Widgets.Later(() =>
+        {
+            _isNumberWaiting = false;
+            var numbers = Numbers.Of([.. _items.Select(i => Divides(i) ? 0 : PlaceOf?.Invoke(i).Level ?? 1)]);
+            foreach (var bound in _bound.Values)
+            {
+                bound.Number(numbers);
+            }
+        });
+    }
+
+    /// <summary>Left in a tree: puts away what belongs to the row, or goes to what the row belongs to.</summary>
+    private bool MoveOut()
+    {
+        if (Selected is { } item)
+        {
+            var (level, isOpen) = PlaceOf!(item);
+            if (isOpen == true)
+            {
+                OpenAsked?.Invoke(item, false);
+            }
+            else if (_items.FindLastIndex(Index, i => PlaceOf(i).Level < level) is >= 0 and var above)
+            {
+                Select(above, focuses: true);
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>Right in a tree: shows what belongs to the row, or goes to the first of it.</summary>
+    private bool MoveIn()
+    {
+        if (Selected is { } item && PlaceOf!(item).IsOpen is { } isOpen)
+        {
+            if (isOpen)
+            {
+                Select(Index + 1, focuses: true);
+            }
+            else
+            {
+                OpenAsked?.Invoke(item, true);
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>Goes to the row that begins with what is typed.</summary>
+    private bool Find(uint value, Gdk.ModifierType state)
+    {
+        var letter = Gdk.Functions.KeyvalToUnicode(value);
+        if (letter <= 0x20 || letter == 0x7F || (KeyNames.Modifiers(state) & (Forms.KeyModifiers.Ctrl | Forms.KeyModifiers.Alt)) != 0)
+        {
+            return false;
+        }
+
+        if (_letters.Find(char.ConvertFromUtf32((int)letter), [.. _items.Select(NameOf!)], Index, Environment.TickCount64) is >= 0 and var found)
+        {
+            Select(found, focuses: true);
+        }
+
+        return true;
     }
 
     /// <summary>Has these rows from now on. What stays the same keeps its row, and the selection its place.</summary>
@@ -422,6 +620,11 @@ internal sealed class RowsView<T>
         public void Bind()
         {
             Unbind();
+            if (list.PlaceOf is not null && Row.Widget.GetParent() is { } own)
+            {
+                own.AccessibleRole = Gtk.AccessibleRole.TreeItem;
+            }
+
             Item = list._items.ElementAtOrDefault((int)item.GetPosition());
             if (Item is INotifyPropertyChanged about)
             {
@@ -447,6 +650,24 @@ internal sealed class RowsView<T>
             {
                 Row.Show(Item);
                 item.SetAccessibleLabel(list._spoken(Item));
+                item.SetAccessibleDescription(list.Divides(Item) ? "separator" : "");
+            }
+        }
+
+        /// <summary>Tells which one of how many it is, and where in a tree.</summary>
+        public void Number(IReadOnlyList<(int At, int Of)> all)
+        {
+            if (Item is null || Row.Widget.GetParent() is not { } own || item.GetPosition() >= all.Count)
+            {
+                return;
+            }
+
+            // Of what only divides the others, 0 is read as no number at all.
+            var (at, of) = all[(int)item.GetPosition()];
+            Widgets.SetPosition(own, at, of);
+            if (list.PlaceOf?.Invoke(Item) is var (level, isOpen))
+            {
+                Widgets.SetTreePlace(own, level, isOpen);
             }
         }
 

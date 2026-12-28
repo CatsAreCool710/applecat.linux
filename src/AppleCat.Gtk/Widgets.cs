@@ -48,6 +48,30 @@ internal static partial class Widgets
         }
     }
 
+    /// <summary>Which one of how many it is.</summary>
+    public static void SetPosition(Gtk.Widget widget, int at, int of)
+    {
+        using var first = new Value(at);
+        using var second = new Value(of);
+        using var values = GObject.Internal.ValueArray2OwnedHandle.Create([first, second]);
+        Gtk.Internal.Accessible.UpdateRelation(widget.Handle.DangerousGetHandle(), 2, [Gtk.AccessibleRelation.PosInSet, Gtk.AccessibleRelation.SetSize], values);
+    }
+
+    /// <summary>How deep in a tree it is, and whether what belongs to it is shown.</summary>
+    public static void SetTreePlace(Gtk.Widget widget, int level, bool? isOpen)
+    {
+        Set(widget, Gtk.AccessibleProperty.Level, new Value(level));
+        if (isOpen is not { } value)
+        {
+            widget.ResetState(Gtk.AccessibleState.Expanded);
+            return;
+        }
+
+        using var given = new Value(value ? 1 : 0);
+        using var values = GObject.Internal.ValueArray2OwnedHandle.Create([given]);
+        Gtk.Internal.Accessible.UpdateState(widget.Handle.DangerousGetHandle(), 1, [Gtk.AccessibleState.Expanded], values);
+    }
+
     private static void Set(Gtk.Widget widget, Gtk.AccessibleProperty property, Value value)
     {
         using (value)
