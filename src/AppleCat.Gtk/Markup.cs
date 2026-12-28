@@ -98,7 +98,7 @@ internal static partial class Markup
         }
 
         var inside = attributes.Length == 0 ? Escape(text) : $"<span{attributes}>{Escape(text)}</span>";
-        all.Append(look.Link is null ? inside : $"<a href=\"{Escape(look.Link)}\" title=\"{Escape(Escape(look.Link))}\">{inside}</a>");
+        all.Append(look.Link is null ? inside : $"<a href=\"{Escape(look.Link)}\" title=\"{(look.Link == LineComposer.More ? "" : Escape(Escape(look.Link)))}\">{inside}</a>");
     }
 
     /// <summary>The same text for Pango by itself, which has no links. Those are something of GTK's.</summary>

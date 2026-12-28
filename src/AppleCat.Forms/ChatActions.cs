@@ -1591,7 +1591,11 @@ public sealed class ChatActions : IClientActions, IDisposable
     /// <summary>Opens a link. A channel is one of the network that the line with the link is from.</summary>
     public async Task OpenTargetAsync(string target, ChatLine? line = null)
     {
-        if (Shown is { } shown && (line is null ? shown : ChatApp.HomeOf(shown, line)).Network is var network && network.Rules.IsChannel(target))
+        if (target == LineComposer.More && line is not null)
+        {
+            Unfold(line);
+        }
+        else if (Shown is { } shown && (line is null ? shown : ChatApp.HomeOf(shown, line)).Network is var network && network.Rules.IsChannel(target))
         {
             await _app.JoinAsync(network, target);
         }

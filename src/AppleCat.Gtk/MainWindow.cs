@@ -32,6 +32,9 @@ namespace AppleCat.Desktop;
 /// </summary>
 internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, IDisposable
 {
+    /// <summary>The button at the side of the mouse that goes back in other programs.</summary>
+    private const uint BackButton = 8;
+
     private readonly Gtk.Application _program;
     private readonly Gtk.ApplicationWindow _window;
     private readonly Opened _opened;
@@ -46,6 +49,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
     private readonly Queue<CertificateQuestion> _certificates = [];
 
     private readonly Gtk.Box _whole = Widgets.Column(0);
+    private readonly ConversationTree _tree = new();
     private readonly RowsView<Conversation> _conversations;
     private readonly Gtk.Box _conversationBox;
 
@@ -60,6 +64,8 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
     private readonly Gtk.Label _replyText = Widgets.Text("", wraps: false);
     private readonly Gtk.Box _replyBar;
     private readonly WriteBox _box;
+    private readonly Speller _speller;
+    private readonly SpellingMarks _marks;
     private readonly FormatBar _formatBar;
 
     /// <summary>How what is in the message box will look.</summary>
@@ -85,11 +91,14 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
     private long _captionUntil;
     private long _frameAt;
     private KeyChord? _down;
+    private bool _isByMouse;
     private bool _isLoadingOlder;
     private bool _isAsking;
     private bool _isFillWaiting;
     private bool _arePicturesNew;
     private Task? _leaving;
+    private TimeSpan _patience = TimeSpan.FromSeconds(10);
+    private (string Text, long At) _survived;
     private string _why = "";
     private uint _awake;
 
@@ -102,13 +111,17 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
         _theme = main?._theme ?? new Theme(window.GetDisplay());
         _outside = main?._outside ?? new Outside(_app, where =>
         {
-            Front._window.Present();
+            Present(Front._window, _outside!.TakeToken());
             Go(where, focusesBox: true);
-        });
+        })
+        {
+            KeepsSpoken = true,
+        };
         _watch = main?._watch ?? new ConnectionWatch(_app);
         _idle = main?._idle ?? new IdleTime(usesX: Widgets.IsX(_window.GetDisplay()));
         if (main is null)
         {
+            (_tray, _icon) = (MakeTray(), new LauncherIcon());
             speaker.Window = window;
             speaker.Preferences = () => _app.Preferences;
 
@@ -117,11 +130,13 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
         }
 
         _look = NewLook();
-        _conversations = new RowsView<Conversation>("Conversations", c => c.Spoken, () => new ConversationRow(), opensOnClick: true);
-        _tabs = new RowsView<Conversation>("Conversation tabs", c => c.Spoken, () => new ConversationRow(() => _shown), opensOnClick: true, isAcross: true);
+        _conversations = new RowsView<Conversation>("Conversations", _tree.Spoken, () => new ConversationRow(_tree, c => OpenBranch(c, _tree.PlaceOf(c).IsOpen == false)), opensOnClick: true) { PlaceOf = _tree.PlaceOf, NameOf = MorePages.NameOf };
+        _tabs = new RowsView<Conversation>("Conversation tabs", c => c.Spoken, () => new ConversationRow(() => _shown), opensOnClick: true, isAcross: true) { NameOf = MorePages.NameOf };
         _messages = new MessageList(() => _look);
-        _people = new RowsView<Person>("Nick list", p => p.Spoken, () => new PersonRow(() => _shown), takesSeveral: true);
-        _box = new WriteBox(_app, this, RunAsync, Paste, step => _messages.Page(step, _app.Preferences.ScrollsHalfPages));
+        _people = new RowsView<Person>("Nick list", p => p.Spoken, () => new PersonRow(() => _shown), takesSeveral: true) { NameOf = p => p.Nick };
+        _speller = main?._speller ?? new Speller();
+        _marks = new SpellingMarks(_app, _speller, () => _shown, text => _ = RunAsync(TellAsync(text)));
+        _box = new WriteBox(_app, this, RunAsync, Paste, step => _messages.Page(step, _app.Preferences.ScrollsHalfPages), _marks);
         (_conversationBox, _messageBox, _peopleBox) = (Widgets.Column(0, _conversations.Widget).Styled("conversations"), Widgets.Column(0, _messages.Rows.Widget), Widgets.Column(0, _people.Widget).Styled("nicks"));
         _tabBox = Widgets.Column(0, _tabs.Widget).Styled("conversations").Styled("tabs");
         (_topic.Editable, _topic.WrapMode, _topic.AcceptsTab) = (false, Gtk.WrapMode.WordChar, false);
@@ -200,13 +215,16 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
 
     /// <summary>Shows the window, and connects to what is connected to at the start.</summary>
     /// <param name="networks">The ids of networks that another one was using, in whose place this goes on.</param>
-    public Task BeginAsync(string? link, IReadOnlyList<string> networks) => RunAsync(BeginNowAsync(link, networks));
+    /// <param name="isQuiet">It was started with the session, and not by the user.</param>
+    public Task BeginAsync(string? link, IReadOnlyList<string> networks, bool isQuiet) => RunAsync(BeginNowAsync(link, networks, isQuiet));
 
-    private async Task BeginNowAsync(string? link, IReadOnlyList<string> networks)
+    private async Task BeginNowAsync(string? link, IReadOnlyList<string> networks, bool isQuiet)
     {
-        _window.Present();
+        ShowFirst(isQuiet);
         _box.View.GrabFocus();
         _ = _speaker.WatchAsync();
+        _ = _tray!.WatchAsync();
+        ShowWaiting();
         GLib.Functions.TimeoutAddSeconds(GLib.Constants.PRIORITY_DEFAULT, 1, () =>
         {
             try
@@ -217,7 +235,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
             catch (Exception e)
 #pragma warning restore CA1031
             {
-                Failed(e);
+                Survived(e);
             }
 
             return _leaving is null;
@@ -232,12 +250,22 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
             }
         }
 
-        if (_opened.Problem is { } problem)
+        if (_opened.Problem is { } problem && _comes is null)
         {
             await TellAsync(problem);
         }
 
         await Start.BeginAsync(_app, networks);
+        if (_comes is { } waiting)
+        {
+            // Everything else is for someone who is there.
+            await waiting.Task;
+            if (_opened.Problem is { } later)
+            {
+                await TellAsync(later);
+            }
+        }
+
         if (MorePages.NewsAfterUpdate(_app) is { } news)
         {
             ShowPages(MarkdownPages.Of("What's new", news, _actions.OpenFromPage));
@@ -267,11 +295,11 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
     }
 
     /// <summary>AppleCat was started again while it was running.</summary>
-    public void Called(string text)
+    public void Called(string text, string? token)
     {
         if (_leaving is null)
         {
-            _window.Present();
+            ComeForward(token);
             if (text.Length > 0)
             {
                 _ = RunAsync(_actions.OpenLinkAsync(text));
@@ -309,6 +337,8 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
     {
         _watch.Dispose();
         _outside.Dispose();
+        _tray?.Dispose();
+        _icon?.Dispose();
         Widgets.Used -= _idle.Used;
         _idle.Dispose();
         _speaker.Dispose();
@@ -325,6 +355,11 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
         if (_place.IsMaximized)
         {
             _window.Maximize();
+        }
+
+        if (_place.IsFullScreen && _main is not null)
+        {
+            _window.Fullscreen();
         }
 
         _replyText.Ellipsize = Pango.EllipsizeMode.End;
@@ -414,6 +449,11 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
         }
 
         PlaceTabs();
+        if (_main is null)
+        {
+            _ = RunAsync(UseSpellingAsync());
+        }
+
         _formatBar.Widget.Visible = p.ShowsFormatBar;
         _formatBar.Update();
         ShowPreview();
@@ -422,6 +462,15 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
         ShowState();
         ShowBar();
         _updateMenus();
+    }
+
+    /// <summary>Someone who has just turned it on, or chosen a language, is told when there is no dictionary.</summary>
+    private async Task UseSpellingAsync()
+    {
+        if (await _speller.UseAsync(_app.Preferences) && _speller.Problem is { } problem)
+        {
+            Say(problem);
+        }
     }
 
     /// <summary>The tabs above all of the window, or below it.</summary>
@@ -437,7 +486,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
         _whole.ReorderChildAfter(_tabBox, place == TabPlace.Bottom ? _outer : _menuBar);
         _tabBox.Visible = true;
         _tabs.Refresh();
-        SelectTab();
+        SelectShown();
     }
 
     /// <summary>
@@ -490,6 +539,14 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
             Widgets.Later(() => _ = AskAboutCertificatesAsync());
         };
         _app.Uploads.Finished += OnUploaded;
+        _outside.Alerted += _ =>
+        {
+            if (_app.Preferences.FlashesTaskbar && !_app.IsActive)
+            {
+                Want(true);
+                ShowWaiting();
+            }
+        };
         _app.Alerted += alert =>
         {
             // One frame that goes away again. Nothing blinks, which some people can't have.
@@ -540,6 +597,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
         Activity.Changed += () =>
         {
             _app.IsActive = Activity.IsAny;
+            ShowWaiting();
             if (_app.IsActive)
             {
                 _ = AskAboutCertificatesAsync();
@@ -562,11 +620,15 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
         _tabs.Chosen += c => Go(c, focusesBox: true);
         _tabs.MiddleClicked += c => Widgets.Later(() => _actions.MiddleClick(c));
         _tabs.MenuWanted += (x, y) => Menus.Show(_tabBox, x, y, _actions.ConversationMenu(_tabs.Selected));
-        var tabs = Gtk.EventControllerFocus.New();
+        _conversations.OpenAsked += OpenBranch;
+        foreach (var list in new[] { _conversations.View, _tabs.View })
+        {
+            // Moving through them only looks. Whoever leaves finds the open one there the next time.
+            var focus = Gtk.EventControllerFocus.New();
+            focus.OnLeave += (_, _) => Widgets.Later(SelectShown);
+            list.AddController(focus);
+        }
 
-        // Moving through them only looks. Whoever leaves finds the open one there the next time.
-        tabs.OnLeave += (_, _) => Widgets.Later(SelectTab);
-        _tabs.View.AddController(tabs);
         _box.Moved += ShowPreview;
         _people.Chosen += p => _actions.ChooseNick(p.Nick);
         _messages.Chosen += _ => _actions.ChooseMessage();
@@ -588,6 +650,18 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
         var mouse = Gtk.EventControllerMotion.New();
         mouse.OnMotion += (_, _) => _idle.Used();
         _window.AddController(mouse);
+        var click = Gtk.GestureClick.New();
+        click.SetButton(0);
+        click.SetPropagationPhase(Gtk.PropagationPhase.Capture);
+        click.OnPressed += (_, _) =>
+        {
+            _isByMouse = true;
+            if (click.GetCurrentButton() == BackButton && _main is null)
+            {
+                Go(_app.Previous);
+            }
+        };
+        _window.AddController(click);
         _window.OnNew("focus-widget", () =>
         {
             if (_window.GetFocus() is { } focus && !IsInPopover(focus))
@@ -597,13 +671,17 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
         });
         _window.OnCloseRequest += (_, _) =>
         {
-            if (_main is null)
+            if (_main is not null)
             {
-                _ = RunAsync(ExitAsync());
+                CloseOwn();
+            }
+            else if (_app.Preferences.KeepsRunning)
+            {
+                Widgets.Later(CloseMain);
             }
             else
             {
-                CloseOwn();
+                _ = RunAsync(ExitAsync());
             }
 
             return true;
@@ -675,10 +753,19 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
         }
     }
 
+    /// <summary>To the newest message: to read it with the keyboard, or on to writing with the mouse.</summary>
     private void GoToLatest()
     {
-        _messages.Move(1_000_000);
-        _messages.Focus();
+        if (_isByMouse)
+        {
+            FocusBox();
+            _messages.GoToEnd();
+        }
+        else
+        {
+            _messages.Move(1_000_000);
+            _messages.Focus();
+        }
     }
 
     private void Tick()
@@ -694,6 +781,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
         _ = _idle.TickAsync();
         _ = _speaker.TickAsync();
         _outside.Clean();
+        ShowWaiting();
         StayAwake(Awake.IsWanted(_app));
         foreach (var window in All)
         {
@@ -725,6 +813,11 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
 
         _box.Writing.Tick();
         _updateMenus();
+        if (_tree.IsOld())
+        {
+            _conversations.Refresh();
+        }
+
         _messages.CheckPlace();
         if (Front == this)
         {
@@ -827,28 +920,51 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
         }
     }
 
-    private void SelectTab()
+    /// <summary>
+    /// Selects the open conversation in the lists that the keyboard isn't in. Whoever moves through one
+    /// keeps their place in it, also while they are in its menu.
+    /// </summary>
+    private void SelectShown()
     {
+        if (_window.GetFocus() is { } focus && IsInPopover(focus))
+        {
+            return;
+        }
+
         if (!_tabs.HasFocus && _tabBox.Visible)
         {
             _tabs.Select(_shown);
+        }
+
+        if (!_conversations.HasFocus && _shown is not null)
+        {
+            _conversations.Select(_tree.RowOf(_shown));
         }
     }
 
     private void FillConversations()
     {
-        _conversations.Fill([.. _app.Conversations]);
+        _conversations.Fill(_tree.Rows(_app.Conversations));
         if (_main is null)
         {
             _tabs.Fill([.. _app.Conversations]);
-            SelectTab();
         }
 
-        // Whoever moves through the list keeps their place in it.
-        if (!_conversations.HasFocus && _shown is not null)
+        SelectShown();
+    }
+
+    /// <summary>Shows the conversations of a network in the list, or puts them away.</summary>
+    private void OpenBranch(Conversation network, bool isOpen)
+    {
+        if (!isOpen && _conversations.Selected is { } selected && selected.Network == network.Network)
         {
-            _conversations.Select(_shown);
+            // The one that was selected goes, and its network stands for it.
+            _conversations.Select(network, _conversations.HasFocus);
         }
+
+        _tree.Open(network.Network, isOpen);
+        FillConversations();
+        _conversations.Refresh();
     }
 
     // ---- What is shown.
@@ -873,7 +989,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
         _tabs.Refresh();
         _box.Writing.Show(next);
         _messages.Show(next);
-        _people.Replace(0, _people.Items.Count, next is null ? [] : [.. next.People]);
+        _people.Swap(next is null ? [] : [.. next.People]);
         ShowPeople();
         ShowTopic();
         ShowTyping();

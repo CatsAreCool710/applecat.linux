@@ -32,6 +32,11 @@ internal sealed partial class MainWindow
         WhyNotSound = file => File.Exists(file) ? _outside.Player.Problem : "There is no such file",
         Devices = _outside.Player.Devices(),
         Fonts = Fonts(),
+        HasSpelling = true,
+        SpellingProblem = _speller.Problem,
+        Tray = Main._tray!.IsThere ? "system tray" : "background",
+        Attention = "Have the icon in the _dock or panel ask for attention",
+        Waiting = "Show how many wait _on the icon in the dock or panel",
         Traits = WindowTraits.ThickFocus | WindowTraits.LargeTargets | WindowTraits.Frame,
         Voice = _speaker.Voices,
         SpeechFields =
@@ -62,6 +67,7 @@ internal sealed partial class MainWindow
     private bool OnKey(uint value, uint place, Gdk.ModifierType state)
     {
         _idle.Used();
+        _isByMouse = false;
         if (_window.GetFocus() is { } focus && IsInPopover(focus))
         {
             if (focus.GetAncestor(Gtk.Popover.GetGType()) is null && KeyNames.From(value, place, state)?.ToString() == "Escape")
@@ -463,6 +469,23 @@ internal sealed partial class MainWindow
         Say("Something went wrong: " + problem.Message);
     }
 
+    /// <summary>
+    /// Says a mistake that AppleCat got over, and that nobody waits for an answer about. The same one
+    /// again and again is said only now and then.
+    /// </summary>
+    public void Survived(Exception problem)
+    {
+        ErrorLog.Write(problem);
+        if (_leaving is null && (_survived.Text != problem.Message || Environment.TickCount64 - _survived.At > 30_000))
+        {
+            _survived = (problem.Message, Environment.TickCount64);
+            Say("AppleCat error: " + problem.Message.Trim());
+        }
+    }
+
+    /// <summary>AppleCat crashes, and nothing can stop that. What was said goes to the disk first. Any thread may call it.</summary>
+    public void Rescue() => _app.Rescue(TimeSpan.FromSeconds(3));
+
     private List<string> Fonts()
     {
         var names = new List<string>();
@@ -488,10 +511,28 @@ internal sealed partial class MainWindow
         {
             await _main.ExitAsync();
         }
-        else if (_leaving is null && (!_app.Preferences.AsksBeforeExit || !_app.Networks.Any(n => n.IsConnected) || await AgreesAsync("Exit AppleCat?")))
+        else if (_leaving is null)
         {
-            await LeaveAsync();
+            var asks = _app.Preferences.AsksBeforeExit && _app.Networks.Any(n => n.IsConnected);
+            if (asks && !_window.Visible)
+            {
+                // From the tray. A question needs a window that it belongs to.
+                ComeForward(_tray!.TakeToken());
+            }
+
+            if (!asks || await AgreesAsync("Exit AppleCat?"))
+            {
+                await LeaveAsync();
+            }
         }
+    }
+
+    /// <summary>The session ends, which has to wait until everything is saved. Nobody waits long for that.</summary>
+    public void LeaveWithSession()
+    {
+        (_app.LeavingLimit, _patience) = (TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(4));
+        _program.Inhibit(_window, Gtk.ApplicationInhibitFlags.Logout, "Saving your messages and settings");
+        _ = LeaveAsync();
     }
 
     public Task LeaveAsync() => _main?.LeaveAsync() ?? (_leaving ??= LeaveNowAsync());
@@ -513,7 +554,7 @@ internal sealed partial class MainWindow
             }
 
             // Saying goodbye takes a moment, but a server that doesn't answer isn't waited for.
-            await _app.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(10));
+            await _app.DisposeAsync().AsTask().WaitAsync(_patience);
         }
 #pragma warning disable CA1031 // Whatever goes wrong, a program without a window must not stay behind.
         catch (Exception e)

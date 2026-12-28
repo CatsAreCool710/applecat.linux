@@ -12,6 +12,12 @@
           "GirCore.Gsk-4.0": "0.8.1"
         }
       },
+      "WeCantSpell.Hunspell": {
+        "type": "Direct",
+        "requested": "[7.0.1, )",
+        "resolved": "7.0.1",
+        "contentHash": "Ha0x66QWA+IPj2kJYoweA8MSnB1tymBW6kAIS6Kkj/U3SlMLCBPjDlUXzrrY1zJAxVItrGpFIXjkl3eEIYIE9A=="
+      },
       "Acornima": {
         "type": "Transitive",
         "resolved": "1.9.3",

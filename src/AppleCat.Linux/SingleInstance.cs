@@ -173,7 +173,7 @@ public sealed partial class SingleInstance : IDisposable
             var text = new byte[Math.Min(length, Calls.Most)];
             await stream.ReadExactlyAsync(text, cancel);
             await stream.WriteAsync(new[] { Calls.OldYes }, cancel);
-            called.Called(Encoding.UTF8.GetString(text));
+            called.Called(Encoding.UTF8.GetString(text), null);
             return;
         }
 
@@ -198,9 +198,9 @@ public sealed partial class SingleInstance : IDisposable
             case { Ask: Calls.Who }:
                 await Answer(true);
                 break;
-            case { Ask: Calls.Open, Text: { } text }:
+            case { Ask: Calls.Open, Text: { } text, Token: var token }:
                 await Answer(true);
-                called.Called(text);
+                called.Called(text, token);
                 break;
             case { Ask: Calls.Close, Id: { } id } when id == _id:
                 await Answer(true, called.Networks);

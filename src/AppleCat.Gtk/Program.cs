@@ -24,11 +24,13 @@ namespace AppleCat.Desktop;
 internal static class Program
 {
     private const string Usage = """
-        Usage: applecat [--data FOLDER] [--take-over] [irc: LINK or PACKAGE]
+        Usage: applecat [--data FOLDER] [--take-over] [--quiet] [irc: LINK or PACKAGE]
 
           --data FOLDER  keeps settings, history and passwords in that folder
           --take-over    closes an AppleCat that is running with that folder, in a
                          window or a terminal, without asking, and goes on here
+          --quiet        starts minimized, or without a window if AppleCat keeps
+                         running when it is closed
           --version      says which version this is
           --help         says this
 
@@ -51,33 +53,39 @@ internal static class Program
 
         var start = Start.Read(args);
         SingleInstance? instance = null;
-        var startsAgain = false;
         try
         {
             RunningCopy? other = null;
             string? problem = null;
-            Start.Make(start.Folder);
-            ErrorLog.Path = Path.Combine(start.Folder, "errors.log");
             try
             {
+                Start.Make(start.Folder);
+                ErrorLog.Path = Path.Combine(start.Folder, "errors.log");
                 instance = SingleInstance.Start(start.Folder, out other);
             }
-            catch (IOException e)
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
                 ErrorLog.Write(e);
                 problem = e.Message;
             }
 
-            if (other is { Kind: AppKind.Desktop } && !start.TakesOver && other.Open(start.Link ?? ""))
+            if (other is not null && start is { IsQuiet: true, Link: null, TakesOver: false })
+            {
+                // It runs, and nobody asked for its window.
+                return 0;
+            }
+
+            // A desktop gives this to what it starts, for the window that comes up.
+            var token = Environment.GetEnvironmentVariable("XDG_ACTIVATION_TOKEN") ?? Environment.GetEnvironmentVariable("DESKTOP_STARTUP_ID");
+            if (other is { Kind: AppKind.Desktop } && !start.TakesOver && other.Open(start.Link ?? "", token))
             {
                 // The one that is running comes to the front.
                 return 0;
             }
 
-            startsAgain = Run(start, ref instance, other, problem);
-            if (!startsAgain)
+            if (Run(start, ref instance, other, problem) is not true and var ended)
             {
-                return problem is null ? 0 : 1;
+                return problem is null && ended is not null ? 0 : 1;
             }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or DllNotFoundException)
@@ -95,30 +103,68 @@ internal static class Program
         return 1;
     }
 
-    /// <summary>Runs until the user leaves. Gives whether to start again.</summary>
+    /// <summary>Runs until the user leaves. Gives whether to start again, or null when it couldn't start.</summary>
     /// <param name="ours">The data folder, or null while another one has it.</param>
     /// <param name="other">That other one, if it answers.</param>
     /// <param name="problem">Why AppleCat can't start, which is all that is shown then.</param>
-    private static bool Run(Start start, ref SingleInstance? ours, RunningCopy? other, string? problem)
+    private static bool? Run(Start start, ref SingleInstance? ours, RunningCopy? other, string? problem)
     {
         // Which copy is running depends on the data folder, so GTK doesn't look for one itself.
         var program = Gtk.Application.New(Registration.Id, Gio.ApplicationFlags.NonUnique);
         var instance = ours;
         MainWindow? window = null;
+        var hasFailed = false;
 
         // Without this, GTK doesn't tell when the session ends or the screen is locked.
         program.RegisterSession = true;
         program.OnNew("screensaver-active", () => window?.ScreenLocked(program.ScreensaverActive));
-        GLib.UnhandledException.SetHandler(e =>
+        void Survive(Exception e)
         {
-            ErrorLog.Write(e);
-            window?.Failed(e);
-        });
+            if (window is null)
+            {
+                ErrorLog.Write(e);
+            }
+            else
+            {
+                window.Survived(e);
+            }
+        }
+
+        GLib.UnhandledException.SetHandler(Survive);
+        TaskScheduler.UnobservedTaskException += (_, e) =>
+        {
+            e.SetObserved();
+            Widgets.Later(() => Survive(e.Exception.GetBaseException()));
+        };
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => Crash(e.ExceptionObject, window);
         void Open()
         {
-            window = MainWindow.Open(program, start.Folder);
-            _ = window.BeginAsync(start.Link, instance!.Networks);
+            try
+            {
+                window = MainWindow.Open(program, start.Folder);
+            }
+#pragma warning disable CA1031 // Whatever it is, someone who started a program and sees nothing has to be told.
+            catch (Exception e)
+#pragma warning restore CA1031
+            {
+                ErrorLog.Write(e);
+                hasFailed = true;
+                _ = FailAsync($"{e.Message}\n\nMore about it is in errors.log in {start.Folder}.");
+                return;
+            }
+
+            Registration.RenewStart(Start.Unusual(start.Folder));
+            _ = window.BeginAsync(start.Link, instance!.Networks, start.IsQuiet);
             _ = instance.ListenAsync(AppKind.Desktop, window);
+        }
+
+        async Task FailAsync(string text)
+        {
+            program.Hold();
+            await StartQuestion.TellAsync(program, text);
+
+            // Parts of the main window can be there already.
+            program.Quit();
         }
 
         async Task AskAsync()
@@ -166,7 +212,17 @@ internal static class Program
             }
         }
 
-        program.OnQueryEnd += (_, _) => Leave();
+        program.OnQueryEnd += (_, _) =>
+        {
+            if (window is null)
+            {
+                program.Quit();
+            }
+            else
+            {
+                window.LeaveWithSession();
+            }
+        };
         PosixSignalRegistration On(PosixSignal signal) => PosixSignalRegistration.Create(signal, context =>
         {
             context.Cancel = true;
@@ -179,6 +235,22 @@ internal static class Program
         ours = instance;
         instance?.StopListening();
         window?.Dispose();
-        return window?.StartsAgain == true;
+        return hasFailed ? null : window?.StartsAgain == true;
+    }
+
+    /// <summary>Nothing can stop AppleCat from ending now, so what was said goes to the disk first.</summary>
+    private static void Crash(object what, MainWindow? window)
+    {
+        ErrorLog.Write(what.ToString() ?? "");
+        try
+        {
+            window?.Rescue();
+        }
+#pragma warning disable CA1031 // It ends either way, and the first mistake is the one to know.
+        catch (Exception e)
+#pragma warning restore CA1031
+        {
+            ErrorLog.Write(e);
+        }
     }
 }

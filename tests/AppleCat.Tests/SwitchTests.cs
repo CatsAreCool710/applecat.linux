@@ -53,6 +53,9 @@ public sealed class SwitchTests : IDisposable
         Assert.Empty(called.All);
         Assert.True(await Task.Run(() => other.Open("irc://irc.example.org/cats"), Cancel));
         await called.WaitAsync("irc://irc.example.org/cats");
+        Assert.True(await Task.Run(() => other.Open("", "token"), Cancel));
+        await called.WaitAsync(" with token");
+        Assert.Equal(["irc://irc.example.org/cats", " with token"], called.All);
         Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(Socket));
     }
 
@@ -324,7 +327,7 @@ public sealed class SwitchTests : IDisposable
             }
         }
 
-        void ICalled.Called(string text) => Add(text);
+        void ICalled.Called(string text, string? token) => Add(token is null ? text : $"{text} with {token}");
 
         public void GoOnIn(AppKind program)
         {

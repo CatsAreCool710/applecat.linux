@@ -62,9 +62,11 @@ Conversations are on the left, messages with the message box below them in the m
 - With Orca 49 or later, or Cthulhu, what is announced is spoken and shown in braille whatever window is in front. On a text console, Fenrir speaks it, in its newer version that is written in Go. Other screen readers get it from the window.
 - It follows the dark or light style of your desktop, unless you choose one in the settings. Color themes, an accent color and every single color are on the Colors page there.
 - Below the message box are buttons for formatting, color and emoji, which is one Tab stop with the arrow keys inside. Conversations can be tabs too, and pictures of people can be shown.
+- Spelling is checked where a hunspell dictionary for your language is installed, such as from the package hunspell-en_us, hunspell-en-us or hunspell-en-US. Without one, the Spelling tab of Settings says what is missing.
+- It can keep running when its window is closed, with an icon in the tray where the desktop has one. Starting AppleCat again always brings the window back.
 - The settings have a page for accessibility, with zoom, high contrast, bold text, shapes before nicks, larger buttons, a frame around the window for mentions, and the system's own voice.
 
-Not there yet: checking the spelling and an icon in the tray. A plugin can also be for some systems only, and AppleCat says so.
+A plugin can also be for some systems only, and AppleCat says so.
 
 ## In the terminal
 
@@ -125,6 +127,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for how it is put together, [docs/design.
 
 - [Gir.Core](https://github.com/gircore/gir.core) by Marcel Tiede and contributors, for using GTK from .NET: MIT.
 - [NAudio](https://github.com/naudio/NAudio) by Mark Heath, for reading sound files: MIT.
+- [WeCantSpell.Hunspell](https://github.com/aarondandy/WeCantSpell.Hunspell) by Aaron Dandy, from Hunspell by László Németh, Kevin Hendricks and others, for checking spelling: GPL-2.0 or later.
 - [Tmds.DBus.Protocol](https://github.com/tmds/Tmds.DBus) by Tom Deseyn, for talking to the desktop and to Orca: MIT.
 
 These are used when they are on the system, and don't come with it: GTK 4 (LGPL 2.1 or later), GNU Readline (GPL 3 or later), libsecret (LGPL 2.1 or later), ALSA's library (LGPL 2.1 or later) and Speech Dispatcher's library (LGPL 2.1 or later).

@@ -41,7 +41,8 @@ public interface ICalled
     IReadOnlyList<string> Networks { get; }
 
     /// <summary>AppleCat was started again. The text is a link or a package to open, or empty.</summary>
-    void Called(string text);
+    /// <param name="token">What the desktop gave the one that was started, which allows a window to come to the front.</param>
+    void Called(string text, string? token);
 
     /// <summary>The user wants to go on in another one, so this one says why and closes without asking.</summary>
     void GoOnIn(AppKind program);
@@ -52,7 +53,8 @@ public interface ICalled
 /// <param name="Text">For opening: a link or a package.</param>
 /// <param name="Id">For closing: which one is meant, as it said itself.</param>
 /// <param name="Program">For closing: which program goes on.</param>
-internal sealed record Call(string? Ask, string? Text = null, string? Id = null, string? Program = null);
+/// <param name="Token">For opening: what the desktop gave to come to the front with.</param>
+internal sealed record Call(string? Ask, string? Text = null, string? Id = null, string? Program = null, string? Token = null);
 
 /// <param name="IsDone">It is done, or for closing: it will be when the other says once more that it goes on.</param>
 /// <param name="Networks">For closing: the ids of the networks that are in use.</param>

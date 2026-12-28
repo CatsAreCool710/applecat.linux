@@ -40,7 +40,7 @@ internal sealed class MessageList
 
     public MessageList(Func<MessageLook> look)
     {
-        _rows = new RowsView<ChatLine>("Messages", PicturePages.SpokenOf, () => new MessageRow(look), takesSeveral: true);
+        _rows = new RowsView<ChatLine>("Messages", PicturePages.SpokenOf, () => new MessageRow(look), takesSeveral: true) { Divides = l => l.IsSeparator };
         _rows.Widget.AddCssClass("messages");
         _rows.SelectionChanged += OnSelected;
         _rows.Chosen += line => Chosen?.Invoke(line);
@@ -181,7 +181,7 @@ internal sealed class MessageList
         var hadFocus = HasFocus;
         _conversation = conversation;
         _isReading = false;
-        _rows.Replace(0, _rows.Items.Count, conversation is null ? [] : [.. conversation.Lines]);
+        _rows.Swap(conversation is null ? [] : [.. conversation.Lines]);
         if (conversation is null)
         {
             return;

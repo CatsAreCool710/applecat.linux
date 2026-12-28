@@ -81,9 +81,8 @@ internal static class Menus
         }
 
         var group = Gio.SimpleActionGroup.New();
-        var number = 0;
         Action? chosen = null;
-        var popover = Gtk.PopoverMenu.NewFromModelFull(Make(entries), Gtk.PopoverMenuFlags.Nested);
+        var popover = Gtk.PopoverMenu.NewFromModelFull(Make(entries, group, run => chosen = run), Gtk.PopoverMenuFlags.Nested);
         popover.HasArrow = false;
         popover.Halign = Gtk.Align.Start;
         popover.InsertActionGroup("menu", group);
@@ -104,8 +103,30 @@ internal static class Menus
             chosen?.Invoke();
         });
         popover.Popup();
+    }
 
-        Gio.Menu Make(IReadOnlyList<MenuEntry> all)
+    /// <summary>Puts entries in the menu that a text field has of its own, in place of those from before.</summary>
+    public static void Extend(Gtk.TextView text, IReadOnlyList<MenuEntry> entries)
+    {
+        if (entries.Count == 0)
+        {
+            text.SetExtraMenu(null);
+            return;
+        }
+
+        // GTK takes the menu away by itself, and needs the text as it is until then.
+        var group = Gio.SimpleActionGroup.New();
+        text.InsertActionGroup("menu", group);
+        text.SetExtraMenu(Make(entries, group, run => Widgets.Later(() => run?.Invoke())));
+    }
+
+    /// <param name="choose">Called with what an entry does when it is chosen.</param>
+    private static Gio.Menu Make(IReadOnlyList<MenuEntry> entries, Gio.ActionMap group, Action<Action?> choose)
+    {
+        var number = 0;
+        return Part(entries);
+
+        Gio.Menu Part(IReadOnlyList<MenuEntry> all)
         {
             var menu = Gio.Menu.New();
             var section = Gio.Menu.New();
@@ -118,13 +139,13 @@ internal static class Menus
                 }
                 else if (entry.Entries is { } more)
                 {
-                    section.AppendSubmenu(entry.Title, Make(more));
+                    section.AppendSubmenu(entry.Title, Part(more));
                 }
                 else
                 {
                     var name = $"m{number++}";
                     section.Append(entry.Title, "menu." + name);
-                    Add(group, name, entry.IsOn is { } isOn ? () => isOn : null, static () => true, () => chosen = entry.Run);
+                    Add(group, name, entry.IsOn is { } isOn ? () => isOn : null, static () => true, () => choose(entry.Run));
                 }
             }
 

@@ -43,11 +43,20 @@ public sealed class Outside : IDisposable
 
     public SoundPlayer Player { get; } = new();
 
+    /// <summary>What a screen reader has read already, and so doesn't come up, is still put in the desktop's list of notifications.</summary>
+    public bool KeepsSpoken { get; init; }
+
     /// <summary>Something to do besides, when an alert comes that the user hasn't seen.</summary>
     public event Action<Alert>? Alerted;
 
     /// <summary>Takes away the notifications about what was read since.</summary>
     public void Clean() => _notifications.Clean(_app.IsActive);
+
+    /// <summary>What came with a click on a notification, and allows a window to come to the front.</summary>
+    public string? TakeToken() => _notifications.TakeToken();
+
+    /// <summary>Shows something about AppleCat itself as a notification.</summary>
+    public void Tell(string title, string text) => _ = _notifications.TellAsync(title, text);
 
     public void Dispose()
     {
@@ -69,9 +78,10 @@ public sealed class Outside : IDisposable
         }
 
         Alerted?.Invoke(alert);
-        if (p.ShowsNotifications && (p.PopsUpSpoken || !alert.IsSpoken))
+        var isQuiet = alert.IsSpoken && !p.PopsUpSpoken;
+        if (p.ShowsNotifications && (!isQuiet || KeepsSpoken))
         {
-            _ = _notifications.ShowAsync(alert, _app.Networks.Count(n => n.IsConnected) > 1);
+            _ = _notifications.ShowAsync(alert, _app.Networks.Count(n => n.IsConnected) > 1, isQuiet);
         }
     }
 
