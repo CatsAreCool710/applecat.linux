@@ -30,7 +30,7 @@ public sealed partial class EverySettingTests
         ["NickListWidth"] = "dragged with the mouse",
         ["Bridges"] = "the menu of a nick",
         ["TrustedSenders"] = "the People window, through SetTrustedSender",
-        ["Number"] = "/window number",
+        ["Number"] = "the settings of a conversation, through SetNumber",
         ["UnwantedCapabilities"] = "Server features of a network, through ServerCapabilities",
         ["SpeaksOtherChannels"] = "Also read messages from, as SpokenPlaces",
         ["SpeaksServerWindows"] = "Also read messages from, as SpokenPlaces",

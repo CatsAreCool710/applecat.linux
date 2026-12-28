@@ -131,4 +131,116 @@ public sealed class DialogTests
         await form.Fields.OfType<ButtonsField>().Single().Buttons[0].Run();
         Assert.Equal(["Type $me where you want it"], dialogs.Said);
     }
+
+    [Fact]
+    public void A_conversation_has_a_number_a_pin_and_a_log_of_its_own() => OneThread.Run(async () =>
+    {
+        await using var app = new TestApp(new NetworkConfig { Name = "Test", Host = "irc.example.org", Channels = [new() { Name = "#cats" }], LogName = "{network}/all" });
+        app.App.Preferences.HidesIdleTraffic = false;
+        var cats = app.Conversation("#cats");
+        var dialogs = new Answers();
+        var pages = ConversationPages.Make(dialogs, cats);
+        var (number, name) = (Find<TextField>(pages, "Window number"), Find<TextField>(pages, "Log file name pattern"));
+        Assert.Equal("{network}/all", name.Value);
+        pages.Accept();
+        Assert.Null(cats.Config?.LogName);
+        number.Value = "1000";
+        Assert.Same(number, pages.Check()?.Field);
+        number.Value = "7";
+        name.Value = "{nonsense}";
+        Assert.Same(name, pages.Check()?.Field);
+        name.Value = "{network}/cats";
+        Find<CheckField>(pages, "Pin above").Value = true;
+        Find<CheckField>(pages, "Hide all of these from inactive").Value = true;
+        Assert.Null(pages.Check());
+        pages.Accept();
+        Assert.Equal((7, "{network}/cats", true, true), (cats.Number, cats.LogName, cats.IsPinned, cats.HidesIdleTraffic));
+        Assert.Contains(FieldsOf(pages).OfType<NoteField>(), n => n.Text.Contains("Alt+1 to Alt+0 go to 1 to 10", StringComparison.Ordinal));
+    });
+
+    [Fact]
+    public void Settings_have_the_other_format_and_the_profile_of_the_sounds() => OneThread.Run(async () =>
+    {
+        await using var app = new TestApp();
+        var dialogs = new Answers();
+        var pages = SettingsPages.Make(new(app.App, []), dialogs);
+        var (other, own) = (Find<ChoiceField>(pages, "The other format"), Find<TextField>(pages, "Custom other format"));
+        Assert.False(own.IsShown);
+        other.Value = other.Choices.Count - 1;
+        Assert.True(own.IsShown);
+        own.Value = "{message}!";
+        pages.Accept();
+        Assert.Equal(("", "{message}!"), (app.App.Preferences.CopyFormat, app.App.Preferences.OtherCopyFormat));
+
+        var sounds = Find<ListField>(pages, "Sound events");
+        var profile = pages.All.SelectMany(p => p.Tabs).First(t => t.Fields.Contains(sounds)).Fields.OfType<NoteField>().First(n => n.Text.StartsWith("Profile: ", StringComparison.Ordinal));
+        var before = profile.Text;
+        sounds.Toggled!();
+        Assert.NotEqual(before, profile.Text);
+        Assert.Equal([profile.Text], dialogs.Said);
+        dialogs.Said.Clear();
+        await Press(pages, sounds, "Turn on or off");
+        Assert.Contains(sounds.Rows[sounds.Selected].Split(',')[0], Assert.Single(dialogs.Said), StringComparison.Ordinal);
+    });
+
+    [Fact]
+    public void Usual_keys_that_start_another_shortcut_are_not_given_back() => OneThread.Run(async () =>
+    {
+        await using var app = new TestApp();
+        var window = new TestWindow(app.App);
+        var actions = new ChatActions(app.App, window);
+        app.App.Preferences.Keys["search"] = "F9";
+        app.App.Preferences.CommandKeys["Ctrl+F, C"] = "/clear";
+        var pages = SettingsPages.Make(new(app.App, actions.All) { Menus = actions.Menus }, window);
+        var list = Find<ListField>(pages, "Keyboard shortcuts");
+        list.Selected = list.Rows.ToList().FindIndex(r => r.EndsWith(": F9", StringComparison.Ordinal));
+        await Press(pages, list, "Reset to default");
+        Assert.Equal("Ctrl+F, C is a shortcut, so Ctrl+F can't be one.", window.Said[^1]);
+        Assert.EndsWith(": F9", list.Rows[list.Selected], StringComparison.Ordinal);
+    });
+
+    [Fact]
+    public async Task Formats_of_a_network_can_go_by_the_settings_again()
+    {
+        var settings = new SpeechFormats { Message = "{nick} said {message}" };
+        var formats = new SpeechFormats { Message = "{message}, by {nick}" };
+        var (dialogs, form) = (new Answers(), new Form("Speech"));
+        form.Formats(dialogs, "_Formats…", SpeechFormats.Speech, () => formats, f => formats = f, settings);
+        dialogs.Next.Enqueue(asked =>
+        {
+            var preset = Find<ChoiceField>(asked, "Preset");
+            Assert.Equal(("Same as in the settings", preset.Choices.Count - 1), (preset.Choices[0], preset.Value));
+
+            // One of AppleCat's own is that, and not what the settings have.
+            preset.Value = 1;
+            Assert.Equal(1, preset.Value);
+            var first = FieldsOf(asked).OfType<TextField>().First();
+            Assert.Equal(SpeechFormats.InUse(SpeechFormats.Speech.All[0], SpeechFormats.Speech.Presets[0].Formats), first.Value);
+            preset.Value = 0;
+            Assert.All(FieldsOf(asked).OfType<TextField>().Where(t => !t.IsReadOnly), t => Assert.Empty(t.Value));
+
+            // Every field can be reached by a letter of its own.
+            var letters = FieldsOf(asked).Where(f => f is TextField or ChoiceField).Select(f => char.ToUpperInvariant(f.Label[f.Label.IndexOf('_', StringComparison.Ordinal) + 1])).ToList();
+            Assert.Equal(letters.Distinct(), letters);
+            Assert.Contains(FieldsOf(asked).OfType<NoteField>(), n => n.Text.Contains("[square brackets]", StringComparison.Ordinal));
+            return true;
+        });
+        await form.Fields.OfType<ButtonsField>().Single().Buttons[0].Run();
+        Assert.Equal("", formats.Message);
+    }
+
+    [Fact]
+    public void The_first_start_asks_about_updates_of_scripts_and_plugins() => OneThread.Run(async () =>
+    {
+        await using var app = new TestApp();
+        app.App.Preferences.ExtensionCheck = UpdateCheck.Weekly;
+        var pages = SettingsPages.FirstSteps(new(app.App, []), new Answers());
+        var checks = Find<CheckField>(pages, "Check for updates");
+        Assert.True(checks.Value);
+        pages.Accept();
+        Assert.Equal(UpdateCheck.Weekly, app.App.Preferences.ExtensionCheck);
+        checks.Value = false;
+        pages.Accept();
+        Assert.Equal(UpdateCheck.Never, app.App.Preferences.ExtensionCheck);
+    });
 }

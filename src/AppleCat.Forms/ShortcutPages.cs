@@ -189,7 +189,7 @@ internal static class ShortcutPages
         while (await dialogs.ShowAsync(own => Make(own, host, all, old, had, (does, keys), isAgain, (d, k) => (does, keys) = (d, k))))
         {
             var known = old is not null && keys == had ? old.Keys : KeyChord.Sequence(keys)!;
-            if (known == old?.Keys || await MayTakeAsync(dialogs, all, known, all.NameOf(all.Read(does)!)))
+            if (known == old?.Keys || await MayTakeAsync(dialogs, all, known, all.NameOf(all.Read(does)!), old))
             {
                 all.Bind(all.Read(does)!, known, old);
                 return known;
@@ -203,8 +203,17 @@ internal static class ShortcutPages
     }
 
     /// <summary>Whether keys can be had. Asks when something else has them.</summary>
-    public static async Task<bool> MayTakeAsync(IDialogs dialogs, ShortcutEdits all, string keys, string what) =>
-        all.WhatHas(keys) is not { } had || await dialogs.AgreesAsync($"{KeyStyle.In(keys)} is the shortcut for {had}. Use it for {what} instead?");
+    /// <param name="old">The shortcut that gets them, whose own keys don't count.</param>
+    public static async Task<bool> MayTakeAsync(IDialogs dialogs, ShortcutEdits all, string keys, string what, Shortcut? old)
+    {
+        if (all.Blocker(keys, old) is { } blocker)
+        {
+            await dialogs.TellAsync($"{KeyStyle.In(blocker)} is a shortcut, so {KeyStyle.In(keys)} can't be one.");
+            return false;
+        }
+
+        return all.WhatHas(keys) is not { } had || await dialogs.AgreesAsync($"{KeyStyle.In(keys)} is the shortcut for {had}. Use it for {what} instead?");
+    }
 
     private static Pages Make(IDialogs dialogs, SettingsHost host, ShortcutEdits all, Shortcut? old, string had, (string Does, string Keys) now, bool startsAtKeys, Action<string, string> keep)
     {

@@ -86,6 +86,10 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - AppleCat for the desktop, with networks, conversations, the nick list, search, backups and every setting.
 - AppleCat in a terminal, with every command and setting of the Windows version. It starts in a status window with a prompt, and asks nothing first.
 - In the terminal, Tab completes commands and what comes after them, windows have numbers, Page up and Page down go through messages, and a status bar can be turned on.
+- Settings has the other format for copying, with one of your own, on the Copying tab of Messages. The Events tab of Sounds says which profile its sounds belong to.
+- The settings of a conversation have its window number, its pin, the name of its log file, and joins and parts from inactive nicks.
+- The windows for formats explain the names in curly brackets, and the formats of a network can go by the settings again with one choice.
+- The first start asks whether to look for updates of scripts and plugins.
 
 ### Changed
 
@@ -154,3 +158,5 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - Channel tools show the topic with its colors and styles, so that changing a word of it keeps them. The field follows a topic that someone else sets, unless you are typing there, and one that is the same as before isn't sent.
 - An alias, a timer or a channel to join on connecting can't take the name of another one any more, which was replaced without a word. The window says so.
 - The list of variables shows them as they are typed, with their $.
+- Reset to default, for a shortcut, says so when a shortcut of two keys begins with the usual one. It was set and did nothing.
+- In the desktop version, the settings and questions of scripts and plugins have letters to go to them with Alt, and adding or removing a color theme says that it is done.

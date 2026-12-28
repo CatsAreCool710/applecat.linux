@@ -199,9 +199,11 @@ public static class ScriptPages
                 f.Note(Field.Escape(question.Text));
             }
 
+            // The button that says yes can have a letter too.
+            HashSet<char> letters = question.Yes.Replace("__", "", StringComparison.Ordinal).Split('_') is [_, [var letter, ..], ..] ? [char.ToUpperInvariant(letter)] : [];
             foreach (var (at, field) in question.Fields.Index())
             {
-                SettingsPages.AddSetting(f, app, field, field.Usual, t => Question.WhyNot(field, t), v => answers[at] = v);
+                SettingsPages.AddSetting(f, app, field, letters, field.Usual, t => Question.WhyNot(field, t), v => answers[at] = v);
             }
         }, question.Yes)) ? answers : null;
     }
