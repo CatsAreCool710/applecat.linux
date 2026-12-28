@@ -20,7 +20,7 @@ using AppleCat.Forms;
 namespace AppleCat.Desktop;
 
 /// <summary>What a key is called, from what GTK calls it.</summary>
-internal static class KeyNames
+internal static partial class KeyNames
 {
     private static readonly Dictionary<string, string> Named = new(StringComparer.Ordinal)
     {
@@ -78,7 +78,49 @@ internal static class KeyNames
             : name[0] == 'F' && int.TryParse(name.AsSpan(1), out var number) && number is >= 1 and <= 24 ? new(name, modifiers) : null;
     }
 
-    public static KeyChord? From(uint value, Gdk.ModifierType state) => From(Gdk.Functions.KeyvalName(value), Modifiers(state));
+    /// <param name="value">What the key types.</param>
+    /// <param name="place">Its number, which is the same on every keyboard.</param>
+    public static KeyChord? From(uint value, uint place, Gdk.ModifierType state) =>
+        From(Gdk.Functions.KeyvalName(value), () => Alone(place), place, Modifiers(state));
+
+    /// <summary>
+    /// With Shift, a number types a sign, and with other alphabets there are no letters that a shortcut
+    /// has. Then it goes by what the key types alone, in any layout that the user has, and by the place
+    /// that it has on a US keyboard when none of them has Latin letters.
+    /// </summary>
+    internal static KeyChord? From(string? name, Func<IEnumerable<string?>> alone, uint place, KeyModifiers modifiers) =>
+        From(name, modifiers)
+        ?? ((modifiers & (KeyModifiers.Ctrl | KeyModifiers.Alt)) == 0 ? null
+            : alone().Append(Places.GetValueOrDefault(place)).Select(n => From(n, modifiers)).FirstOrDefault(k => k is not null));
+
+    private static Dictionary<uint, string> Places { get; } = new (uint First, string[] Names)[]
+    {
+        (10, ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "minus", "equal"]),
+        (24, ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p", "bracketleft", "bracketright"]),
+        (38, ["a", "s", "d", "f", "g", "h", "j", "k", "l", "semicolon", "apostrophe", "grave"]),
+        (51, ["backslash", "z", "x", "c", "v", "b", "n", "m", "comma", "period", "slash"]),
+    }.SelectMany(r => r.Names.Select((n, i) => (Place: r.First + (uint)i, Name: n))).ToDictionary(p => p.Place, p => p.Name);
+
+    private static IEnumerable<string?> Alone(uint place)
+    {
+        if (Gdk.Display.GetDefault() is not { } display)
+        {
+            yield break;
+        }
+
+        // There are at most four layouts.
+        for (var layout = 0; layout < 4; layout++)
+        {
+            if (gdk_display_translate_key(display.Handle.DangerousGetHandle(), place, 0, layout, out var value, 0, 0, 0) != 0)
+            {
+                yield return Gdk.Functions.KeyvalName(value);
+            }
+        }
+    }
+
+    /// <summary>The bindings leave this one out.</summary>
+    [System.Runtime.InteropServices.LibraryImport("libgtk-4.so.1")]
+    private static partial int gdk_display_translate_key(nint display, uint place, uint state, int layout, out uint value, nint usedLayout, nint level, nint consumed);
 
     public static KeyModifiers Modifiers(Gdk.ModifierType state) =>
         (state.HasFlag(Gdk.ModifierType.ControlMask) ? KeyModifiers.Ctrl : 0)

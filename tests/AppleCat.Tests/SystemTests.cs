@@ -124,6 +124,19 @@ public sealed class SystemTests : IDisposable
         Assert.False(orca.Say("hello"));
     }
 
+    [Fact]
+    public async Task Without_a_desktop_that_tells_only_AppleCat_counts_for_being_idle()
+    {
+        var clock = new Microsoft.Extensions.Time.Testing.FakeTimeProvider();
+        using var idle = new IdleTime("unix:path=/nonexistent", usesX: false, clock);
+        await idle.TickAsync();
+        clock.Advance(TimeSpan.FromMinutes(3));
+        await idle.TickAsync();
+        Assert.Equal(TimeSpan.FromMinutes(3), idle.Now);
+        idle.Used();
+        Assert.Equal(TimeSpan.Zero, idle.Now);
+    }
+
     private sealed class Place(string name) : IKeyPlace
     {
         public bool IsBroken { get; init; }

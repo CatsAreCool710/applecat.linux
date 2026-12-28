@@ -32,6 +32,7 @@ public sealed class Notifications : IDisposable
     private const string Path = "/org/freedesktop/Notifications";
 
     private readonly Dictionary<Conversation, (uint Id, Alert Alert)> _shown = [];
+    private readonly SemaphoreSlim _turn = new(1);
     private readonly string? _address;
     private Task<Desktop?>? _desktop;
 
@@ -45,6 +46,9 @@ public sealed class Notifications : IDisposable
     public async Task ShowAsync(Alert alert, bool hasSeveralNetworks)
     {
         ArgumentNullException.ThrowIfNull(alert);
+
+        // One after the other. The next one of a conversation takes the place of the last, which has to have its number by then.
+        await _turn.WaitAsync();
         try
         {
             if (await (_desktop ??= ConnectAsync()) is not { } desktop)
@@ -59,6 +63,10 @@ public sealed class Notifications : IDisposable
         catch (Exception e) when (e is DBusExceptionBase or InvalidOperationException)
         {
             ErrorLog.Write(e);
+        }
+        finally
+        {
+            _turn.Release();
         }
     }
 
@@ -181,7 +189,7 @@ public sealed class Notifications : IDisposable
         writer.WriteMethodCallHeader(Service, Path, Service, "Notify", "susssasa{sv}i", MessageFlags.None);
         writer.WriteString("AppleCat");
         writer.WriteUInt32(before);
-        writer.WriteString("applecat");
+        writer.WriteString(Registration.Id);
         writer.WriteString(title);
 
         // Others write the text, so nothing in it may count as markup.
@@ -190,7 +198,7 @@ public sealed class Notifications : IDisposable
         writer.WriteDictionary(new Dictionary<string, VariantValue>
         {
             ["category"] = "im.received",
-            ["desktop-entry"] = "applecat",
+            ["desktop-entry"] = Registration.Id,
             ["suppress-sound"] = true,
         });
         writer.WriteInt32(-1);

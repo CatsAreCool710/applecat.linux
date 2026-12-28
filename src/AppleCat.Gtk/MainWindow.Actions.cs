@@ -35,19 +35,20 @@ internal sealed partial class MainWindow
         Voice = _speaker.Voices,
         Switches =
         [
-            new("_Start AppleCat when I log in", () => Registration.StartsAtLogin, isOn => Registration.SetStartsAtLogin(isOn, _folder)),
-            new("Open irc: _links in AppleCat", () => Registration.OpensLinks,
-                static isOn => isOn ? Registration.OpenLinks() : "Choose another program for irc: links in the settings of your desktop"),
+            new("_Start AppleCat when I log in", () => Registration.StartsAtLogin, isOn => Registration.SetStartsAtLogin(isOn, Start.Unusual(_folder))),
+            new("Open irc: _links in AppleCat", () => Registration.OpensLinks(Start.Unusual(_folder)),
+                isOn => isOn ? Registration.OpenLinks(Start.Unusual(_folder)) : "Choose another program for irc: links in the settings of your desktop"),
         ],
     };
 
     // ---- Keys.
 
-    private bool OnKey(uint value, Gdk.ModifierType state)
+    private bool OnKey(uint value, uint place, Gdk.ModifierType state)
     {
+        _idle.Used();
         if (_window.GetFocus() is { } focus && IsInPopover(focus))
         {
-            if (focus.GetAncestor(Gtk.Popover.GetGType()) is null && KeyNames.From(value, state)?.ToString() == "Escape")
+            if (focus.GetAncestor(Gtk.Popover.GetGType()) is null && KeyNames.From(value, place, state)?.ToString() == "Escape")
             {
                 // It is in the menu bar with no menu open, and GTK has no way out of there.
                 LeaveMenus();
@@ -57,7 +58,7 @@ internal sealed partial class MainWindow
             return false;
         }
 
-        if (KeyNames.From(value, state) is not { } keys)
+        if (KeyNames.From(value, place, state) is not { } keys)
         {
             return GoOnInBox(value, state);
         }
@@ -245,6 +246,8 @@ internal sealed partial class MainWindow
     // ---- The message box.
 
     public void Insert(string text) => _box.Writing.InsertName(text);
+
+    public void InsertAsIs(string text) => _box.Writing.GoOnWith(text);
 
     public void Format(char code, string name, string value = "")
     {

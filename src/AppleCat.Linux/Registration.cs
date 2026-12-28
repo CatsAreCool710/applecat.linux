@@ -61,22 +61,22 @@ public static class Registration
     }
 
     /// <summary>irc: links open in AppleCat.</summary>
-    public static bool OpensLinks
-    {
-        get => _kinds.All(k => Ask("query", "default", k)?.Trim() == Id + ".desktop");
-    }
+    /// <param name="folder">The folder with the data, when it isn't the usual one. They have to open with that.</param>
+    public static bool OpensLinks(string? folder = null) =>
+        _kinds.All(k => Ask("query", "default", k)?.Trim() == LinksName(folder)) && (folder is null || (File.Exists(LinksFile(folder)) && File.ReadAllText(LinksFile(folder)) == LinksEntry(folder)));
 
     /// <summary>Lets AppleCat open irc: links. Which program does it otherwise is chosen in the system's settings.</summary>
-    public static string? OpenLinks()
+    /// <param name="folder">The folder with the data, when it isn't the usual one.</param>
+    public static string? OpenLinks(string? folder = null)
     {
         try
         {
-            var file = Path.Combine(Folder("XDG_DATA_HOME", ".local/share"), "applications", Id + ".desktop");
-            if (!File.Exists(file) && !IsInstalled())
+            var file = LinksFile(folder);
+            if (folder is not null || (!File.Exists(file) && !IsInstalled()))
             {
-                // This is for a copy that was only unpacked.
+                // This is for a copy that was only unpacked, or one with a folder of its own.
                 Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-                File.WriteAllText(file, Entry(" %u"));
+                File.WriteAllText(file, folder is null ? Entry(" %u") : LinksEntry(folder));
             }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -85,8 +85,15 @@ public static class Registration
             return "Links can't be opened in AppleCat: " + e.Message;
         }
 
-        return _kinds.All(k => Ask("default", Id + ".desktop", k) is not null) && OpensLinks ? null : "The system didn't take AppleCat for irc: links. You can choose it in the settings of your desktop";
+        return _kinds.All(k => Ask("default", LinksName(folder), k) is not null) && OpensLinks(folder) ? null : "The system didn't take AppleCat for irc: links. You can choose it in the settings of your desktop";
     }
+
+    /// <summary>An entry of its own for another folder, so that AppleCat in the menu stays what it is.</summary>
+    private static string LinksName(string? folder) => Id + (folder is null ? "" : ".links") + ".desktop";
+
+    private static string LinksFile(string? folder) => Path.Combine(Folder("XDG_DATA_HOME", ".local/share"), "applications", LinksName(folder));
+
+    internal static string LinksEntry(string folder) => Entry($" --data {Quote(folder)} %u") + "NoDisplay=true\n";
 
     /// <summary>A package or install.sh has brought a desktop entry for everyone.</summary>
     private static bool IsInstalled() => (Environment.GetEnvironmentVariable("XDG_DATA_DIRS") is { Length: > 0 } set ? set : "/usr/local/share:/usr/share")

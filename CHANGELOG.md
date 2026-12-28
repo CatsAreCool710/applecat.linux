@@ -33,3 +33,20 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - AppleCat for the desktop, with networks, conversations, the nick list, search, backups and every setting.
 - AppleCat in a terminal, with every command and setting of the Windows version. It starts in a status window with a prompt, and asks nothing first.
 - In the terminal, Tab completes commands and what comes after them, windows have numbers, Page up and Page down go through messages, and a status bar can be turned on.
+
+### Changed
+
+- In the terminal, questions about something risky, such as trusting a certificate or restoring a backup, take the whole word yes. A letter typed by mistake doesn't do it any more.
+
+### Fixed
+
+- You are marked away by yourself after the time you chose, on the desktop too. GNOME and X tell how long the computer wasn't used. On other desktops it is the time since AppleCat was used.
+- Shortcuts with Shift and a number work, and so do all shortcuts with a keyboard for another alphabet, such as Russian or Greek.
+- Several messages in a row from one person no longer leave notifications behind that stay after you read them. Notifications also name the right program, so its icon and settings are found.
+- `irc:` links open with the data folder of the AppleCat that you turned them on in.
+- `/input` puts its text where the cursor is.
+- In the terminal, pasted lines go to the window that the question named, also when you go to another one before you answer. A pasted command isn't run then.
+- In the terminal, pasted lines wait for Enter and are asked about in terminals that don't tell what is pasted, such as the Linux console. They were sent one by one.
+- In the terminal, answers and problems are shown with speech off.
+- In the terminal, Hindi, Thai, flags and other wide letters no longer break the end of a row.
+- The terminal is usable again after a crash. Without GNU Readline, AppleCat says what is missing instead of waiting forever.

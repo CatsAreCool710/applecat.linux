@@ -41,6 +41,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IDisposab
     private readonly Theme _theme;
     private readonly Outside _outside;
     private readonly ConnectionWatch _watch;
+    private readonly IdleTime _idle;
     private readonly ChatActions _actions;
     private readonly Queue<CertificateQuestion> _certificates = [];
 
@@ -95,10 +96,14 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IDisposab
             Go(where, focusesBox: true);
         });
         _watch = main?._watch ?? new ConnectionWatch(_app);
+        _idle = main?._idle ?? new IdleTime(usesX: Widgets.IsX(_window.GetDisplay()));
         if (main is null)
         {
             speaker.Window = window;
             speaker.Preferences = () => _app.Preferences;
+
+            // Typing in a dialog is using AppleCat too.
+            Widgets.Used += _idle.Used;
         }
 
         _look = NewLook();
@@ -114,7 +119,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IDisposab
         _toUnread = Widgets.Button("Jump to first unread", () => _actions!.GoToFirstUnread());
         _toLatest = Widgets.Button("Jump to latest", GoToLatest);
         _bar = Widgets.Row(8, _status, _caption).Styled("status");
-        _actions = new ChatActions(_app, this) { IdleTime = static () => null };
+        _actions = new ChatActions(_app, this) { IdleTime = () => _idle.Now };
         BuildLayout();
         BuildMenus();
         Listen();
@@ -258,6 +263,8 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IDisposab
     {
         _watch.Dispose();
         _outside.Dispose();
+        Widgets.Used -= _idle.Used;
+        _idle.Dispose();
         _speaker.Dispose();
     }
 
@@ -451,9 +458,12 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IDisposab
 
         var keys = Gtk.EventControllerKey.New();
         keys.SetPropagationPhase(Gtk.PropagationPhase.Capture);
-        keys.OnKeyPressed += (_, e) => OnKey(e.Keyval, e.State);
+        keys.OnKeyPressed += (_, e) => OnKey(e.Keyval, e.Keycode, e.State);
         keys.OnKeyReleased += (_, _) => _down = null;
         _window.AddController(keys);
+        var mouse = Gtk.EventControllerMotion.New();
+        mouse.OnMotion += (_, _) => _idle.Used();
+        _window.AddController(mouse);
         _window.OnNew("focus-widget", () =>
         {
             if (_window.GetFocus() is { } focus && !IsInPopover(focus))
@@ -524,6 +534,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IDisposab
         Activity.Look();
         _app.Tick();
         _watch.Tick();
+        _ = _idle.TickAsync();
         _outside.Clean();
         StayAwake(Awake.IsWanted(_app));
         foreach (var window in All)

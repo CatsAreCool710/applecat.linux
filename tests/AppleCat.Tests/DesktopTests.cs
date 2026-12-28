@@ -39,6 +39,21 @@ public sealed class DesktopTests
     public void Keys_have_the_names_that_shortcuts_use(string name, string? expected, KeyModifiers modifiers) =>
         Assert.Equal(expected, KeyNames.From(name, modifiers)?.ToString());
 
+    [Theory]
+    [InlineData("exclam", "Ctrl+Shift+1", 10, "1")]
+    [InlineData("less", "Ctrl+Shift+Comma", 59, "comma")]
+    [InlineData("Cyrillic_ES", "Ctrl+Shift+C", 54, "Cyrillic_es", "c")]
+    [InlineData("Cyrillic_ES", "Ctrl+Shift+C", 54, "Cyrillic_es")]
+    [InlineData("Greek_alpha", "Ctrl+Shift+A", 38)]
+    [InlineData("eacute", null, 999, "eacute")]
+    public void Shift_and_other_alphabets_dont_hide_a_shortcut(string name, string? expected, uint place, params string[] alone)
+    {
+        Assert.Equal(expected, KeyNames.From(name, () => alone, place, KeyModifiers.Ctrl | KeyModifiers.Shift)?.ToString());
+
+        // Without Ctrl or Alt, it is for typing.
+        Assert.Null(KeyNames.From(name, () => alone, place, KeyModifiers.Shift));
+    }
+
     [Fact]
     public void Every_usual_shortcut_can_be_pressed_and_shown() => Core.Tests.OneThread.Run(async () =>
     {
@@ -102,5 +117,8 @@ public sealed class DesktopTests
         Assert.Contains("""--data "/home/a b/\\$x%%" """.TrimEnd(), entry, StringComparison.Ordinal);
         Assert.Contains("MimeType=x-scheme-handler/irc;x-scheme-handler/ircs;", entry, StringComparison.Ordinal);
         Assert.StartsWith("[Desktop Entry]\n", entry, StringComparison.Ordinal);
+        var links = Registration.LinksEntry("/home/cats");
+        Assert.Contains(" --data \"/home/cats\" %u\n", links, StringComparison.Ordinal);
+        Assert.EndsWith("\nNoDisplay=true\n", links, StringComparison.Ordinal);
     }
 }

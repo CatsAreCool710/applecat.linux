@@ -60,6 +60,9 @@ public sealed record Start(string Folder, string? Link)
         return new(folder ?? UsualFolder(), link);
     }
 
+    /// <summary>The folder, or null when it is the one that AppleCat takes by itself.</summary>
+    public static string? Unusual(string folder) => folder == UsualFolder() ? null : folder;
+
     /// <summary>The folder that the user's logs go to when no other was chosen.</summary>
     public static string LogFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments, Environment.SpecialFolderOption.DoNotVerify), "AppleCat logs");
 

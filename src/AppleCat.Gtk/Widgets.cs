@@ -20,7 +20,7 @@ using GObject;
 namespace AppleCat.Desktop;
 
 /// <summary>What the toolkit's own names don't have.</summary>
-internal static class Widgets
+internal static partial class Widgets
 {
     /// <summary>What a screen reader calls it, where there is no label beside it.</summary>
     public static T Named<T>(this T widget, string name)
@@ -124,12 +124,26 @@ internal static class Widgets
         return button;
     }
 
+    /// <summary>The windows are shown by an X server, and not by Wayland.</summary>
+    public static bool IsX(Gdk.Display display) => System.Runtime.InteropServices.Marshal.PtrToStringUTF8(g_type_name_from_instance(display.Handle.DangerousGetHandle())) == "GdkX11Display";
+
+    // The object that GirCore gives is a plain display either way.
+    [System.Runtime.InteropServices.LibraryImport("libgobject-2.0.so.0")]
+    private static partial nint g_type_name_from_instance(nint instance);
+
+    /// <summary>A key was pressed in any of the windows.</summary>
+    public static event Action? Used;
+
     /// <summary>Calls something for every key, before the control itself gets it. True when it is done with.</summary>
     public static void OnKey(this Gtk.Widget widget, Func<Forms.KeyChord, bool> pressed)
     {
         var keys = Gtk.EventControllerKey.New();
         keys.SetPropagationPhase(Gtk.PropagationPhase.Capture);
-        keys.OnKeyPressed += (_, e) => KeyNames.From(e.Keyval, e.State) is { } chord && pressed(chord);
+        keys.OnKeyPressed += (_, e) =>
+        {
+            Used?.Invoke();
+            return KeyNames.From(e.Keyval, e.Keycode, e.State) is { } chord && pressed(chord);
+        };
         widget.AddController(keys);
     }
 
