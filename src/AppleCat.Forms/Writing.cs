@@ -18,6 +18,7 @@
 using System.Diagnostics;
 using AppleCat.Core;
 using AppleCat.Irc.Session;
+using AppleCat.Irc.Text;
 
 namespace AppleCat.Forms;
 
@@ -337,16 +338,80 @@ public sealed class Writing(ChatApp app, IDialogs dialogs, ITextBox box)
         Changed(isTyped: true);
     }
 
-    /// <summary>Puts a formatting code at the caret, or around what is selected.</summary>
+    /// <summary>
+    /// Puts a formatting code at the caret, or around what is selected. A selection that has the code
+    /// around it already loses it.
+    /// </summary>
     public void Format(char code, string name, string value)
     {
         ArgumentNullException.ThrowIfNull(value);
         var (before, selected, after) = Parts();
+        string text;
+        if (selected.Length == 0)
+        {
+            text = code + value + (value.Length > 0 ? Apart(after) : "");
+        }
+        else if (value.Length == 0 && Without(selected, code) is { } plain)
+        {
+            text = plain;
+        }
+        else
+        {
+            // A color ends with its code alone, and the others with the same code again.
+            text = code + value + (value.Length > 0 ? Apart(selected) : "") + selected + code + (value.Length > 0 ? Apart(after) : "");
+        }
 
-        // A color ends with its code alone, and the others with the same code again.
-        var text = selected.Length > 0 ? code + value + selected + code : code + value;
         box.Put(before + text + after, before.Length + text.Length);
         app.Announcer.Answer(name);
+    }
+
+    /// <summary>How text looks that is typed at the caret, or how all of what is selected looks.</summary>
+    public TextStyle StyleNow
+    {
+        get
+        {
+            var (before, selected, _) = Parts();
+            if (FormattedText.Strip(selected).Length == 0)
+            {
+                // The letter stands for what is typed next.
+                return FormattedText.Parse(before + selected + "x")[^1].Style;
+            }
+
+            var skipped = FormattedText.Strip(before).Length;
+            TextStyle? all = null;
+            foreach (var span in FormattedText.Parse(before + selected))
+            {
+                skipped -= span.Text.Length;
+                if (skipped < 0)
+                {
+                    all = all is not { } its ? span.Style : new(its.Bold && span.Style.Bold, its.Italic && span.Style.Italic, its.Underline && span.Style.Underline,
+                        its.Strikethrough && span.Style.Strikethrough, its.Monospace && span.Style.Monospace, its.Reversed && span.Style.Reversed);
+                }
+            }
+
+            return all ?? default;
+        }
+    }
+
+    /// <summary>Two codes that do nothing together, where what follows a color would be read as a part of it.</summary>
+    private static string Apart(string next) => next.Length > 0 && (char.IsAsciiHexDigit(next[0]) || next[0] == ',') ? "\u0002\u0002" : "";
+
+    /// <summary>A text without a code that is on both its ends, among others there. Null when it isn't.</summary>
+    private static string? Without(string text, char code)
+    {
+        static bool IsStyle(char c) => c is '\u0002' or '\u0011' or '\u0016' or '\u001d' or '\u001e' or '\u001f';
+        var (first, last) = (0, text.Length - 1);
+        while (first < text.Length && IsStyle(text[first]) && text[first] != code)
+        {
+            first++;
+        }
+
+        while (last > first && IsStyle(text[last]) && text[last] != code)
+        {
+            last--;
+        }
+
+        return last > first && text[first] == code && text[last] == code ? text[..first] + text[(first + 1)..last] + text[(last + 1)..] : null;
     }
 
     private static bool IsCommand(string text) => text.StartsWith('/') && !text.StartsWith("//", StringComparison.Ordinal);
