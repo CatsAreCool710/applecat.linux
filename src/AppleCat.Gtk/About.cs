@@ -42,6 +42,7 @@ internal static class About
         "MimeMapping, copyright Matthew Little, MIT",
         "Sounds, by Jeremiah Ticket and Storm Dragon",
         "SQLitePCLRaw, copyright SourceGear, LLC, Apache-2.0. SQLite itself is in the public domain",
+        "NAudio, copyright Mark Heath, MIT",
         "Tmds.DBus.Protocol, copyright Tom Deseyn, MIT",
     ];
 

@@ -48,6 +48,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Changed
 
+- Sounds are played through ALSA itself where neither PipeWire nor PulseAudio runs, such as on a console. It needs no other program. When one of them is installed and doesn't run, the next is used.
 - Removing a network asks about its history only when there is some. For one that never connected it is just yes or no.
 - AppleCat also asks about one very long line that makes many messages, and about commands such as `/me` with many lines. On the desktop it says how long sending takes and where an upload goes, and doesn't offer to upload what you write in an encrypted chat.
 - A connection that breaks every few minutes is retried more slowly each time. Connect works while AppleCat waits, and connects at once.
@@ -59,6 +60,8 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Fixed
 
+- Sounds over PulseAudio were much too quiet below full volume.
+- Notifications, and speech through Orca and Cthulhu, work when the terminal wasn't told where the desktop is, such as over SSH, on a console, or in a terminal multiplexer that was started before it.
 - Closed private chats stay closed until someone writes something new there. They could come back after connecting.
 - A ban on the network behind your bouncer no longer cuts AppleCat off from the bouncer.
 - The message list has a row for the keyboard again after you were in another conversation. Tab went to a row out of sight, and nothing was read.

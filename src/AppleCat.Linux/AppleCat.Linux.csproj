@@ -10,6 +10,7 @@
     <AssemblyAttribute Include="System.Runtime.Versioning.SupportedOSPlatformAttribute">
       <_Parameter1>linux</_Parameter1>
     </AssemblyAttribute>
+    <PackageReference Include="NAudio.Core" />
     <PackageReference Include="Tmds.DBus.Protocol" />
     <ProjectReference Include="../../applecat.core/src/AppleCat.Core/AppleCat.Core.csproj" />
     <None Include="Licenses/*.txt" CopyToOutputDirectory="PreserveNewest" />

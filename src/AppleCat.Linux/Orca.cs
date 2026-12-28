@@ -38,7 +38,7 @@ public sealed class Orca : IDisposable
     private volatile string? _name;
 
     /// <param name="address">The bus to use instead of the session's, for tests.</param>
-    public Orca(string? address = null) => _address = address ?? DBusAddress.Session;
+    public Orca(string? address = null) => _address = address ?? SessionBus.Address;
 
     /// <summary>One of them is running, and takes text.</summary>
     public bool IsThere => _name is not null;

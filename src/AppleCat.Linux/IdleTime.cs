@@ -45,7 +45,7 @@ public sealed partial class IdleTime : IDisposable
     public IdleTime(string? address = null, bool? usesX = null, TimeProvider? clock = null)
     {
         _clock = clock ?? TimeProvider.System;
-        _address = address ?? DBusAddress.Session;
+        _address = address ?? SessionBus.Address;
         _usedAt = _clock.GetTimestamp();
         if (usesX ?? string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WAYLAND_DISPLAY")))
         {

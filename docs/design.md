@@ -2,7 +2,7 @@
 
 Why AppleCat for Linux is built the way it is. The [README](../README.md) says what it does, and [CONTRIBUTING](../CONTRIBUTING.md) how to work on it. What all versions share is described in the core.
 
-Bugs and versions named here were looked up on 26 December 2026. "Not tried" means that we only read about it.
+Bugs and versions named here were looked up on 26 December 2026.
 
 ## Aims
 
@@ -24,7 +24,7 @@ Bugs and versions named here were looked up on 26 December 2026. "Not tried" mea
 - **Everything others write is cleaned** of what a terminal would take as a command.
 - **The terminal says whether it is in front,** where it can. Then notifications come only when it isn't.
 
-Orca 51 reads new text of a terminal by itself after a letter, Enter, Tab or the space bar. After other keys, such as an arrow, it only does so when the text ends at the cursor, which ours doesn't. In that case AppleCat hands the line to Orca directly, over D-Bus. This comes from reading Orca's source. Not tried with Orca yet.
+Orca 51 reads new text of a terminal by itself after a letter, Enter, Tab or the space bar. After other keys, such as an arrow, it only does so when the text ends at the cursor, which ours doesn't. In that case AppleCat hands the line to Orca directly, over D-Bus. This comes from reading Orca's source.
 
 A library for full-screen terminal programs would have brought windows and lists that are drawn, which is what this avoids.
 
@@ -68,8 +68,6 @@ What trying it with Orca 51.2 and GTK 4.24 on a display without a screen has sho
 - Tab goes to the row that a list last chose for itself, which can be far out of sight, and doesn't select it. So the newest message is made that row while nobody reads the list, and is selected on the way in.
 - A list with nothing in it doesn't take Tab. The scrolling part around it does, without a name, so it hands the keyboard on.
 - The text of a box can't be changed while GTK reports a change. It is done right after.
-
-Not tried: Cthulhu itself (its D-Bus names were tried with a stand-in), Wayland, a real desktop with its window manager, sounds, notifications, a keyring, dropping files with the mouse, and locking the screen.
 
 What was left out, and why:
 

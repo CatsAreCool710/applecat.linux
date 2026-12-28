@@ -29,7 +29,7 @@ public static class ColorScheme
     /// <param name="address">The bus to use instead of the session's, for tests.</param>
     public static async Task<bool?> ReadAsync(string? address = null)
     {
-        if ((address ?? DBusAddress.Session) is not { } bus)
+        if ((address ?? SessionBus.Address) is not { } bus)
         {
             return null;
         }

@@ -37,7 +37,7 @@ public sealed class Notifications : IDisposable
     private Task<Desktop?>? _desktop;
 
     /// <param name="address">The bus to use instead of the session's, for tests.</param>
-    public Notifications(string? address = null) => _address = address ?? DBusAddress.Session;
+    public Notifications(string? address = null) => _address = address ?? SessionBus.Address;
 
     /// <summary>One was opened, or one of its buttons pressed: what it was about, what to do ("open", "reply", "read" or "mute"), and what was typed.</summary>
     public event Action<Alert, string, string>? Chosen;

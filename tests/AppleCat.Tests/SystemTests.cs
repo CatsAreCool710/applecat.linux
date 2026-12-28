@@ -116,6 +116,44 @@ public sealed class SystemTests : IDisposable
     }
 
     [Fact]
+    public void ALSA_plays_a_sound_as_loud_as_asked()
+    {
+        Assert.SkipUnless(System.Runtime.InteropServices.NativeLibrary.TryLoad("libasound.so.2", out _) && File.Exists("/usr/share/alsa/alsa.conf"), "ALSA isn't here");
+        short[] Played(float strength)
+        {
+            var into = Path.Combine(_folder, "played.raw");
+            File.Delete(into);
+            Assert.Null(Alsa.Play(SoundPlayer.FileOf(SoundEvent.Message), strength, $"file:'{into}',raw", TestContext.Current.CancellationToken));
+            return System.Runtime.InteropServices.MemoryMarshal.Cast<byte, short>(File.ReadAllBytes(into)).ToArray();
+        }
+
+        var (loud, soft) = (Played(1), Played(0.25f));
+        using var wave = new NAudio.Wave.WaveFileReader(SoundPlayer.FileOf(SoundEvent.Message));
+        Assert.True(loud.Length >= wave.SampleCount * wave.WaveFormat.Channels, $"{loud.Length} of {wave.SampleCount}");
+        Assert.InRange(soft.Max(s => (double)Math.Abs((int)s)) / loud.Max(s => (double)Math.Abs((int)s)), 0.24, 0.26);
+    }
+
+    [Fact]
+    public void What_ALSA_cant_play_is_told()
+    {
+        Assert.SkipUnless(System.Runtime.InteropServices.NativeLibrary.TryLoad("libasound.so.2", out _), "ALSA isn't here");
+        Assert.NotNull(Alsa.Play(SoundPlayer.FileOf(SoundEvent.Message), 1, "no_such_device", TestContext.Current.CancellationToken));
+        var file = Path.Combine(_folder, "text.wav");
+        File.WriteAllText(file, "not a sound");
+        Assert.NotNull(Alsa.Play(file, 1, "null", TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public void The_message_bus_is_found_at_its_usual_place_when_nothing_says_where_it_is()
+    {
+        Assert.Null(SessionBus.Find(null, _folder, "/nonexistent"));
+        File.WriteAllText(Path.Combine(_folder, "bus"), "");
+        Assert.Equal("unix:path=" + Path.Combine(_folder, "bus"), SessionBus.Find("", _folder, "/nonexistent"));
+        Assert.Equal("unix:path=" + Path.Combine(_folder, "bus"), SessionBus.Find(null, "", _folder));
+        Assert.Equal("unix:path=/told", SessionBus.Find("unix:path=/told", _folder, _folder));
+    }
+
+    [Fact]
     public async Task Without_a_desktop_nothing_breaks()
     {
         using var orca = new Orca("unix:path=/nonexistent");

@@ -22,9 +22,19 @@ using AppleCat.Core;
 
 namespace AppleCat.Linux;
 
+/// <summary>What plays the sounds.</summary>
+public enum SoundSystem
+{
+    /// <summary>The first of them that works.</summary>
+    Auto,
+    PipeWire,
+    PulseAudio,
+    Alsa,
+}
+
 /// <summary>
-/// Plays sounds with the player of the system's sound server: pw-play of PipeWire, or paplay of
-/// PulseAudio. They can overlap, and nothing waits for them.
+/// Plays sounds with pw-play of PipeWire, paplay of PulseAudio, or ALSA's own library, which needs no
+/// sound server. They can overlap, and nothing waits for them.
 /// </summary>
 public sealed class SoundPlayer : IDisposable
 {
@@ -34,23 +44,40 @@ public sealed class SoundPlayer : IDisposable
     /// <summary>The user's own file can be a whole song. This much of it is enough.</summary>
     private static readonly TimeSpan Longest = TimeSpan.FromSeconds(15);
 
-    private static readonly string[] _players = ["pw-play", "paplay"];
-    private readonly HashSet<Process> _playing = [];
+    private static readonly SoundSystem[] _all = [SoundSystem.PipeWire, SoundSystem.PulseAudio, SoundSystem.Alsa];
+    private readonly HashSet<CancellationTokenSource> _playing = [];
     private readonly Lock _lock = new();
-    private string? _player;
-    private bool _hasLooked;
-    private volatile bool _hasFailed;
+    private volatile Known? _devices;
 
-    private (string Name, string Id)[]? _devices;
+    /// <summary>The one that played the last sound. The next one is tried there first.</summary>
+    private volatile SoundSystem _works;
+
+    /// <summary>What went wrong with the last sound, if it did.</summary>
+    private volatile string? _failure;
+    private bool _isEnded;
 
     /// <summary>What plays the sounds, by name. Empty for what the system plays everything on.</summary>
     public string Device { get; set; } = "";
 
+    /// <summary>What to play them with.</summary>
+    public SoundSystem Through
+    {
+        get;
+        set
+        {
+            if (field != value)
+            {
+                (field, _works, _failure, _devices) = (value, SoundSystem.Auto, null, null);
+            }
+        }
+    }
+
     /// <summary>What there is to play sounds on, by name. Null when the system can't say.</summary>
     public IReadOnlyList<string>? Devices()
     {
-        _devices = ReadDevices();
-        return _devices?.Select(d => d.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var names = Ways().Select(DevicesOf).FirstOrDefault(d => d.Length > 0)?.Select(d => d.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        _devices = null;
+        return names;
     }
 
     /// <summary>What pactl says there is: what each is called, and what the players know it as.</summary>
@@ -64,7 +91,12 @@ public sealed class SoundPlayer : IDisposable
     public static string FileOf(SoundEvent sound) => Path.Combine(AppContext.BaseDirectory, "Sounds", Sounds.Of(sound).File + ".wav");
 
     /// <summary>What to tell someone who hears nothing, or null.</summary>
-    public string? Problem => Player() is null ? "Sounds need pw-play, which comes with PipeWire, or paplay, which comes with PulseAudio" : null;
+    public string? Problem => Through switch
+    {
+        SoundSystem.PipeWire when Programs.Find("pw-play") is null => "Sounds over PipeWire need pw-play, which comes with PipeWire",
+        SoundSystem.PulseAudio when Programs.Find("paplay") is null => "Sounds over PulseAudio need paplay, which comes with PulseAudio",
+        _ => _failure is { } failure ? "The last sound couldn't be played: " + failure : null,
+    };
 
     /// <summary>Plays the user's file for something if there is one, and AppleCat's if not.</summary>
     public void Play(SoundEvent sound, IReadOnlyDictionary<SoundEvent, string> files, int volume)
@@ -77,82 +109,135 @@ public sealed class SoundPlayer : IDisposable
     /// <summary>Plays a file.</summary>
     public void Play(string file, int volume)
     {
-        if (Player() is not { } player || !File.Exists(file))
+        if (!File.Exists(file))
         {
             return;
         }
 
         // Ears hear steps of loudness, not of strength.
         var strength = Math.Pow(Math.Clamp(volume, 0, 100) / 100.0, 2);
-        var isOld = Path.GetFileName(player) == "paplay";
-        List<string> arguments = [isOld ? $"--volume={(int)(strength * 65536)}" : FormattableString.Invariant($"--volume={strength:0.###}")];
-        if (Device.Length > 0 && Array.Find(_devices ??= ReadDevices() ?? [], d => d.Name.Equals(Device, StringComparison.OrdinalIgnoreCase)) is { Id.Length: > 0 } device)
-        {
-            arguments.Add((isOld ? "--device=" : "--target=") + device.Id);
-        }
-
-        arguments.Add(file);
+        var stop = new CancellationTokenSource(Longest);
         lock (_lock)
         {
-            if (_playing.Count >= Most)
+            if (_isEnded || _playing.Count >= Most)
             {
+                stop.Dispose();
                 return;
             }
 
-            _ = PlayAsync(player, arguments, file);
+            _playing.Add(stop);
         }
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await PlayAsync(file, strength, stop.Token).ConfigureAwait(false);
+            }
+            finally
+            {
+                lock (_lock)
+                {
+                    _playing.Remove(stop);
+                    stop.Dispose();
+                }
+            }
+        });
     }
 
     public void Dispose()
     {
         lock (_lock)
         {
-            foreach (var process in _playing)
+            _isEnded = true;
+            foreach (var stop in _playing)
             {
-                Stop(process);
+                stop.Cancel();
             }
         }
     }
 
-    private async Task PlayAsync(string player, List<string> arguments, string file)
+    /// <summary>What to try, one after the other.</summary>
+    private IEnumerable<SoundSystem> Ways() => Through != SoundSystem.Auto ? [Through] : _works == SoundSystem.Auto ? _all : _all.OrderBy(s => s != _works);
+
+    /// <summary>Plays it with the first that can. A sound server can be installed and not run, so having its player isn't enough.</summary>
+    private async Task PlayAsync(string file, double strength, CancellationToken stop)
     {
-        Process? process = null;
+        var problems = new List<string>();
+        foreach (var system in Ways())
+        {
+            var device = Device.Length == 0 ? "" : Array.Find(DevicesOf(system), d => d.Name.Equals(Device, StringComparison.OrdinalIgnoreCase)).Id ?? "";
+            var problem = system == SoundSystem.Alsa ? Alsa.Play(file, (float)strength, device, stop) : await PlayWithAsync(system, file, strength, device, stop).ConfigureAwait(false);
+            if (problem is null || stop.IsCancellationRequested)
+            {
+                (_works, _failure) = (system, null);
+                return;
+            }
+
+            problems.Add($"{system}: {problem}");
+        }
+
+        // Without any of them it would be the same for every sound.
+        var all = string.Join(". ", problems);
+        if (_failure is null)
+        {
+            ErrorLog.Write($"{file} couldn't be played. {all}");
+        }
+
+        _failure = all;
+    }
+
+    /// <summary>Plays it with the program of a sound server. Gives what went wrong, or null.</summary>
+    private static async Task<string?> PlayWithAsync(SoundSystem system, string file, double strength, string device, CancellationToken stop)
+    {
+        var isPulse = system == SoundSystem.PulseAudio;
+        var name = isPulse ? "paplay" : "pw-play";
+        if (Programs.Find(name) is not { } player)
+        {
+            return name + " isn't installed";
+        }
+
+        // PulseAudio cubes what it is given, and the others take the strength itself.
+        List<string> arguments = [isPulse ? $"--volume={(int)(Math.Cbrt(strength) * 65536)}" : FormattableString.Invariant($"--volume={strength:0.###}")];
+        if (device.Length > 0)
+        {
+            arguments.Add((isPulse ? "--device=" : "--target=") + device);
+        }
+
+        arguments.Add(file);
         try
         {
-            process = Process.Start(new ProcessStartInfo(player, arguments) { RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true })!;
-            _playing.Add(process);
-            var errors = process.StandardError.ReadToEndAsync();
-            using var limit = new CancellationTokenSource(Longest);
+            using var process = Process.Start(new ProcessStartInfo(player, arguments) { RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true })!;
+            var errors = process.StandardError.ReadToEndAsync(CancellationToken.None);
             try
             {
-                await process.WaitForExitAsync(limit.Token).ConfigureAwait(false);
-                if (process.ExitCode != 0 && !_hasFailed)
-                {
-                    // Without a sound server it would be the same for every sound.
-                    _hasFailed = true;
-                    ErrorLog.Write($"{file} couldn't be played: {(await errors.ConfigureAwait(false)).Trim()}");
-                }
+                await process.WaitForExitAsync(stop).ConfigureAwait(false);
+                return process.ExitCode == 0 ? null : (await errors.ConfigureAwait(false)).Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries) is [var said, ..] ? said : $"{name} ended with {process.ExitCode}";
             }
             catch (OperationCanceledException)
             {
                 Stop(process);
+                return null;
             }
         }
         catch (Exception e) when (e is Win32Exception or IOException or InvalidOperationException)
         {
-            ErrorLog.Write(e);
+            return e.Message;
         }
-        finally
+    }
+
+    private (string Name, string Id)[] DevicesOf(SoundSystem system)
+    {
+        // The two servers say the same, as PipeWire answers for PulseAudio too.
+        var asked = system == SoundSystem.PipeWire ? SoundSystem.PulseAudio : system;
+        if (_devices is { } known && known.System == asked)
         {
-            if (process is not null)
-            {
-                lock (_lock)
-                {
-                    _playing.Remove(process);
-                    process.Dispose();
-                }
-            }
+            return known.All;
         }
+
+        var found = asked == SoundSystem.Alsa ? Alsa.ReadDevices() : ReadDevices() ?? [];
+        _devices = new(asked, found);
+        return found;
     }
 
     private static void Stop(Process process)
@@ -193,14 +278,5 @@ public sealed class SoundPlayer : IDisposable
         return null;
     }
 
-    private string? Player()
-    {
-        if (!_hasLooked)
-        {
-            _hasLooked = true;
-            _player = _players.Select(Programs.Find).FirstOrDefault(p => p is not null);
-        }
-
-        return _player;
-    }
+    private sealed record Known(SoundSystem System, (string Name, string Id)[] All);
 }
