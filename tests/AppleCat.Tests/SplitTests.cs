@@ -155,16 +155,21 @@ public sealed class SplitTests
     }
 
     [Fact]
-    public void With_a_screen_reader_there_is_no_status_bar()
+    public void With_a_screen_reader_nothing_is_around_the_messages()
     {
         var preferences = new Preferences();
+        Assert.Null(TerminalOptions.NickList.Write(preferences, "on"));
         Assert.Null(TerminalOptions.ScreenReader.Write(preferences, "on"));
         Assert.False(TerminalOptions.StatusBar.IsOn(preferences));
+        Assert.False(TerminalOptions.TopicBar.IsOn(preferences));
+        Assert.False(TerminalOptions.NickList.IsOn(preferences));
         Assert.Null(TerminalOptions.StatusBar.Write(preferences, "on"));
         Assert.True(TerminalOptions.StatusBar.IsOn(preferences));
         Assert.True(TerminalOptions.ScreenReader.IsOn(preferences));
         Assert.Null(TerminalOptions.ScreenReader.Write(preferences, "off"));
         Assert.True(TerminalOptions.StatusBar.IsOn(preferences));
+        Assert.True(TerminalOptions.TopicBar.IsOn(preferences));
+        Assert.False(TerminalOptions.NickList.IsOn(preferences));
     }
 
     [Fact]

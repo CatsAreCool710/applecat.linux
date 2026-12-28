@@ -6,7 +6,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Added
 
-- Terminal: With `/set screen_reader on`, the system's own voice speaks what happens while AppleCat isn't on the screen, such as when it runs on a console and you are on the desktop, if neither Orca, Cthulhu nor Fenrir takes it.
+- `/set speech_fallback_voice on` turns on the fallback voice, which speaks when no screen reader is running.
 - Desktop: F1 opens AppleCat help, a guide to all of it, which Ctrl+F searches. The commands are on Ctrl+Shift+/ now.
 - Desktop: The Edit menu has Undo, Redo, Cut, Copy, Copy link, Paste and Select all. In the message list, Copy and Select all are about messages.
 - Desktop: A long message that shows only its start ends with Show more, which a click opens.
@@ -129,6 +129,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Changed
 
+- Terminal: `/set screen_reader on` also turns off the topic above the messages and the nicks at the side, and not only the status bar.
 - What's new only tells what is new in the program that you use, the one for the desktop or the one for the terminal.
 - Desktop: The conversation list goes back to the open conversation when you leave it. A click on Jump to latest goes on to the message box, and with the keyboard you stay in the messages.
 - Desktop: AppleCat starts quietly when you log in: minimized, or without a window if it keeps running when closed. `--quiet` does so too.

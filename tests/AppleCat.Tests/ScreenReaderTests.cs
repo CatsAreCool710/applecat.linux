@@ -35,15 +35,14 @@ public sealed class ScreenReaderTests : IDisposable
     public void Dispose() => Directory.Delete(_folder, recursive: true);
 
     [Fact]
-    public void The_voice_stands_in_for_someone_who_uses_a_screen_reader()
+    public void The_fallback_voice_is_off_until_it_is_turned_on()
     {
         var p = new Preferences();
-        Assert.False(TerminalApp.StandsIn(p, SpeechThrough.Auto, isRemote: false));
         Assert.Null(TerminalOptions.ScreenReader.Write(p, "on"));
-        Assert.True(TerminalApp.StandsIn(p, SpeechThrough.Auto, isRemote: false));
-        Assert.True(TerminalApp.StandsIn(p, SpeechThrough.Orca, isRemote: false));
-        Assert.False(TerminalApp.StandsIn(p, SpeechThrough.None, isRemote: false));
-        Assert.False(TerminalApp.StandsIn(p, SpeechThrough.Auto, isRemote: true));
+        Assert.Equal("off", LinuxSettings.FallbackVoice.Read(p));
+        Assert.Null(LinuxSettings.FallbackVoice.Write(p, "on"));
+        Assert.True(p.UsesWindowsVoice);
+        Assert.Equal("speech_fallback_voice is on or off", LinuxSettings.FallbackVoice.Write(p, "maybe"));
     }
 
     [Fact]
@@ -160,7 +159,7 @@ public sealed class ScreenReaderTests : IDisposable
         var its = new Preferences();
         using var readers = new ScreenReaders();
         using var player = new SoundPlayer();
-        foreach (var (setting, value) in LinuxSettings.All.Zip(["fenrir", "/run/own.sock", "alsa"]))
+        foreach (var (setting, value) in LinuxSettings.All.Zip(["fenrir", "/run/own.sock", "on", "alsa"]))
         {
             Assert.Null(setting.Write(its, value));
         }

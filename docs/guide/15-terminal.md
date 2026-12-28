@@ -16,7 +16,7 @@ If you would rather have new messages only written above the line you type in, t
 
 ## The first start
 
-AppleCat asks for your nick, and whether you use a screen reader. If you do, it leaves the status bar out, as that would be read all the time. Escape or a command leaves a question. `/setup` asks again, and `/set screen_reader on` or `off` changes the second answer.
+AppleCat asks for your nick, and whether you use a screen reader. If you do, it leaves out the status bar and the topic above the messages, as they would be read each time they change. Escape or a command leaves a question. `/setup` asks again, and `/set screen_reader on` or `off` changes the second answer.
 
 Then connect to a network and join a channel:
 
@@ -104,7 +104,9 @@ Your screen reader reads what comes on the screen by itself, on a text console a
 
 While AppleCat isn't on the screen, it speaks through the screen reader instead. That is so on another console, on the desktop while AppleCat runs on a console, or in another window of tmux or GNU Screen. **Fenrir,** in its newer version that is written in Go, gets what is said directly, and so do **Orca,** version 49 or later, and **Cthulhu**. What you hear then is up to the settings for speech in the background, such as everything or only mentions and private messages. They are the same as in the desktop version: [Speech, sounds and notifications](speech-sounds) has them.
 
-When none of them takes it, such as an older Orca, the system's own voice speaks it, which comes from **Speech Dispatcher**. That is so only after `/set screen_reader on`, and not over SSH, where the voice would be that of the other computer. `/set speech_windows_voice on` has it speak without that setting too, also what is on the screen.
+`/set speech_fallback_voice on` turns on a voice for when none of them is running, or only an older Orca. It comes from **Speech Dispatcher**, and is off at first. It then speaks what is on the screen too.
+
+`/set screen_reader on` leaves out what gets in the way of a screen reader: the status bar, the topic above the messages, and the nicks at the side. Each can be turned on again by itself.
 
 `/set speech_through` chooses one screen reader, with `auto`, `orca`, `cthulhu`, `fenrir` or `none`. If AppleCat doesn't find Fenrir, `/set fenrir_socket` takes the path of its socket.
 

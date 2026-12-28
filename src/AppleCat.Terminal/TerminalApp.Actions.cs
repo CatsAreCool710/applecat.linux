@@ -581,14 +581,14 @@ internal sealed partial class TerminalApp : IClientActions
         // Whoever leaves the first question doesn't want the others.
         if (nick is not null)
         {
-            var asked = "Do you use a screen reader? Then the status bar is left out, because it would be read each time it changes. Alt+S or /status says what is in it. Type yes or no.";
+            var asked = "Do you use a screen reader? Then the status bar and the topic above the messages are left out, because they would be read each time they change. Alt+S says what is in the status bar, and Alt+T the topic. Type yes or no.";
             while (await AskAsync(asked, "Yes or no: ") is { } answer)
             {
                 bool? uses = answer.Length == 0 ? null : "yes".StartsWith(answer, StringComparison.OrdinalIgnoreCase) ? true : "no".StartsWith(answer, StringComparison.OrdinalIgnoreCase) ? false : null;
                 if (uses is { } does)
                 {
                     _ = TerminalOptions.ScreenReader.Write(_app.Preferences, does ? "on" : "off");
-                    Tell(does ? "The status bar is off. /set screen_reader changes it" : "The status bar is on. /set screen_reader changes it");
+                    Tell(does ? "The status bar and the topic bar are off. /set screen_reader changes it" : "The status bar and the topic bar are on. /set screen_reader changes it");
                     break;
                 }
 
