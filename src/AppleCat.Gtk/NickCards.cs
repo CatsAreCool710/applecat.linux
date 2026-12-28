@@ -41,10 +41,11 @@ internal static class NickCards
 
             var lines = NickCard.Of(where, nick);
             var picture = where.Network.App.Avatars.Of(where.Network, nick);
-            var now = $"{picture.Length}\n{string.Join('\n', lines)}";
+            var color = ColorOf(where.Network, nick);
+            var now = $"{picture.Length} {color}\n{string.Join('\n', lines)}";
             if (card is null || now != shown)
             {
-                (card, shown) = (Make(lines, picture), now);
+                (card, shown) = (Make(lines, picture, color), now);
             }
 
             e.Tooltip.SetCustom(card);
@@ -52,11 +53,22 @@ internal static class NickCards
         };
     }
 
-    private static Gtk.Box Make(IReadOnlyList<string> lines, ReadOnlyMemory<byte> picture)
+    /// <summary>The color that the user gave the nick, as it can be read here.</summary>
+    private static Rgb? ColorOf(ChatNetwork network, string nick)
+    {
+        // GTK's own is black that lets a little through, so white behind it makes the lightest there is.
+        var p = network.App.Preferences;
+        var back = Theme.Follows(p) ? Theme.ColorsOf(p).Back : Rgb.From(0x333333);
+        return network.ColorOf(nick) is { } color ? ReadableColors.On(back, color, p.HasHighContrast ? ReadableColors.Strong : ReadableColors.Enough) : null;
+    }
+
+    private static Gtk.Box Make(IReadOnlyList<string> lines, ReadOnlyMemory<byte> picture, Rgb? color)
     {
         var avatar = new Avatar();
         avatar.Show(picture);
-        var card = Widgets.Column(2, Widgets.Row(8, avatar.Widget, Text(lines[0]).Styled("card-name"))).Styled("card");
+        var name = Text(lines[0]).Styled("card-name");
+        name.SetColored(lines[0], color);
+        var card = Widgets.Column(2, Widgets.Row(8, avatar.Widget, name)).Styled("card");
         foreach (var line in lines.Skip(1))
         {
             card.Append(Text(line));

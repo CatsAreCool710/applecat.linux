@@ -36,6 +36,9 @@ internal sealed class Theme
     private readonly Gtk.CssProvider _preview = Gtk.CssProvider.New();
     private readonly bool _wasDark;
 
+    /// <summary>Kept until the preferences are used again, since each row asks for them.</summary>
+    private (Preferences Of, RowColors Rows)? _rows;
+
     public Theme(Gdk.Display display)
     {
         Gtk.StyleContext.AddProviderForDisplay(display, _style, Gtk.Constants.STYLE_PROVIDER_PRIORITY_APPLICATION);
@@ -59,6 +62,9 @@ internal sealed class Theme
     /// <summary>One of the colors of chat, for what is on the usual background of a window.</summary>
     public static Rgb Chat(Preferences p, string name) => ColorsOf(p) is var colors ? ChatColors.Of(p, ChatColors.All.First(c => c.Name == name), colors.IsDark, colors.Selected) : default;
 
+    /// <summary>What is new, nicks and networks, in the colors that they have in lists.</summary>
+    public static RowColors RowsOf(Preferences p) => Now is { _rows: { } rows } && rows.Of == p ? rows.Rows : NewRows(p, ColorsOf(p));
+
     /// <summary>The system says that the user wants a dark theme. Null when it doesn't say.</summary>
     public bool? SystemIsDark { get; set; }
 
@@ -81,8 +87,26 @@ internal sealed class Theme
             }
         }
 
+        _rows = (p, NewRows(p, colors));
         _style.LoadFromString(Css(p, colors));
     }
+
+    /// <summary>A small AppleCat in some colors, which needn't be in use.</summary>
+    internal static string ExampleCss(Preferences p, WindowColors c, string where)
+    {
+        var css = new StringBuilder();
+        void Rule(string about, string what) => css.Append(where).Append(about).Append(" { ").Append(what).Append(" }\n");
+        Rule("", $"background-color: {Hex(c.Back)}; color: {Hex(c.Text)}; border: 1px solid {Hex(c.Line)};");
+        Rule(" .example-list", $"border-right: 1px solid {Hex(c.Line)}; padding: 4px 0;");
+        Rule(" .example-row", "padding: 2px 10px;");
+        Rule(" .example-open", $"background-color: {Hex(c.Selected)};");
+        Rule(" .example-box", $"color: {Hex(c.Dim)}; border: 1px solid {Hex(c.Line)}; padding: 4px 6px;");
+        Rule(" .example-button", $"background-color: {Hex(c.Accent)}; color: {Hex(c.AccentText)}; padding: 4px 12px;");
+        return css.Append(MessageCss(p, c, where + " .example-messages")).ToString();
+    }
+
+    /// <summary>With the colors of the system, a row is a little darker or lighter under the mouse.</summary>
+    private static RowColors NewRows(Preferences p, WindowColors colors) => new(p, colors, ReadableColors.Mix(colors.Back, colors.Text, 0.1));
 
     /// <summary>Gives previews of messages the colors of some preferences, which needn't be in use.</summary>
     public void Preview(Preferences p) => _preview.LoadFromString(MessageCss(p, WindowColors.Of(p, IsSystemDark), "." + PreviewClass));
@@ -118,6 +142,9 @@ internal sealed class Theme
         var attention = Follows(p) ? Hex(colors.Accent) : colors.IsDark ? "#ff9d5c" : "#b34700";
         Rule("listview row:selected", $"background-color: {Hex(colors.Selected)}; color: {Hex(colors.Text)};");
         Rule("listview row:selected .shaded, listview row:selected .mention", $"background-color: transparent; color: {Hex(colors.Text)};");
+
+        // The colors of conversations and nicks are made to be read on this, whatever the system has.
+        Rule(".conversations, .conversations listview, .nicks, .nicks listview", $"background-color: {Hex(colors.Back)}; color: {Hex(colors.Text)};");
         Rule(".dim", $"color: {Hex(colors.Dim)};");
         Rule(".unread", $"font-weight: bold; border-top: 2px solid {attention}; margin-top: 4px;");
         Rule(".unread-count", "font-weight: bold;");

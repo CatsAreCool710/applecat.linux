@@ -6,6 +6,9 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Added
 
+- Desktop: The Colors tab shows a small AppleCat in the colors that you choose, and says the same in words. You can have one color theme for day and one for night, and choose the accent color from a list, with that of your desktop, where it has one, among them.
+- Desktop: Color themes have a window of their own, with an example and the colors of each in words. The colors of a theme can be changed there. The color manager says how well each color stands out, makes it lighter or darker, and saves the colors as a theme.
+- Desktop: You can give a nick a color of your own, with Nick color in its menu, and a network one that marks its conversations. Conversations with something new are colored in the list and the tabs, by whether it is a message, a private message or a mention, and `/set activity_colors off` turns that off.
 - Desktop: Emoji are in color or in the color of the text, and larger in messages that are nothing but a few. The settings are `color_emoji` and `large_emoji`.
 - Desktop: Words you search for are marked in the messages, until Escape, another conversation or `/find -clear`. `/set mark_found off` turns it off.
 - Desktop: Marks beside the scroll bar show mentions, bookmarks, found messages and the first unread one. Point at one to read what it is, and click to go there. `/set scroll_marks off` turns them off.

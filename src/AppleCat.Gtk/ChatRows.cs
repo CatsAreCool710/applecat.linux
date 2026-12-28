@@ -25,6 +25,7 @@ internal sealed class ConversationRow : IRow<Conversation>
 {
     private readonly Gtk.Label _count = Widgets.Text("", wraps: false).Styled("unread-count");
     private readonly Gtk.Label _name = Widgets.Text("", wraps: false);
+    private readonly NetworkMark _mark = new();
     private readonly Avatar _icon = new();
     private readonly IconRow _kind = new();
     private readonly Gtk.Box _row;
@@ -67,7 +68,7 @@ internal sealed class ConversationRow : IRow<Conversation>
         }
 
         // The count goes first, so that no name is too long for it.
-        _row = Widgets.Row(6, _icon.Widget, _kind.Widget, _count, _name).Margin(6, 3);
+        _row = Widgets.Row(6, _mark.Widget, _icon.Widget, _kind.Widget, _count, _name).Margin(6, 3);
         _row.Mark("tab", open is not null);
         _name.HasTooltip = true;
         _name.OnQueryTooltip += (_, e) =>
@@ -87,11 +88,14 @@ internal sealed class ConversationRow : IRow<Conversation>
 
     public void Show(Conversation c)
     {
-        _name.SetText(MorePages.NameOf(c));
+        var colors = Theme.RowsOf(c.Network.App.Preferences);
+        var news = colors.Of(_tree?.ActivityOf(c) ?? c.Activity);
+        _name.SetColored(MorePages.NameOf(c), news);
         var unread = _tree?.UnreadOf(c) ?? MorePages.UnreadOf(c);
-        _count.SetText(unread);
+        _count.SetColored(unread, news);
         _count.Visible = unread.Length > 0;
         _name.Mark("unread-count", unread.Length > 0);
+        _mark.Show(colors.MarkOf(c));
         _icon.Show(c.Kind == ConversationKind.Server ? c.Network.App.Avatars.OfNetwork(c.Network) : default);
         _kind.Show(c.Network.App.Preferences.ShowsIcons && !_icon.Widget.Visible ? [(Icons.Of(c.Kind), Theme.ColorsOf(c.Network.App.Preferences).Dim)] : []);
         if (_tree is not null)
@@ -106,6 +110,31 @@ internal sealed class ConversationRow : IRow<Conversation>
         {
             // The one that is open stays marked while the user looks at others.
             _row.Mark("open", c == _open());
+        }
+    }
+}
+
+/// <summary>The color of a network, at the side of each of its conversations. Nothing is there without one.</summary>
+internal sealed class NetworkMark
+{
+    private readonly Gtk.Picture _picture = Gtk.Picture.New();
+    private Rgb? _shown;
+
+    public NetworkMark()
+    {
+        (_picture.ContentFit, _picture.CanShrink, _picture.WidthRequest, _picture.Visible) = (Gtk.ContentFit.Fill, true, 5, false);
+        _picture.AccessibleRole = Gtk.AccessibleRole.Presentation;
+    }
+
+    public Gtk.Widget Widget => _picture;
+
+    public void Show(Rgb? color)
+    {
+        if (color != _shown)
+        {
+            // GTK keeps the shape of a picture, and this one is narrow whatever the height of the row.
+            _picture.SetPaintable(color is { } its ? Pictures.Of(its, width: 1, height: 10) : null);
+            (_shown, _picture.Visible) = (color, color is not null);
         }
     }
 }
@@ -140,7 +169,16 @@ internal sealed class PersonRow : IRow<Person>
         }
 
         var preferences = here.Network.App.Preferences;
-        _text.SetText(MorePages.TextOf(person, preferences));
+        if (Theme.RowsOf(preferences).OfNick(here.Network, person.Nick) is { } color)
+        {
+            var (before, nick, after) = MorePages.PartsOf(person, preferences);
+            _text.SetMarkup(Markup.Of([new(before, new()), new(nick, new(color)), new(after, new())]));
+        }
+        else
+        {
+            _text.SetText(MorePages.TextOf(person, preferences));
+        }
+
         _roles.Show([.. MorePages.RoleIconsOf(person, preferences).Select(r => (r.Icon, preferences.ColorsRoles ? Theme.Chat(preferences, r.Color) : Theme.ColorsOf(preferences).Text))]);
 
         // The words after the nick say it too.

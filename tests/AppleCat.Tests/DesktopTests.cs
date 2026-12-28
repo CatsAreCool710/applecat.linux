@@ -184,4 +184,22 @@ public sealed class DesktopTests
         Assert.Contains(" --data \"/home/cats\" %u\n", links, StringComparison.Ordinal);
         Assert.EndsWith("\nNoDisplay=true\n", links, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void An_accent_color_outside_of_its_range_is_none()
+    {
+        Assert.Equal(new Rgb(255, 128, 0), DesktopLook.ColorOf(1, 0.5, 0));
+        Assert.Null(DesktopLook.ColorOf(-1, -1, -1));
+        Assert.Null(DesktopLook.ColorOf(0.5, 0.5, 1.5));
+        Assert.Null(DesktopLook.ColorOf(double.NaN, 0, 0));
+    }
+
+    [Fact]
+    public void An_example_of_a_color_theme_has_its_colors_and_only_there()
+    {
+        var preferences = new Preferences { ColorTheme = ColorThemes.Own[0] };
+        var css = Theme.ExampleCss(preferences, WindowColors.Of(preferences, isSystemDark: false), ".one");
+        Assert.All(css.Split('\n', StringSplitOptions.RemoveEmptyEntries), rule => Assert.StartsWith(".one", rule, StringComparison.Ordinal));
+        Assert.Contains("#faf4e8", css, StringComparison.Ordinal);
+    }
 }
