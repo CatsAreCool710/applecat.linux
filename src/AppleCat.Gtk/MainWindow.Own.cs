@@ -62,7 +62,7 @@ internal sealed partial class MainWindow
         }
     }
 
-    private MainWindow? OwnWindowOf(Conversation? conversation) => conversation is null ? null : _own.Find(w => w._shown == conversation);
+    private MainWindow? OwnWindowOf(Conversation? conversation) => conversation is null ? null : _own.Find(w => w._active.Shown == conversation);
 
     /// <summary>The user is in this window now, and so at its conversation.</summary>
     private void OnFront()
@@ -73,9 +73,9 @@ internal sealed partial class MainWindow
             return;
         }
 
-        if (_shown is not null)
+        if ((_main is null ? _app.Splits.Here.Shown : _shown) is { } shown)
         {
-            _app.Current = _shown;
+            _app.Current = shown;
         }
 
         _app.Client = _actions;
@@ -88,11 +88,8 @@ internal sealed partial class MainWindow
     private void FollowCurrent()
     {
         var next = _app.Current;
+        ShowSplits();
         var its = OwnWindowOf(next) ?? this;
-        if (its == this && next != _shown)
-        {
-            ShowConversation(next);
-        }
 
         _arriving = null;
         if (!its._window.GetIsActive() && All.Any(w => w._window.GetIsActive()))
@@ -161,7 +158,7 @@ internal sealed partial class MainWindow
     /// <summary>What the main window shows when a conversation leaves it.</summary>
     private Conversation? Another(Conversation than)
     {
-        bool IsHere(Conversation? c) => c is not null && c != than && !_app.HasOwnWindow(c) && _app.Conversations.Contains(c);
+        bool IsHere(Conversation? c) => c is not null && c != than && PaneOf(c) is null && !_app.HasOwnWindow(c) && _app.Conversations.Contains(c);
         return IsHere(_app.Previous) ? _app.Previous : IsHere(than.Network.Server) ? than.Network.Server : _app.Conversations.FirstOrDefault(IsHere);
     }
 
@@ -201,7 +198,8 @@ internal sealed partial class MainWindow
         ShowConversation(null, isQuiet: true);
         _app.PreferencesChanged -= UsePreferences;
         _actions.Changed -= OnActionsChanged;
-        _marks.Dispose();
+        _panes.ForEach(p => p.Marks.Dispose());
+        _area.Forget();
         _actions.Dispose();
         _app.TakeOwnWindow(_place);
         if (_app.Client == _actions)
@@ -212,7 +210,11 @@ internal sealed partial class MainWindow
         if (_app.Conversations.Contains(its))
         {
             // The title of the main window says which it is.
-            Main.ShowConversation(its, isQuiet: true);
+            if (_app.Splits.Of(its) is null)
+            {
+                Main.ShowConversation(its, isQuiet: true);
+            }
+
             _app.Current = its;
         }
 
@@ -229,7 +231,7 @@ internal sealed partial class MainWindow
     /// <summary>Notes where the window is, for the next time.</summary>
     private void KeepPlace()
     {
-        _box.Writing.Keep();
+        _panes.ForEach(p => p.Box.Writing.Keep());
         KeepWidths();
         if (_comes is not null)
         {

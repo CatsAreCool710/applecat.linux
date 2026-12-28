@@ -161,6 +161,17 @@ internal static partial class Widgets
         return button;
     }
 
+    /// <summary>Its label is cut short where there is little room, and doesn't keep everything around it wide.</summary>
+    public static Gtk.Button Shrinking(this Gtk.Button button)
+    {
+        if (button.GetChild() is Gtk.Label label)
+        {
+            label.Ellipsize = Pango.EllipsizeMode.End;
+        }
+
+        return button;
+    }
+
     /// <summary>The windows are shown by an X server, and not by Wayland.</summary>
     public static bool IsX(Gdk.Display display) => System.Runtime.InteropServices.Marshal.PtrToStringUTF8(g_type_name_from_instance(display.Handle.DangerousGetHandle())) == "GdkX11Display";
 

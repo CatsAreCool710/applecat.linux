@@ -6,6 +6,11 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Added
 
+- In the desktop version, up to four conversations can be beside each other or below each other in the main window, each with its messages and message box. Splits in the View menu opens them, Ctrl+F6 goes to the next, and they come back after a restart and with a layout.
+- In the desktop version, conversations can be dragged into another order with the mouse, in the list and in the tabs. Ctrl+Shift+Page up and Page down do the same for the one that you are at in the list: they move it there, and not only its number.
+- In the desktop version, the title bar has the colors of a color theme, where the desktop leaves it to programs. `/set color_title_bar off` turns it off.
+- In the desktop version, lists, dialogs, the message box and the status bar can have another font than messages, with `/set window_font` or on the Window tab of Appearance.
+- In the desktop version, the window can let what is behind it shine through, with `/set window_opacity 90`, on desktops that can do it. Dialogs stay solid, and with high contrast everything does.
 - F1 opens AppleCat help, a guide to all of it, which Ctrl+F searches. In the desktop version, the commands are on Ctrl+Shift+/ now.
 - In the desktop version, the Edit menu has Undo, Redo, Cut, Copy, Copy link, Paste and Select all. In the message list, Copy and Select all are about messages.
 - In the desktop version, a long message that shows only its start ends with Show more, which a click opens.

@@ -31,7 +31,8 @@ internal sealed class FormatBar
     private readonly Gtk.Box _row;
     private readonly List<(Gtk.Button Button, char Code)> _buttons = [];
 
-    public FormatBar(WriteBox box, ChatActions actions)
+    /// <param name="use">Does something as if the user were at this message box. A screen reader can press a button from anywhere.</param>
+    public FormatBar(WriteBox box, ChatActions actions, Action<Action> use)
     {
         _box = box;
 
@@ -49,7 +50,7 @@ internal sealed class FormatBar
             face.AccessibleRole = Gtk.AccessibleRole.Presentation;
             button.SetChild(face);
             button.Named(action.Name);
-            button.OnClicked += (_, _) => Press(actions, id);
+            button.OnClicked += (_, _) => use(() => Press(actions, id));
             button.Focusable = _buttons.Count == 0;
             _buttons.Add((button, code));
             _row.Append(button);

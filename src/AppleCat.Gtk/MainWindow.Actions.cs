@@ -37,7 +37,8 @@ internal sealed partial class MainWindow
         Tray = Main._tray!.IsThere ? "system tray" : "background",
         Attention = "Have the icon in the _dock or panel ask for attention",
         Waiting = "Show how many wait _on the icon in the dock or panel",
-        Traits = WindowTraits.ThickFocus | WindowTraits.LargeTargets | WindowTraits.Frame,
+        Traits = WindowTraits.ThickFocus | WindowTraits.LargeTargets | WindowTraits.Frame
+            | (Theme.HasTitleBar(Main._window) ? WindowTraits.TitleBar : 0) | (_window.GetDisplay().IsComposited() ? WindowTraits.SeeThrough : 0),
         Voice = _speaker.Voices,
         SpeechFields =
         [
@@ -83,6 +84,11 @@ internal sealed partial class MainWindow
         if (KeyNames.From(value, place, state) is not { } keys)
         {
             return GoOnInBox(value, state);
+        }
+
+        if (keys.ToString() == "Escape" && (_conversations.CancelDrag() || _tabs.CancelDrag()))
+        {
+            return true;
         }
 
         // A key held down comes again and again without being let go.
@@ -325,13 +331,17 @@ internal sealed partial class MainWindow
             areas.Add((_tabs.View, () => _tabs.Focus()));
         }
 
-        if (_topicPart.Visible)
+        foreach (var pane in _area.Seen)
         {
-            areas.Add((_topic, () => _topic.GrabFocus()));
+            if (pane.TopicPart.Visible)
+            {
+                areas.Add((pane.Topic, () => pane.Topic.GrabFocus()));
+            }
+
+            areas.Add((pane.Messages.Rows.View, pane.Messages.Focus));
+            areas.Add((pane.Box.View, () => pane.Box.View.GrabFocus()));
         }
 
-        areas.Add((_messages.Rows.View, _messages.Focus));
-        areas.Add((_box.View, FocusBox));
         if (_peopleBox.Visible)
         {
             areas.Add((_people.View, () => _people.Focus()));
@@ -346,14 +356,14 @@ internal sealed partial class MainWindow
         areas[at < 0 ? areas.FindIndex(a => a.Area == _box.View) : (at + by + areas.Count) % areas.Count].Focus();
     }
 
-    private async Task LoadOlderAsync(bool isAsked)
+    private async Task LoadOlderAsync(ChatPane pane, bool isAsked)
     {
-        if (_isLoadingOlder || _shown is not { } shown)
+        if (pane.IsLoadingOlder || pane.Shown is not { } shown)
         {
             return;
         }
 
-        _isLoadingOlder = true;
+        pane.IsLoadingOlder = true;
         try
         {
             // The list itself keeps what is on the screen where it is.
@@ -361,7 +371,7 @@ internal sealed partial class MainWindow
         }
         finally
         {
-            _isLoadingOlder = false;
+            pane.IsLoadingOlder = false;
         }
     }
 
@@ -398,9 +408,9 @@ internal sealed partial class MainWindow
 
     private void OnUploaded(Conversation where, string link)
     {
-        if (All.FirstOrDefault(w => w._shown == where) is { } window)
+        if (All.Select(w => w.PaneOf(where)).FirstOrDefault(p => p is not null) is { } pane)
         {
-            window._box.Writing.InsertText(link);
+            pane.Box.Writing.InsertText(link);
         }
         else
         {

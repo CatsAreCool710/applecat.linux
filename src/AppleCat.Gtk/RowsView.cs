@@ -42,7 +42,7 @@ internal sealed class TextRow<T>(Func<T, string> text) : IRow<T>
 /// A list in which each thing is one row, with one text for a screen reader. The keyboard stays
 /// where it is when rows are added.
 /// </summary>
-internal sealed class RowsView<T>
+internal sealed partial class RowsView<T>
     where T : class
 {
     private readonly List<T> _items = [];

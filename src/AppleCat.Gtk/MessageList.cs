@@ -212,7 +212,18 @@ internal sealed class MessageList
         }
     }
 
-    public void ShowName() => Widgets.SetName(_rows.View, $"{_conversation?.Title} messages");
+    /// <summary>What the conversation is called while there are others beside it. Otherwise its title is enough.</summary>
+    public string Called
+    {
+        get;
+        set
+        {
+            field = value;
+            ShowName();
+        }
+    } = "";
+
+    public void ShowName() => Widgets.SetName(_rows.View, $"{(Called.Length > 0 ? Called : _conversation?.Title)} messages");
 
     public void GoToEnd()
     {
