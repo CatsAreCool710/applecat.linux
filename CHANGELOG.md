@@ -90,6 +90,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - The settings of a conversation have its window number, its pin, the name of its log file, and joins and parts from inactive nicks.
 - The windows for formats explain the names in curly brackets, and the formats of a network can go by the settings again with one choice.
 - The first start asks whether to look for updates of scripts and plugins.
+- In the desktop version, the window of a picture can copy it, and show it in its full size, to go around in with the arrow keys.
 
 ### Changed
 
@@ -105,6 +106,8 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - Shortcuts of your own go before the number keys, so Alt+Q and the like can do something else. Two uses of the number keys can't have the same keys.
 - Variables of scripts and plugins start with the name of what they are from, such as `$nowplaying.title`.
 - In the terminal, questions about something risky, such as trusting a certificate or restoring a backup, take the whole word yes. A letter typed by mistake doesn't do it any more.
+- In windows with categories, such as Settings, Ctrl+Page down and Ctrl+Page up go to the next and previous category, past its other tabs. Ctrl+Tab still goes through all the tabs.
+- Down goes from a field to search in to what was found.
 
 ### Removed
 
@@ -160,3 +163,4 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - The list of variables shows them as they are typed, with their $.
 - Reset to default, for a shortcut, says so when a shortcut of two keys begins with the usual one. It was set and did nothing.
 - In the desktop version, the settings and questions of scripts and plugins have letters to go to them with Alt, and adding or removing a color theme says that it is done.
+- In the desktop version, a list of a script can be opened again after it was closed. Nothing came up, and the message box lost the keyboard.

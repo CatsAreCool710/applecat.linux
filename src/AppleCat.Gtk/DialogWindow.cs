@@ -32,7 +32,9 @@ internal sealed class DialogWindow
     private readonly Gtk.Stack _stack = Gtk.Stack.New();
     private readonly List<(Gtk.Stack? Tabs, List<FormView> Forms)> _views = [];
     private readonly RowsView<string>? _categories;
+    private readonly FormView? _above;
     private readonly FormView? _below;
+    private bool _isAsking;
 
     /// <param name="isModal">The window it belongs to waits for it.</param>
     public DialogWindow(Gtk.Window? owner, Action<string> say, Func<IDialogs, Pages> make, bool isModal)
@@ -45,8 +47,10 @@ internal sealed class DialogWindow
         Window.SetTransientFor(owner);
         Window.DestroyWithParent = true;
         var isLarge = _pages.All.Count > 1;
-        var isTall = _pages.All.Any(p => p.Tabs.Any(t => t.Fields.Any(f => f is TextField { Fills: true })));
-        Window.SetDefaultSize(isLarge ? 760 : isTall ? 640 : 520, isLarge ? 600 : isTall ? 480 : -1);
+        bool Has(Func<Field, bool> what) => _pages.All.Any(p => p.Tabs.Any(t => t.Fields.Any(what)));
+        var isTall = Has(f => f is TextField { Fills: true });
+        var needsRoom = isLarge || Has(f => f is CodeField or PictureField);
+        Window.SetDefaultSize(needsRoom ? 760 : isTall ? 640 : 520, needsRoom ? 600 : isTall ? 480 : -1);
 
         foreach (var (title, forms) in _pages.All)
         {
@@ -60,9 +64,10 @@ internal sealed class DialogWindow
             else
             {
                 tabs = Gtk.Stack.New();
-                foreach (var (form, view) in forms.Zip(views))
+                foreach (var (at, (form, view)) in forms.Zip(views).Index())
                 {
-                    tabs.AddTitled(view.Widget, form.Title, form.Title);
+                    var its = tabs.AddTitled(view.Widget, Name(at), form.Title);
+                    form.Retitled += () => its.Title = form.Title;
                 }
 
                 var switcher = Gtk.StackSwitcher.New().Named(title).Margin(12, 6);
@@ -80,6 +85,11 @@ internal sealed class DialogWindow
 
             _views.Add((tabs, views));
             _stack.AddNamed(page, Name(_views.Count - 1));
+        }
+
+        if (_pages.OpenForm is { } first)
+        {
+            Open(first);
         }
 
         _stack.Hexpand = _stack.Vexpand = true;
@@ -106,7 +116,7 @@ internal sealed class DialogWindow
         middle.Append(_stack);
         var buttons = Widgets.Row(6).Margin(12, 8);
         buttons.Halign = Gtk.Align.End;
-        buttons.Append(Widgets.Button(_pages.IsReading ? "_Close" : "Cancel", () => End(false)));
+        buttons.Append(Widgets.Button(_pages.IsReading ? "_Close" : "Cancel", () => _ = CloseAsync()));
         foreach (var extra in Enumerable.Reverse(_pages.Extras))
         {
             buttons.Prepend(Widgets.Button(extra.Label, () => _ = RunAsync(extra.Run())));
@@ -117,6 +127,13 @@ internal sealed class DialogWindow
             var ok = Widgets.Button(_pages.Ok, Accept).Styled("suggested-action");
             buttons.Append(ok);
             Window.SetDefaultWidget(ok);
+        }
+
+        if (_pages.Above is { } above)
+        {
+            _above = new FormView(above, Accept, RunAsync);
+            _above.Widget.Vexpand = false;
+            middle = Widgets.Column(0, _above.Widget, middle);
         }
 
         if (_pages.Below is { } below)
@@ -131,6 +148,14 @@ internal sealed class DialogWindow
         Window.OnKey(OnKey);
         Window.OnCloseRequest += (_, _) =>
         {
+            if (_pages.MayClose is not null && !_answer.Task.IsCompleted)
+            {
+                _ = CloseAsync();
+                return true;
+            }
+
+            // GTK tells that a window is gone only once nothing holds it any more, which can be much later.
+            _pages.OnClosed();
             _answer.TrySetResult(false);
             return false;
         };
@@ -146,6 +171,8 @@ internal sealed class DialogWindow
                 _pages.Activated?.Invoke();
             }
         });
+        _pages.FindFocus = FindFocus;
+        _pages.Opening += Open;
         _pages.Closing += () => End(false);
         _pages.Agreeing += Accept;
         _pages.Going += field => GoTo(field);
@@ -160,7 +187,9 @@ internal sealed class DialogWindow
         Window.Present();
         if (_categories is not null)
         {
-            _categories.Select(Math.Max(0, _pages.All.ToList().FindIndex(p => p.Title == _pages.Start)), focuses: _pages.StartField is null);
+            var all = _pages.All.ToList();
+            var start = all.FindIndex(p => p.Title == _pages.Start);
+            _categories.Select(start >= 0 ? start : all.FindIndex(p => p.Tabs.Contains(_pages.OpenForm)), focuses: _pages.StartField is null);
         }
 
         if (_pages.StartField is { } field)
@@ -216,7 +245,23 @@ internal sealed class DialogWindow
         if (int.TryParse(_stack.GetVisibleChildName(), out var page))
         {
             var tabs = _pages.All[page].Tabs;
-            _pages.OpenForm = tabs.FirstOrDefault(t => t.Title == _views[page].Tabs?.GetVisibleChildName()) ?? tabs[0];
+            _pages.OpenForm = tabs[TabOf(page)];
+        }
+    }
+
+    /// <summary>The number of the tab that a category is at.</summary>
+    private int TabOf(int page) => int.TryParse(_views[page].Tabs?.GetVisibleChildName(), out var tab) ? tab : 0;
+
+    private Field? FindFocus() => _views.SelectMany(v => v.Forms).Prepend(_above).Append(_below).Select(f => f?.Focused).FirstOrDefault(f => f is not null);
+
+    private void Open(Form form)
+    {
+        for (var page = 0; page < _views.Count; page++)
+        {
+            if (_pages.All[page].Tabs.ToList().IndexOf(form) is >= 0 and var tab)
+            {
+                Reveal(page, tab);
+            }
         }
     }
 
@@ -238,12 +283,16 @@ internal sealed class DialogWindow
                     return false;
                 }
 
-                End(false);
+                _ = CloseAsync();
                 return true;
-            case "Ctrl+Tab" or "Ctrl+Page down":
+            case "Ctrl+Tab":
                 return MoveTab(1);
-            case "Ctrl+Shift+Tab" or "Ctrl+Page up":
+            case "Ctrl+Shift+Tab":
                 return MoveTab(-1);
+            case "Ctrl+Page down":
+                return _categories is null ? MoveTab(1) : MovePage(1);
+            case "Ctrl+Page up":
+                return _categories is null ? MoveTab(-1) : MovePage(-1);
             default:
                 return false;
         }
@@ -258,21 +307,32 @@ internal sealed class DialogWindow
             return false;
         }
 
-        var page = _categories?.Index ?? 0;
-        var tab = _views[page].Tabs is { } tabs ? _pages.All[page].Tabs.ToList().FindIndex(t => t.Title == tabs.GetVisibleChildName()) : 0;
-        var next = all[(all.IndexOf((page, tab)) + by + all.Count) % all.Count];
-        Reveal(next.Page, next.Tab);
-        _views[next.Page].Forms[next.Tab].FocusFirst();
-        var title = _pages.All[next.Page].Tabs[next.Tab].Title;
-        _dialogs.Say(next.Page == page && title.Length > 0 ? title : title.Length > 0 ? $"{_pages.All[next.Page].Title}, {title}" : _pages.All[next.Page].Title);
+        var page = Math.Max(0, _categories?.Index ?? 0);
+        var next = all[(all.IndexOf((page, TabOf(page))) + by + all.Count) % all.Count];
+        GoTo(next.Page, next.Tab, isSamePage: next.Page == page);
         return true;
+    }
+
+    /// <summary>Goes to the next category, past the other tabs of this one.</summary>
+    private bool MovePage(int by)
+    {
+        GoTo((Math.Max(0, _categories!.Index) + by + _views.Count) % _views.Count, tab: 0, isSamePage: false);
+        return true;
+    }
+
+    private void GoTo(int page, int tab, bool isSamePage)
+    {
+        Reveal(page, tab);
+        _views[page].Forms[tab].FocusFirst();
+        var (category, title) = (_pages.All[page].Title, _pages.All[page].Tabs[tab].Title);
+        _dialogs.Say(title.Length == 0 ? category : isSamePage ? title : $"{category}, {title}");
     }
 
     private void Reveal(int page, int tab)
     {
         _categories?.Select(page);
         _stack.SetVisibleChildName(Name(page));
-        _views[page].Tabs?.SetVisibleChildName(_pages.All[page].Tabs[tab].Title);
+        _views[page].Tabs?.SetVisibleChildName(Name(tab));
     }
 
     /// <summary>Opens the tab that a field is on, and gives it the keyboard.</summary>
@@ -290,7 +350,7 @@ internal sealed class DialogWindow
             }
         }
 
-        return _below?.Focus(field) == true;
+        return _above?.Focus(field) == true || _below?.Focus(field) == true;
     }
 
     private async void Accept()
@@ -312,10 +372,33 @@ internal sealed class DialogWindow
         GoTo(problem.Field);
     }
 
+    /// <summary>The user closes it. Whatever could be lost is asked about first.</summary>
+    private async Task CloseAsync()
+    {
+        if (_isAsking || _answer.Task.IsCompleted)
+        {
+            return;
+        }
+
+        _isAsking = true;
+        try
+        {
+            if (_pages.MayClose is not { } may || await may())
+            {
+                End(false);
+            }
+        }
+        finally
+        {
+            _isAsking = false;
+        }
+    }
+
     private void End(bool isAgreed)
     {
         _answer.TrySetResult(isAgreed);
         Window.Destroy();
+        _pages.OnClosed();
     }
 
     /// <summary>What a button does can take a while, and can go wrong.</summary>

@@ -253,27 +253,24 @@ internal static class ShortcutPages
     {
         List<BindChoice> found = [];
         ListField? list = null;
-        var pause = new Pause(TimeSpan.FromMilliseconds(600));
+        Pause? pause = null;
         var isAgreed = await dialogs.ShowAsync(own => Pages.Of("Choose what it does", f =>
         {
             var text = f.Text("_Find", "");
             var place = f.Choice("_Show", ["Everything", .. all.Select(c => c.Place).Distinct()], 0);
-            list = f.Add(new ListField("_Actions and commands"));
+            list = text.Finds = f.Add(new ListField("_Actions and commands"));
             void Fill()
             {
                 found = [.. FoundField.Matching(all.Where(c => place.Value == 0 || c.Place == place.Choices[place.Value]), text.Trimmed, c => $"{c.Text} {c.Name}", c => c.Place)];
                 list.Fill(found.Select(c => c.ToString()), 0);
             }
 
-            text.Changed += () =>
-            {
-                Fill();
-                pause.Start(() => own.Say(found.Count == 0 ? "Nothing found" : $"{found[0]}{(found.Count > 1 ? $", and {found.Count - 1} more" : "")}"));
-            };
+            text.Changed += Fill;
+            pause = Pause.Saying(text, own, () => Pause.First(list.Rows));
             place.Changed += Fill;
             Fill();
         }, "_Choose"));
-        pause.Stop();
+        pause?.Stop();
         return isAgreed ? found.ElementAtOrDefault(list!.Selected) : null;
     }
 }

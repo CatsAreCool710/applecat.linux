@@ -30,6 +30,8 @@ internal class WindowDialogs(Func<Gtk.Window> owner, Action<string> say) : IDial
 
     public async Task<bool> AgreesAsync(string question, bool isRisky = false) => await ChooseAsync(question, isRisky ? 0 : 1, "No", "Yes") == 1;
 
+    public async Task<bool?> AskToSaveAsync(string question) => await ChooseAsync(question, 2, "Cancel", "_Don't save", "_Save") switch { 0 => null, var chosen => chosen == 2 };
+
     public async Task TellAsync(string problem) => await ChooseAsync(problem, 0, "OK");
 
     public async Task<string?> OpenFileAsync(string title, params string[] types)
@@ -139,6 +141,18 @@ internal class WindowDialogs(Func<Gtk.Window> owner, Action<string> say) : IDial
         say(said);
     }
 
+    public bool CopyPicture(ReadOnlyMemory<byte> picture, string said)
+    {
+        if (Pictures.Read(picture) is not { } texture)
+        {
+            return false;
+        }
+
+        owner().GetClipboard().SetTexture(texture);
+        say(said);
+        return true;
+    }
+
     public void Browse(string address)
     {
         if (Programs.Browse(address) is { } problem)
@@ -153,6 +167,27 @@ internal class WindowDialogs(Func<Gtk.Window> owner, Action<string> say) : IDial
         {
             say(problem);
         }
+    }
+
+    public async void ShowFile(string path)
+    {
+        if (File.Exists(path))
+        {
+            try
+            {
+                using var launcher = Gtk.FileLauncher.New(Gio.FileHelper.NewForPath(path));
+                if (await launcher.OpenContainingFolderAsync(owner()))
+                {
+                    return;
+                }
+            }
+            catch (GLib.GException)
+            {
+                // Not every program for files can select one. Then it is just the folder.
+            }
+        }
+
+        OpenPath(Path.GetDirectoryName(path) ?? "/");
     }
 
     private static Gtk.FileDialog Make(string title)
