@@ -5,7 +5,7 @@
 AppleCat needs 64-bit Linux, on an x86-64 or ARM processor. There are two programs: `applecat` is for the desktop, and `applecat-cli` for the terminal. You can have either or both.
 
 - **On Arch Linux,** build a package from [applecat-pkgbuilds](https://github.com/CatsAreCool710/applecat-pkgbuilds): the desktop version, the terminal version, or both.
-- **Elsewhere,** download the one you want from the [development builds](https://github.com/CatsAreCool710/applecat.linux/releases), unpack it, and run the `install.sh` in it. It goes into `~/.local`, or into a folder that you name after it. `install.sh --uninstall` takes the program away again, and leaves your settings and history.
+- **Elsewhere,** download the one you want from the [development builds](https://github.com/CatsAreCool710/applecat.linux/releases), unpack it, and start `usr/bin/applecat` or `usr/bin/applecat-cli` in its folder. There is no package for other systems yet, but you can [ask for one](https://github.com/CatsAreCool710/applecat.linux/issues).
 
 The desktop version needs GTK 4.14 or later, and the terminal version needs GNU Readline. Some more is used when your system has it: a keyring or systemd for passwords, PipeWire, PulseAudio or ALSA for sounds, Speech Dispatcher for the system's own voice, libotr for Off-the-Record, and hunspell dictionaries for spelling.
 

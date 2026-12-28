@@ -9,9 +9,9 @@ It is made for the screen readers Orca, Cthulhu and Fenrir. There is no release 
 It needs 64-bit Linux, on an x86-64 or ARM processor. There are [development builds](https://github.com/CatsAreCool710/applecat.linux/releases), made from every change that passes the tests. They may break.
 
 - **On Arch Linux,** build a package from [applecat-pkgbuilds](https://github.com/CatsAreCool710/applecat-pkgbuilds): the desktop version, the terminal version, or both.
-- **Elsewhere,** download `applecat` for the desktop or `applecat-cli` for the terminal, unpack it, and run the `install.sh` in it. It goes into `~/.local`, or where you say, and `install.sh --uninstall` takes it away again. .NET is in it. It also needs the libraries ICU and OpenSSL, which nearly every system has.
+- **Elsewhere,** there is no package yet. [Ask for one](https://github.com/CatsAreCool710/applecat.linux/issues) for your system. Until then, download `applecat` for the desktop or `applecat-cli` for the terminal, unpack it, and start `usr/bin/applecat` or `usr/bin/applecat-cli` in its folder. .NET is in it. It also needs the libraries ICU and OpenSSL, which nearly every system has.
 
-The desktop version adds itself to the menu, and `irc:` links and `.applecat` packages can open in it. [What else each needs](#what-it-uses) is on most systems too.
+The package of the desktop version adds it to the menu, and `irc:` links and `.applecat` packages can open in it. [What else each needs](#what-it-uses) is on most systems too.
 
 GitHub signs for each download which commit and workflow made it: `gh attestation verify FILE --repo CatsAreCool710/applecat.linux`.
 

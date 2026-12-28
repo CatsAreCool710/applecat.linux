@@ -5,7 +5,7 @@
 AppleCat is updated the way you installed it. It doesn't replace itself.
 
 - **On Arch Linux,** build the package again.
-- **Elsewhere,** download the [newest build](https://github.com/CatsAreCool710/applecat.linux/releases), unpack it, and run its `install.sh` as you did the first time. Your settings and history stay as they are.
+- **Elsewhere,** download the [newest build](https://github.com/CatsAreCool710/applecat.linux/releases), and unpack it in place of the one you have. Your settings and history stay as they are.
 
 After an update, AppleCat shows what is new when it starts. What's new, in the Help menu, shows it at any time, and the General page of Settings can turn off that it opens by itself.
 
