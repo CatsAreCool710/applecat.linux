@@ -142,6 +142,9 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Fixed
 
+- In the desktop version, adding or renaming a channel or a server to one that a network has already is refused, and takes you to the one there. It lost its key, commands or password. Channels compare as the network does, so #a[ and #a{ are the same.
+- In the desktop version, saving a layout, or ignoring someone, asks before it replaces what is there.
+- In the desktop version, a network's name keeps its underscores when AppleCat asks whether to remove it and its history.
 - In the desktop version, a pasted command is asked about wherever it was pasted, also in front of, inside or after what you typed. It stays a pasted one when you type on, undo, or go to another conversation and back, which could make it run without the question.
 - In the desktop version, the back button of the mouse goes back once. It could end where it started.
 - In the desktop version, a window with who someone is no longer takes the keyboard from another program when the answer comes late.
