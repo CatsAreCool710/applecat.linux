@@ -114,8 +114,8 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
             Widgets.Used += _idle.Used;
         }
 
-        _conversations = new RowsView<Conversation>("Conversations", _tree.Spoken, () => new ConversationRow(_tree, c => OpenBranch(c, _tree.PlaceOf(c).IsOpen == false)), opensOnClick: true) { PlaceOf = _tree.PlaceOf, NameOf = MorePages.NameOf };
-        _tabs = new RowsView<Conversation>("Conversation tabs", c => c.Spoken, () => new ConversationRow(() => _shown), opensOnClick: true, isAcross: true) { NameOf = MorePages.NameOf };
+        _conversations = new RowsView<Conversation>("Buffers", _tree.Spoken, () => new ConversationRow(_tree, c => OpenBranch(c, _tree.PlaceOf(c).IsOpen == false)), opensOnClick: true) { PlaceOf = _tree.PlaceOf, NameOf = MorePages.NameOf };
+        _tabs = new RowsView<Conversation>("Buffer tabs", c => c.Spoken, () => new ConversationRow(() => _shown), opensOnClick: true, isAcross: true) { NameOf = MorePages.NameOf };
         _people = new RowsView<Person>("Nick list", p => p.Spoken, () => new PersonRow(() => _shown), takesSeveral: true) { NameOf = p => p.Nick };
         _speller = main?._speller ?? new Speller();
         _panes = [_active = NewPane()];

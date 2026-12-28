@@ -39,10 +39,11 @@ public sealed class ScreenReaderTests : IDisposable
     {
         var p = new Preferences();
         Assert.Null(TerminalOptions.ScreenReader.Write(p, "on"));
-        Assert.Equal("off", LinuxSettings.FallbackVoice.Read(p));
-        Assert.Null(LinuxSettings.FallbackVoice.Write(p, "on"));
+        var voice = Options.Program.Single(o => o.Name is "speech_fallback_voice");
+        Assert.Equal("off", voice.Read(p));
+        Assert.Null(voice.Write(p, "on"));
         Assert.True(p.UsesWindowsVoice);
-        Assert.Equal("speech_fallback_voice is on or off", LinuxSettings.FallbackVoice.Write(p, "maybe"));
+        Assert.Equal("speech_fallback_voice is on or off", voice.Write(p, "maybe"));
     }
 
     [Fact]
@@ -159,7 +160,7 @@ public sealed class ScreenReaderTests : IDisposable
         var its = new Preferences();
         using var readers = new ScreenReaders();
         using var player = new SoundPlayer();
-        foreach (var (setting, value) in LinuxSettings.All.Zip(["fenrir", "/run/own.sock", "on", "alsa"]))
+        foreach (var (setting, value) in LinuxSettings.All.Zip(["fenrir", "/run/own.sock", "alsa"]))
         {
             Assert.Null(setting.Write(its, value));
         }
