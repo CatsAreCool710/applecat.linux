@@ -106,6 +106,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Fixed
 
+- When the system refuses to start AppleCat at login or to open links in it, you are told after the settings have closed. The message closed together with them.
 - A message with a certain broken character in it no longer keeps the terminal version from drawing the screen.
 - Stop in the Timers window stops the timer that is shown there, also when another one has ended since the window was opened.
 - In the terminal, a split window whose conversation isn't open yet can't become the active one. What you typed went to the conversation you were in before.

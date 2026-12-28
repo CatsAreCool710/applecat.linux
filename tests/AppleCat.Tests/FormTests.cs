@@ -167,6 +167,37 @@ public sealed class FormTests
         Assert.False(Find<CheckField>(pages, "Moderated").IsEnabled);
     });
 
+    /// <summary>A window that is closing takes what comes up in it along.</summary>
+    [Fact]
+    public void What_the_system_refused_is_told_after_the_settings_are_closed() => OneThread.Run(async () =>
+    {
+        await using var app = new TestApp();
+        var dialogs = new Answers();
+        var host = new SettingsHost(app.App, []) { Switches = [new("_Start at login", () => false, _ => "It can't"), new("_Links", () => false, _ => null)] };
+        bool Change(Pages pages)
+        {
+            Find<CheckField>(pages, "Start at login").Value = true;
+            Find<CheckField>(pages, "Links").Value = true;
+            return true;
+        }
+
+        dialogs.Next.Enqueue(Change);
+        await MorePages.ShowSettingsAsync(dialogs, host, "");
+        Assert.Equal(["It can't"], dialogs.Said);
+
+        // It is only kept here, so that it isn't told in a window that is closing.
+        dialogs.Said.Clear();
+        var pages = SettingsPages.FirstSteps(host, dialogs);
+        Change(pages);
+        pages.Accept();
+        Assert.Equal(["It can't"], pages.Problems);
+        Assert.Empty(dialogs.Said);
+
+        dialogs.Next.Enqueue(Change);
+        await MorePages.SetUpAsync(dialogs, host);
+        Assert.Equal(["It can't"], dialogs.Said);
+    });
+
     [Fact]
     public async Task Custom_brings_back_the_users_own_formats()
     {
