@@ -25,6 +25,7 @@ namespace AppleCat.Desktop;
 internal sealed class FormView
 {
     private readonly Dictionary<Field, Gtk.Widget> _controls = [];
+    private readonly Dictionary<Field, WebPage> _pages = [];
     private readonly Form _form;
     private readonly Action _accept;
     private readonly Func<Task, Task> _run;
@@ -49,7 +50,7 @@ internal sealed class FormView
 
     private Gtk.ScrolledWindow Scroll()
     {
-        var scroll = Widgets.Scrolled(_box.Margin(12));
+        var scroll = Widgets.Scrolled(_box.Margin(_form.Fields.All(f => f is WebField) ? 0 : 12));
         scroll.Vexpand = scroll.Hexpand = true;
 
         // A window is as high as what is in it, up to this, and scrolls the rest.
@@ -61,7 +62,16 @@ internal sealed class FormView
     public Field? Focused => _controls.FirstOrDefault(c => c.Value.HasFocusWithin()).Key;
 
     /// <summary>Gives a field the keyboard. False when it isn't in this form.</summary>
-    public bool Focus(Field field) => _controls.TryGetValue(field, out var control) && (control.GrabFocus() || true);
+    public bool Focus(Field field)
+    {
+        if (_pages.TryGetValue(field, out var page))
+        {
+            page.Focus();
+            return true;
+        }
+
+        return _controls.TryGetValue(field, out var control) && (control.GrabFocus() || true);
+    }
 
     /// <summary>
     /// Gives the first field the keyboard. GTK's own way to find it goes by where things are, which isn't
@@ -93,8 +103,15 @@ internal sealed class FormView
         LiveField live => Live(live),
         SampleField sample => Sample(sample),
         PictureField picture => Picture(picture),
+        WebField web => Make(web),
         _ => throw new NotSupportedException(field.GetType().Name),
     };
+
+    private Gtk.Widget Make(WebField field)
+    {
+        var page = _pages[field] = new WebPage(field);
+        return _controls[field] = page.Widget;
+    }
 
     private Gtk.CheckButton Make(CheckField field)
     {

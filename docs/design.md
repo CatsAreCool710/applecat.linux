@@ -70,6 +70,7 @@ How it is used here:
 - **Orca is spoken to directly** over D-Bus, where version 49 or later runs, and so is Cthulhu, which comes from Orca, because an announcement from a window is dropped by some versions while another window is in front. When a text console is in front, Fenrir is spoken to instead, if it runs. Which session is in front comes from systemd-logind. Otherwise GTK announces.
 - **A conversation can have a window of its own.** The window in front decides which conversation is the open one, and windows that were open are opened again behind the main one at the next start.
 - **Files and pictures from the clipboard** are read with GTK's own functions, as Gir.Core has none for them yet.
+- **What is only to read is a web page,** where it has headings and links: the guide, the commands, what is new, pages of scripts. Browse mode is made for that. WebKitGTK shows them without page scripts and without the network, and a link goes to AppleCat, which opens it as any other. Each page has a process of its own, so it is made when it is first seen. Where WebKitGTK isn't installed or doesn't work, `MarkdownPages` and the like show the same as text.
 - **Shortcuts are looked at by the window itself,** because the user can change them. The menus only show them.
 
 What trying it with Orca 51.2 and GTK 4.24 on a display without a screen has shown:
@@ -88,7 +89,7 @@ What trying it with Orca 51.2 and GTK 4.24 on a display without a screen has sho
 What was left out, and why:
 
 - **Avalonia** would have done Linux and the Mac at once. In version 12.2.2, Orca 51 ignores its programs ([22697](https://github.com/AvaloniaUI/Avalonia/issues/22697)), most changes of focus aren't told ([23188](https://github.com/AvaloniaUI/Avalonia/issues/23188)), on Wayland nothing is told at all ([22696](https://github.com/AvaloniaUI/Avalonia/issues/22696)), and in text boxes the cursor is always said to be at the start ([22168](https://github.com/AvaloniaUI/Avalonia/issues/22168)). Worth another look when these are closed.
-- **A web view** is heavy, and browse mode gets in the way.
+- **A web view** for the whole program is heavy, and browse mode gets in the way.
 
 ## Passwords
 

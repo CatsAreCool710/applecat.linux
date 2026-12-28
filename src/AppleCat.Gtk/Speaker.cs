@@ -30,6 +30,8 @@ internal sealed class Speaker : ISpeaker, IDisposable
     private readonly ScreenReaders _readers = new();
     private readonly SystemVoice _voice = new();
 
+    public Speaker() => Now = this;
+
     /// <summary>What announces things to a screen reader that takes no text by itself.</summary>
     public Gtk.Widget? Window { get; set; }
 
@@ -41,6 +43,9 @@ internal sealed class Speaker : ISpeaker, IDisposable
         _voice.Use(name, speed, volume, pitch);
         _voice.Say(VoiceChoice.Example, interrupts: true);
     });
+
+    /// <summary>The one that the program has.</summary>
+    public static Speaker? Now { get; private set; }
 
     public bool IsHeard => _readers.IsThere;
 

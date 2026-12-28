@@ -6,6 +6,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Added
 
+- Desktop: The guide, the commands, the keyboard shortcuts, what is new and pages of scripts are web pages in windows of their own, in your colors and size. Screen readers go through them by heading and by link. This uses WebKitGTK. Where that isn't installed, they are text, with the headings in a list beside it.
 - `/set speech_fallback_voice on` turns on the fallback voice, which speaks when no screen reader is running.
 - Desktop: Up to four conversations can be beside each other or below each other in the main window, each with its messages and message box. Splits in the View menu opens them, Ctrl+F6 goes to the next, and they come back after a restart and with a layout.
 - Desktop: Conversations can be dragged into another order with the mouse, in the list and in the tabs. Ctrl+Shift+Page up and Page down do the same for the one that you are at in the list: they move it there, and not only its number.
@@ -33,7 +34,6 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - Desktop: AppleCat checks spelling in the message box, with the dictionaries that are installed for all programs, such as those from hunspell packages. What is wrong has a wavy underline, which screen readers tell of too, and the menu has suggestions, ignores a word or adds it to your dictionary. `/set spelling off` turns it off, and `/set spelling_language` chooses the language.
 - Desktop: Typing the first letters goes to a nick or a conversation in its list. The back button of the mouse goes to the last viewed conversation, and pointing at a name that is cut short shows all of it.
 - Desktop: A shortcut can have any number of keys, such as Ctrl+K, C, X, also for what is in the menus. Each step is spoken, and Escape cancels it.
-- Desktop: Pages of scripts and what is new have their headings in a list beside the text, and their links below it.
 - Desktop: Network settings is in the AppleCat menu. Starting at login and opening irc: links can have shortcuts too.
 - Desktop: Several files can be chosen to upload at once.
 - Desktop: Go to conversation says the first match while you type, and adds the network when there are several.

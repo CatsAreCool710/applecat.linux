@@ -239,7 +239,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
 
         if (MorePages.NewsAfterUpdate(_app) is { } news)
         {
-            ShowPages(MarkdownPages.Of("What's new", news, _actions.OpenFromPage));
+            _actions.ShowNews(news);
         }
 
         if (_app.History.Problem is { } trouble)

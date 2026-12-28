@@ -56,6 +56,12 @@ internal sealed partial class Theme
     /// <summary>The one that the windows have, for previews in others.</summary>
     public static Theme? Now { get; private set; }
 
+    /// <summary>What web pages go by, which the style sheet says nothing to.</summary>
+    public PageLook Page { get; private set; } = new(WindowColors.Light, "", 1);
+
+    /// <summary><see cref="Page"/> is new.</summary>
+    public event Action? PageChanged;
+
     /// <summary>The colors of the windows, for what isn't told by the style sheet.</summary>
     public static WindowColors ColorsOf(Preferences p) => WindowColors.Of(p, Now?.IsSystemDark == true);
 
@@ -89,6 +95,12 @@ internal sealed partial class Theme
 
         _rows = (p, NewRows(p, colors));
         _style.LoadFromString(Css(p, colors));
+        var page = new PageLook(colors, p.WindowFont, p.TextScale);
+        if (page != Page)
+        {
+            Page = page;
+            PageChanged?.Invoke();
+        }
     }
 
     /// <summary>A small AppleCat in some colors, which needn't be in use.</summary>

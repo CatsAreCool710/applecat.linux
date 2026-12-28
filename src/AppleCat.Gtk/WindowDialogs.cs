@@ -32,6 +32,8 @@ internal class WindowDialogs(Func<Gtk.Window> owner, Action<string> say) : IDial
 
     public static bool IsAsking => _questions > 0;
 
+    public bool HasWebPages => WebPage.IsThere;
+
     public Task<bool> ShowAsync(Func<IDialogs, Pages> make) => AskAsync(() => new DialogWindow(owner(), say, make, isModal: true).ShowAsync());
 
     public Task<bool> ShowApartAsync(Func<IDialogs, Pages> make) => new DialogWindow(owner(), say, make, isModal: false).ShowAsync();
