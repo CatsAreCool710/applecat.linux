@@ -113,6 +113,9 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Changed
 
+- The Speech page of Settings is easier to find your way in. Each tab answers one question: what is spoken, how it is spoken, what is different in the background, what is summarized, and how lists are read. The presets are right there instead of behind a button, also for each network.
+- There are more presets for speech: the word "mention" before or after a message, a short form, only the message, or the time last. The message list has more too, such as without the word "mention".
+- What is added after a message that ends a sentence no longer makes screen readers say its period.
 - In the desktop version, the conversation list goes back to the open conversation when you leave it. A click on Jump to latest goes on to the message box, and with the keyboard you stay in the messages.
 - AppleCat starts quietly when you log in: minimized, or without a window if it keeps running when closed. `--quiet` does so too.
 - In GNOME, messages that a screen reader has read already are in the list of notifications too, also when they don't pop up.

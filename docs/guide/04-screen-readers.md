@@ -19,7 +19,7 @@ Two voices take turns, though they sound the same:
 - **Your screen reader** reads what has the focus, as in any program: the message that you go to in the list, a button, what you type.
 - **AppleCat** has your screen reader say what happens by itself: new messages, someone joining, the answer to a command. With Orca 49 or later, Cthulhu and Fenrir, this works while another program is in front too.
 
-So what is spoken as it comes, and how a message reads in the list, are two things with settings of their own. Both are on the Speech page of Settings: Speech formats under How it is spoken, and Message list formats under Lists. You can have the nick first in one and the time first in the other.
+So what is spoken as it comes, and how a message reads in the list, are two things with settings of their own. Both are on the Speech page of Settings: Messages are read as, under How it is spoken, and Messages in the list are read as, under Lists. Each has presets, and a button to write your own. You can have the nick first in one and the time first in the other.
 
 With no screen reader running, AppleCat is silent. The system's own voice, which comes from Speech Dispatcher, can read messages then, if you turn it on under Accessibility, System voice.
 
@@ -46,7 +46,7 @@ What AppleCat has your screen reader say goes to the braille display as well, wh
 ## Too much, or too little
 
 - **Ctrl+Shift+S** turns all speech on or off, **Ctrl+F5** the speech in the background, and **Shift+F5** the open conversation.
-- Under Speech, When it is spoken, a busy channel can be summarized: after so many messages, you hear how many more there were.
+- Under Speech, Summaries, a busy channel can be summarized: after so many messages, you hear how many more there were.
 - The settings of a conversation have whether everything, only mentions, or nothing is spoken there, and whether joins, parts and quits are.
 - Texts that you never want to hear, such as the lines of a file server, go under "Don't speak messages containing" on the tab What is spoken.
 - Under How it is spoken, a nick can be said only once for several messages in a row, and links and emoji can be shorter or left out.
