@@ -465,7 +465,7 @@ internal sealed partial class MainWindow
             }
 
             _app.SaveSoon();
-            foreach (var window in All)
+            foreach (var window in All.Where(w => w != this || _why.Length == 0))
             {
                 window._window.Visible = false;
             }

@@ -13,6 +13,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - In the terminal, `/names` shows people who are away fainter, and says who they are.
 - In the terminal, codes for bold, colors and so on are letters in reverse while you type them, such as B for bold.
 - Terminals and systems without UTF-8 get the closest letters that they have, and emoji by their names. `/terminal_encoding` sets it.
+- The desktop version and the terminal version know of each other. Start one while the other runs, and it offers to close that one and go on with the same networks, conversation and unsent text. `--take-over` does it without asking.
 - Alt+Shift+Up and Alt+Shift+Down go through the messages that mention you, in the terminal too. On the desktop, Ctrl+Shift+H lists all mentions, Ctrl+Shift+R marks everything as read, Ctrl+Shift+Q goes to the last viewed conversation, and F2 changes the topic.
 - Text can be struck through, with Ctrl+Shift+X, in letters of equal width, or with reversed colors, and Ctrl+O goes back to plain text. All of it is under Format in the Edit menu.
 - Settings has a Connection page: prefer IPv4 or IPv6, how long to wait and how often to try again, which channels to join then, and one proxy for all networks and the web. Each network can have its own, and `/set` changes all of it.
