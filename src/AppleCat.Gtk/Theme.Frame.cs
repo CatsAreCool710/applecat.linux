@@ -23,6 +23,9 @@ namespace AppleCat.Desktop;
 /// <summary>What is around the parts of a window: its title bar, its font, and what divides those that are beside each other.</summary>
 internal sealed partial class Theme
 {
+    /// <summary>The buttons of the title bar are only their pictures, and not like those within the window.</summary>
+    private const string Bare = "background-color: transparent; background-image: none; border-color: transparent; box-shadow: none; text-shadow: none;";
+
     /// <summary>GTK draws the title bar of a window itself, and it isn't the frame of the desktop.</summary>
     public static bool HasTitleBar(Gtk.Window window) => window.HasCssClass("csd") || window.HasCssClass("solid-csd");
 
@@ -75,13 +78,15 @@ internal sealed partial class Theme
         {
             rule("headerbar", $"background-color: {Hex(back)}; background-image: none; color: {Hex(text)}; border-bottom: 1px solid {Hex(border)}; box-shadow: none;");
             rule("headerbar:backdrop > *", "filter: none;");
-            rule("headerbar button", $"color: {Hex(text)}; background-color: transparent; background-image: none; border-color: transparent; box-shadow: none; text-shadow: none;");
+            rule("headerbar button", $"color: {Hex(text)}; {Bare}");
             rule("headerbar button:hover", $"background-color: {Hex(ReadableColors.Mix(back, colors.Selected, 0.6))};");
         }
         else
         {
             // The rest of the window has its own colors, and the title would take that of its text.
             rule("headerbar, headerbar button", "color: @theme_fg_color;");
+            rule("headerbar button", Bare);
+            rule("headerbar button:hover", "background-color: alpha(currentColor, 0.15);");
         }
     }
 }

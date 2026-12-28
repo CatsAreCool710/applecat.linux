@@ -175,8 +175,11 @@ internal sealed partial class SplitArea
 
         var sizes = _panes.Select(p => (double)(_isBelow ? p.Widget.GetHeight() : p.Widget.GetWidth())).ToArray();
         var (first, second) = (sizes[at], sizes[at + 1]);
-        var least = Math.Min(60, (first + second) / 2);
-        sizes[at] = Math.Clamp(first + (_isBelow ? by.Y : by.X), least, first + second - least);
+        var half = (first + second) / 2;
+
+        // No further than they can go, so that the size that is kept and told is the one that is seen.
+        var (least, leastNext) = (Math.Min(NeededBy(_panes[at]), half), Math.Min(NeededBy(_panes[at + 1]), half));
+        sizes[at] = Math.Clamp(first + (_isBelow ? by.Y : by.X), least, first + second - leastNext);
         sizes[at + 1] = first + second - sizes[at];
         _dragged = sizes;
         Widget.QueueResize();
@@ -198,9 +201,11 @@ internal sealed partial class SplitArea
 
     private int[] SizesIn(int room)
     {
-        var least = _panes.Select(p => Math.Max(60, LeastOf(p.Widget))).ToArray();
+        var least = _panes.Select(NeededBy).ToArray();
         return [.. SplitLook.Divide(_dragged is { } now && now.Length == _panes.Count ? now : [.. _panes.Select(p => p.Split?.Share ?? 1)], Math.Max(0, room - (SplitLook.Between * _sizers.Count)), least)];
     }
+
+    private int NeededBy(ChatPane pane) => Math.Max(60, LeastOf(pane.Widget));
 
     private int LeastOf(Gtk.Widget pane)
     {
@@ -216,7 +221,6 @@ internal sealed partial class SplitArea
         var sizes = seen.Count > 1 && room > 0 && !isAlong ? SizesIn(room) : null;
         foreach (var (index, pane) in seen.Index())
         {
-
             // GTK asks for less than a pane can be, to find out. It must not be passed on.
             var across = sizes is null ? room : Math.Max(sizes[index], LeastOf(pane.Widget));
             pane.Widget.Measure(way, across, out var its, out var usual, out _, out _);
