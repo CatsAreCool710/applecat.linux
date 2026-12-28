@@ -31,8 +31,11 @@ internal sealed class Avatar
 
     private readonly Gtk.Image _image = Gtk.Image.New().Styled("avatar");
 
+    private readonly MovingPlace _moving;
+
     public Avatar()
     {
+        _moving = new MovingPlace(_image);
         _image.Overflow = Gtk.Overflow.Hidden;
         _image.Visible = false;
         _image.AccessibleRole = Gtk.AccessibleRole.Presentation;
@@ -40,9 +43,13 @@ internal sealed class Avatar
 
     public Gtk.Widget Widget => _image;
 
+    /// <summary>The message that it is in is selected.</summary>
+    public void Select(bool isSelected) => _moving.IsSelected = isSelected;
+
     /// <summary>Shows a picture, or nothing at all when there is none.</summary>
     public void Show(ReadOnlyMemory<byte> file)
     {
+        _moving.Stop();
         var picture = file.IsEmpty ? null
             : MemoryMarshal.TryGetArray(file, out var held) && held.Array is { } array ? _known.GetValue(array, _ => new(Pictures.ReadSquare(file))).Value
             : Pictures.ReadSquare(file);
@@ -53,6 +60,7 @@ internal sealed class Avatar
         else
         {
             _image.SetFromPaintable(picture);
+            _moving.Show(file, frame => _image.SetFromPaintable(frame is null ? picture : Pictures.Middle(frame)));
         }
 
         _image.Visible = picture is not null;

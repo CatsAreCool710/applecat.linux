@@ -26,6 +26,11 @@ internal interface IRow<in T>
     Gtk.Widget Widget { get; }
 
     void Show(T item);
+
+    /// <summary>The row is selected, or no longer.</summary>
+    void Select(bool isSelected)
+    {
+    }
 }
 
 /// <summary>A row with a line of text.</summary>
@@ -89,6 +94,7 @@ internal sealed class RowsView<T>
             var bound = new Bound(this, item, row);
             _bound[item.Handle.DangerousGetHandle()] = bound;
             item.SetChild(row.Widget);
+            item.OnNew("selected", () => row.Select(item.Selected));
 
             // The row itself has a name that says all of it, so its parts aren't read once more.
             Widgets.HideFromScreenReaders(row.Widget);
@@ -223,6 +229,9 @@ internal sealed class RowsView<T>
     public event Action<T>? Chosen;
 
     public event Action? SelectionChanged;
+
+    /// <summary>The row of this was drawn again.</summary>
+    public event Action<T>? Redrawn;
 
     /// <summary>What a row is found by when its first letters are typed. Without it, letters aren't taken.</summary>
     public Func<T, string>? NameOf
@@ -539,6 +548,45 @@ internal sealed class RowsView<T>
     /// <summary>The user can see the row of this, or a part of it.</summary>
     public bool IsInView(T item) => _bound.Values.FirstOrDefault(b => ReferenceEquals(b.Item, item))?.Row.Widget is { } row && IsInView(row);
 
+    /// <summary>The row at a height on the screen, with where it is.</summary>
+    public (T Item, Gtk.Widget Row, double Top, double Height)? RowAt(double y) =>
+        Drawn().Where(r => y >= r.Top && y < r.Top + r.Height && r.At < _items.Count)
+            .Select(r => ((T, Gtk.Widget, double, double)?)(_items[r.At], Rows().First(b => b.At == r.At).Row, r.Top, r.Height)).FirstOrDefault();
+
+    /// <summary>How much of the list is on the screen.</summary>
+    public ScreenRows Seen => ScreenRows.Of(_items.Count, Drawn(), Widget.GetHeight());
+
+    private IEnumerable<(int At, double Top, double Height)> Drawn()
+    {
+        foreach (var (at, row) in Rows())
+        {
+            if (row.GetMapped() && row.TranslateCoordinates(Widget, 0, 0, out _, out var top))
+            {
+                yield return (at, top, row.GetHeight());
+            }
+        }
+    }
+
+    /// <summary>The rows that GTK has made, with everything that belongs to them.</summary>
+    private IEnumerable<(int At, Gtk.Widget Row)> Rows() =>
+        _bound.Values.Where(b => b.Item is not null && b.Row.Widget.GetParent() is not null).Select(b => (b.At, b.Row.Widget.GetParent()!));
+
+    /// <summary>How many rows a distance from the bottom is.</summary>
+    public double RowsIn(double distance)
+    {
+        // While rows change, GTK can say the same place for two of them.
+        Dictionary<int, double> heights = [];
+        foreach (var (at, row) in Rows())
+        {
+            heights[at] = row.GetHeight();
+        }
+
+        return ScreenRows.In(distance, Enumerable.Range(1, _items.Count).Select(i => heights.TryGetValue(_items.Count - i, out var height) ? height : (double?)null));
+    }
+
+    /// <summary>Where a row is on the screen, or null when GTK hasn't made it.</summary>
+    public (double Top, double Height)? PlaceIn(int at) => Drawn().Where(r => r.At == at).Select(r => ((double, double)?)(r.Top, r.Height)).FirstOrDefault();
+
     /// <summary>How many rows the user can see.</summary>
     public int CountInView() => _bound.Values.Count(b => b.Item is not null && IsInView(b.Row.Widget));
 
@@ -618,6 +666,8 @@ internal sealed class RowsView<T>
 
         public T? Item { get; private set; }
 
+        public int At => (int)item.GetPosition();
+
         public void Bind()
         {
             Unbind();
@@ -652,6 +702,7 @@ internal sealed class RowsView<T>
                 Row.Show(Item);
                 item.SetAccessibleLabel(list._spoken(Item));
                 item.SetAccessibleDescription(list.Divides(Item) ? "separator" : "");
+                list.Redrawn?.Invoke(Item);
             }
         }
 

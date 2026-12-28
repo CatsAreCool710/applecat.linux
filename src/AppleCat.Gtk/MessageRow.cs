@@ -25,10 +25,18 @@ namespace AppleCat.Desktop;
 
 /// <summary>How messages look, by the settings. It is made again when they change.</summary>
 /// <param name="Home">Where a line is from. Null in a preview.</param>
-internal sealed record MessageLook(Preferences Preferences, WindowColors Colors, Func<ChatLine, Conversation?> Home, Func<string, ChatLine, bool> Open, Action<LinkPreview>? Enlarge = null)
+/// <param name="Found">What is searched for in the messages now.</param>
+internal sealed record MessageLook(Preferences Preferences, WindowColors Colors, Func<ChatLine, Conversation?> Home, Func<string, ChatLine, bool> Open, Action<LinkPreview>? Enlarge = null, Func<FoundWords?>? Found = null)
 {
-    private readonly LineComposer _usual = new(Preferences, hasColors: true, Theme.Hardest(Preferences, Colors, isMention: false)) { HasIcons = true, TakesClicks = true };
-    private readonly LineComposer _mention = new(Preferences, hasColors: true, Theme.Hardest(Preferences, Colors, isMention: true)) { HasIcons = true, TakesClicks = true };
+    private readonly LineComposer _usual = Make(Preferences, Colors, Found, isMention: false);
+    private readonly LineComposer _mention = Make(Preferences, Colors, Found, isMention: true);
+
+    private static LineComposer Make(Preferences p, WindowColors colors, Func<FoundWords?>? found, bool isMention) => new(p, hasColors: true, Theme.Hardest(p, colors, isMention))
+    {
+        HasIcons = true,
+        TakesClicks = true,
+        Found = found is null ? null : new(found, colors.Found, colors.FoundText),
+    };
 
     /// <summary>For what is on the usual background, and isn't in the list.</summary>
     public LineComposer Written { get; } = new(Preferences, hasColors: true, Colors.Back);
@@ -63,6 +71,8 @@ internal sealed class MessageRow : IRow<ChatLine>
 
     /// <summary>The title and the pictures of links, only made for messages that have any.</summary>
     private Gtk.Box? _below;
+    private readonly List<MovingPlace> _moving = [];
+    private bool _isSelected;
     private ChatLine? _line;
 
     /// <summary>Which label has the nick, and between which bytes of its text.</summary>
@@ -91,6 +101,13 @@ internal sealed class MessageRow : IRow<ChatLine>
     }
 
     public Gtk.Widget Widget => _whole;
+
+    public void Select(bool isSelected)
+    {
+        _isSelected = isSelected;
+        _avatar.Select(isSelected);
+        _moving.ForEach(m => m.IsSelected = isSelected);
+    }
 
     public void Show(ChatLine line)
     {
@@ -130,6 +147,8 @@ internal sealed class MessageRow : IRow<ChatLine>
 
     private void ShowBelow(ChatLine line, MessageLook look)
     {
+        _moving.ForEach(m => m.Stop());
+        _moving.Clear();
         if (_below is not null)
         {
             _whole.Remove(_below);
@@ -165,6 +184,10 @@ internal sealed class MessageRow : IRow<ChatLine>
             click.OnReleased += (_, _) => _look().Enlarge?.Invoke(link);
             picture.AddController(click);
             _below.Append(picture);
+            var moving = new MovingPlace(picture) { IsSelected = _isSelected };
+            var still = picture.GetPaintable();
+            moving.Show(link.Image, frame => picture.SetPaintable(frame is null ? still : Pictures.Smaller(frame, width, height)));
+            _moving.Add(moving);
         }
 
         // The row says what the link is and that there is a picture, all at once.

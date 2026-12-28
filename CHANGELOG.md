@@ -6,6 +6,13 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Added
 
+- In the desktop version, emoji are in color or in the color of the text, and larger in messages that are nothing but a few. The settings are `color_emoji` and `large_emoji`.
+- In the desktop version, words you search for are marked in the messages, until Escape, another conversation or `/find -clear`. `/set mark_found off` turns it off.
+- In the desktop version, marks beside the scroll bar show mentions, bookmarks, found messages and the first unread one. Point at one to read what it is, and click to go there. `/set scroll_marks off` turns them off.
+- In the desktop version, the message under the mouse has buttons: Reply, React, Copy and More. They never cover words, and the menu of a message has the same for the keyboard. `/set message_buttons off` hides them.
+- In the desktop version, there can be a picture behind the messages, for all conversations or for one, and moving pictures can move. Both are off until you turn them on, on the Effects tab of Appearance. A picture is always made faint enough to read on.
+- In the desktop version, jump to first unread says what time that message is from. Two new settings say when it and Jump to latest show: `scroll_jump_unread` and `scroll_jump_latest`.
+- In the desktop version, `/set graphics_acceleration off` draws without the graphics card, from the next start, for when the window stays empty or looks broken.
 - F1 opens AppleCat help, a guide to all of it, which Ctrl+F searches. In the desktop version, the commands are on Ctrl+Shift+/ now.
 - In the desktop version, the Edit menu has Undo, Redo, Cut, Copy, Copy link, Paste and Select all. In the message list, Copy and Select all are about messages.
 - In the desktop version, a long message that shows only its start ends with Show more, which a click opens.
@@ -113,6 +120,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Changed
 
+- In the desktop version, jump to latest shows once a screen and 50 newer messages are below you, and no longer after one screen.
 - The Speech page of Settings is easier to find your way in. Each tab answers one question: what is spoken, how it is spoken, what is different in the background, what is summarized, and how lists are read. The presets are right there instead of behind a button, also for each network.
 - There are more presets for speech: the word "mention" before or after a message, a short form, only the message, or the time last. The message list has more too, such as without the word "mention".
 - What is added after a message that ends a sentence no longer makes screen readers say its period.
@@ -145,6 +153,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Fixed
 
+- In the desktop version, new messages keep scrolling in after you read a few lines back, and when you leave a conversation and come back. A message that has focus is never moved out of sight, and pictures that load later no longer push the newest message away.
 - `install.sh` copies a new version completely before it takes the place of the one that is there. When that fails, such as on a full disk, the earlier one stays. It replaces and takes away only the program's own files, so a data folder in there keeps its files and their permissions. It says when AppleCat is running.
 - After `install.sh`, AppleCat starts from the menu of the desktop also when that doesn't look for programs in `~/.local/bin`. Uninstalling also takes away what starts it at login and opens links in it.
 - In the desktop version, the back button of the mouse goes back once. It could end where it started.
