@@ -29,9 +29,9 @@ public sealed class StatusWindowTests
     /// </summary>
     private static readonly string[] _everywhere =
     [
-        "aaway", "alerts", "alias", "allchan", "allserv", "bind", "clear", "connect", "copy", "debugreport", "dehilight", "dnd", "echo", "eval",
-        "filter", "find", "ftts", "goto", "gsearch", "help", "hilight", "history", "hush", "ignore", "import", "input", "last", "lastlog", "log", "markread",
-        "mentions", "network", "nick", "notifications", "plugin", "say", "script", "scrollback", "search", "server", "set", "soundprofile", "sounds",
+        "aaway", "again", "alerts", "alias", "allchan", "allserv", "bind", "bookmarks", "clear", "connect", "copy", "debugreport", "dehilight", "dnd", "echo", "eval",
+        "filter", "find", "ftts", "goto", "gsearch", "help", "hilight", "history", "hush", "ignore", "import", "input", "last", "layout", "lastlog", "log", "markread",
+        "mentions", "missed", "network", "nick", "notifications", "own_sounds", "personsound", "plugin", "say", "script", "scrollback", "search", "server", "set", "soundprofile", "sounds",
         "soundtheme", "spam", "speak", "speech", "speechfilter", "speechignore", "speechunignore", "spell", "timer", "title", "toggle", "unalias", "unfold", "unignore",
         "unread", "url", "urls", "variables", "version", "view", "window",
     ];
@@ -48,6 +48,19 @@ public sealed class StatusWindowTests
         Assert.Equal([status.Window, ann, bob, joe], status.Numbered);
         app.App.SetNumber(ann, 6);
         Assert.Equal([status.Window, bob, joe, null, null, ann], status.Numbered);
+        Assert.True(status.Move(ann, 2));
+        Assert.Equal([status.Window, ann, bob, joe], status.Numbered);
+        Assert.True(status.Move(ann, 3));
+        Assert.Equal([status.Window, bob, ann, joe], status.Numbered);
+        Assert.False(status.Move(ann, 3));
+
+        // A layout has the numbers of the core, which are the same when each window keeps its own.
+        status.KeepNumbers();
+        app.App.Layouts.Save("evening");
+        status.Move(ann, 4);
+        Assert.True(app.App.Layouts.Use("evening"));
+        Assert.Equal([status.Window, bob, ann, joe], status.Numbered);
+        app.App.Layouts.FreeNumbers();
         app.App.SetNumber(ann, 1);
         Assert.Equal([status.Window, ann, bob, joe], status.Numbered);
         Assert.Equal(joe, status.Neighbor(status.Window, -1));

@@ -35,7 +35,8 @@ internal sealed class WriteBox : ITextBox
     private int _letters;
 
     /// <param name="paste">Pastes files or a picture. False when there are none.</param>
-    public WriteBox(ChatApp app, IDialogs dialogs, Func<Task, Task> run, Func<bool> paste)
+    /// <param name="page">Scrolls the messages a page back or on.</param>
+    public WriteBox(ChatApp app, IDialogs dialogs, Func<Task, Task> run, Func<bool> paste, Action<int> page)
     {
         View = Gtk.TextView.New().Named("Message");
         View.WrapMode = Gtk.WrapMode.WordChar;
@@ -78,9 +79,11 @@ internal sealed class WriteBox : ITextBox
             "Shift+Tab" => Writing.Complete(-1),
             "Up" => !CanMove(-1) && Writing.GoBack(1),
             "Down" => !CanMove(1) && Writing.GoBack(-1),
+            "Page up" when app.Preferences.PagesFromBox => Page(-1),
+            "Page down" when app.Preferences.PagesFromBox => Page(1),
             _ => false,
         });
-        Widget = Widgets.Scrolled(View, hasFrame: true).Margin(4);
+        Widget = Widgets.Scrolled(View, hasFrame: true).Margin(4).Styled("box");
         Widget.PropagateNaturalHeight = true;
         Widget.MinContentHeight = 34;
         Widget.MaxContentHeight = 160;
@@ -92,6 +95,12 @@ internal sealed class WriteBox : ITextBox
                 _isChanged = false;
                 Writing.Changed(_isTyped);
             }
+        }
+
+        bool Page(int step)
+        {
+            page(step);
+            return true;
         }
 
         bool Send()

@@ -25,7 +25,7 @@ namespace AppleCat.Desktop;
 /// <summary>What the user does in the window.</summary>
 internal sealed partial class MainWindow
 {
-    private SettingsHost Host => new(_app, _actions.All)
+    public SettingsHost Host => new(_app, _actions.All)
     {
         Play = (sound, files, volume) => _outside.Player.Play(sound, files, volume),
         WhyNotSound = file => File.Exists(file) ? _outside.Player.Problem : "There is no such file",
@@ -84,6 +84,9 @@ internal sealed partial class MainWindow
                 return true;
             case "Up" or "Page up" when _messages is { HasFocus: true, IsAtTop: true }:
                 _messages.AskForOlder();
+                return true;
+            case "Page up" or "Page down" when _messages.HasFocus && _app.Preferences.ScrollsHalfPages:
+                _messages.MoveHalfPage(keys.Key == "Page up" ? -1 : 1);
                 return true;
             case "Menu" or "Shift+F10":
                 return ShowMenu();

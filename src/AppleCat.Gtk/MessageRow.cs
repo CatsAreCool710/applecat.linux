@@ -80,7 +80,7 @@ internal sealed class MessageRow : IRow<ChatLine>
         _time.Visible = time.Length > 0;
         _head.SetMarkup(Markup.Of(head));
         _head.Visible = head.Count > 0 || (p.Layout == MessageLayout.Columns && line.IsChat);
-        _head.WidthRequest = p.Layout == MessageLayout.Columns ? (int)(p.NickColumnWidth * p.TextScale) : -1;
+        _head.WidthRequest = p.Layout == MessageLayout.Columns ? (int)(p.NickColumnWidth * p.TextScale * p.MessageSize / 100) : -1;
         _head.Xalign = p.Layout == MessageLayout.Columns ? 1 : 0;
         _head.Ellipsize = p.Layout == MessageLayout.Columns ? Pango.EllipsizeMode.End : Pango.EllipsizeMode.None;
         var markup = Markup.Of(text);

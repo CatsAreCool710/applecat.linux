@@ -25,7 +25,7 @@ internal readonly record struct Typed(string Name, string Rest)
     /// <summary>The commands of the core that do nothing without a network.</summary>
     private static readonly FrozenSet<string> _ofNetworks = new[]
     {
-        "accept", "admin", "ame", "amsg", "anick", "away", "awaylist", "awaytell", "back", "ban", "bans", "bitlbee", "bot", "bouncer", "bouncerserv", "bridge", "bs",
+        "accept", "admin", "ame", "amsg", "anick", "away", "awaylist", "awaytell", "back", "ban", "bans", "bitlbee", "bookmark", "bot", "bouncer", "bouncerserv", "bridge", "bs",
         "cancel", "cap", "catchup", "certificate", "chanset", "clientinfo", "close", "controlpanel", "count", "cs", "ctcp", "ctcpreplies", "cycle",
         "dcc", "dehalfop", "deletehistory", "delkey", "deop", "describe", "detach", "devoice", "disconnect", "dline", "dns", "eline", "exceptions",
         "export", "finger", "friend", "gline", "globops", "halfop", "hs", "info", "invite", "invites", "ison", "join", "key", "keys", "kick",

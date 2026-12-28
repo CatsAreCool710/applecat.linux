@@ -33,17 +33,28 @@ internal static class Menus
         {
             var menu = Gio.Menu.New();
             var section = Gio.Menu.New();
+            var (group, inner) = ("", section);
             foreach (var action in entries)
             {
                 if (action is null)
                 {
                     menu.AppendSection(null, section);
                     section = Gio.Menu.New();
+                    (group, inner) = ("", section);
                     continue;
                 }
 
+                if (action.Group != group)
+                {
+                    (group, inner) = (action.Group, action.Group.Length == 0 ? section : Gio.Menu.New());
+                    if (inner != section)
+                    {
+                        section.AppendSubmenu(group, inner);
+                    }
+                }
+
                 var name = $"a{number++}";
-                section.AppendItem(Item(action.Title, "win." + name, actions.KeysOf(action)));
+                inner.AppendItem(Item(action.Title, "win." + name, actions.KeysOf(action)));
                 updates.Add(Add(window, name, action.IsOn, () => action.CanRun(), () => run(action.Run)));
             }
 

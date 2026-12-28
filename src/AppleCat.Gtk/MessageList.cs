@@ -46,12 +46,14 @@ internal sealed class MessageList
         var focus = Gtk.EventControllerFocus.New();
         focus.OnEnter += (_, _) =>
         {
-            _isReading = true;
-            if (_rows.Index < 0)
+            // Tab only goes to a row, which is the newest for whoever wasn't reading. Commands, and going on
+            // from there, need it to be selected.
+            if (!_isReading || _rows.Index < 0)
             {
-                // Tab only goes to a row. Commands, and going on from there, need it to be selected.
                 _rows.Select(_rows.Items.Count - 1, scrolls: false);
             }
+
+            _isReading = true;
         };
         focus.OnLeave += (_, _) =>
         {
@@ -237,11 +239,34 @@ internal sealed class MessageList
         return _rows.Items[at];
     }
 
+    /// <summary>Scrolls a page or half of one, and leaves the selection and the keyboard where they are.</summary>
+    public void Page(int step, bool isHalf)
+    {
+        var bar = _rows.Widget.GetVadjustment()!;
+        var before = bar.GetValue();
+        if (step < 0 && before > 0)
+        {
+            _isFollowing = false;
+        }
+
+        // The buttons to other places can take a little room, so a page back and one on aren't quite the same.
+        var (wanted, most) = (before + (step * bar.GetPageSize() * (isHalf ? 0.5 : 1)), bar.GetUpper() - bar.GetPageSize());
+        bar.SetValue(step > 0 && wanted > most - 40 ? most : wanted);
+        if (step < 0 && before <= 0)
+        {
+            OlderWanted?.Invoke(true);
+        }
+    }
+
+    /// <summary>Goes half as many lines on as are in sight.</summary>
+    public void MoveHalfPage(int step) => Move(step * Math.Max(1, _rows.CountInView() / 2));
+
     /// <summary>Goes into the list, to the last place there or the newest message.</summary>
     public void Focus()
     {
-        var startsAtNewest = _conversation?.Network.App.Preferences.ListStartsAtNewest == true;
-        if ((startsAtNewest && !_isReading) || _rows.Index < 0)
+        var isAtNewest = (!_isReading && _conversation?.Network.App.Preferences.ListStartsAtNewest == true) || _rows.Index < 0;
+        _isReading = true;
+        if (isAtNewest)
         {
             _rows.Select(_rows.Items.Count - 1, focuses: true);
             if (_rows.Items.Count == 0)
@@ -253,8 +278,6 @@ internal sealed class MessageList
         {
             _rows.Focus();
         }
-
-        _isReading = true;
     }
 
     private void CheckSoon()
@@ -311,7 +334,7 @@ internal sealed class MessageList
         {
             _isScrollWaiting = false;
             var newest = _rows.Items.Count - 1;
-            if (_isFollowing && !HasFocus && _rows.Index < 0)
+            if (_isFollowing && !HasFocus && !_isReading)
             {
                 _rows.StartAt(newest);
             }

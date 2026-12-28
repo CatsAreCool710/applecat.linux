@@ -110,8 +110,8 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IDisposab
         _conversations = new RowsView<Conversation>("Conversations", c => c.Spoken, () => new ConversationRow(), opensOnClick: true);
         _messages = new MessageList(() => _look);
         _people = new RowsView<Person>("Nick list", p => p.Spoken, () => new TextRow<Person>(p => MorePages.TextOf(p, _app.Preferences)));
-        _box = new WriteBox(_app, this, RunAsync, Paste);
-        (_conversationBox, _messageBox, _peopleBox) = (Widgets.Column(0, _conversations.Widget), Widgets.Column(0, _messages.Rows.Widget), Widgets.Column(0, _people.Widget).Styled("nicks"));
+        _box = new WriteBox(_app, this, RunAsync, Paste, step => _messages.Page(step, _app.Preferences.ScrollsHalfPages));
+        (_conversationBox, _messageBox, _peopleBox) = (Widgets.Column(0, _conversations.Widget).Styled("conversations"), Widgets.Column(0, _messages.Rows.Widget), Widgets.Column(0, _people.Widget).Styled("nicks"));
         (_topic.Editable, _topic.WrapMode, _topic.AcceptsTab) = (false, Gtk.WrapMode.WordChar, false);
         _topicPart = Widgets.Scrolled(_topic.Styled("topic"));
         (_topicPart.PropagateNaturalHeight, _topicPart.MaxContentHeight) = (true, 72);
@@ -337,6 +337,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IDisposab
         IsDark = _theme.IsDark;
         _look = NewLook();
         _messages.Rows.View.ShowSeparators = p.HasDividers;
+        _box.Widget.MaxContentHeight = Math.Max(160, (int)(60 * p.TextScale * p.BoxSize / 100));
         foreach (var person in _shown?.People ?? [])
         {
             person.Reword();
@@ -426,6 +427,8 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IDisposab
 
         _app.Networks.CollectionChanged += OnNetworksChanged;
         _app.Windows.CollectionChanged += OnConversationsChanged;
+        _app.Layouts.Starting += OnLayoutStarting;
+        _app.Layouts.Used += FillSoon;
         WatchNetworks();
         Activity.Changed += () =>
         {
@@ -448,7 +451,8 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IDisposab
         _actions.Changed += BuildMenus;
         _messages.PlaceChanged += ShowJumps;
         _conversations.Chosen += c => Go(c, focusesBox: true);
-        _people.Chosen += p => Go(_shown!.Network.OpenChat(p.Nick), focusesBox: true);
+        _conversations.MiddleClicked += c => Widgets.Later(() => _actions.MiddleClick(c));
+        _people.Chosen += p => _actions.ChooseNick(p.Nick);
         _messages.Chosen += _ => _actions.ChooseMessage();
         _messages.OlderWanted += isAsked => _ = RunAsync(LoadOlderAsync(isAsked));
         _box.Writing.Sent += _messages.GoToEnd;
@@ -461,6 +465,10 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IDisposab
         keys.OnKeyPressed += (_, e) => OnKey(e.Keyval, e.Keycode, e.State);
         keys.OnKeyReleased += (_, _) => _down = null;
         _window.AddController(keys);
+        var wheel = Gtk.EventControllerScroll.New(Gtk.EventControllerScrollFlags.Vertical | Gtk.EventControllerScrollFlags.Discrete);
+        wheel.SetPropagationPhase(Gtk.PropagationPhase.Capture);
+        wheel.OnScroll += (_, e) => e.Dy != 0 && wheel.GetCurrentEventState().HasFlag(Gdk.ModifierType.ControlMask) && _actions.Zoom(e.Dy < 0);
+        _window.AddController(wheel);
         var mouse = Gtk.EventControllerMotion.New();
         mouse.OnMotion += (_, _) => _idle.Used();
         _window.AddController(mouse);

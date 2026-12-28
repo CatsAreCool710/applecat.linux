@@ -82,6 +82,7 @@ internal sealed class Theme
         var css = new StringBuilder();
         void Rule(string about, string what) => css.Append(about).Append(" { ").Append(what).Append(" }\n");
         static string Number(double value) => value.ToString("0.###", CultureInfo.InvariantCulture);
+        static string SizeOf(int percent) => $"font-size: {Number(percent / 100d)}em;";
         static string Hex(Rgb c) => string.Create(CultureInfo.InvariantCulture, $"#{c.R:x2}{c.G:x2}{c.B:x2}");
         var (back, text) = (Background(p, isDark), isDark ? Rgb.White : Rgb.Black);
         Rule("window", $"font-size: {Number(p.TextScale)}em;");
@@ -89,14 +90,16 @@ internal sealed class Theme
         // A window that belongs to another isn't inside it, so nothing gets larger twice.
         Rule(".messages, .messages listview", $"background-color: {Hex(back)}; color: {Hex(text)};");
         Rule("listview row:selected", $"background-color: {(isDark ? "#264f78" : "#cce4f7")}; color: {Hex(text)};");
-        Rule(".messages", FontOf(p.Font));
+        Rule(".messages", FontOf(p.Font) + SizeOf(p.MessageSize));
         Rule(".message", $"padding: {p.Spacing switch { MessageSpacing.Tight => 0, MessageSpacing.Relaxed => 6, _ => 2 }}px 6px;");
         Rule(".shaded", $"background-color: {(isDark ? "#2a2a2a" : "#f3f3f3")};");
         Rule("listview row:selected .shaded", "background-color: transparent;");
         Rule(".time, .dim", $"color: {(p.HasFullContrast || p.HasHighContrast ? "inherit" : isDark ? "#a8a8a8" : "#5c5c5c")};");
         Rule(".unread", $"font-weight: bold; border-top: 2px solid {(isDark ? "#ff9d5c" : "#b34700")}; margin-top: 4px;");
         Rule(".unread-count", "font-weight: bold;");
-        Rule(".nicks", $"font-size: {Number(p.NickListSize / 100d)}em;");
+        Rule(".nicks", SizeOf(p.NickListSize));
+        Rule(".box", SizeOf(p.BoxSize));
+        Rule(".conversations", SizeOf(p.TreeSize));
         Rule(".topic, .status", p.IsCompact ? "padding: 0 6px;" : "padding: 3px 6px;");
         if (p.IsCompact)
         {

@@ -237,6 +237,10 @@ internal sealed partial class TerminalApp
         {
             case "window":
                 return Window(typed) is { } went ? Done(went) : null;
+            case "layout" when typed.First == "SAVE":
+                // The core numbers the networks too, which leaves alone what has a number.
+                _status.KeepNumbers();
+                return null;
             case "goto" when IsStatus(typed.Rest):
                 return Done(Go(_status.Window, ""));
             case "close" or "wc" when isStatus:
@@ -315,12 +319,38 @@ internal sealed partial class TerminalApp
                 return GoToNumber(wanted);
             case "GOTO" when IsStatus(typed.After):
                 return Go(_status.Window, "");
-            case "CLOSE" or "NUMBER" when _shown == _status.Window:
+            case "MOVE" when _shown != _status.Window:
+                return MoveWindow(typed.After);
+            case "CLOSE" or "NUMBER" or "MOVE" when _shown == _status.Window:
                 Tell("The status window stays open, and is always number 1");
                 return false;
             default:
                 return null;
         }
+    }
+
+    private bool MoveWindow(string where)
+    {
+        var all = _status.Numbered.ToList();
+        var at = all.IndexOf(_shown) + 1;
+        int? to = where.ToUpperInvariant() switch
+        {
+            // Past the next window, which can be a few numbers away.
+            "UP" or "LEFT" or "PREV" or "PREVIOUS" => all.FindLastIndex(at - 2, w => w is not null) is > 0 and var before ? before + 1 : all.Count,
+            "DOWN" or "RIGHT" or "NEXT" => at < all.Count ? all.FindIndex(at, w => w is not null) + 1 : 2,
+            "FIRST" => 2,
+            "LAST" => all.Count,
+            _ => int.TryParse(where, NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number is >= 2 and <= 999 ? number : null,
+        };
+        if (to is not { } place)
+        {
+            Tell("/window move needs up, down, first, last or a number from 2, as the status window is always number 1");
+            return false;
+        }
+
+        _status.Move(_shown!, place);
+        Tell($"{_shown!.Title} is window {_status.Numbered.ToList().IndexOf(_shown) + 1}");
+        return true;
     }
 
     private static bool IsStatus(string name) => name.Trim('(', ')').Equals("status", StringComparison.OrdinalIgnoreCase);

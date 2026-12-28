@@ -6,6 +6,18 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Added
 
+- Bookmarks keep a message for later, with a note. They are in the Go menu, and `/bookmark` adds one.
+- Conversations move up and down with Ctrl+Shift+Page up and Page down, and a layout saves the whole order, with pins and windows, to go back to it. In the terminal, `/window move` and `/layout` do that.
+- The settings of a conversation have what is spoken there, whether that is everything, only mentions or nothing, your own messages, and whether many at once are summarized. What Settings hides everywhere can still be shown there.
+- What you missed can be told when you come back from another program, with who wrote and how many messages mention you. `/missed` does it at any time.
+- Someone can have a sound of their own, for all their messages or only for private ones, some channels or a network. The People tab of Sounds in Settings lists them, and Sound in the menu of a nick adds one.
+- Sound files, or a zip file with many, can be imported and used for people. AppleCat keeps copies, and backups have them too.
+- What a server offers and what of it is used is in the Tools menu and with `/cap info`. The settings of a network turn each one on or off.
+- You choose what a double click on a nick and a middle click on a conversation do. Page up and Page down in the message box can scroll the messages, or go half a page, and Ctrl with the mouse wheel changes the zoom.
+- Messages, the message box and the list of conversations each have a text size of their own, beside the zoom.
+- Find their messages, in the menu of a message, goes back through what one person said.
+- Do not disturb can turn itself on every day, in hours you choose.
+- A script or plugin that needs a key for a site has a button to sign in on its page in Settings, and a command of its own for it.
 - Downloads for the desktop and for the terminal, for x86-64 and ARM, with a script that installs them. For Arch Linux there are packages.
 - Packages of scripts and plugins open from the file manager.
 - Scripts and plugins can show windows of their own, with lists, texts, buttons, questions and pictures. An Extras menu is there when one of them adds something to it.
@@ -36,10 +48,16 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Changed
 
+- The Conversation menu has menus of their own for muting, DCC and the order of windows.
+- Shortcuts of your own go before the number keys, so Alt+Q and the like can do something else. Two uses of the number keys can't have the same keys.
+- Variables of scripts and plugins start with the name of what they are from, such as `$nowplaying.title`.
 - In the terminal, questions about something risky, such as trusting a certificate or restoring a backup, take the whole word yes. A letter typed by mistake doesn't do it any more.
 
 ### Fixed
 
+- The message list has a row for the keyboard again after you were in another conversation. Tab went to a row out of sight, and nothing was read.
+- Tab goes to the open conversation in the list of conversations, not to the first one.
+- Settings, passwords and logs can only be read by you, also those from before.
 - You are marked away by yourself after the time you chose, on the desktop too. GNOME and X tell how long the computer wasn't used. On other desktops it is the time since AppleCat was used.
 - Shortcuts with Shift and a number work, and so do all shortcuts with a keyboard for another alphabet, such as Russian or Greek.
 - Several messages in a row from one person no longer leave notifications behind that stay after you read them. Notifications also name the right program, so its icon and settings are found.

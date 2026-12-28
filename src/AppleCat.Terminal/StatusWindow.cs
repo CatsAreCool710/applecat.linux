@@ -111,6 +111,43 @@ internal sealed class StatusWindow
         return all[(((Math.Max(0, all.IndexOf(from)) + step) % all.Count) + all.Count) % all.Count];
     }
 
+    /// <summary>Moves a window to another number, and those between the two places by one. False when it is there already.</summary>
+    public bool Move(Conversation window, int to)
+    {
+        var all = Numbered.ToList();
+        var from = all.IndexOf(window);
+        to = Math.Clamp(to - 1, 1, 998);
+        if (from < 1 || from == to)
+        {
+            return false;
+        }
+
+        if (to >= all.Count)
+        {
+            _app.SetNumber(window, to + 1);
+            return true;
+        }
+
+        all.RemoveAt(from);
+        all.Insert(to, window);
+        KeepNumbers(all);
+        return true;
+    }
+
+    /// <summary>Every window keeps the number that it has here, where the networks have none.</summary>
+    public void KeepNumbers() => KeepNumbers(Numbered);
+
+    private void KeepNumbers(IReadOnlyList<Conversation?> all)
+    {
+        foreach (var (index, window) in all.Index())
+        {
+            if (window is not null && window != Window)
+            {
+                _app.SetNumber(window, index + 1);
+            }
+        }
+    }
+
     public int UnreadOf(Conversation window) => window == Window ? Networks.Sum(n => n.Server.Unread) : window.Unread;
 
     public int MentionsOf(Conversation window) => window == Window ? Networks.Sum(n => n.Server.Mentions) : window.Mentions;

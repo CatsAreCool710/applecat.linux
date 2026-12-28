@@ -92,6 +92,16 @@ internal sealed class RowsView<T>
                 SelectionChanged?.Invoke();
             }
         });
+        var focus = Gtk.EventControllerFocus.New();
+        focus.OnEnter += (_, _) => Widgets.Later(() =>
+        {
+            // The row that Tab went to can be far away, when the mouse has scrolled since.
+            if (_bound.Values.FirstOrDefault(b => b.Row.Widget.GetParent()?.HasFocusWithin() == true)?.Item is { } item && !IsInView(item))
+            {
+                ScrollTo(_items.IndexOf(item));
+            }
+        });
+        View.AddController(focus);
         Widget = Widgets.Scrolled(View);
         Widget.Vexpand = true;
     }
@@ -109,6 +119,9 @@ internal sealed class RowsView<T>
 
     /// <summary>The right button of the mouse, on a row that is selected by then. The place is within the list.</summary>
     public event Action<double, double>? MenuWanted;
+
+    /// <summary>The middle button of the mouse, on a row.</summary>
+    public event Action<T>? MiddleClicked;
 
     /// <summary>The selected row, or -1.</summary>
     public int Index => _selection.Selected == Gtk.Constants.INVALID_LIST_POSITION ? -1 : (int)_selection.Selected;
@@ -156,10 +169,10 @@ internal sealed class RowsView<T>
         }
         else if (scrolls || focuses)
         {
-            View.ScrollTo((uint)at, Gtk.ListScrollFlags.Select | (focuses ? Gtk.ListScrollFlags.Focus : Gtk.ListScrollFlags.None), null);
+            View.ScrollTo((uint)at, Gtk.ListScrollFlags.Select | Gtk.ListScrollFlags.Focus, null);
             if (focuses)
             {
-                // That only says which row is the current one, and the list still has to get the keyboard.
+                // That only says which row Tab goes to, and the list still has to get the keyboard.
                 View.GrabFocus();
             }
         }
@@ -192,8 +205,12 @@ internal sealed class RowsView<T>
     }
 
     /// <summary>The user can see the row of this, or a part of it.</summary>
-    public bool IsInView(T item) => _bound.Values.FirstOrDefault(b => ReferenceEquals(b.Item, item))?.Row.Widget is { } row
-        && row.GetMapped() && row.TranslateCoordinates(Widget, 0, 0, out _, out var y) && y + row.GetHeight() > 0 && y < Widget.GetHeight();
+    public bool IsInView(T item) => _bound.Values.FirstOrDefault(b => ReferenceEquals(b.Item, item))?.Row.Widget is { } row && IsInView(row);
+
+    /// <summary>How many rows the user can see.</summary>
+    public int CountInView() => _bound.Values.Count(b => b.Item is not null && IsInView(b.Row.Widget));
+
+    private bool IsInView(Gtk.Widget row) => row.GetMapped() && row.TranslateCoordinates(Widget, 0, 0, out _, out var y) && y + row.GetHeight() > 0 && y < Widget.GetHeight();
 
     /// <summary>Gives the list the keyboard, at the selected row or else the one that is given.</summary>
     public void Focus(int otherwise = 0)
@@ -233,6 +250,16 @@ internal sealed class RowsView<T>
             }
         };
         bound.Row.Widget.AddController(right);
+        var middle = Gtk.GestureClick.New();
+        middle.SetButton(2);
+        middle.OnReleased += (_, _) =>
+        {
+            if (bound.Item is { } item)
+            {
+                MiddleClicked?.Invoke(item);
+            }
+        };
+        bound.Row.Widget.AddController(middle);
         if (opensOnClick)
         {
             var left = Gtk.GestureClick.New();
