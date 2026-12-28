@@ -49,6 +49,7 @@ internal sealed class Input
     private (Charset Of, Decoder? Reader) _reading = (Charset.Utf8, null);
     private bool _marksPastes;
     private long? _pastedAt;
+    private long _addedAt;
 
     /// <summary>One key.</summary>
     public event Action<byte[], KeyKind>? Key;
@@ -66,6 +67,7 @@ internal sealed class Input
 
     public void Add(ReadOnlySpan<byte> bytes)
     {
+        _addedAt = Stopwatch.GetTimestamp();
         _waiting.AddRange(ToUtf8(bytes));
         if (_waiting.Count == 0)
         {
@@ -142,6 +144,27 @@ internal sealed class Input
         return true;
     }
 
+    /// <summary>
+    /// Something was pasted and its end never came, so everything that is typed since counts as part of it.
+    /// Hands over what there is. False when nothing like that is going on.
+    /// </summary>
+    public bool EndPaste()
+    {
+        // Signs in a text that is just coming in can look like a key for this.
+        if (!System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_waiting).StartsWith(_pasteStart) || Stopwatch.GetElapsedTime(_addedAt) < Stalled)
+        {
+            return false;
+        }
+
+        var text = Encoding.UTF8.GetString(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_waiting)[_pasteStart.Length..]);
+        _waiting.Clear();
+        Pasted?.Invoke(text.ReplaceLineEndings("\n"));
+        return true;
+    }
+
+    /// <summary>After this long without more of it, a paste can be ended by hand.</summary>
+    internal TimeSpan Stalled { get; init; } = TimeSpan.FromSeconds(1);
+
     /// <summary>Nothing more came, so what there is was all: Escape by itself, for example.</summary>
     public void Finish() => Work(isOver: true);
 
@@ -181,6 +204,14 @@ internal sealed class Input
                 }
 
                 length = bytes.Length;
+            }
+
+            if (bytes[..length].StartsWith("\e[?2004;"u8) && bytes[length - 1] == 'y')
+            {
+                // The answer to whether it says what is pasted. 0 and 4 mean that it doesn't.
+                _marksPastes |= bytes["\e[?2004;"u8.Length] is (byte)'1' or (byte)'2' or (byte)'3';
+                _waiting.RemoveRange(0, length);
+                continue;
             }
 
             var key = KeyForms.Usual(bytes[..length].ToArray(), _term);

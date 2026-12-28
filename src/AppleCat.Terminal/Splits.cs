@@ -280,11 +280,18 @@ internal sealed class Splits
         static int Away(int start, int length, int from) => from < start ? start - from : from >= start + length ? from - start - length + 1 : 0;
     }
 
-    /// <summary>The next one, or the one before, going round at the ends.</summary>
-    public Pane Next(int step)
+    /// <summary>The next one that counts, or the one before, going round at the ends. The active one when no other does.</summary>
+    /// <param name="step">1 or -1.</param>
+    public Pane Next(int step, Func<Pane, bool> counts)
     {
         var all = All.ToList();
-        return all[(((all.IndexOf(Active) + step) % all.Count) + all.Count) % all.Count];
+        var at = all.IndexOf(Active);
+        do
+        {
+            at = (at + step + all.Count) % all.Count;
+        }
+        while (all[at] != Active && !counts(all[at]));
+        return all[at];
     }
 
     public SavedSplit Save(Func<Pane, (string Network, string Name)> nameOf)

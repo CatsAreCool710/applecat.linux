@@ -149,6 +149,12 @@ internal sealed partial class TerminalApp
             }
         }
 
+        if (!_questions.IsAsking)
+        {
+            // Whoever this is a chat with can have another nick by now.
+            _display.Prompt(Prompt());
+        }
+
         var text = StatusText();
         if (text != _title)
         {

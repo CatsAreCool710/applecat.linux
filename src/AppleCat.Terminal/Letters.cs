@@ -133,8 +133,7 @@ internal static class Letters
             return;
         }
 
-        // Half a character isn't one, and becomes the sign for that.
-        var seen = Seen(char.IsSurrogate(letter[0]) ? string.Concat(letter.EnumerateRunes()) : letter);
+        var seen = Seen(Whole(letter));
         if (seen.Length == 0)
         {
             return;
@@ -154,6 +153,20 @@ internal static class Letters
         }
 
         to.Append(Charset.Now.Fit(seen));
+    }
+
+    /// <summary>
+    /// The letter with the sign for what can't be shown in place of half a character, and of the two that
+    /// Unicode says are none. A text with those can't be brought into another form.
+    /// </summary>
+    public static string Whole(string letter)
+    {
+        if (!letter.AsSpan().ContainsAnyInRange('\uD800', '\uDFFF') && letter.AsSpan().IndexOfAny('\uFFFE', '\uFFFF') < 0)
+        {
+            return letter;
+        }
+
+        return string.Concat(letter.EnumerateRunes()).Replace('\uFFFE', '\uFFFD').Replace('\uFFFF', '\uFFFD');
     }
 
     /// <summary>A letter without what isn't seen, and without more marks than letters have.</summary>

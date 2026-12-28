@@ -111,6 +111,33 @@ public sealed class TypingTests
 
         // One that says what is pasted says so each time, and then these were typed on a slow line.
         Assert.Equal(["Pasted x", "Typing a", "Enter \r", "Typing b"], Read(false, "\e[200~x\e[201~", "a\rb"));
+
+        // It can also say so when it is asked. 0 is for one that doesn't know what that is.
+        Assert.Equal(["Typing a", "Enter \r", "Typing b"], Read(false, "\e[?2004;1$y", "a\rb"));
+        Assert.Equal(["Pasted a\nb"], Read(false, "\e[?2004;0$y", "a\rb"));
+        Assert.Equal(["Typing x", "Typing y"], Read(false, "x\e[?2004;2$", "yy"));
+    }
+
+    [Fact]
+    public void A_paste_without_an_end_can_be_ended()
+    {
+        var all = new List<string>();
+        var input = new Input { Stalled = TimeSpan.Zero };
+        input.Key += (key, _) => all.Add(Encoding.UTF8.GetString(key));
+        input.Pasted += text => all.Add("Pasted " + text);
+        Assert.False(input.EndPaste());
+        input.Add("\e[200~one\rtwo"u8);
+        input.Add("x"u8);
+        Assert.Empty(all);
+        Assert.True(input.EndPaste());
+        input.Add("y"u8);
+        Assert.False(input.EndPaste());
+        Assert.Equal(["Pasted one\ntwox", "y"], all);
+
+        // It may still be coming in.
+        var other = new Input();
+        other.Add("\e[200~one"u8);
+        Assert.False(other.EndPaste());
     }
 
     [Fact]

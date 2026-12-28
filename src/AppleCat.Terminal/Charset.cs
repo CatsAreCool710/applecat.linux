@@ -120,6 +120,7 @@ internal sealed class Charset
             return letter;
         }
 
+        letter = Letters.Whole(letter);
         if (_encoding is null)
         {
             return Abilities.Now.HasEmoji ? letter : NameOf(letter) ?? letter;

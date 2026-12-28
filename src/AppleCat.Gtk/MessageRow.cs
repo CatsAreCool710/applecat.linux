@@ -151,7 +151,7 @@ internal sealed class MessageRow : IRow<ChatLine>
     private string Whole(string markup, int room)
     {
         using var layout = _text.CreatePangoLayout("");
-        layout.SetMarkup($"<span font_family=\"monospace\">{markup}</span>", -1);
+        layout.SetMarkup($"<span font_family=\"monospace\">{Markup.WithoutLinks(markup)}</span>", -1);
         layout.GetPixelSize(out var width, out _);
         var percent = room <= 0 || width <= room ? 100 : Math.Max(33, room * 100 / width);
         return string.Create(CultureInfo.InvariantCulture, $"<span font_family=\"monospace\" size=\"{percent}%\">{markup}</span>");

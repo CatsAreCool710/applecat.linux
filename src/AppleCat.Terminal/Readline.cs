@@ -34,6 +34,9 @@ internal static unsafe partial class Readline
     private const string Library = "libreadline.so.8";
     private static readonly string[] _maps = ["emacs", "vi-insert", "vi-command"];
     private static readonly Dictionary<string, Action> _keys = [];
+
+    /// <summary>What a key did before it was given something of ours to do: a function, or a text that is typed for it.</summary>
+    private static readonly Dictionary<(string Map, string Key), (nint Function, string? Macro)> _before = [];
     private static readonly Queue<byte> _bytes = new();
     private static readonly InputLine _line = new();
 
@@ -127,20 +130,45 @@ internal static unsafe partial class Readline
     /// <summary>Makes a key do something of ours, in every way of editing.</summary>
     public static void Bind(string sequence, Action action)
     {
+        var isNew = !_keys.ContainsKey(sequence);
         _keys[sequence] = action;
         foreach (var name in _maps)
         {
-            _ = rl_bind_keyseq_in_map(Escaped(sequence), &Pressed, rl_get_keymap_by_name(name));
+            var map = rl_get_keymap_by_name(name);
+            if (isNew)
+            {
+                const int Function = 0;
+                const int Macro = 2;
+                var type = 0;
+                var before = rl_function_of_keyseq(sequence, map, &type);
+                _before[(name, sequence)] = before == 0 ? default : type switch
+                {
+                    Function => (before, null),
+                    Macro => (0, Marshal.PtrToStringUTF8(before)),
+                    _ => default,
+                };
+            }
+
+            _ = rl_bind_keyseq_in_map(Escaped(sequence), &Pressed, map);
         }
     }
 
+    /// <summary>Has a key do again what it did before <see cref="Bind"/>.</summary>
     public static void Unbind(string sequence)
     {
         if (_keys.Remove(sequence))
         {
             foreach (var name in _maps)
             {
-                _ = rl_bind_keyseq_in_map(Escaped(sequence), null, rl_get_keymap_by_name(name));
+                var map = rl_get_keymap_by_name(name);
+                if (!_before.Remove((name, sequence), out var before) || before.Macro is null)
+                {
+                    _ = rl_bind_keyseq_in_map(Escaped(sequence), (delegate* unmanaged[Cdecl]<int, int, int>)before.Function, map);
+                }
+                else
+                {
+                    _ = rl_macro_bind(Escaped(sequence), Escaped(before.Macro), map);
+                }
             }
         }
     }
@@ -351,6 +379,9 @@ internal static unsafe partial class Readline
 
     [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
     private static partial int rl_bind_keyseq_in_map(string keys, delegate* unmanaged[Cdecl]<int, int, int> pressed, nint map);
+
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    private static partial int rl_macro_bind(string keys, string typed, nint map);
 
     [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
     private static partial nint rl_get_keymap_by_name(string name);

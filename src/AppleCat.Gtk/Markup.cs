@@ -17,13 +17,14 @@
 
 using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 using AppleCat.Core;
 using AppleCat.Forms;
 
 namespace AppleCat.Desktop;
 
 /// <summary>Writes pieces of text in the way that GTK's labels take them.</summary>
-internal static class Markup
+internal static partial class Markup
 {
     public static string Of(IEnumerable<Piece> pieces)
     {
@@ -96,6 +97,13 @@ internal static class Markup
         var inside = attributes.Length == 0 ? Escape(text) : $"<span{attributes}>{Escape(text)}</span>";
         all.Append(look.Link is null ? inside : $"<a href=\"{Escape(look.Link)}\">{inside}</a>");
     }
+
+    /// <summary>The same text for Pango by itself, which has no links. Those are something of GTK's.</summary>
+    public static string WithoutLinks(string markup) => Links().Replace(markup, "");
+
+    // In the text and in the address there is no < and no > but those of the markup.
+    [GeneratedRegex("</?a( [^>]*)?>")]
+    private static partial Regex Links();
 
     private static string Hex(Rgb color) => string.Create(CultureInfo.InvariantCulture, $"#{color.R:x2}{color.G:x2}{color.B:x2}");
 }

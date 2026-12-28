@@ -15,9 +15,14 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+using System.Net.Sockets;
 using System.Security.Cryptography;
 using AppleCat.Core;
+using AppleCat.Core.Tests;
+using AppleCat.Desktop;
+using AppleCat.Forms;
 using AppleCat.Linux;
+using Microsoft.Win32.SafeHandles;
 
 namespace AppleCat.Tests;
 
@@ -118,6 +123,64 @@ public sealed class SystemTests : IDisposable
     {
         Assert.NotNull(Programs.Browse("file:///etc/passwd"));
         Assert.NotNull(Programs.Browse("--help"));
+    }
+
+    /// <summary>What goes to the programs in this terminal, such as Ctrl+C, isn't for those that were only started from here.</summary>
+    [Fact]
+    public async Task Other_programs_are_apart_from_this_one()
+    {
+        var file = Path.Combine(_folder, "session");
+        using (var nothing = File.OpenNullHandle())
+        {
+            SafeFileHandle.CreateAnonymousPipe(out var input, out var output);
+            await using var pipe = new FileStream(output, FileAccess.Write);
+            using (input)
+            {
+                using var process = System.Diagnostics.Process.Start(Programs.Apart("sh", ["-c", "{ cut -d' ' -f1,6 /proc/$$/stat; cat; } >\"$0.new\"; echo lost; mv \"$0.new\" \"$0\"", file], input, nothing));
+            }
+
+            await pipe.WriteAsync("cats"u8.ToArray(), TestContext.Current.CancellationToken);
+        }
+
+        for (var i = 0; i < 500 && !File.Exists(file); i++)
+        {
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+        }
+
+        var lines = await File.ReadAllLinesAsync(file, TestContext.Current.CancellationToken);
+        Assert.Equal("cats", lines[1]);
+        Assert.Equal(lines[0].Split(' ')[0], lines[0].Split(' ')[1]);
+    }
+
+    [Fact]
+    public void Notifications_are_looked_for_again() => OneThread.Run(async () =>
+    {
+        await using var app = new TestApp();
+        var where = app.Network.Server;
+        var alert = new Alert(AlertKind.Mention, where, new ChatLine(app.App.Wording) { Time = DateTimeOffset.UtcNow, Level = Levels.Public, Kind = LineKind.Message, Text = "cats", Sender = "ann" }, IsSeen: false);
+        var clock = new Microsoft.Extensions.Time.Testing.FakeTimeProvider();
+        var path = Path.Combine(_folder, "bus");
+        using var notifications = new Notifications("unix:path=" + path, clock);
+        await notifications.ShowAsync(alert, hasSeveralNetworks: false);
+
+        using var bus = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+        bus.Bind(new UnixDomainSocketEndPoint(path));
+        bus.Listen();
+        await notifications.ShowAsync(alert, hasSeveralNetworks: false);
+        Assert.False(bus.Poll(0, SelectMode.SelectRead));
+
+        clock.Advance(TimeSpan.FromMinutes(1));
+        var shown = notifications.ShowAsync(alert, hasSeveralNetworks: false);
+        (await bus.AcceptAsync(TestContext.Current.CancellationToken)).Dispose();
+        await shown;
+    });
+
+    [Fact]
+    public void A_link_is_not_in_the_way_of_measuring()
+    {
+        var markup = Markup.Of([new("see <this>", new(Link: "https://example.org/?a>b\"")), new(" & that", new(IsBold: true))]);
+        Assert.Contains("<a href", markup, StringComparison.Ordinal);
+        Assert.Equal("see &lt;this&gt;<span weight=\"bold\"> &amp; that</span>", Markup.WithoutLinks(markup));
     }
 
     [Fact]

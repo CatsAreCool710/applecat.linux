@@ -16,6 +16,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 using System.Collections.Immutable;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using AppleCat.Core;
 using AppleCat.Core.Tests;
@@ -96,6 +97,37 @@ public sealed class LinuxNamesTests
 [Collection(nameof(TerminalNamesTests))]
 public sealed class TerminalNamesTests
 {
+    [Fact]
+    public void A_key_does_again_what_it_did_before()
+    {
+        Assert.SkipUnless(NativeLibrary.TryLoad("libreadline.so.8", out _), "GNU Readline isn't installed");
+        Readline.Start("");
+        try
+        {
+            var pressed = 0;
+            Readline.Put("cats", 1);
+            Readline.Bind("\v", () => pressed++);
+            Readline.Bind("\v", () => pressed += 10);
+            Readline.Take("\v"u8);
+            Assert.Equal((10, "cats"), (pressed, Readline.Text));
+
+            Readline.Unbind("\v");
+            Readline.Take("\v"u8);
+            Assert.Equal((10, "c"), (pressed, Readline.Text));
+
+            // One that did nothing does nothing again.
+            Readline.Bind("\e[24~", () => pressed++);
+            Assert.True(Readline.IsBound("\e[24~"));
+            Readline.Unbind("\e[24~");
+            Assert.False(Readline.IsBound("\e[24~"));
+        }
+        finally
+        {
+            Readline.Put("");
+            Readline.End();
+        }
+    }
+
     [Fact]
     public void No_action_of_the_terminal_goes_away()
     {

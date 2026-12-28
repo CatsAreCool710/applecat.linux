@@ -196,7 +196,10 @@ internal sealed record Abilities
     // ---- What to send.
 
     /// <summary>Turns on what is needed while AppleCat has the terminal.</summary>
-    public string Begin => (MarksPastes ? "\e[?2004h" : "") + (TellsFocus ? "\e[?1004h" : "") + (Worn is { } colors ? Wear(colors) : "");
+    /// <remarks>
+    /// Not all that seem to know about pasting do, so it is asked as well. GNU Screen takes the question for something else.
+    /// </remarks>
+    public string Begin => (MarksPastes ? "\e[?2004h" + (Inside == Multiplexer.Screen ? "" : "\e[?2004$p") : "") + (TellsFocus ? "\e[?1004h" : "") + (Worn is { } colors ? Wear(colors) : "");
 
     public string End => (Worn is null ? "" : UsualColors) + (TellsFocus ? "\e[?1004l" : "") + (MarksPastes ? "\e[?2004l" : "");
 

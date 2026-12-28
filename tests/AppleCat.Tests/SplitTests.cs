@@ -40,7 +40,8 @@ public sealed class SplitTests
 
         Assert.Equal([first, below], [splits.Neighbor(Side.Up)!, splits.Neighbor(Side.Left)!]);
         Assert.Null(splits.Neighbor(Side.Right));
-        Assert.Equal([first, below], [splits.Next(1), splits.Next(-1)]);
+        Assert.Equal([first, below], [splits.Next(1, _ => true), splits.Next(-1, _ => true)]);
+        Assert.Equal([below, beside], [splits.Next(1, p => p != first), splits.Next(1, _ => false)]);
 
         Assert.True(splits.Grow(beside, 3, isWider: true));
         Assert.True(splits.Grow(beside, 2, isWider: false));

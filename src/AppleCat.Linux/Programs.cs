@@ -17,7 +17,9 @@
 
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Text;
 using AppleCat.Core;
+using Microsoft.Win32.SafeHandles;
 
 namespace AppleCat.Linux;
 
@@ -36,8 +38,8 @@ public static class Programs
     {
         try
         {
-            // Not to the terminal, where it would write over what is there.
-            using var process = Process.Start(new ProcessStartInfo("xdg-open", [target]) { RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true });
+            using var nothing = File.OpenNullHandle();
+            using var process = Process.Start(Apart("xdg-open", [target], nothing, nothing));
             return null;
         }
         catch (Win32Exception e)
@@ -46,6 +48,13 @@ public static class Programs
             return "It couldn't be opened, because xdg-open isn't installed";
         }
     }
+
+    /// <summary>
+    /// A program that has nothing to do with the terminal that this one runs in. It writes nothing there,
+    /// goes on when the terminal is closed, and Ctrl+C and Ctrl+Z are not for it.
+    /// </summary>
+    internal static ProcessStartInfo Apart(string name, IEnumerable<string> arguments, SafeFileHandle input, SafeFileHandle nothing) =>
+        new(name, arguments) { StartDetached = true, StandardInputHandle = input, StandardOutputHandle = nothing, StandardErrorHandle = nothing };
 
     /// <summary>The user's folder for downloads, which can have another name or place.</summary>
     public static string Downloads()
@@ -87,13 +96,16 @@ public static class Programs
         {
             try
             {
-                using var process = Process.Start(new ProcessStartInfo(name, arguments) { RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true });
-                if (process is not null)
+                using var nothing = File.OpenNullHandle();
+                SafeFileHandle.CreateAnonymousPipe(out var input, out var output);
+                await using var pipe = new FileStream(output, FileAccess.Write);
+                using (input)
                 {
-                    await process.StandardInput.WriteAsync(text).ConfigureAwait(false);
-                    process.StandardInput.Close();
-                    return true;
+                    using var process = Process.Start(Apart(name, arguments, input, nothing));
                 }
+
+                await pipe.WriteAsync(Encoding.UTF8.GetBytes(text)).ConfigureAwait(false);
+                return true;
             }
             catch (Exception e) when (e is Win32Exception or IOException)
             {

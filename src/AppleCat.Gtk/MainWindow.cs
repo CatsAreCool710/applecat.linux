@@ -207,7 +207,17 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
         _ = _speaker.WatchAsync();
         GLib.Functions.TimeoutAddSeconds(GLib.Constants.PRIORITY_DEFAULT, 1, () =>
         {
-            Tick();
+            try
+            {
+                Tick();
+            }
+#pragma warning disable CA1031 // One that got out would end this for good, and with it everything that goes by the time.
+            catch (Exception e)
+#pragma warning restore CA1031
+            {
+                Failed(e);
+            }
+
             return _leaving is null;
         });
         OpenAgain();

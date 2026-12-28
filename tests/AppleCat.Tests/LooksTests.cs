@@ -214,6 +214,13 @@ public sealed class LooksTests
         Assert.Equal("a b", Letters.Plain("a\u2028b\uFEFF\u00AD\u200B"));
         Assert.Equal("a\u200Bb", Letters.Plain("a\u200Bb", keepsBreaks: true));
         Assert.Equal("\uFFFDb", Letters.Plain("\uD83Db"));
+
+        // .NET refuses to put a mark together with these, which would take the whole screen along.
+        Assert.Throws<ArgumentException>(() => "\uFFFE\u0301".Normalize());
+        Assert.Equal("\uFFFD\u0301", Letters.Plain("\uFFFE\u0301"));
+        Assert.Equal("a\uFFFD\uFFFD", Letters.Plain("a\uFFFE\uFFFF"));
+        Assert.Equal("\u0600\uFFFD", Letters.Plain("\u0600\uD800"));
+        Assert.All(["\uFFFE", "\uFFFE\u0301", "\u0600\uD800", "\uFFFF"], text => Assert.Equal("?", Charset.Ascii.Fit(text)));
         Assert.Equal("é", Letters.Plain("e\u0301"));
         Assert.True(Letters.Plain("a" + new string('\u0301', 50)).Length < 12);
 

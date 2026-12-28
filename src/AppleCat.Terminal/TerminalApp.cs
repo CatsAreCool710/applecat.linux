@@ -253,6 +253,11 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
     public void Interrupted()
     {
         FinishChoice();
+        if (_input.EndPaste())
+        {
+            return;
+        }
+
         if (_questions.IsAsking)
         {
             _questions.Cancel();

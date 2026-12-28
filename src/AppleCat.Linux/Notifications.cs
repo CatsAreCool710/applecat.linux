@@ -34,10 +34,12 @@ public sealed class Notifications : IDisposable
     private readonly Dictionary<Conversation, (uint Id, Alert Alert)> _shown = [];
     private readonly SemaphoreSlim _turn = new(1);
     private readonly string? _address;
+    private readonly TimeProvider _clock;
     private Task<Desktop?>? _desktop;
+    private long _askedAt;
 
     /// <param name="address">The bus to use instead of the session's, for tests.</param>
-    public Notifications(string? address = null) => _address = address ?? SessionBus.Address;
+    public Notifications(string? address = null, TimeProvider? clock = null) => (_address, _clock) = (address ?? SessionBus.Address, clock ?? TimeProvider.System);
 
     /// <summary>One was opened, or one of its buttons pressed: what it was about, what to do ("open", "reply", "read" or "mute"), and what was typed.</summary>
     public event Action<Alert, string, string>? Chosen;
@@ -51,7 +53,18 @@ public sealed class Notifications : IDisposable
         await _turn.WaitAsync();
         try
         {
-            if (await (_desktop ??= ConnectAsync()) is not { } desktop)
+            if (_desktop is { IsCompletedSuccessfully: true, Result: null } && _clock.GetElapsedTime(_askedAt) >= TimeSpan.FromMinutes(1))
+            {
+                // It may have started later than AppleCat.
+                _desktop = null;
+            }
+
+            if (_desktop is null)
+            {
+                (_desktop, _askedAt) = (ConnectAsync(), _clock.GetTimestamp());
+            }
+
+            if (await _desktop is not { } desktop)
             {
                 return;
             }
@@ -63,6 +76,13 @@ public sealed class Notifications : IDisposable
         catch (Exception e) when (e is DBusExceptionBase or InvalidOperationException)
         {
             ErrorLog.Write(e);
+            if (e is DBusConnectionException or ObjectDisposedException && _desktop is { IsCompletedSuccessfully: true, Result: { } lost })
+            {
+                // What was there went away with it.
+                lost.Bus.Dispose();
+                _shown.Clear();
+                _desktop = Task.FromResult<Desktop?>(null);
+            }
         }
         finally
         {

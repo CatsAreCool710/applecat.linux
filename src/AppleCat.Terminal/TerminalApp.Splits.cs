@@ -185,6 +185,18 @@ internal sealed partial class TerminalApp
                 return true;
             case "UNSPLIT":
                 _splits.Remove(_splits.Active);
+                if (_splits.Active.Shown is null)
+                {
+                    if (_splits.All.FirstOrDefault(p => p.Shown is not null) is { } filled)
+                    {
+                        _splits.Active = filled;
+                    }
+                    else
+                    {
+                        Place(_shown!);
+                    }
+                }
+
                 return GoToPane(_splits.Active);
             case "GROW" or "SHRINK" or "WIDER" or "NARROWER":
                 if (!_splits.Grow(_splits.Active, typed.First is "GROW" or "WIDER" ? cells : -cells, typed.First is "WIDER" or "NARROWER"))
@@ -268,8 +280,15 @@ internal sealed partial class TerminalApp
 
     private bool GoToPane(Pane pane)
     {
+        if (pane.Shown is not { } there)
+        {
+            // What is typed goes to what is open, so nothing else may look as if it were.
+            Tell($"{pane.Awaited?.Name ?? "That window"} isn't open yet");
+            return false;
+        }
+
         _splits.Active = pane;
-        return pane.Shown is null || pane.Shown == _shown || Go(pane.Shown, "");
+        return there == _shown || Go(there, "");
     }
 
     private void GoToNextPane(int step)
@@ -280,7 +299,14 @@ internal sealed partial class TerminalApp
             return;
         }
 
-        GoToPane(_splits.Next(step));
+        var next = _splits.Next(step, p => p.Shown is not null);
+        if (next == _splits.Active)
+        {
+            Tell("No other window is open yet");
+            return;
+        }
+
+        GoToPane(next);
     }
 
     // ---- Scrolling.
@@ -421,7 +447,8 @@ internal sealed partial class TerminalApp
     private List<string> BlockOf(Conversation where, int at, int width)
     {
         var line = at < 0 ? null : where.Lines[at];
-        List<string> rows = line is null ? [] : _layout.Rows(line, (_status.NetworkOf(line) ?? where.Network).Rules, width, where == _status.Window ? _status.OriginOf(line) : "");
+        List<string> rows = line is null ? []
+            : _layout.Rows(line, (_status.NetworkOf(line) ?? where.Network).Rules, width, where == _status.Window ? _status.OriginOf(line) : "", _status.NetworkOf(line) ?? where.Network);
         if (line is not null && _marksReading && line == _reading && where == _shown)
         {
             rows = [.. rows.Select(r => Frame.Marked(r, width))];

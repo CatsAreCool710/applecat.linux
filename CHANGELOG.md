@@ -106,6 +106,17 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Fixed
 
+- A message with a certain broken character in it no longer keeps the terminal version from drawing the screen.
+- Stop in the Timers window stops the timer that is shown there, also when another one has ended since the window was opened.
+- In the terminal, a split window whose conversation isn't open yet can't become the active one. What you typed went to the conversation you were in before.
+- Channel tools can be used as soon as you become an operator, without opening the window again.
+- When something goes wrong in what the desktop version does each second, it says so and goes on. Reconnecting, timers and being away could stop for good.
+- Notifications are looked for again when the desktop didn't have them at first.
+- A browser or the program for the clipboard that was started from the terminal version is no longer closed or stopped by Ctrl+C, Ctrl+Z or closing the terminal.
+- In the terminal, `/names` shows who is away in windows too, and the prompt has the new nick when the person you are chatting with changes theirs.
+- In the terminal, lines that you type quickly over a slow connection are no longer taken for pasted text, where the terminal says what is pasted. When the end of a paste gets lost, Ctrl+C ends it.
+- In the terminal, a key does again what it did before when you take its shortcut away, without starting AppleCat again.
+- Text art with a link in it is made smaller to fit, like other text art.
 - A list of choices in the desktop version opens at what is chosen, and the first arrow key works in it. It always opened at the first choice.
 - In GNU Screen, the terminal version no longer holds up what is shown, or writes the number of its window at the bottom.
 - The terminal version keeps the status bar on or off, as you had it before.
