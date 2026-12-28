@@ -1,0 +1,79 @@
+// AppleCat, an accessible IRC client for Linux
+// Copyright (C) 2026 Jeremiah Ticket
+//
+// This program is free software: you can redistribute it and/or modify it under
+// the terms of the GNU General Public License as published by the Free Software
+// Foundation, either version 3 of the License, or (at your option) any later
+// version.
+//
+// This program is distributed in the hope that it will be useful, but WITHOUT ANY
+// WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+// PARTICULAR PURPOSE. See the GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License along with
+// this program. If not, see <https://www.gnu.org/licenses/>.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+using System.Collections.Immutable;
+using System.Globalization;
+using AppleCat.Core;
+
+namespace AppleCat.Terminal;
+
+/// <summary>What can be set only in the terminal, with /set as everything else.</summary>
+internal static class TerminalOptions
+{
+    private const string Section = "terminal";
+
+    /// <summary>The parts of the status bar, in their usual order.</summary>
+    public static readonly string[] Parts = ["window", "network", "nick", "modes", "lag", "typing", "activity", "scripts", "more"];
+
+    public static NamedSetting<Preferences> Layout { get; } = Options.OfSystem(
+        Section, "terminal_layout", "windows takes the whole screen, with one window that can be split. plain only writes new messages above the line you type in, and nothing changes afterwards", "windows", "plain");
+
+    /// <summary>What the first start asks. It goes before the others, since it changes them.</summary>
+    public static NamedSetting<Preferences> ScreenReader { get; } = WithEffect(Options.OfSystem(
+        Section, "screen_reader", "Leaves out what a screen reader would read all the time. On turns the status bar off, and off turns it on again. /status always says what is in it", "off", "on"));
+
+    public static NamedSetting<Preferences> StatusBar { get; } = Options.OfSystem(
+        Section, "status_bar", "A status bar above the line you type in", "on", "off");
+
+    public static NamedSetting<Preferences> StatusParts { get; } = Options.OfSystem(
+        Section, "status_bar_parts", $"What is in the status bar, in that order: {string.Join(", ", Parts)}, time. Nothing for the usual ones");
+
+    public static NamedSetting<Preferences> TopicBar { get; } = Options.OfSystem(Section, "topic_bar", "With windows, the topic is above the messages", "on", "off");
+
+    public static NamedSetting<Preferences> NickList { get; } = Options.OfSystem(Section, "nick_list_bar", "With windows, the nicks are at the right side of a channel", "off", "on");
+
+    public static NamedSetting<Preferences> NickListWidth { get; } = Options.OfSystem(Section, "nick_list_bar_width", "How many letters wide that is, or nothing for 18");
+
+    public static NamedSetting<Preferences> Mouse { get; } = Options.OfSystem(
+        Section, "mouse", "With windows, a click goes to a part of the screen and the wheel scrolls. Selecting text then takes Shift in most terminals", "off", "on");
+
+    public static NamedSetting<Preferences> DetachedAway { get; } = Options.OfSystem(
+        Section, "away_when_detached", "Marks you away while GNU Screen or tmux is detached, and back when you attach it again", "off", "on");
+
+    public static ImmutableArray<NamedSetting<Preferences>> All { get; } =
+        [ScreenReader, Layout, StatusBar, StatusParts, TopicBar, NickList, NickListWidth, Mouse, DetachedAway];
+
+    private static NamedSetting<Preferences> WithEffect(NamedSetting<Preferences> setting) => setting with
+    {
+        Write = (p, value) => setting.Write(p, value) ?? StatusBar.Write(p, setting.Read(p) == "on" ? "off" : "on"),
+    };
+
+    /// <summary>The user has said whether they use a screen reader, in one way or the other.</summary>
+    public static bool KnowsReader(Preferences preferences) => preferences.OfSystem.ContainsKey(ScreenReader.Name);
+
+    public static bool IsOn(this NamedSetting<Preferences> setting, Preferences preferences) => setting.Read(preferences) is "on" or "windows";
+
+    /// <summary>Those that the user chose, without what isn't known.</summary>
+    public static IReadOnlyList<string> PartsOf(Preferences preferences)
+    {
+        var chosen = StatusParts.Read(preferences).ToLowerInvariant().Split([',', ' '], StringSplitOptions.RemoveEmptyEntries).Where(p => p == "time" || Parts.Contains(p)).Distinct().ToList();
+        return chosen.Count == 0 ? Parts : chosen;
+    }
+
+    public static int WidthOf(Preferences preferences) =>
+        int.TryParse(NickListWidth.Read(preferences), NumberStyles.None, CultureInfo.InvariantCulture, out var width) ? Math.Clamp(width, 5, 60) : 18;
+}

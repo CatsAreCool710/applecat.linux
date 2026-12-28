@@ -140,6 +140,15 @@ internal sealed partial class TerminalApp
             _status.MarkRead();
         }
 
+        if (IsFull && _app.IsActive)
+        {
+            // Whoever sees the end of a conversation beside this one has read it.
+            foreach (var pane in _splits.All.Where(p => p is { Top: null, Place.Height: > 0 } && p.Shown is { } shown && shown != _shown && shown.Unread + shown.Mentions > 0))
+            {
+                pane.Shown!.MarkAllRead();
+            }
+        }
+
         var text = StatusText();
         if (text != _title)
         {
@@ -147,14 +156,22 @@ internal sealed partial class TerminalApp
             Display.Title(text + " - AppleCat");
         }
 
-        _display.Bar(_own.ShowsStatusBar ? text : null);
+        if (IsFull)
+        {
+            DrawAll();
+        }
+        else
+        {
+            _display.Bar(ShowsBar ? BarRow(_display.Width) : null);
+        }
     }
+
+    private bool ShowsBar => TerminalOptions.StatusBar.IsOn(_app.Preferences);
 
     private void ShowStatusBar(bool shows)
     {
-        _own.ShowsStatusBar = shows;
-        _own.Save();
-        ShowStatus();
+        _ = TerminalOptions.StatusBar.Write(_app.Preferences, shows ? "on" : "off");
+        _app.ApplyPreferences();
         Tell("Status bar " + (shows ? "on" : "off"));
     }
 
@@ -250,6 +267,8 @@ internal sealed partial class TerminalApp
             case "help" when typed.Rest.TrimStart('/').Equals("quit", StringComparison.OrdinalIgnoreCase):
                 Tell("/quit [REASON]. Disconnects from every network and leaves AppleCat. The reason is for the others to see. To disconnect from one network only, type /disconnect");
                 return Done();
+            case "help" when typed.Rest.TrimStart('/').Equals("window", StringComparison.OrdinalIgnoreCase):
+                return HelpWithWindowsAsync();
             case "nick" when typed.Rest.Length == 0:
                 Tell("Your nick is " + (NetworkHere is { IsConnected: true } there ? there.Nick : UsualNick));
                 return Done();
@@ -276,11 +295,18 @@ internal sealed partial class TerminalApp
                 Tell("AppleCat " + ChatApp.Version);
                 return Done();
             case "status_bar" when typed.First is "ON" or "OFF" or "":
-                ShowStatusBar(typed.First.Length == 0 ? !_own.ShowsStatusBar : typed.First == "ON");
+                ShowStatusBar(typed.First.Length == 0 ? !ShowsBar : typed.First == "ON");
                 return Done();
             default:
                 return isNowhere && typed.NeedsNetwork ? Problem(NoNetwork) : null;
         }
+    }
+
+    private async Task<bool> HelpWithWindowsAsync()
+    {
+        await Commands.TypedAsync(_app, Here, "/help window");
+        Tell(SplitUsage);
+        return true;
     }
 
     /// <summary>Writes the lines that are together in one.</summary>
@@ -302,6 +328,12 @@ internal sealed partial class TerminalApp
         if (int.TryParse(typed.Rest, NumberStyles.None, CultureInfo.InvariantCulture, out var number))
         {
             return GoToNumber(number);
+        }
+
+        if (Split(typed) is { } done)
+        {
+            KeepSplits();
+            return done;
         }
 
         switch (typed.First)
@@ -391,6 +423,12 @@ internal sealed partial class TerminalApp
     /// <summary>Writes the page before or after the last one. The first is the one before what fits on the screen.</summary>
     private async Task PageAsync(int step)
     {
+        if (IsFull)
+        {
+            await ScrollPageAsync(step);
+            return;
+        }
+
         var where = _shown!;
         var first = _page is { } known ? where.Lines.IndexOf(known.First) : -1;
         var last = _page is { } old ? where.Lines.IndexOf(old.Last) : -1;
@@ -455,7 +493,7 @@ internal sealed partial class TerminalApp
     }
 
     /// <summary>How many rows of messages a page has. Two more say where it begins and ends.</summary>
-    private int PageRows => Math.Max(3, _display.Height - (_own.ShowsStatusBar ? 4 : 3));
+    private int PageRows => Math.Max(3, _display.Height - (ShowsBar ? 4 : 3));
 
     /// <summary>The first line of a page that ends before a place.</summary>
     private int FitsBefore(Conversation where, int end)

@@ -53,9 +53,11 @@ Not there yet: suggestions while you type, pictures of links inside the list of 
 
 ## In the terminal
 
-New messages are plain lines above the one you type in, and nothing that was written changes afterwards. So it reads well with a screen reader and in braille, your terminal's own scrollback and search work, and the conversation is still there when AppleCat has ended.
+AppleCat takes the whole screen: the topic at the top, the messages of one window, a status bar, and the line you type in. When you leave, what was there before comes back. `/set terminal_layout plain` only writes new messages above the line you type in instead, where nothing changes afterwards and your terminal's own scrollback and search have them.
 
-It starts in the status window, which is there before any network is, and asks nothing. What every server says comes there, and commands typed there go to the network you used last; Ctrl+X goes to the next one. Channels and private chats each have a window of their own. The line you type in begins with where you are, such as `[(status)]` or `[#cats]`.
+The first start asks for your nick, and whether you use a screen reader. With one, there is no status bar that would be read all the time, and Alt+S says what is in it. Escape leaves a question, a command does too, and `/setup` asks again.
+
+It starts in the status window, which is there before any network is. What every server says comes there, and commands typed there go to the network you used last; Ctrl+X goes to the next one. Channels and private chats each have a window of their own. The line you type in begins with where you are, such as `[(status)]` or `[#cats]`.
 
     [(status)] /connect Libera.Chat
     [(status)] /join #cats
@@ -75,8 +77,10 @@ Your screen reader reads what is on the screen by itself. While AppleCat isn't o
 - Tab after `/topic` fills in the topic, so that you can change it. After the only choice, another Tab goes on with what comes next.
 - Joins and quits that come together are gathered in one line, when you turn that on, and long messages are folded. `/unfold` writes all of it.
 - A list or window of a script is written as numbered lines. Type a number to choose one, or press Enter to close it. A command closes it too.
-- Page up and Page down show earlier messages page by page, and `/history` more of them, below what is there.
-- `/status`, or Alt+S, says where you are, how you are connected and what is unread. The title of the terminal always says it too. `/status_bar` shows it above the line you type in. It is off at first, because a screen reader reads it each time it changes. A `!` after a window there means that someone wants you.
+- Page up and Page down go back and forth, and load older messages at the beginning. The status bar says how much is below, and Ctrl+End goes to the newest. In the plain layout, the pages are written below what is there.
+- `/status`, or Alt+S, says where you are, how you are connected and what is unread. The title of the terminal always says it too, and so does the status bar. A `!` after a window there means that someone wants you. `/status_bar` turns it on and off, and `/set status_bar_parts` chooses what is in it.
+- `/window split` shows another window below this one, and `/window split right` one beside it. F6 goes from one to the next. `/window grow`, `shrink`, `wider`, `narrower` and `balance` change their sizes, `zoom` shows only one for a while, `stick` keeps a window in its place, and `unsplit` takes one away. The next start has them again.
+- These are off until you turn them on: `/set nick_list_bar on` for the nicks beside a channel, `/set mouse on` for clicking and the wheel, and `/set away_when_detached on` to be away while tmux or GNU Screen is detached. `/set topic_bar off` takes the topic away.
 - `/backup` and `/restore`, `/setup` for those who would rather be asked, and `/quit`.
 
 The line you type in is GNU Readline's, so it has the keys of your shell and those in your `~/.inputrc`. Alt+Enter starts a new line in a message, and pasted lines are sent only when you press Enter.

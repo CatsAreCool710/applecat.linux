@@ -61,6 +61,11 @@ internal sealed partial class TerminalApp
             return;
         }
 
+        if (TakeMouse(key))
+        {
+            return;
+        }
+
         if (_questions.IsSecret)
         {
             _questions.TakeSecret(key);
@@ -207,6 +212,7 @@ internal sealed partial class TerminalApp
             return;
         }
 
+        _marksReading = false;
         _typing = TypingState.Done; // The message itself says so.
         _app.WasSent(here, text);
         RefreshHistory();
@@ -311,10 +317,27 @@ internal sealed partial class TerminalApp
         }
     }
 
+    /// <summary>What /window has here and nowhere else, together with the rest.</summary>
+    private (List<string> All, string Before)? OwnWords(string text)
+    {
+        var start = text.LastIndexOf(' ') + 1;
+        if (start == 0 || Typed.Read(_app, text) is not { Name: "window" } typed)
+        {
+            return null;
+        }
+
+        var own = typed.Words.Length == 0 || (typed.Words.Length == 1 && start < text.Length) ? SplitWords
+            : typed.Words.Length == 1 || (typed.Words.Length == 2 && start < text.Length) ? typed.First switch { "SPLIT" => ["right"], "UNSPLIT" => ["all"], _ => [] }
+            : Array.Empty<string>();
+        var fitting = own.Where(w => w.StartsWith(text[start..], StringComparison.OrdinalIgnoreCase)).ToList();
+        return fitting.Count == 0 ? null
+            : ([.. (Completion.Start(Here, text, text.Length)?.Choices ?? []).Concat(fitting).Distinct()], text[..start]);
+    }
+
     /// <summary>Where nothing is typed yet, or only /msg, Tab goes through the people that the user wrote with last.</summary>
     private bool CompletePeople(int step)
     {
-        if (_questions.IsAsking || NetworkHere is not { } network || Readline.Caret != Readline.Text.Length)
+        if (_questions.IsAsking || Readline.Caret != Readline.Text.Length)
         {
             return false;
         }
@@ -322,8 +345,22 @@ internal sealed partial class TerminalApp
         var text = Readline.Text;
         if (_people is not { } known || known.Text != text)
         {
+            if (OwnWords(text) is { } words)
+            {
+                PutChoice(words.Before + words.All[0] + " ", words.Before.Length + words.All[0].Length + 1, words.All[0]);
+
+                // After the only one, Tab goes on with what follows it.
+                _people = words.All.Count == 1 ? null : (words.All, 0, words.Before, words.Before + words.All[0] + " ");
+                return true;
+            }
+
             var command = text.Length == 0 ? "/msg " : text;
             if (!command.EndsWith(' ') || Typed.Read(_app, command) is not { Rest: "", Name: "msg" or "query" or "whois" or "notice" or "ctcp" or "ping" or "ignore" })
+            {
+                return false;
+            }
+
+            if (NetworkHere is not { } network)
             {
                 return false;
             }

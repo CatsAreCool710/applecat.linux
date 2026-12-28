@@ -12,15 +12,16 @@ Bugs and versions named here were looked up on 26 December 2026.
 
 ## The terminal
 
-- **Plain lines, and no full screen.** A program that draws its whole window again and again is hard on a screen reader, which can't tell what is new. Here a message is written once and stays. The terminal's own scrollback, search and copying work on it.
+- **Two layouts.** The usual one takes the whole screen, with bars and windows, as people know it from IRC in a terminal. All that can distract is off at first: splits, nicks at the side, and the mouse. In the plain one a message is written once and stays, and the terminal's own scrollback, search and copying work on it.
+- **Only what changed is drawn.** New messages move the others up with the terminal's own scrolling, and only their rows are sent. So a screen reader finds just those new, and a slow connection has little to do.
 - **The line that is typed in stays in the last row.** For a new message, the rows above move up and it is written between. The line itself is only moved, so it isn't read out again.
-- **It starts in a window of its own,** the status window, with nothing to answer first. The core knows no conversation without a network, so behind that window is one that is in no list and never connects. What the servers say is all shown there, so a network has no window here, as it does on the desktop.
-- **The status is in the title of the terminal,** which screen readers read when asked. A status bar can be turned on. It isn't on at first, because NVDA and others read whatever changes on the screen, and can't be told to leave out a row.
+- **It starts in a window of its own,** the status window. The first start asks two things there, and a command is an answer too, so nobody has to go through them. The core knows no conversation without a network, so behind that window is one that is in no list and never connects. What the servers say is all shown there, so a network has no window here, as it does on the desktop.
+- **The status is in the title of the terminal** too, which screen readers read when asked. The status bar can be turned off, because NVDA and others read whatever changes on the screen, and can't be told to leave out a row.
 - **What Tab finds is written as a whole.** NVDA compares lines, and says only the letters that differ when there are few. So the old word goes away for a tenth of a second before the new one comes. Orca is told the word instead.
 - **GNU Readline does the typing.** It has the keys that people know, their own `~/.inputrc`, and years of work with every kind of terminal and screen reader. Its license, GPL 3 or later, is ours.
 - **One row for typing,** which goes sideways when the text is long. A row that grows would have to move everything above it.
 - **What the core says is written too,** unless it is about a line that is there already. So the speech settings also decide what is seen of other conversations.
-- **Older messages come below,** between two lines that say so, because nothing above can be changed.
+- **In the plain layout, older messages come below,** between two lines that say so, because nothing above can be changed.
 - **Everything others write is cleaned** of what a terminal would take as a command.
 - **The terminal says whether it is in front,** where it can. Then notifications come only when it isn't.
 
@@ -39,10 +40,10 @@ This is for the version of Fenrir that is written in Go, the only one that is de
 - The usual socket, `/tmp/fenrirscreenreader-daemon.sock`, only takes programs whose console it can tell, and so none in tmux or on the desktop. AppleCat asks with `ls` which readers run, and uses the own socket of the one that reads its window, or else of the one that reads the console.
 - Anyone can put a socket in `/tmp`, so one that belongs neither to root nor to the user gets nothing.
 
-A library for full-screen terminal programs would have brought windows and lists that are drawn, which is what this avoids.
+The drawing is our own, as a library for full-screen terminal programs would want the keyboard and the last row too, which are Readline's.
 
-- **Windows of scripts are lines too.** A list is written with numbers, the first one last, so that it is nearest to the prompt. A window that changes writes only the part that changed.
-- **Joins and quits in one line** can't be added to a line that is written already. The first one is written at once, and those that follow come together a little later, or before the next line.
+- **Windows of scripts are lines.** A list is written with numbers, the first one last, so that it is nearest to the prompt. A window that changes writes only the part that changed.
+- **Joins and quits in one line** can't be added to a line that is written already in the plain layout. The first one is written at once, and those that follow come together a little later, or before the next line.
 
 ## The desktop: GTK 4
 

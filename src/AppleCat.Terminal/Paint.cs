@@ -125,6 +125,47 @@ internal sealed class Paint(ColorDepth depth, bool hasLinks)
         return rows;
     }
 
+    /// <summary>One row, across the whole width if it is a bar. What doesn't fit is left out, and a sign says so.</summary>
+    public string Row(IReadOnlyList<Piece> pieces, int width, bool fills = true)
+    {
+        var letters = Words(pieces).SelectMany(w => w).ToList();
+        var isCut = letters.Sum(l => Width(l.Letter)) > width;
+        var (row, used, look) = (new StringBuilder(), 0, default(Look));
+        void Put(string letter, Look its)
+        {
+            if (its != look)
+            {
+                row.Append(Code(look, its));
+                look = its;
+            }
+
+            row.Append(letter);
+            used += Width(letter);
+        }
+
+        foreach (var (letter, its) in letters)
+        {
+            if (used + Width(letter) > width - (isCut ? 1 : 0))
+            {
+                break;
+            }
+
+            Put(letter, its);
+        }
+
+        if (isCut && width > 0)
+        {
+            Put("+", look);
+        }
+
+        if (fills && used < width)
+        {
+            row.Append(' ', width - used);
+        }
+
+        return row.Append(Code(look, default)).ToString();
+    }
+
     /// <summary>How many cells a letter takes: as many as the C library says, which Readline goes by too.</summary>
     internal static int Width(string letter)
     {

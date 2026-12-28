@@ -152,11 +152,14 @@ internal sealed class StatusWindow
 
     public int MentionsOf(Conversation window) => window == Window ? Networks.Sum(n => n.Server.Mentions) : window.Mentions;
 
-    /// <summary>The other windows with something unread, such as "3 #cats, 4 bob", with those first that want the user. Empty for none.</summary>
-    public string Activity(Conversation open) => string.Join(", ", Numbered.Index()
+    /// <summary>The other windows with something unread, and those first that want the user.</summary>
+    public IReadOnlyList<(int Number, Conversation Window, bool WantsUser)> Unread(Conversation open) => [.. Numbered.Index()
         .Where(w => w.Item is { } one && one != open && UnreadOf(one) + MentionsOf(one) > 0)
         .OrderBy(w => MentionsOf(w.Item!) == 0)
-        .Select(w => $"{w.Index + 1} {w.Item!.Title}{(MentionsOf(w.Item!) > 0 ? "!" : "")}"));
+        .Select(w => (w.Index + 1, w.Item!, MentionsOf(w.Item!) > 0))];
+
+    /// <summary>The same as text, such as "4 bob!, 3 #cats". Empty for none.</summary>
+    public string Activity(Conversation open) => string.Join(", ", Unread(open).Select(w => $"{w.Number} {w.Window.Title}{(w.WantsUser ? "!" : "")}"));
 
     /// <summary>The user sees all of it here, whichever network it is from.</summary>
     public void MarkRead()

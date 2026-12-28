@@ -48,7 +48,7 @@ A change that people would notice also gets a line in `CHANGELOG.md`, in the sam
 
 ## Rules for the terminal
 
-- What was written stays as it is. New rows go above the line that is typed in, and that line isn't written again for them.
+- In the plain layout, what was written stays as it is. New rows go above the line that is typed in. In no layout is that line written again for them.
 - Everything others write goes through `Screen.Plain`, so that it can't command the terminal.
 - Everything is a command. What only the terminal has is in the list in `TerminalApp.Actions.cs`, which gives it keys that can be changed.
 - `System.Console` isn't used, and other programs get none of the terminal: .NET would change its settings.

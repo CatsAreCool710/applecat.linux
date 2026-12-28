@@ -26,8 +26,8 @@ internal sealed partial class TerminalSettings
     private const string FileName = "terminal.json";
     private string _path = "";
 
-    /// <summary>Off at first: a screen reader reads whatever changes on a terminal, and this changes often.</summary>
-    public bool ShowsStatusBar { get; set; }
+    /// <summary>How the screen was split.</summary>
+    public SavedSplit? Splits { get; set; }
 
     public static TerminalSettings Load(string folder)
     {

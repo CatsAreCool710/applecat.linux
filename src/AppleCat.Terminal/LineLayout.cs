@@ -91,6 +91,18 @@ internal sealed class LineLayout(Preferences preferences, Paint paint, Rgb backg
         }
     }
 
+    /// <summary>A color of the user's for something, such as "mention". Null for the terminal's own.</summary>
+    public Rgb? Color(string name) => _composer.Chat(name);
+
+    /// <summary>Someone in the list at the side of a channel.</summary>
+    public IReadOnlyList<Piece> Nick(Person person)
+    {
+        var color = !paint.HasColors ? null : preferences.ColorsNicks ? ReadableColors.ForNick(person.Nick, background, preferences.HasHighContrast ? ReadableColors.Strong : ReadableColors.Enough)
+            : _composer.Chat("nick");
+        var dim = _composer.Chat("event");
+        return person.IsAway ? [new(person.Status + person.Nick, new(dim)), new(" away", new(dim, IsItalic: true))] : [new(person.Status + person.Nick, new(color))];
+    }
+
     /// <summary>Something that isn't a line of a conversation, such as an answer to a command.</summary>
     public List<string> Rows(string text, int width) => paint.Rows([new(text, new(_composer.Chat("event")))], width);
 
