@@ -42,6 +42,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
     private readonly string _folder;
     private readonly Speaker _speaker;
     private readonly Theme _theme;
+    private readonly DesktopLook _desktop = new();
     private readonly Outside _outside;
     private readonly ConnectionWatch _watch;
     private readonly IdleTime _idle;
@@ -244,15 +245,8 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
             return _leaving is null;
         });
         OpenAgain();
-        if (await ColorScheme.ReadAsync() is { } isDark)
-        {
-            _theme.SystemIsDark = isDark;
-            foreach (var window in All)
-            {
-                window.UsePreferences();
-            }
-        }
-
+        _desktop.Changed += () => Widgets.Later(UseDesktop);
+        await _desktop.WatchAsync();
         if (_opened.Problem is { } problem && _comes is null)
         {
             await TellAsync(problem);
@@ -366,6 +360,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
         Widgets.Used -= _idle.Used;
         _idle.Dispose();
         _speaker.Dispose();
+        _desktop.Dispose();
     }
 
     // ---- Layout.
@@ -612,6 +607,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
             }
         };
         _app.Avatars.Came += OnPictureCame;
+        _app.ColorsChanged += OnPictureCame;
         _app.Networks.CollectionChanged += OnNetworksChanged;
         _app.Windows.CollectionChanged += OnConversationsChanged;
         _app.Layouts.Starting += OnLayoutStarting;
@@ -913,7 +909,18 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
         PlaceTabs();
     }
 
-    /// <summary>A picture of someone or of a network is there now. Many can come at once.</summary>
+    /// <summary>The desktop is dark or light now, or has another accent color.</summary>
+    private void UseDesktop()
+    {
+        _theme.SystemIsDark = _desktop.IsDark;
+        Accents.System = _desktop.Accent;
+        foreach (var window in All)
+        {
+            window.UsePreferences();
+        }
+    }
+
+    /// <summary>A picture or a color of someone or of a network is another now. Many can come at once.</summary>
     private void OnPictureCame(ChatNetwork network)
     {
         if (!_arePicturesNew)

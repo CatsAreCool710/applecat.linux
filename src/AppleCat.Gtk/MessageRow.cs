@@ -27,8 +27,8 @@ namespace AppleCat.Desktop;
 /// <param name="Home">Where a line is from. Null in a preview.</param>
 internal sealed record MessageLook(Preferences Preferences, WindowColors Colors, Func<ChatLine, Conversation?> Home, Func<string, ChatLine, bool> Open, Action<LinkPreview>? Enlarge = null)
 {
-    private readonly LineComposer _usual = new(Preferences, hasColors: true, Theme.Hardest(Preferences, Colors, isMention: false)) { HasIcons = true, TakesClicks = true };
-    private readonly LineComposer _mention = new(Preferences, hasColors: true, Theme.Hardest(Preferences, Colors, isMention: true)) { HasIcons = true, TakesClicks = true };
+    private readonly LineComposer _usual = new(Preferences, hasColors: true, Theme.Hardest(Preferences, Colors, isMention: false)) { HasIcons = true, TakesClicks = true, HomeOf = l => Home(l)?.Network };
+    private readonly LineComposer _mention = new(Preferences, hasColors: true, Theme.Hardest(Preferences, Colors, isMention: true)) { HasIcons = true, TakesClicks = true, HomeOf = l => Home(l)?.Network };
 
     /// <summary>For what is on the usual background, and isn't in the list.</summary>
     public LineComposer Written { get; } = new(Preferences, hasColors: true, Colors.Back);

@@ -91,6 +91,19 @@ internal static partial class Widgets
         return widget;
     }
 
+    /// <summary>Shows a text in a color, or in that of the text around it.</summary>
+    public static void SetColored(this Gtk.Label label, string text, Core.Rgb? color)
+    {
+        if (color is { } its)
+        {
+            label.SetMarkup(Markup.Of([new(text, new(its))]));
+        }
+        else
+        {
+            label.SetText(text);
+        }
+    }
+
     /// <summary>With a class of the style sheet.</summary>
     public static T Styled<T>(this T widget, string name)
         where T : Gtk.Widget

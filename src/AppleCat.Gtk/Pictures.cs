@@ -96,11 +96,10 @@ internal static class Pictures
     }
 
     /// <summary>Nothing but a color.</summary>
-    public static Gdk.Texture Of(Rgb color)
+    public static Gdk.Texture Of(Rgb color, int width = 16, int height = 16)
     {
-        const int Side = 16;
-        using var bytes = GLib.Bytes.New([.. Enumerable.Repeat(new[] { color.R, color.G, color.B }, Side * Side).SelectMany(c => c)]);
-        return Gdk.MemoryTexture.New(Side, Side, Gdk.MemoryFormat.R8g8b8, bytes, Side * 3);
+        using var bytes = GLib.Bytes.New([.. Enumerable.Repeat(new[] { color.R, color.G, color.B }, width * height).SelectMany(c => c)]);
+        return Gdk.MemoryTexture.New(width, height, Gdk.MemoryFormat.R8g8b8, bytes, (nuint)(width * 3));
     }
 
     private static GdkPixbuf.Pixbuf? Load(ReadOnlyMemory<byte> file, int widest)

@@ -89,6 +89,7 @@ internal sealed class FormView
         ButtonsField buttons => Buttons(buttons),
         ListField list => Make(list),
         PreviewField preview => Preview(preview),
+        ThemeField theme => ThemeExample.Make(theme),
         LiveField live => Live(live),
         SampleField sample => Sample(sample),
         PictureField picture => Picture(picture),
@@ -131,7 +132,21 @@ internal sealed class FormView
     {
         var box = Gtk.DropDown.NewFromStrings([.. field.Choices]);
         box.Selected = (uint)field.Value;
-        box.OnNew("selected", () => field.Value = (int)Math.Min(box.Selected, int.MaxValue));
+        var isFilling = false;
+        box.OnNew("selected", () =>
+        {
+            if (!isFilling)
+            {
+                field.Value = (int)Math.Min(box.Selected, int.MaxValue);
+            }
+        });
+        field.Filled += () =>
+        {
+            isFilling = true;
+            box.Model = Gtk.StringList.New([.. field.Choices]);
+            box.Selected = (uint)Math.Min(field.Value, Math.Max(0, field.Choices.Count - 1));
+            isFilling = false;
+        };
         field.Changed += () =>
         {
             if (box.Selected != field.Value)
@@ -277,7 +292,7 @@ internal sealed class FormView
             });
         };
         var frame = Widgets.Scrolled(view, hasFrame: true);
-        frame.HeightRequest = 90;
+        frame.HeightRequest = field.IsShort ? 64 : 90;
         frame.Vexpand = field.Fills;
         var box = Labeled(field, view, frame);
         box.Vexpand = field.Fills;
