@@ -774,6 +774,11 @@ internal sealed partial class TerminalApp : IClientActions
         Write($"{info.Name} {info.Version}, {info.Kind}. {info.About}");
         Write($"Author: {(info.Author.Length > 0 ? info.Author : "not given")}. License: {(info.License.Length > 0 ? info.License : "not given")}");
         Write("Uses: " + (info.IsPlugin ? "anything, as every plugin can" : package.Uses.Count == 0 ? "nothing outside AppleCat" : string.Join(", ", package.Uses)));
+        foreach (var file in info.Files)
+        {
+            Write($"Comes with {file}");
+        }
+
         if (problem is not null)
         {
             Tell($"It can't be installed: {problem}");

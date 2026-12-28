@@ -52,6 +52,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - What a server offers and what of it is used is in the Tools menu and with `/cap info`. The settings of a network turn each one on or off.
 - You choose what a double click on a nick and a middle click on a conversation do. Page up and Page down in the message box can scroll the messages, or go half a page, and Ctrl with the mouse wheel changes the zoom.
 - Messages, the message box and the list of conversations each have a text size of their own, beside the zoom.
+- Before a script or plugin is installed, the files that come with it are listed, with where they are from and their license.
 - Search history looks in the open conversation, its network or everywhere, for one person or all, and in what the bouncer keeps too.
 - Find their messages, in the menu of a message, goes back through what one person said.
 - Do not disturb can turn itself on every day, in hours you choose.
@@ -104,6 +105,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - A list of choices in the desktop version opens at what is chosen, and the first arrow key works in it. It always opened at the first choice.
 - In GNU Screen, the terminal version no longer holds up what is shown, or writes the number of its window at the bottom.
 - The terminal version keeps the status bar on or off, as you had it before.
+- Looking through the presets of a script's setting, or of a format, no longer loses your own text. Custom brings it back.
 - The settings window fits on small screens. It was wider than some, because of its tabs.
 - On networks that take IPv6 addresses away every few minutes, AppleCat no longer loses its connections again and again. After it happened once, it connects over IPv4. You can turn that off.
 - Sounds over PulseAudio were much too quiet below full volume.
