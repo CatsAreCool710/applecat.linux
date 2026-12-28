@@ -359,7 +359,8 @@ internal sealed partial class TerminalApp : IClientActions
     private string WhereText() => SpokenOf(_shown!)
         + (NetworkHere is null ? $". No network is open. Your nick is {UsualNick}" : "")
         + (NetworkHere is { } network && _shown != _status.Window ? ". " + Wording.StateOf(network) : "")
-        + (_status.Activity(_shown!) is { Length: > 0 } activity ? ". Unread: " + activity : "");
+        + (_status.Activity(_shown!) is { Length: > 0 } activity ? ". Unread: " + activity : "")
+        + string.Concat(_app.Extensions.StatusTexts.Select(t => ". " + t));
 
     // ---- Reading back.
 

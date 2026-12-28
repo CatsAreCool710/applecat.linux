@@ -93,6 +93,11 @@ internal sealed class FormView
     private Gtk.CheckButton Make(CheckField field)
     {
         var box = Gtk.CheckButton.NewWithMnemonic(field.Label);
+        if (box.GetLastChild() is Gtk.Label label)
+        {
+            (label.Wrap, label.Xalign) = (true, 0);
+        }
+
         box.Active = field.Value;
         box.OnToggled += (_, _) => field.Value = box.Active;
         field.Changed += () =>

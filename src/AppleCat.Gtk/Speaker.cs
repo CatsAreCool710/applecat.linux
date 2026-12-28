@@ -46,6 +46,9 @@ internal sealed class Speaker : ISpeaker, IDisposable
 
     public Task WatchAsync() => _readers.WatchAsync();
 
+    /// <summary>Uses what the user has chosen to speak through.</summary>
+    public void Use(Preferences preferences) => _readers.Use(preferences);
+
     /// <summary>Call this now and then.</summary>
     public Task TickAsync() => _readers.TickAsync();
 

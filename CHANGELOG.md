@@ -6,6 +6,12 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Added
 
+- Settings has a Connection page: prefer IPv4 or IPv6, how long to wait and how often to try again, which channels to join then, and one proxy for all networks and the web. Each network can have its own, and `/set` changes all of it.
+- Plugins can put something in the status bar, such as what is playing or how busy the computer is, in a format of your own. Status bar in the Extras menu turns each on, and Say status reads it. In the terminal it is in the title too.
+- `/exec` runs a program and shows what it writes, or sends it to a conversation or a person. The General page of Settings has a tab for it.
+- You choose whether the time of a new message is spoken always, only while AppleCat is in the foreground, or only in the background.
+- What AppleCat speaks through and what plays its sounds can be chosen on the Speech and Sounds pages of Settings, or with `/set speech_through`, `/set fenrir_socket` and `/set sound_system`.
+- Whoever makes scripts, plugins or sound themes can have them checked for mistakes, and loaded again each time they are saved. `/debug` shows what goes on inside AppleCat, and `/rawlog` writes what the servers send to a file.
 - What isn't on the screen is spoken through Fenrir too, besides Orca and Cthulhu. When a desktop and a text console both have a screen reader, the one in front speaks.
 - In the terminal, what happens while you are on another console, or in another window of tmux or GNU Screen, is spoken as the speech settings say for the background.
 - Bookmarks keep a message for later, with a note. They are in the Go menu, and `/bookmark` adds one.
@@ -50,6 +56,8 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Changed
 
+- What a command answers is a line in the messages too, and no longer only spoken.
+- The time of a new message is spoken before it, unless you turn that off. It was off at first.
 - Sounds are played through ALSA itself where neither PipeWire nor PulseAudio runs, such as on a console. It needs no other program. When one of them is installed and doesn't run, the next is used.
 - Removing a network asks about its history only when there is some. For one that never connected it is just yes or no.
 - AppleCat also asks about one very long line that makes many messages, and about commands such as `/me` with many lines. On the desktop it says how long sending takes and where an upload goes, and doesn't offer to upload what you write in an encrypted chat.
@@ -62,6 +70,8 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Fixed
 
+- The settings window fits on small screens. It was wider than some, because of its tabs.
+- On networks that take IPv6 addresses away every few minutes, AppleCat no longer loses its connections again and again. After it happened once, it connects over IPv4. You can turn that off.
 - Sounds over PulseAudio were much too quiet below full volume.
 - Notifications, and speech through Orca and Cthulhu, work when the terminal wasn't told where the desktop is, such as over SSH, on a console, or in a terminal multiplexer that was started before it.
 - Closed private chats stay closed until someone writes something new there. They could come back after connecting.

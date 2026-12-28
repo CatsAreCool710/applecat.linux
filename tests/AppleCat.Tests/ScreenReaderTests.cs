@@ -18,6 +18,7 @@
 using System.Collections.Concurrent;
 using System.Net.Sockets;
 using System.Text;
+using AppleCat.Core;
 using AppleCat.Linux;
 using AppleCat.Terminal;
 using Microsoft.Extensions.Time.Testing;
@@ -138,6 +139,29 @@ public sealed class ScreenReaderTests : IDisposable
 
         readers.Through = SpeechThrough.Fenrir;
         Assert.True(readers.Say("three", interrupts: true));
+    }
+
+    [Fact]
+    public void The_settings_of_Linux_are_used()
+    {
+        var its = new Preferences();
+        using var readers = new ScreenReaders();
+        using var player = new SoundPlayer();
+        foreach (var (setting, value) in LinuxSettings.All.Zip(["fenrir", "/run/own.sock", "alsa"]))
+        {
+            Assert.Null(setting.Write(its, value));
+        }
+
+        readers.Use(its);
+        player.Use(its);
+        Assert.Equal((SpeechThrough.Fenrir, "/run/own.sock", SoundSystem.Alsa), (readers.Through, readers.FenrirPlace, player.Through));
+
+        // From a file, anything can come.
+        its.OfSystem["speech_through"] = "7";
+        its.OfSystem["sound_system"] = "gramophone";
+        readers.Use(its);
+        player.Use(its);
+        Assert.Equal((SpeechThrough.Auto, SoundSystem.Auto), (readers.Through, player.Through));
     }
 
     [Fact]

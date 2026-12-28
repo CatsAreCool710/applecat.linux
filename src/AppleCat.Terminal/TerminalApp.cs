@@ -117,8 +117,10 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
         _app.PreferencesChanged += () =>
         {
             _layout = NewLayout();
+            _readers.Use(_app.Preferences);
             BindKeys();
         };
+        _readers.Use(_app.Preferences);
         _app.Extensions.Changed += BindKeys;
         _app.WhoisArrived += (network, whois) => Tell(string.Join('\n', network.DescribeWhois(whois)));
         _app.WindowAsked += OnWindowAsked;
@@ -332,8 +334,22 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
     /// <summary>What of an answer isn't there yet as a line of its own.</summary>
     private string Rest(string text)
     {
-        var written = _justWritten.Where(l => !l.Line.IsChat).Select(l => (Text: l.Line.LaidText ?? l.Line.ShownPlainText, Time: _app.Wording.Time(l.Line))).ToList();
-        return Unwritten(Untimed(text, written), written.Select(l => l.Text));
+        var lines = _justWritten.Where(l => !l.Line.IsChat).Select(l => l.Line).ToList();
+        var written = lines.Where(l => l.LaidText is null).Select(l => (Text: l.ShownPlainText, Time: _app.Wording.Time(l))).ToList();
+        var rest = Unwritten(Untimed(text, written), written.Select(l => l.Text));
+        return lines.Find(l => l.LaidText is not null) is { } laid && IsInColumns(rest, _app.Wording.Time(laid), lines.Where(l => l.LaidText is not null).Select(l => l.PlainText)) ? "" : rest;
+    }
+
+    /// <summary>Nicks that are on the screen in columns are said one after the other, and in another order than the rows have.</summary>
+    internal static bool IsInColumns(string text, string time, IEnumerable<string> rows)
+    {
+        if (time.Length > 0)
+        {
+            text = text.StartsWith(time + " ", StringComparison.Ordinal) ? text[(time.Length + 1)..]
+                : text.EndsWith(", " + time, StringComparison.Ordinal) ? text[..^(time.Length + 2)] : text;
+        }
+
+        return rows.SelectMany(r => r.Split(", ")).ToHashSet().IsSupersetOf(text.Split(", "));
     }
 
     /// <summary>
@@ -345,7 +361,8 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
         var rest = text;
         foreach (var line in written.Where(l => l.Length > 0).Reverse())
         {
-            if (line.Contains(text, StringComparison.Ordinal))
+            // A setting is written as "name = value. What it does", and said as "name: value".
+            if (line.Contains(text, StringComparison.Ordinal) || line.StartsWith(text.Replace(": ", " = ", StringComparison.Ordinal) + ". ", StringComparison.Ordinal))
             {
                 return "";
             }

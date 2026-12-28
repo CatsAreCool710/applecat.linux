@@ -72,6 +72,8 @@ public sealed class ScreenTests
     [InlineData("2 networks", "2 networks. one: connected. two: not connected.", "one: connected", "two: not connected")]
     [InlineData("", "/part: Parts a channel. It is closed. See also /help join.", "/part: Parts a channel", "It is closed.", "See also /help join")]
     [InlineData("", "Test: Connected", "Connected")]
+    [InlineData("", "proxy: off", "proxy = off. Goes through a proxy")]
+    [InlineData("proxy: on", "proxy: on", "proxy = off. Goes through a proxy")]
     [InlineData("cats is new. Its file is /cats.js", "cats is new. Its file is /cats.js", "/cats.js")]
     public void What_is_said_is_only_written_when_it_isnt_there(string expected, string said, params string[] written) =>
         Assert.Equal(expected, TerminalApp.Unwritten(said, written));
@@ -84,6 +86,15 @@ public sealed class ScreenTests
     [InlineData("13:44 Something else", "13:44 Something else")]
     public void The_time_that_is_read_with_an_answer_isnt_new(string expected, string said) =>
         Assert.Equal(expected, TerminalApp.Untimed(said, [("Not connected", "13:44"), ("No links here", "13:44")]));
+
+    [Theory]
+    [InlineData(true, "@ann, bob, cat")]
+    [InlineData(true, "13:44 @ann, bob, cat")]
+    [InlineData(true, "@ann, bob, cat, 13:44")]
+    [InlineData(false, "@ann, dog")]
+    [InlineData(false, "3 users")]
+    public void Nicks_in_columns_are_not_written_again(bool expected, string said) =>
+        Assert.Equal(expected, TerminalApp.IsInColumns(said, "13:44", ["@ann, cat", "bob"]));
 
     [Fact]
     public void Rows_break_between_words()

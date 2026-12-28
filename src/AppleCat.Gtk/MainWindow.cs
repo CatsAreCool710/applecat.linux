@@ -334,6 +334,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IDisposab
     {
         var p = _app.Preferences;
         _theme.Use(p);
+        _speaker.Use(p);
         IsDark = _theme.IsDark;
         _look = NewLook();
         _messages.Rows.View.ShowSeparators = p.HasDividers;
@@ -379,6 +380,13 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IDisposab
             if (e.PropertyName == nameof(ChatApp.Current))
             {
                 FollowCurrent();
+            }
+        };
+        _app.Extensions.StatusChanged += () =>
+        {
+            foreach (var window in All)
+            {
+                window.ShowState();
             }
         };
         _app.Announcer.Answered += text => Widgets.Later(() => Front.ShowCaption(text, seconds: 10));

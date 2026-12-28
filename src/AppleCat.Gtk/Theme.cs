@@ -100,6 +100,7 @@ internal sealed class Theme
         Rule(".nicks", SizeOf(p.NickListSize));
         Rule(".box", SizeOf(p.BoxSize));
         Rule(".conversations", SizeOf(p.TreeSize));
+        Rule("stackswitcher > button", "min-width: 0; padding-left: 10px; padding-right: 10px;");
         Rule(".topic, .status", p.IsCompact ? "padding: 0 6px;" : "padding: 3px 6px;");
         if (p.IsCompact)
         {

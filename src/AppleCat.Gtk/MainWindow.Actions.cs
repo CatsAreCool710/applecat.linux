@@ -33,6 +33,12 @@ internal sealed partial class MainWindow
         Fonts = Fonts(),
         Traits = WindowTraits.ThickFocus | WindowTraits.LargeTargets | WindowTraits.Frame,
         Voice = _speaker.Voices,
+        SpeechFields =
+        [
+            new("_Speak through", LinuxSettings.Speech, "The screen reader in use", "Orca", "Cthulhu", "Fenrir", "No screen reader"),
+            new("Fen_rir's socket (blank to look for it)", LinuxSettings.FenrirSocket),
+        ],
+        SoundFields = [new("Play sounds w_ith", LinuxSettings.Sounds, "Whatever works", "PipeWire", "PulseAudio", "ALSA")],
         Switches =
         [
             new("_Start AppleCat when I log in", () => Registration.StartsAtLogin, isOn => Registration.SetStartsAtLogin(isOn, Start.Unusual(_folder))),

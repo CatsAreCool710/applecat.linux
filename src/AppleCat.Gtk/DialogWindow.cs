@@ -69,7 +69,13 @@ internal sealed class DialogWindow
                 switcher.SetStack(tabs);
                 switcher.Halign = Gtk.Align.Start;
                 MakeOneStop(switcher, tabs);
-                page = Widgets.Column(0, switcher, tabs);
+
+                // Many tabs, or large text, would make the window wider than some screens are.
+                var row = Gtk.ScrolledWindow.New();
+                row.SetPolicy(Gtk.PolicyType.Automatic, Gtk.PolicyType.Never);
+                row.OverlayScrolling = false;
+                row.SetChild(switcher);
+                page = Widgets.Column(0, row, tabs);
             }
 
             _views.Add((tabs, views));

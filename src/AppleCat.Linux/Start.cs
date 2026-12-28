@@ -96,6 +96,7 @@ public sealed record Start(string Folder, string? Link)
         var app = new ChatApp(settings, store, secrets, new PromiseStore(folder), new HistoryStore(Path.Combine(folder, "history.db")), speaker)
         {
             DataFolder = folder,
+            SystemSettings = LinuxSettings.All,
             UsualLogFolder = LogFolder,
             MayCheckForUpdates = true,
             Pause = pause,

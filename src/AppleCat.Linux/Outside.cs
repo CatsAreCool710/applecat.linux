@@ -79,7 +79,11 @@ public sealed class Outside : IDisposable
     /// <summary>One that a script or plugin plays.</summary>
     private void OnFileSound(string path, string about) => Player.Play(path, _app.Preferences.SoundVolume);
 
-    private void OnPreferences() => (_files, Player.Device) = (null, _app.Preferences.SoundDevice);
+    private void OnPreferences()
+    {
+        _files = null;
+        Player.Use(_app.Preferences);
+    }
 
     private void Chosen(Alert alert, string what, string text)
     {

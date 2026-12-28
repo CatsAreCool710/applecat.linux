@@ -63,7 +63,7 @@ It starts in the status window, which is there before any network is, and asks n
 
 You see the open window, and what is said about the others: mentions, private messages, and whatever else you choose in the speech settings. Going to another one shows what you haven't seen there.
 
-Your screen reader reads what is on the screen by itself. While AppleCat isn't on it, on another console or in another window of tmux or GNU Screen, it hands what is said to Fenrir, Orca or Cthulhu directly.
+Your screen reader reads what is on the screen by itself. While AppleCat isn't on it, on another console or in another window of tmux or GNU Screen, it hands what is said to Fenrir, Orca or Cthulhu directly. `/set speech_through` chooses one of them, or none.
 
 - `/connect` takes the name of a network, or an address. `/network` lists those you have, `/network add NAME ADDRESS` adds one, and `/network set` changes the one that is open.
 - `/nick` changes your nick, also before you connect. It starts as your name on the computer.
