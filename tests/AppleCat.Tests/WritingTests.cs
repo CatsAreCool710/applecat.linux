@@ -190,6 +190,22 @@ public sealed class WritingTests
     });
 
     [Fact]
+    public void A_choice_in_the_settings_takes_the_place_of_the_question() => OneThread.Run(async () =>
+    {
+        await using var app = new TestApp();
+        (app.App.Preferences.PasteAsksFrom, app.App.Preferences.LongPaste) = (3, LongPaste.OneLine);
+        var (box, answers) = (new TestBox(), new Answers());
+        var writing = new Writing(app.App, answers, box);
+        writing.Show(app.Network.OpenChat("ann"));
+        writing.Put("one\ntwo\nthree");
+        await writing.SendAsync();
+        Assert.Empty(answers.Asked);
+
+        // It can't be sent without a connection, so it comes back as it was to be sent.
+        Assert.Equal("one two three", box.Text);
+    });
+
+    [Fact]
     public void One_long_line_is_asked_about_as_the_messages_it_makes() => OneThread.Run(async () =>
     {
         await using var app = new TestApp();

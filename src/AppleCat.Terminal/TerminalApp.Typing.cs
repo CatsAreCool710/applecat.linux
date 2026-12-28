@@ -164,8 +164,8 @@ internal sealed partial class TerminalApp
         }
     }
 
-    /// <summary>What to do with a long text, answered with a word. Null when it isn't to be sent.</summary>
-    private async Task<PasteChoice?> AskHowAsync(Conversation here, string text, int count)
+    /// <summary>What to do with a long text, answered with a word. Null when it isn't to be sent, such as when a command was typed instead.</summary>
+    private async Task<(PasteChoice? Choice, string Command)> AskHowAsync(Conversation here, string text, int count)
     {
         static string WordFor(PasteChoice choice) => choice switch
         {
@@ -178,21 +178,26 @@ internal sealed partial class TerminalApp
         var choices = PasteGuard.Choices(here, text);
         if (choices.Count == 1)
         {
-            return await _questions.AgreesAsync(PasteGuard.Question(here, text, count) + (IsCommand(text) ? ". Run it?" : "?")) ? choices[0].Choice : null;
+            return (await _questions.AgreesAsync(PasteGuard.Question(here, text, count) + (IsCommand(text) ? ". Run it?" : "?")) ? choices[0].Choice : null, "");
         }
 
         var asked = $"{PasteGuard.Question(here, text, count)}?\n{string.Join('\n', choices.Select(c => $"{WordFor(c.Choice)}: {c.Text}"))}\nno: Don't send it";
         while (await _questions.AskAsync(asked, "What to do: ") is { } answer && answer.Trim() is { Length: > 0 } word && !"no".StartsWith(word, StringComparison.OrdinalIgnoreCase))
         {
+            if (IsCommand(word))
+            {
+                return (null, word);
+            }
+
             if (choices.Where(c => WordFor(c.Choice).StartsWith(word, StringComparison.OrdinalIgnoreCase)).ToList() is [var one])
             {
-                return one.Choice;
+                return (one.Choice, "");
             }
 
             asked = $"Type {string.Join(", ", choices.Select(c => WordFor(c.Choice)))} or no";
         }
 
-        return null;
+        return (null, "");
     }
 
     private async Task SendAsync(string text)
@@ -209,10 +214,16 @@ internal sealed partial class TerminalApp
         Readline.Draw();
         if (PasteGuard.Asks(here, text) is { } count)
         {
-            switch (PasteGuard.Usual(here, text) ?? await AskHowAsync(here, text, count))
+            var (choice, command) = PasteGuard.Usual(here, text) is { } usual ? (usual, "") : await AskHowAsync(here, text, count);
+            switch (choice)
             {
                 case null:
                     PutBack();
+                    if (command.Length > 0)
+                    {
+                        await DoAfterAsync(command);
+                    }
+
                     return;
                 case PasteChoice.InOneLine:
                     text = Uploads.JoinLines(text);
