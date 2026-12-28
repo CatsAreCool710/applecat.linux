@@ -14,6 +14,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - Commands can begin with another sign besides the slash, such as a period, with `/set cmdchars`. `/3` goes to window 3, and a ^ as in `/^join #cats` does a command without a word about it.
 - `/backup` keeps your settings, scripts and history in a file and takes them back, `/cat` shows a text file, `/resend` sends a message again that didn't go out, `/foreach` does a command in every channel, chat or network, and `/wall` writes to the ops of a channel.
 - Friends who go away, and the accounts of people who join, are noticed on servers that don't tell of them too. How often AppleCat asks can be set.
+- When a command needs a module that ZNC hasn't loaded, AppleCat says how to load it.
 - Channels of a network can have commands to run after joining, only when a certain bot is there if you like, and can be kept without joining them.
 - The first start in the terminal asks for your nick, and whether you use a screen reader. `/set screen_reader` changes that later.
 - The terminal version takes the whole screen, with the topic, a status bar, and windows that can be split above and beside each other. The nicks at the side, the mouse, and being away while tmux or GNU Screen is detached can be turned on. `/set terminal_layout plain` keeps the plain lines it had before.
