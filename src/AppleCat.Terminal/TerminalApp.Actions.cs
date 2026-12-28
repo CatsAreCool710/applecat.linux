@@ -305,7 +305,7 @@ internal sealed partial class TerminalApp : IClientActions
             Tell("Raw log " + (_app.ShowsRawLines ? "on" : "off"));
         });
         Add("networks", "List networks", "", TellNetworks);
-        Add("commands_in_full", "List all commands with what they do", "", () => Write(string.Join('\n', Commands.All.Select(c => $"/{c.Name} {c.Usage}".TrimEnd() + $". {c.About}"))));
+        Add("commands_in_full", "List all commands with what they do", "", () => Write(string.Join('\n', Commands.Offered(_app).Select(c => $"/{c.Name} {c.Usage}".TrimEnd() + $". {c.About}"))));
         Add("shortcuts", "List keyboard shortcuts", "Alt+K", TellKeys);
         Add("setup", "Setup", "", () => _ = SetUpAsync());
         Add("backup", "Back up", "", () => _ = BackUpAsync());
@@ -437,7 +437,7 @@ internal sealed partial class TerminalApp : IClientActions
     }
 
     private void TellCommands() => Tell(
-        $"Commands: {string.Join(", ", Commands.All.Select(c => c.Name).Order(StringComparer.Ordinal))}\n"
+        $"Commands: {string.Join(", ", Commands.Offered(_app).Select(c => c.Name).Order(StringComparer.Ordinal))}\n"
         + $"In the terminal: {string.Join(", ", _actions.Where(a => !a.Id.StartsWith("conversation_", StringComparison.Ordinal)).Select(a => a.Id).Order(StringComparer.Ordinal))}\n"
         + "Type /help and a command to see how to use it, /shortcuts for the keys, and /set for the settings");
 
