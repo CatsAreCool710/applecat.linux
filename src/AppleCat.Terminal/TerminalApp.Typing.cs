@@ -101,7 +101,7 @@ internal sealed partial class TerminalApp
             return;
         }
 
-        _pasted = !_questions.IsAsking && Readline.Text.Length == 0 && text.TrimStart() is ['/', not '/', ..] command ? command[..Math.Min(command.Length, 40)].TrimEnd() : null;
+        _pasted = !_questions.IsAsking && Readline.Text.Length == 0 && text.TrimStart() is { Length: > 1 } command && IsCommand(command) ? command[..Math.Min(command.Length, 40)].TrimEnd() : null;
 
         // Several lines stay several messages, and are sent when the user presses Enter.
         Readline.Insert(_questions.IsAsking ? text.ReplaceLineEndings(" ").Trim() : text);
@@ -144,7 +144,7 @@ internal sealed partial class TerminalApp
         _ = here.Network.TypingAsync(here, state);
     }
 
-    private static bool IsCommand(string text) => text.StartsWith('/') && !text.StartsWith("//", StringComparison.Ordinal);
+    private bool IsCommand(string text) => Commands.IsCommand(text, _app.Preferences);
 
     /// <summary>Lets the Up key go through what was sent from here.</summary>
     private void RefreshHistory() => Readline.SetHistory(_shown is { } here ? _app.SentFrom(here) : []);

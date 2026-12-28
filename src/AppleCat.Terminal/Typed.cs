@@ -27,15 +27,18 @@ internal readonly record struct Typed(string Name, string Rest)
     {
         "accept", "admin", "ame", "amsg", "anick", "as", "away", "awaylist", "awaytell", "back", "ban", "bans", "bitlbee", "bookmark", "bot", "bouncer", "bouncerserv", "bridge", "bs",
         "cancel", "cap", "catchup", "certificate", "chanset", "clientinfo", "close", "controlpanel", "count", "cs", "ctcp", "ctcpreplies", "cycle",
-        "dcc", "dehalfop", "deletehistory", "delkey", "deop", "describe", "detach", "devoice", "disconnect", "dline", "dns", "eline", "exceptions",
+        "dcc", "dehalfop", "deletehistory", "delkey", "deop", "describe", "detach", "devoice", "die", "disconnect", "dline", "dns", "eline", "exceptions",
         "export", "finger", "friend", "gline", "globops", "halfop", "hs", "info", "invite", "invites", "ison", "join", "key", "keys", "kick",
         "kickban", "kill", "kline", "knock", "knockout", "lag", "links", "list", "locops", "login", "lusers", "map", "me", "metadata", "mode",
         "monitor", "motd", "ms", "msg", "mute", "names", "nctcp", "notice", "ns", "onotice", "op", "oper", "operwall", "otr", "part", "partall", "paste",
-        "persistence", "picture", "pin", "ping", "playback", "profile", "qline", "query", "quiets", "raw", "react", "reconnect", "recv", "redact", "register", "rehash", "reply", "requests",
-        "rmreconns", "rules", "sajoin", "samode", "sanick", "sapart", "setkey", "setname", "shun", "silence", "slap", "source", "stats", "time",
-        "topic", "typing", "umode", "unban", "unbridge", "unfriend", "unmute", "unpin", "unreact", "upload", "uptime", "userhost", "userinfo",
-        "verify", "voice", "wait", "wallops", "wc", "who", "whois", "whowas", "wii", "x3", "zline", "znc",
+        "persistence", "picture", "pin", "ping", "playback", "profile", "qline", "query", "quiets", "raw", "react", "reconnect", "recv", "redact", "register", "rehash", "reply", "requests", "resend", "restart",
+        "rmreconns", "rmrejoins", "rules", "sajoin", "samode", "sanick", "sapart", "sconnect", "servlist", "setkey", "setname", "shun", "silence", "slap", "source", "squery", "squit", "stats", "time",
+        "topic", "trace", "typing", "umode", "unban", "unbridge", "unfriend", "unmute", "unpin", "unreact", "upload", "uptime", "userhost", "userinfo",
+        "verify", "voice", "wait", "wall", "wallops", "wc", "who", "whois", "whowas", "wii", "x3", "zline", "znc",
     }.ToFrozenSet(StringComparer.Ordinal);
+
+    /// <summary>It has a ^ in front, so that nothing is shown or said of what comes of it.</summary>
+    public bool IsHushed { get; init; }
 
     public bool NeedsNetwork => _ofNetworks.Contains(Name) || (Name == "network" && ((First == "MOVE" && Words.Length < 3) || (First == "SET" && !After.StartsWith('-'))));
 
@@ -53,7 +56,7 @@ internal readonly record struct Typed(string Name, string Rest)
     /// </summary>
     public static Typed? Read(ChatApp app, string text)
     {
-        text = text.Trim();
+        text = Commands.Meant(text.Trim(), app.Preferences);
         if (!text.StartsWith('/') || text.StartsWith("//", StringComparison.Ordinal))
         {
             return null;
@@ -61,6 +64,8 @@ internal readonly record struct Typed(string Name, string Rest)
 
         var end = text.IndexOfAny([' ', '\t', '\n', '\r']);
         var (name, rest) = end < 0 ? (text[1..], "") : (text[1..end], text[end..].Trim());
+        var isHushed = name is ['^', _, ..];
+        name = isHushed ? name[1..].TrimStart('/') : name;
         if (app.Settings.Aliases.FirstOrDefault(a => a.Key.Equals(name, StringComparison.OrdinalIgnoreCase)) is { Key: not null } alias)
         {
             if (alias.Value.TrimStart('/').Split(' ') is not [{ Length: > 0 } command, "$*"])
@@ -71,8 +76,18 @@ internal readonly record struct Typed(string Name, string Rest)
             name = command;
         }
 
-        return app.Extensions.Commands.Any(c => c.Command.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) ? null
-            : new(Commands.All.FirstOrDefault(c => c.Name.Equals(name, StringComparison.OrdinalIgnoreCase)
-                || (c.Aliases.Contains(name, StringComparer.OrdinalIgnoreCase) && !name.Equals("quit", StringComparison.OrdinalIgnoreCase)))?.Name ?? name.ToLowerInvariant(), rest);
+        if (app.Preferences.HasNumberCommands && rest.Length == 0 && name.Length is > 0 and < 4 && name.All(char.IsAsciiDigit))
+        {
+            (name, rest) = ("window", name);
+        }
+
+        if (app.Extensions.Commands.Any(c => c.Command.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
+        {
+            return null;
+        }
+
+        var known = Commands.All.FirstOrDefault(c => c.Name.Equals(name, StringComparison.OrdinalIgnoreCase)
+            || (c.Aliases.Contains(name, StringComparer.OrdinalIgnoreCase) && !name.Equals("quit", StringComparison.OrdinalIgnoreCase)));
+        return new(known?.Name ?? name.ToLowerInvariant(), rest) { IsHushed = isHushed };
     }
 }

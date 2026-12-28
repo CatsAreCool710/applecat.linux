@@ -645,6 +645,21 @@ internal sealed partial class TerminalApp : IClientActions
         }
     }
 
+    async Task<ClientAnswer> IClientActions.RestoreBackupAsync(string path, string password)
+    {
+        await Backup.PrepareAsync(path, _folder, password, LinuxSecrets.Open);
+        StartsAgain = true;
+        _ = LeaveSoonAsync();
+        return new(true, "The backup is ready. AppleCat restarts to use it");
+    }
+
+    /// <summary>Leaves once the command that wants it has answered.</summary>
+    private async Task LeaveSoonAsync()
+    {
+        await _loop.YieldAsync();
+        await LeaveAsync("Restarting");
+    }
+
     private async Task RestoreAsync()
     {
         if (await AskFileAsync("Which backup do you want to restore?") is not { } path)
@@ -657,8 +672,7 @@ internal sealed partial class TerminalApp : IClientActions
             try
             {
                 var contents = Backup.Look(path);
-                var what = "settings" + (contents.HasScripts ? ", scripts" : "") + (contents.HasHistory ? ", history" : "");
-                if (!await _questions.AgreesAsync($"This replaces: {what}. AppleCat restarts to do it. What you have now is kept in the folder {Backup.Replaced}, beside your settings, until the next time you restore. Restore the backup?", isRisky: true))
+                if (!await _questions.AgreesAsync(contents.Replaces + " AppleCat restarts to do it. Restore the backup?", isRisky: true))
                 {
                     return;
                 }

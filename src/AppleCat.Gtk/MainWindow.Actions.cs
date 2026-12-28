@@ -338,6 +338,13 @@ internal sealed partial class MainWindow
         }
     }
 
+    public async Task RestoreAsync(string path, string password)
+    {
+        await Backup.PrepareAsync(path, _folder, password, LinuxSecrets.Open);
+        Main.StartsAgain = true;
+        Widgets.Later(() => _ = LeaveAsync());
+    }
+
     public void ShowAbout() => ShowPages(About.Make(_folder));
 
     private async Task SearchAsync(Conversation where, string text)

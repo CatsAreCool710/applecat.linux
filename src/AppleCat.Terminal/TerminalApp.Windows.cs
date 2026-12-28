@@ -114,9 +114,9 @@ internal sealed partial class TerminalApp
         }
 
         parts.Add((network?.Nick is { Length: > 0 } nick ? nick : UsualNick) + (network?.IsAway == true ? ", away" : ""));
-        if (network is { IsConnected: true, Lag: { TotalSeconds: >= 2 } lag })
+        if (network is { IsConnected: true, Lag: { } lag } && lag.TotalMilliseconds > _app.Preferences.LeastLag * 10)
         {
-            parts.Add($"lag {lag.TotalSeconds.ToString("0", CultureInfo.CurrentCulture)} s");
+            parts.Add("lag " + Wording.Lag(lag));
         }
 
         if (_status.Activity(_shown!) is { Length: > 0 } activity)
@@ -236,8 +236,24 @@ internal sealed partial class TerminalApp
     /// <summary>Does what was typed, or what a key was given to do.</summary>
     /// <param name="to">Where it goes, when that isn't what is open.</param>
     private Task<bool> DoAsync(string text, ChatLine? replyTo = null, bool isKey = false, Conversation? to = null) =>
-        Typed.Read(_app, text) is { } typed && Own(typed) is { } own ? own
+        Typed.Read(_app, text) is { } typed && (typed.IsHushed ? Hushed(typed) : Own(typed)) is { } own ? own
             : isKey ? Commands.KeyedAsync(_app, Here, text) : Commands.TypedAsync(_app, to ?? Here, text, replyTo);
+
+    private bool _isHushed;
+
+    /// <summary>The same without a word about it.</summary>
+    private Task<bool>? Hushed(Typed typed)
+    {
+        _isHushed = true;
+        try
+        {
+            return Own(typed);
+        }
+        finally
+        {
+            _isHushed = false;
+        }
+    }
 
     /// <summary>What a command does here, or null when it does what it does everywhere.</summary>
     private Task<bool>? Own(Typed typed)
@@ -260,7 +276,7 @@ internal sealed partial class TerminalApp
                 return null;
             case "goto" when IsStatus(typed.Rest):
                 return Done(Go(_status.Window, ""));
-            case "close" or "wc" when isStatus:
+            case "close" or "wc" when isStatus && typed.Rest.Length == 0:
                 return Problem("The status window stays open. /disconnect disconnects from a network, and /quit leaves AppleCat");
             case "quit":
                 return QuitAsync(typed.Rest);
@@ -287,7 +303,7 @@ internal sealed partial class TerminalApp
             case "connect" when typed.Rest.Length > 0 && !_app.Networks.Any(n => n.Title.StartsWith(typed.Rest, StringComparison.OrdinalIgnoreCase)):
                 return LooksLikeServer(typed.Rest) ? Commands.TypedAsync(_app, Here, "/server " + typed.Rest)
                     : Problem($"There is no network {Wording.Shorten(typed.Rest, 40)}. You have {NamesOfNetworks()}. An address works too, such as irc.example.org");
-            case "unfold" when _shown!.Lines.LastOrDefault(l => !l.Group.IsEmpty || l.IsFolded) is { IsFolded: false } group:
+            case "unfold" when typed.Rest.Length == 0 && _shown!.Lines.LastOrDefault(l => !l.Group.IsEmpty || l.IsFolded) is { IsFolded: false } group:
                 return Done(WriteEach(group));
             case "history" when typed.Rest.Length == 0:
                 return EarlierAsync();

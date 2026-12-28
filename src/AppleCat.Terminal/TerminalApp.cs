@@ -432,12 +432,22 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
     /// <summary>Something to know at once, whatever is on or off.</summary>
     private void Tell(string text)
     {
+        if (_isHushed)
+        {
+            return;
+        }
+
         Write(text);
         Speak(text, interrupts: true);
     }
 
     private void Write(string text)
     {
+        if (_isHushed)
+        {
+            return;
+        }
+
         foreach (var line in text.Split('\n'))
         {
             if (IsFull)

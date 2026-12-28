@@ -607,8 +607,8 @@ internal sealed partial class TerminalApp
                 case "modes" when open.Kind == ConversationKind.Channel && open.KnowsModes:
                     Add(open.ModeText);
                     break;
-                case "lag" when network is { IsConnected: true, Lag: { TotalSeconds: >= 2 } lag }:
-                    Add($"lag {lag.TotalSeconds.ToString("0", CultureInfo.CurrentCulture)} s");
+                case "lag" when network is { IsConnected: true, Lag: { } lag } && lag.TotalMilliseconds > _app.Preferences.LeastLag * 10:
+                    Add("lag " + Wording.Lag(lag));
                     break;
                 case "typing":
                     Add(open.TypingText);

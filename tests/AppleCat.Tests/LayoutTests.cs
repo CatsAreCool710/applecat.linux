@@ -66,7 +66,7 @@ public sealed class LayoutTests
     }
 
     [Fact]
-    public void In_one_line() => With(_ => { }, (rows, _) => Assert.Equal(["@ann: Hello you there", "* @ann purrs", "bob: see https://example.org/a."], rows()));
+    public void In_one_line() => With(_ => { }, (rows, _) => Assert.Equal(["@ann: Hello you there", "* @ann purrs", " bob: see https://example.org/a."], rows()));
 
     [Fact]
     public void What_is_in_a_picture_is_in_its_line() => With(_ => { }, (_, cats) =>

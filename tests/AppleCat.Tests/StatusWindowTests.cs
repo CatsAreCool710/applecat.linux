@@ -29,11 +29,11 @@ public sealed class StatusWindowTests
     /// </summary>
     private static readonly string[] _everywhere =
     [
-        "aaway", "again", "alerts", "alias", "allchan", "allserv", "bind", "bookmarks", "channel", "clear", "colors", "colortheme", "connect", "copy", "debug", "debugreport", "dehilight", "dnd", "echo", "eval", "exec",
-        "filter", "find", "ftts", "goto", "gsearch", "help", "hilight", "history", "hush", "ignore", "import", "input", "last", "layout", "lastlog", "log", "markread",
-        "mentions", "missed", "network", "nick", "notifications", "own_sounds", "personsound", "plugin", "rawlog", "say", "script", "scrollback", "search", "server", "set", "soundprofile", "sounds",
+        "aaway", "again", "alerts", "alias", "allchan", "allserv", "backup", "beep", "bind", "bookmarks", "cat", "channel", "clear", "colors", "colortheme", "connect", "copy", "debug", "debugreport", "dehilight", "dnd", "echo", "eval", "exec",
+        "filter", "find", "foreach", "format", "ftts", "goto", "gsearch", "help", "hilight", "history", "hush", "ignore", "import", "input", "last", "layout", "lastlog", "log", "markread",
+        "mentions", "missed", "network", "nick", "notifications", "own_sounds", "personsound", "plugin", "portable_copy", "rawlog", "save", "say", "script", "scrollback", "search", "server", "set", "soundprofile", "sounds",
         "soundtheme", "spam", "speak", "speech", "speechfilter", "speechignore", "speechunignore", "spell", "timer", "title", "toggle", "unalias", "unfold", "unignore",
-        "unread", "url", "urls", "variables", "version", "view", "window",
+        "unread", "update", "url", "urls", "variables", "version", "view", "window",
     ];
 
     [Fact]
@@ -129,6 +129,19 @@ public sealed class StatusWindowTests
         app.App.Settings.Aliases["nick"] = "/echo mine $*";
         Assert.Equal(new Typed("window", "3"), Typed.Read(app.App, "/w 3"));
         Assert.Equal(new Typed("quit", "good night"), Typed.Read(app.App, "/quit  good night "));
+
+        // A number is a window, unless that is turned off or there is more to it.
+        Assert.Equal(new Typed("window", "12"), Typed.Read(app.App, "/12"));
+        Assert.Equal(new Typed("12", "x"), Typed.Read(app.App, "/12 x"));
+        app.App.Preferences.HasNumberCommands = false;
+        Assert.Equal(new Typed("12", ""), Typed.Read(app.App, "/12"));
+
+        // A ^ hushes it, and other signs can stand for the slash.
+        Assert.Equal(new Typed("quit", "") { IsHushed = true }, Typed.Read(app.App, "/^quit"));
+        Assert.Null(Typed.Read(app.App, ".quit"));
+        app.App.Preferences.CommandMarks = "/.";
+        Assert.Equal(new Typed("quit", ""), Typed.Read(app.App, ".quit"));
+        Assert.Null(Typed.Read(app.App, "... quit"));
 
         // What the user made goes first, and a message is no command.
         Assert.Null(Typed.Read(app.App, "/nick ann"));

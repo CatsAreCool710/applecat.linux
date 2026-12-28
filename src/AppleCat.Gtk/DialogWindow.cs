@@ -147,6 +147,7 @@ internal sealed class DialogWindow
             }
         });
         _pages.Closing += () => End(false);
+        _pages.Agreeing += Accept;
         _pages.Going += field => GoTo(field);
         _pages.Rising += Window.Present;
     }
