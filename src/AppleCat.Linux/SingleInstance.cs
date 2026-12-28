@@ -15,70 +15,95 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using AppleCat.Core;
 
 namespace AppleCat.Linux;
 
 /// <summary>
-/// One AppleCat for each data folder, in a window or in a terminal. A second one hands over what it was
-/// asked to open. The lock goes away by itself, however the program ends.
+/// One AppleCat for each data folder, in a window or in a terminal. A second one can hand over what it was
+/// asked to open, or go on in place of the first. The lock goes away by itself, however the program ends.
 /// </summary>
-public sealed class SingleInstance : IDisposable
+public sealed partial class SingleInstance : IDisposable
 {
     private readonly FileStream _lock;
     private readonly string _socket;
+    private readonly string _id = Guid.NewGuid().ToString("N");
     private readonly CancellationTokenSource _end = new();
+    private Socket? _listener;
     private bool _isDisposed;
 
     private SingleInstance(FileStream file, string socket) => (_lock, _socket) = (file, socket);
 
+    /// <summary>The ids of the networks that the one before us was using, when we go on in its place.</summary>
+    public IReadOnlyList<string> Networks { get; internal set; } = [];
+
     /// <summary>
-    /// Starts, or gives null after handing over to the one that is running. One that is just ending
-    /// doesn't answer, so that is waited for: two at once would spoil each other's files.
+    /// Takes the data folder, or finds the one that has it. One that is just ending doesn't answer, so
+    /// that is waited for: two at once would spoil each other's files.
     /// </summary>
-    public static SingleInstance? Start(string folder, string text, TimeSpan? patience = null)
+    /// <param name="other">The one that is running, when this gives null.</param>
+    /// <param name="waits">Called once when it takes a while.</param>
+    /// <exception cref="IOException">Another one has the folder and doesn't answer.</exception>
+    public static SingleInstance? Start(string folder, out RunningCopy? other, TimeSpan? patience = null, Action? waits = null)
     {
         var started = Stopwatch.GetTimestamp();
-        var socket = SocketFor(folder);
         while (true)
         {
-            try
+            other = null;
+            if (Take(folder) is { } ours)
             {
-                return new(new FileStream(Path.Combine(folder, "lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None), socket);
+                return ours;
             }
-            catch (IOException) when (File.Exists(Path.Combine(folder, "lock")))
+
+            if ((other = RunningCopy.Find(folder)) is not null)
             {
-                if (Call(socket, text))
-                {
-                    return null;
-                }
+                return null;
             }
 
             if (Stopwatch.GetElapsedTime(started) > (patience ?? TimeSpan.FromSeconds(20)))
             {
-                throw new IOException("AppleCat is already running with that data folder, but doesn't answer.");
+                throw new IOException("AppleCat is already running with this data folder, but doesn't answer. It was left as it is. If it is suspended in a terminal, type fg there.");
             }
 
+            waits?.Invoke();
+            waits = null;
             Thread.Sleep(200);
         }
     }
 
-    /// <summary>Lets the next one wait for us to end, instead of handing over to us.</summary>
+    /// <summary>Takes the data folder, or gives null when another one has it.</summary>
+    internal static SingleInstance? Take(string folder)
+    {
+        var file = Path.Combine(folder, "lock");
+        try
+        {
+            return new(new FileStream(file, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None), SocketsFor(folder)[0]);
+        }
+        catch (IOException) when (File.Exists(file))
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Lets the next one wait for us to end, instead of asking us.</summary>
     public void StopListening() => _end.Cancel();
 
     /// <summary>Takes calls from others that start, for as long as this one runs.</summary>
-    public async Task ListenAsync(Action<string> called)
+    /// <param name="program">Which of the programs this is.</param>
+    public async Task ListenAsync(AppKind program, ICalled called)
     {
         ArgumentNullException.ThrowIfNull(called);
         try
         {
             // One left by a crash. We have the lock, so it is nobody's.
             File.Delete(_socket);
-            using var listener = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+            using var listener = _listener = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
             listener.Bind(new UnixDomainSocketEndPoint(_socket));
             File.SetUnixFileMode(_socket, UnixFileMode.UserRead | UnixFileMode.UserWrite);
             listener.Listen(4);
@@ -90,27 +115,89 @@ public sealed class SingleInstance : IDisposable
                     using var limit = CancellationTokenSource.CreateLinkedTokenSource(_end.Token);
                     limit.CancelAfter(TimeSpan.FromSeconds(3));
                     using var stream = new NetworkStream(other);
-                    var head = new byte[4];
-                    await stream.ReadExactlyAsync(head, limit.Token);
-                    var text = new byte[Math.Clamp(BitConverter.ToInt32(head), 0, 65536)];
-                    await stream.ReadExactlyAsync(text, limit.Token);
-                    called(Encoding.UTF8.GetString(text));
-                    await stream.WriteAsync(new byte[] { 1 }, limit.Token);
+                    await AnswerAsync(stream, program, called, limit.Token);
                 }
-                catch (Exception e) when (e is IOException or SocketException || (e is OperationCanceledException && !_end.IsCancellationRequested))
+                catch (Exception e) when (e is IOException or SocketException or JsonException || (e is OperationCanceledException && !_end.IsCancellationRequested))
                 {
-                    // Whoever called said nothing, or went away.
+                    // Whoever called said nothing, or nothing that makes sense, or went away.
                 }
             }
         }
-        catch (OperationCanceledException)
+        catch (Exception e) when (e is OperationCanceledException or ObjectDisposedException || (e is SocketException && _end.IsCancellationRequested))
         {
             // Closing.
         }
         catch (Exception e) when (e is IOException or SocketException or UnauthorizedAccessException or ArgumentException)
         {
-            // It runs well without. Only a second start can't be handed over.
+            // It runs well without. Only a second start can't ask anything.
             ErrorLog.Write(e);
+        }
+    }
+
+    /// <summary>
+    /// Does what one call asks. The answer always goes first: when it can't be given, whoever asked has
+    /// gone, such as while this program was suspended, and then nothing happens.
+    /// </summary>
+    private async Task AnswerAsync(NetworkStream stream, AppKind program, ICalled called, CancellationToken cancel)
+    {
+        var head = new byte[4];
+        await stream.ReadExactlyAsync(head, cancel);
+        var length = BinaryPrimitives.ReadInt32LittleEndian(head);
+        if (called.IsLeaving)
+        {
+            // Without an answer, it waits until we are gone.
+            return;
+        }
+
+        if (length >= 0)
+        {
+            // From an older one, which only knows texts.
+            var text = new byte[Math.Min(length, Calls.Most)];
+            await stream.ReadExactlyAsync(text, cancel);
+            await stream.WriteAsync(new[] { Calls.OldYes }, cancel);
+            called.Called(Encoding.UTF8.GetString(text));
+            return;
+        }
+
+        if (length != Calls.Mark)
+        {
+            return;
+        }
+
+        await stream.ReadExactlyAsync(head, cancel);
+        length = BinaryPrimitives.ReadInt32LittleEndian(head);
+        if (length is <= 0 or > Calls.Most)
+        {
+            return;
+        }
+
+        var bytes = new byte[length];
+        await stream.ReadExactlyAsync(bytes, cancel);
+        var call = JsonSerializer.Deserialize(bytes, Calls.Json.Default.Call);
+        Task Answer(bool isDone, IReadOnlyList<string>? networks = null) => stream.WriteAsync(Calls.Frame(new Answer(isDone, _id, Calls.NameOf(program), networks), Calls.Json.Default.Answer), cancel).AsTask();
+        switch (call)
+        {
+            case { Ask: Calls.Who }:
+                await Answer(true);
+                break;
+            case { Ask: Calls.Open, Text: { } text }:
+                await Answer(true);
+                called.Called(text);
+                break;
+            case { Ask: Calls.Close, Id: { } id } when id == _id:
+                await Answer(true, called.Networks);
+
+                // It says once more that it goes on. Until then it could have given up.
+                await stream.ReadExactlyAsync(head.AsMemory(0, 1), cancel);
+                if (head[0] == Calls.GoOn)
+                {
+                    called.GoOnIn(Calls.KindOf(call.Program));
+                }
+
+                break;
+            default:
+                await Answer(false);
+                break;
         }
     }
 
@@ -126,6 +213,8 @@ public sealed class SingleInstance : IDisposable
         _end.Cancel();
         try
         {
+            // .NET deletes its file along with it. That has to be before the next one can have its own there.
+            _listener?.Dispose();
             File.Delete(_socket);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -137,27 +226,15 @@ public sealed class SingleInstance : IDisposable
         _end.Dispose();
     }
 
-    private static bool Call(string path, string text)
+    /// <summary>
+    /// Where the socket is, and after that where else one can be: over SSH or after su, a program may not
+    /// be told the folder for what lasts as long as the session. Paths of sockets have to be short, so the
+    /// data folder is only in it as a number.
+    /// </summary>
+    internal static IReadOnlyList<string> SocketsFor(string folder)
     {
-        try
-        {
-            using var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified) { ReceiveTimeout = 3000, SendTimeout = 3000 };
-            socket.Connect(new UnixDomainSocketEndPoint(path));
-            var bytes = Encoding.UTF8.GetBytes(text);
-            socket.Send([.. BitConverter.GetBytes(bytes.Length), .. bytes]);
-            return socket.Receive(new byte[1]) == 1;
-        }
-        catch (Exception e) when (e is SocketException or ArgumentException)
-        {
-            return false;
-        }
-    }
-
-    /// <summary>In the folder for what lasts as long as the session. Paths of sockets have to be short, so the data folder is only in it as a number.</summary>
-    private static string SocketFor(string folder)
-    {
-        var id = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Path.GetFullPath(folder))), 0, 8);
-        var place = Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR");
-        return Path.Combine(Directory.Exists(place) ? place : folder, $"applecat-{id}");
+        var name = "applecat-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Path.GetFullPath(folder))), 0, 8);
+        string?[] places = [Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR"), folder, SessionBus.UsualFolder];
+        return [.. places.Where(Directory.Exists).Select(p => Path.Combine(p!, name)).Distinct()];
     }
 }

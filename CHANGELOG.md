@@ -6,11 +6,14 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Added
 
+- The first start in the terminal asks for your nick, and whether you use a screen reader. `/set screen_reader` changes that later.
+- The terminal version takes the whole screen, with the topic, a status bar, and windows that can be split above and beside each other. The nicks at the side, the mouse, and being away while tmux or GNU Screen is detached can be turned on. `/set terminal_layout plain` keeps the plain lines it had before.
 - In the terminal, colors go by what it has: 24-bit, 256, 88, 16, 8 or none, also in tmux and GNU Screen, and stay readable in each. `/terminal_colors` sets it.
 - In the terminal, color themes work, `/terminal_background theme` gives it the background of the theme, and `/colors` shows each color beside its number.
 - In the terminal, `/names` shows people who are away fainter, and says who they are.
 - In the terminal, codes for bold, colors and so on are letters in reverse while you type them, such as B for bold.
 - Terminals and systems without UTF-8 get the closest letters that they have, and emoji by their names. `/terminal_encoding` sets it.
+- The desktop version and the terminal version know of each other. Start one while the other runs, and it offers to close that one and go on with the same networks, conversation and unsent text. `--take-over` does it without asking.
 - Alt+Shift+Up and Alt+Shift+Down go through the messages that mention you, in the terminal too. On the desktop, Ctrl+Shift+H lists all mentions, Ctrl+Shift+R marks everything as read, Ctrl+Shift+Q goes to the last viewed conversation, and F2 changes the topic.
 - Text can be struck through, with Ctrl+Shift+X, in letters of equal width, or with reversed colors, and Ctrl+O goes back to plain text. All of it is under Format in the Edit menu.
 - Settings has a Connection page: prefer IPv4 or IPv6, how long to wait and how often to try again, which channels to join then, and one proxy for all networks and the web. Each network can have its own, and `/set` changes all of it.
@@ -78,7 +81,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Fixed
 
-- In GNU Screen, the number of the window no longer appears at the bottom every few seconds, and new messages and what you type no longer wait for it.
+- In GNU Screen, the terminal version no longer holds up what is shown, or writes the number of its window at the bottom.
 - The settings window fits on small screens. It was wider than some, because of its tabs.
 - On networks that take IPv6 addresses away every few minutes, AppleCat no longer loses its connections again and again. After it happened once, it connects over IPv4. You can turn that off.
 - Sounds over PulseAudio were much too quiet below full volume.

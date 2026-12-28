@@ -23,15 +23,6 @@ namespace AppleCat.Terminal;
 /// <summary>What AppleCat takes the terminal for, and what the user sets when it guesses wrong.</summary>
 internal sealed partial class TerminalApp
 {
-    /// <summary>The commands for it. Each has the same name as its setting.</summary>
-    private static readonly (string Name, string About)[] _lookCommands =
-    [
-        ("terminal_colors", "How many colors the terminal has: auto, all, 256, 16, 8 or none"),
-        ("terminal_encoding", "The letters that the terminal can show: auto, utf-8, ascii, or another encoding such as ISO-8859-1"),
-        ("terminal_background", "The background of the terminal: own, or theme for that of the color theme"),
-        ("terminal_wide_signs", "On when the terminal shows signs such as arrows and Greek letters twice as wide, as some do for Chinese, Japanese and Korean"),
-    ];
-
     /// <summary>What the environment says the terminal has, worked out once.</summary>
     private readonly Charset _charset = Charset.Of(Environment.GetEnvironmentVariable, Environment.GetEnvironmentVariable("TERM") ?? "", Native.TerminalSaysUtf8(), Native.CodesetOf);
 
@@ -39,16 +30,16 @@ internal sealed partial class TerminalApp
     private void UseLooks()
     {
         Native.UseUtf8();
-        Charset.Now = _own.Encoding == TerminalSettings.Auto ? _charset : Charset.Find(_own.Encoding) ?? _charset;
-        Letters.HasWideSigns = _own.HasWideSigns;
-        _paint.Use(DepthOf(_own.Colors));
+        Charset.Now = Charset.Find(TerminalOptions.Encoding.Read(_app.Preferences)) ?? _charset;
+        Letters.HasWideSigns = TerminalOptions.WideSigns.IsOn(_app.Preferences);
+        _paint.Use(DepthOf(TerminalOptions.Colors.Read(_app.Preferences)));
         Abilities.Now = _paint.Can with { Worn = ThemeBackground() };
     }
 
     /// <summary>The colors of the theme for the terminal itself, where the user wants them.</summary>
     private (Rgb Back, Rgb Text)? ThemeBackground()
     {
-        if (!_own.UsesThemeBackground || !_paint.Can.TakesColors)
+        if (!TerminalOptions.Background.IsOn(_app.Preferences) || !_paint.Can.TakesColors)
         {
             return null;
         }
@@ -82,53 +73,18 @@ internal sealed partial class TerminalApp
         _ => "none",
     };
 
-    /// <summary>Does one of these commands, also as /set and its name. Null for any other.</summary>
-    private bool? DoLook(Typed typed)
+    /// <summary>What only the terminal has is a command too, with the name of its setting. Null for any other.</summary>
+    private Task<bool>? DoOwnSetting(Typed typed)
     {
-        var (name, value) = typed.Name == "set" ? (typed.First.ToLowerInvariant(), typed.After) : (typed.Name, typed.Rest);
-        value = value.Trim().TrimStart('=').Trim();
-        var known = Array.Find(_lookCommands, c => c.Name == name);
-        if (known.Name is null)
+        NamedSetting<Preferences>? Find(string name) => TerminalOptions.All.FirstOrDefault(o => o.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+        if (typed.Name == "help" && Find(typed.Rest.TrimStart('/')) is { } asked)
         {
-            return typed.Name == "help" && Array.Find(_lookCommands, c => c.Name.Equals(typed.Rest.TrimStart('/'), StringComparison.OrdinalIgnoreCase)) is { Name: not null } asked ? Told($"/{asked.Name}. {asked.About}. Now {LookOf(asked.Name)}") : null;
+            return Task.FromResult(Told($"/{asked.Name} [{(asked.Choices.IsEmpty ? "VALUE" : string.Join(", ", asked.Choices))}]. {asked.About}. Now {NowOf(asked)}"));
         }
 
-        if (value.Length == 0)
-        {
-            return Told($"{name}: {LookOf(name)}. {known.About}");
-        }
-
-        switch (name)
-        {
-            case "terminal_colors" when value.Equals(TerminalSettings.Auto, StringComparison.OrdinalIgnoreCase) || DepthOf(value) is not null:
-                _own.Colors = value.ToLowerInvariant();
-                break;
-            case "terminal_encoding" when value.Equals(TerminalSettings.Auto, StringComparison.OrdinalIgnoreCase):
-                _own.Encoding = TerminalSettings.Auto;
-                break;
-            case "terminal_encoding" when Charset.Find(value) is { } charset:
-                _own.Encoding = charset.Name;
-                break;
-            case "terminal_encoding":
-                Tell($"There is no encoding {Wording.Shorten(value, 40)}. Most terminals have utf-8");
-                return false;
-            case "terminal_background" when value.ToUpperInvariant() is "THEME" or "OWN":
-                _own.UsesThemeBackground = value.Equals("theme", StringComparison.OrdinalIgnoreCase);
-                break;
-            case "terminal_wide_signs" when value.ToUpperInvariant() is "ON" or "OFF":
-                _own.HasWideSigns = value.Equals("on", StringComparison.OrdinalIgnoreCase);
-                break;
-            default:
-                Tell($"{name}: {Wording.Shorten(value, 40)} isn't one of its values. {known.About}");
-                return false;
-        }
-
-        _own.Save();
-        _display.Flush();
-        _layout = NewLayout();
-        Readline.DrawAgain();
-        Tell($"{name}: {LookOf(name)}");
-        return name != "terminal_background" || !_own.UsesThemeBackground || Abilities.Now.Worn is not null || Told("This terminal doesn't take a background from programs");
+        return Find(typed.Name) is not { } setting ? null
+            : typed.Rest.Length == 0 ? Task.FromResult(Told($"{setting.Name}: {NowOf(setting)}. {setting.About}"))
+            : Commands.TypedAsync(_app, Here, $"/set {setting.Name} {typed.Rest}");
     }
 
     private bool Told(string text)
@@ -138,13 +94,10 @@ internal sealed partial class TerminalApp
     }
 
     /// <summary>What one of them is set to, and with auto what that comes to.</summary>
-    private string LookOf(string name) => name switch
-    {
-        "terminal_colors" => _own.Colors == TerminalSettings.Auto ? $"auto, which is {NameOf(_paint.Can.Depth)}" : _own.Colors,
-        "terminal_encoding" => _own.Encoding == TerminalSettings.Auto ? $"auto, which is {_charset.Name.ToLowerInvariant()}" : _own.Encoding.ToLowerInvariant(),
-        "terminal_background" => _own.UsesThemeBackground ? "theme" : "own",
-        _ => _own.HasWideSigns ? "on" : "off",
-    };
+    private string NowOf(NamedSetting<Preferences> setting) => setting.Read(_app.Preferences) is var value && setting == TerminalOptions.Colors && value == TerminalOptions.Auto
+        ? $"auto, which is {NameOf(_paint.Can.Depth)}"
+        : setting == TerminalOptions.Encoding && value.Length == 0 ? $"auto, which is {_charset.Name.ToLowerInvariant()}"
+        : value.Length == 0 ? "nothing" : value;
 
     /// <summary>Puts the background of the theme in the terminal, or its own back, when that changed.</summary>
     private void WearTheme(Abilities before)
@@ -161,10 +114,16 @@ internal sealed partial class TerminalApp
     /// <summary>These are among what can be done, so that help has them and keys can be given to them.</summary>
     private void AddLooks()
     {
-        foreach (var (name, about) in _lookCommands)
+        foreach (var setting in TerminalOptions.All.Where(o => o != TerminalOptions.StatusBar))
         {
-            _actions.Add(new(name, about, "", () => Told($"{name}: {LookOf(name)}. {about}")));
+            _actions.Add(new(setting.Name, setting.About, "", () => setting.IsSwitch ? Turn(setting) : Told($"{setting.Name}: {NowOf(setting)}. {setting.About}")));
         }
+    }
+
+    private bool Turn(NamedSetting<Preferences> setting)
+    {
+        _ = DoAsync($"/toggle {setting.Name}");
+        return true;
     }
 
     /// <summary>Takes what the terminal answers about its colors.</summary>

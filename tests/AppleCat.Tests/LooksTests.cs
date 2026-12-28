@@ -352,7 +352,7 @@ public sealed class InputLineTests
     {
         Native.UseUtf8();
         var random = new Random(7);
-        string[] letters = ["a", "b", " ", "é", "日", "語", "\u0002", "👍", "e\u0301", "ß"];
+        string[] letters = ["a", "b", " ", "é", "日", "語", "\u0002", "👍", "x\u0301", "ß"];
         var line = new InputLine();
         var (row, at) = (new string[width], 0);
         Array.Fill(row, " ");

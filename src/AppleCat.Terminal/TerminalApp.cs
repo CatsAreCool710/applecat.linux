@@ -33,7 +33,7 @@ namespace AppleCat.Terminal;
 /// AppleCat in a terminal. New messages of the open conversation, and what is said about the others,
 /// come as plain lines above the one that is typed in. Nothing that was written is changed afterwards.
 /// </summary>
-internal sealed partial class TerminalApp : ISpeaker, IDisposable
+internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
 {
     /// <summary>How many lines of a conversation that wasn't seen before are shown.</summary>
     private const int FirstLines = 10;
@@ -91,7 +91,9 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
         _opened = Start.Open(folder, this, loop.YieldAsync);
         _app = _opened.App;
         _app.Kind = ClientKind.Cli;
+        _app.SystemSettings = _app.SystemSettings.AddRange(TerminalOptions.All);
         _own = TerminalSettings.Load(folder);
+        _splits = Splits.Load(_own.Splits);
         _status = new(_app);
         _layout = NewLayout();
         _outside = new Outside(_app, where =>
@@ -120,6 +122,7 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
             _layout = NewLayout();
             _readers.Use(_app.Preferences);
             BindKeys();
+            UseLayout();
         };
         _readers.Use(_app.Preferences);
         _app.Extensions.Changed += BindKeys;
@@ -159,15 +162,16 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
     /// <summary>Somebody hears what is said, as far as that can be asked.</summary>
     public bool IsHeard => _readers.IsThere;
 
-    public async void Begin(string? link)
+    /// <param name="networks">The ids of networks that another one was using, in whose place this goes on.</param>
+    public async void Begin(string? link, IReadOnlyList<string> networks)
     {
         // There is something to type in at once, and nothing has to be answered first.
         _shown = _status.Window;
         _shown.Lines.CollectionChanged += OnLines;
         _display.Begin(Prompt());
         _hasBegun = true;
-        _display.Bar(_own.ShowsStatusBar ? StatusText() : null);
         BindKeys();
+        UseLayout();
         if (_paint.HasColors)
         {
             Display.Send(Screen.AskBackground);
@@ -179,10 +183,11 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
             Tell(problem.Replace("\n\n", ". ", StringComparison.Ordinal));
         }
 
+        var isFirst = !_app.Settings.IsSetUp && _app.Networks.All(n => n.Config.Nick.Length == 0);
         FillInNicks();
         _app.Networks.CollectionChanged += (_, _) => FillInNicks();
         Greet();
-        await _app.StartAsync();
+        await Start.BeginAsync(_app, networks);
         if (MorePages.NewsAfterUpdate(_app) is { } news)
         {
             Write(news);
@@ -197,6 +202,10 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
         {
             await OpenLinkAsync(link);
         }
+        else if (isFirst || !_own.WasAskedForReader)
+        {
+            await SetUpAsync(isWhole: isFirst);
+        }
     }
 
     /// <summary>AppleCat was started again while it was running.</summary>
@@ -207,6 +216,17 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
             _ = OpenLinkAsync(text);
         }
     }
+
+    public bool IsLeaving => _isLeaving;
+
+    public IReadOnlyList<string> Networks => Start.NetworksOf(_app);
+
+    public void GoOnIn(AppKind program) => _ = LeaveAsync(program switch
+    {
+        AppKind.Desktop => "Going on in the desktop version",
+        AppKind.Terminal => "Going on in another terminal",
+        _ => "Going on in another AppleCat",
+    });
 
     public void Resized() => _display.Resized();
 
@@ -242,7 +262,8 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
         }
     }
 
-    public async Task LeaveAsync()
+    /// <param name="why">What is said about it.</param>
+    public async Task LeaveAsync(string why = "Leaving")
     {
         if (_isLeaving)
         {
@@ -250,9 +271,10 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
         }
 
         _isLeaving = true;
-        Tell("Leaving");
+        Tell(why);
         _display.Flush();
         KeepDraft();
+        KeepSplits();
         try
         {
             // Saying goodbye takes a moment, but a server that doesn't answer isn't waited for.
@@ -340,8 +362,21 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
     {
         var lines = _justWritten.Where(l => !l.Line.IsChat).Select(l => l.Line).ToList();
         var written = lines.Where(l => l.LaidText is null).Select(l => (Text: l.ShownPlainText + LineLayout.Behind(l), Time: _app.Wording.Time(l))).ToList();
-        var rest = Unwritten(Untimed(text, written), written.Select(l => l.Text));
+        var rest = Unwritten(AfterTitle(Untimed(text, written), _shown?.Title ?? "", written.Select(l => l.Text)), written.Select(l => l.Text));
         return lines.Find(l => l.LaidText is not null) is { } laid && IsInColumns(rest, _app.Wording.Time(laid), lines.Where(l => l.LaidText is not null).Select(l => l.PlainText)) ? "" : rest;
+    }
+
+    /// <summary>What happens in the open window is said with its name, sentence by sentence. Those that a line there has already are left out.</summary>
+    internal static string AfterTitle(string text, string title, IEnumerable<string> written)
+    {
+        if (title.Length == 0 || !text.StartsWith(title + ": ", StringComparison.Ordinal))
+        {
+            return text;
+        }
+
+        var all = text[(title.Length + 2)..].Split(". ");
+        var rest = all.Where(s => !written.Any(l => l.Contains(s.TrimEnd('.'), StringComparison.Ordinal))).ToList();
+        return rest.Count == 0 ? "" : rest.Count == all.Length ? text : $"{title}: {string.Join(". ", rest)}";
     }
 
     /// <summary>Nicks that are on the screen in columns are said one after the other, and in another order than the rows have.</summary>
@@ -405,6 +440,12 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
     {
         foreach (var line in text.Split('\n'))
         {
+            if (IsFull)
+            {
+                Note(line.TrimEnd('\r'));
+                continue;
+            }
+
             _display.Add(_layout.Rows(line.TrimEnd('\r'), _display.Width));
         }
     }
@@ -441,6 +482,15 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
         }
     }
 
+    /// <summary>A line that was gone to. It isn't new on the screen, so nothing else reads it.</summary>
+    private void SpeakRead(string text)
+    {
+        if (!_readers.Say(text, interrupts: true) && _app.Preferences.UsesWindowsVoice)
+        {
+            SpeakAloud(text, interrupts: true);
+        }
+    }
+
     private void SpeakAloud(string text, bool interrupts)
     {
         var p = _app.Preferences;
@@ -452,6 +502,13 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
     {
         if (_shown is null)
         {
+            return;
+        }
+
+        if (IsFull)
+        {
+            // It is drawn with all the others.
+            _justWritten.Add((line, Stopwatch.GetTimestamp()));
             return;
         }
 
@@ -556,8 +613,7 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
 
     private void OnAnswered(string text)
     {
-        _sight.Learn(text);
-        LearnColors(text);
+        _ = _sight.Learn(text) || LearnColors(text);
     }
 
     // ---- What is shown.
@@ -590,6 +646,12 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
         }
 
         _shown = next;
+        if (IsFull)
+        {
+            Place(next);
+        }
+
+        _marksReading = false;
         _older.Clear();
         (_completion, _people, _page) = (null, null, null);
         _questions.Written = next.Draft;
@@ -603,7 +665,16 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
         next.Lines.CollectionChanged += OnLines;
         _isLoading = true;
         _display.Add(_layout.Heading(SpokenOf(next), _display.Width));
-        Speak(SpokenOf(next), interrupts: true);
+        if (IsFull)
+        {
+            // The whole screen changes, and this says to what.
+            SpeakRead(SpokenOf(next));
+        }
+        else
+        {
+            Speak(SpokenOf(next), interrupts: true);
+        }
+
         await LoadedAsync();
         if (_shown == next)
         {
@@ -631,6 +702,14 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
     /// <summary>Writes what the user hasn't seen, or the last lines of a conversation that wasn't open before.</summary>
     private void WriteNew(Conversation where)
     {
+        if (IsFull)
+        {
+            // They are all drawn, and what is said about the newest ones isn't written once more.
+            var now = Stopwatch.GetTimestamp();
+            _justWritten.AddRange(where.Lines.Reverse().Take(MostLines).TakeWhile(l => _app.Clock.GetUtcNow() - l.Time < JustNow).Select(l => (l, now)));
+            return;
+        }
+
         var lines = where.Lines;
         var (first, last) = Written(where);
         var from = last >= 0 ? last + 1
@@ -662,6 +741,12 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
     /// <summary>Goes further back than what was written, and loads more when there is no more here.</summary>
     private async Task WriteEarlierAsync(Conversation where)
     {
+        if (IsFull)
+        {
+            await ScrollPageAsync(-1);
+            return;
+        }
+
         const int Most = 50;
         if (_shown != where || Written(where).First > 0 || where == _status.Window || await Commands.LoadOlderAsync(_app, where, says: false) is >= 0)
         {
@@ -713,12 +798,23 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
             // Cleared, and here that means the screen.
             _older.Clear();
             _page = null;
+            _notes.Remove(_shown!);
             _display.Wipe();
             return;
         }
 
         if (_isLoading || _shown is not { } here || e is not { Action: NotifyCollectionChangedAction.Add, NewItems: { } added })
         {
+            return;
+        }
+
+        if (IsFull)
+        {
+            foreach (ChatLine line in added)
+            {
+                WriteLine(line);
+            }
+
             return;
         }
 
@@ -759,6 +855,14 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
         _older.Clear();
         if (_shown != where)
         {
+            return;
+        }
+
+        if (IsFull)
+        {
+            (_reading, _marksReading) = (line, true);
+            ScrollTo(_splits.Active, line);
+            SpeakRead(line.ToString());
             return;
         }
 
@@ -830,6 +934,7 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
         _ = _readers.TickAsync();
         Readline.HasLongCodes = _readers.IsThere;
         _ = _sight.TickAsync();
+        LookForDetaching();
         LookAround();
         _outside.Clean();
         if (_typing == TypingState.Active && Stopwatch.GetElapsedTime(_lastKeyAt) > TimeSpan.FromSeconds(5))

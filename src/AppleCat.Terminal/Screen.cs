@@ -63,25 +63,27 @@ internal static class Screen
 
     public static string End => Abilities.Now.End;
 
+    /// <summary>Takes a screen of its own, so that what the shell had there comes back afterwards. A terminal without one is only emptied.</summary>
+    public const string BeginFull = "\e[?1049h\e[2J";
+
+    public const string EndFull = "\e[r\e[2J\e[?1049l";
+
+    /// <summary>Reports clicks and the wheel, in the form that has no end at column 223.</summary>
+    public const string BeginMouse = "\e[?1000h\e[?1006h";
+
+    public const string EndMouse = "\e[?1006l\e[?1000l";
+
     /// <summary>Asks for the color of the background. Terminals that don't know this say nothing.</summary>
     public static string AskBackground => Abilities.Now.AskColors;
 
+    /// <summary>Asks whether the window is an icon.</summary>
+    public const string AskIfShown = "\e[11t";
+
     public const string Clear = "\e[2J";
 
-    /// <summary>Writes the status bar in the row above the line that is typed in, across the whole width.</summary>
-    public static string Bar(string text, int width)
-    {
-        var row = new StringBuilder();
-        var cells = 0;
-        var letters = StringInfo.GetTextElementEnumerator(Plain(text));
-        while (letters.MoveNext() && Paint.Width(letters.GetTextElement()) is var one && cells + one <= width)
-        {
-            row.Append(letters.GetTextElement());
-            cells += one;
-        }
-
-        return $"\e7\e[1A\r\e[7m{row}{new string(' ', width - cells)}\e[0m\e8";
-    }
+    /// <summary>Writes the status bar in the row above the line that is typed in.</summary>
+    /// <param name="row">All of it, no wider than the terminal.</param>
+    public static string Bar(string row) => $"\e7\e[1A\r\e[2K{row}\e8";
 
     /// <summary>Takes the status bar away. Its row stays empty until something is written over it.</summary>
     public const string NoBar = "\e7\e[1A\r\e[2K\e8";

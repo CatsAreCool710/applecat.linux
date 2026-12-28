@@ -26,23 +26,11 @@ internal sealed partial class TerminalSettings
     private const string FileName = "terminal.json";
     private string _path = "";
 
-    /// <summary>Off at first: a screen reader reads whatever changes on a terminal, and this changes often.</summary>
-    public bool ShowsStatusBar { get; set; }
+    /// <summary>How the screen was split.</summary>
+    public SavedSplit? Splits { get; set; }
 
-    /// <summary>What isn't chosen by the user is found out from the terminal.</summary>
-    public const string Auto = "auto";
-
-    /// <summary>How many colors the terminal has: auto, all, 256, 88, 16, 8 or none.</summary>
-    public string Colors { get; set; } = Auto;
-
-    /// <summary>The encoding that the terminal has, by its name, or auto.</summary>
-    public string Encoding { get; set; } = Auto;
-
-    /// <summary>The terminal shows some signs twice as wide.</summary>
-    public bool HasWideSigns { get; set; }
-
-    /// <summary>The terminal has the background of the color theme while AppleCat runs, and not its own.</summary>
-    public bool UsesThemeBackground { get; set; }
+    /// <summary>The user was asked whether they use a screen reader, whatever they said.</summary>
+    public bool WasAskedForReader { get; set; }
 
     public static TerminalSettings Load(string folder)
     {
@@ -58,8 +46,6 @@ internal sealed partial class TerminalSettings
         }
 
         found ??= new();
-        found.Colors ??= Auto;
-        found.Encoding ??= Auto;
         found._path = path;
         return found;
     }

@@ -21,11 +21,12 @@ namespace AppleCat.Terminal;
 
 /// <summary>
 /// What is on the terminal: rows above, and the line that is typed in below them. Between the two is
-/// a status bar, if the user wants one.
+/// a status bar, if the user wants one. With windows, all rows but that line are drawn as a whole.
 /// </summary>
 internal sealed class Display
 {
     private readonly List<string> _rows = [];
+    private readonly Frame _frame = new();
     private int _height;
     private string _prompt = "";
     private string? _bar;
@@ -35,6 +36,45 @@ internal sealed class Display
     public int Width { get; private set; }
 
     public int Height => _height;
+
+    /// <summary>The whole screen is ours, and what the shell had there comes back afterwards.</summary>
+    public bool IsFull { get; private set; }
+
+    /// <summary>The terminal says where it is clicked.</summary>
+    public bool HasMouse { get; private set; }
+
+    /// <summary>Goes from one layout to the other.</summary>
+    public void Use(bool isFull, bool hasMouse)
+    {
+        hasMouse &= isFull;
+        if (isFull != IsFull)
+        {
+            Bar(null);
+            Flush();
+            Readline.Clear();
+            IsFull = isFull;
+            Native.Write(1, isFull ? Screen.BeginFull : Screen.EndFull);
+            _frame.Reset();
+            Settle(hasRoomForBar: isFull);
+        }
+
+        if (hasMouse != HasMouse)
+        {
+            HasMouse = hasMouse;
+            Native.Write(1, hasMouse ? Screen.BeginMouse : Screen.EndMouse);
+        }
+    }
+
+    /// <summary>Shows these rows above the line that is typed in.</summary>
+    public void Draw(IReadOnlyList<string> rows, IEnumerable<(int Top, int Count)> moving)
+    {
+        if (!_isPaused && _frame.Draw(rows, moving) is { Length: > 0 } codes)
+        {
+            Native.Write(1, codes);
+        }
+    }
+
+    private string Leaving => (HasMouse ? Screen.EndMouse : "") + (IsFull ? Screen.EndFull : "") + Screen.End;
 
     /// <summary>Takes over the terminal, below what the shell has there.</summary>
     public void Begin(string prompt)
@@ -54,7 +94,7 @@ internal sealed class Display
         Bar(null);
         Readline.Clear();
         Readline.End();
-        Native.Write(1, Screen.End + Abilities.Now.TitleBack + "\r" + (lastWords is null ? "" : lastWords + "\r\n"));
+        Native.Write(1, Leaving + Abilities.Now.TitleBack + "\r" + (lastWords is null ? "" : lastWords + "\r\n"));
         _isOurs = false;
     }
 
@@ -65,12 +105,18 @@ internal sealed class Display
         {
             _isOurs = false;
             Readline.Leave();
-            Native.Write(1, Screen.End + Abilities.Now.TitleBack + "\r\n");
+            Native.Write(1, Leaving + Abilities.Now.TitleBack + "\r\n");
         }
     }
 
     /// <summary>Puts rows above the line that is typed in, at the next <see cref="Flush"/>.</summary>
-    public void Add(IEnumerable<string> rows) => _rows.AddRange(rows);
+    public void Add(IEnumerable<string> rows)
+    {
+        if (!IsFull)
+        {
+            _rows.AddRange(rows);
+        }
+    }
 
     public void Flush()
     {
@@ -92,7 +138,7 @@ internal sealed class Display
         }
     }
 
-    /// <summary>What the status bar says, or null for none.</summary>
+    /// <summary>The row of the status bar, or null for none.</summary>
     public void Bar(string? text)
     {
         if (text == _bar)
@@ -109,7 +155,7 @@ internal sealed class Display
         }
         else if (hadBar)
         {
-            Native.Write(1, Screen.Bar(text, Width));
+            Native.Write(1, Screen.Bar(text));
         }
         else
         {
@@ -126,9 +172,16 @@ internal sealed class Display
     public void Resized()
     {
         Readline.Clear();
-        if (_bar is not null)
+        if (IsFull)
+        {
+            Empty();
+        }
+        else if (_bar is not null)
         {
             Native.Write(1, Screen.NoBar);
+
+            // It was as wide as the terminal was, and is written anew right after this.
+            _bar = "";
         }
 
         Measure();
@@ -146,13 +199,13 @@ internal sealed class Display
         }
 
         Readline.Leave();
-        Native.Write(1, Screen.End);
+        Native.Write(1, Leaving);
     }
 
     public void Resume()
     {
         Readline.ComeBack();
-        Native.Write(1, Screen.Begin);
+        Native.Write(1, Screen.Begin + (IsFull ? Screen.BeginFull : "") + (HasMouse ? Screen.BeginMouse : ""));
         if (!_isPaused)
         {
             // Something else stopped us, and what was there still is.
@@ -161,16 +214,23 @@ internal sealed class Display
         }
 
         _isPaused = false;
+        _frame.Reset();
         Measure();
-        Settle(hasRoomForBar: false);
+        Settle(hasRoomForBar: IsFull);
     }
 
     /// <summary>Empties the screen. What went up before stays in the scrollback.</summary>
     public void Wipe()
     {
         Flush();
-        Native.Write(1, Screen.Clear);
+        Empty();
         Settle(hasRoomForBar: true);
+    }
+
+    private void Empty()
+    {
+        Native.Write(1, Screen.Clear);
+        _frame.Reset();
     }
 
     private void Measure() => (_height, Width) = Readline.Size();
@@ -182,7 +242,7 @@ internal sealed class Display
         Native.Write(1, Screen.ToBottom);
         if (_bar is { } bar)
         {
-            Native.Write(1, (hasRoomForBar ? "" : "\n") + Screen.Bar(bar, Width));
+            Native.Write(1, (hasRoomForBar ? "" : "\n") + Screen.Bar(bar));
         }
 
         Readline.DrawAgain(_prompt);

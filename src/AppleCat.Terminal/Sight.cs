@@ -26,13 +26,18 @@ namespace AppleCat.Terminal;
 /// the one shown in tmux or GNU Screen. A screen reader reads nothing of the others. Terminals of a
 /// desktop say by themselves whether they are in front.
 /// </summary>
+/// <remarks>
+/// GNU Screen can be asked with a command too, but shows the answer to the user, and nothing else for
+/// seconds. So it is asked as a terminal is, whether the window is an icon. It answers that by itself,
+/// whatever terminal it is on, and shows nothing of it.
+/// </remarks>
 internal sealed class Sight : IDisposable
 {
     private static readonly TimeSpan _often = TimeSpan.FromSeconds(2);
     private readonly Seat _seat;
     private readonly int _console;
     private readonly (string Program, string[] Arguments)? _question;
-    private readonly bool _isInScreen;
+    private readonly string _screen;
     private readonly CancellationTokenSource _end = new();
     private bool _isAsking;
     private long? _askedAt;
@@ -42,13 +47,12 @@ internal sealed class Sight : IDisposable
     {
         _seat = seat ?? new Seat();
         _console = Seat.NumberOf(Native.NameOfTerminal());
+        _screen = Variable("STY");
         var pane = Variable("TMUX_PANE");
 
         // The one that was started last is the one that this runs in, when one runs in the other.
         _question = Variable("TMUX").Length > 0 && pane.Length > 0
-            ? ("tmux", ["display-message", "-p", "-t", pane, TmuxFormat, ";", "list-clients", "-t", pane, "-F", "#{client_tty}"])
-            : null;
-        _isInScreen = _question is null && Variable("STY").Length > 0;
+            ? ("tmux", ["display-message", "-p", "-t", pane, TmuxFormat, ";", "list-clients", "-t", pane, "-F", "#{client_tty}"]) : null;
     }
 
     /// <summary>It is on a console, itself or through tmux, and not in a window of a desktop.</summary>
@@ -57,20 +61,35 @@ internal sealed class Sight : IDisposable
     /// <summary>What is written can be seen. Not whether a window of a desktop is in front, which that says.</summary>
     public bool IsShown => _console > 0 ? IsInFront(_console) : _shown.Is && (_shown.Terminals.Length == 0 || _shown.Terminals.Any(t => IsInFront(Seat.NumberOf(t))));
 
-    /// <summary>Whether the window is an icon.</summary>
-    private const string AskScreen = "\e[11t";
+    /// <summary>Someone has this session of tmux or GNU Screen on a terminal. Without either, it always is.</summary>
+    public bool IsAttached => _shown.IsAttached;
 
     private const string TmuxFormat = "#{window_active_clients} #{window_active} #{session_attached} #{window_zoomed_flag} #{pane_active}";
+
+    /// <summary>Takes what GNU Screen answers. False if it is an answer to something else.</summary>
+    public bool Learn(string answer)
+    {
+        if (ReadScreen(answer) is not { } isShown)
+        {
+            return false;
+        }
+
+        if (IsInScreen)
+        {
+            _shown = _shown with { Is = isShown };
+        }
+
+        return true;
+    }
 
     /// <summary>Asks again, now and then.</summary>
     public async Task TickAsync()
     {
-        if (_isInScreen && (_askedAt is not { } asked || Stopwatch.GetElapsedTime(asked) >= _often))
+        if (IsInScreen && (_askedAt is not { } asked || Stopwatch.GetElapsedTime(asked) >= _often))
         {
-            // It answers this itself and shows nothing of it. Its command for questions writes the answer
-            // on the user's screen as well, and what is new in the window has to wait until that is gone.
             _askedAt = Stopwatch.GetTimestamp();
-            Display.Send(AskScreen);
+            _shown = _shown with { IsAttached = HasTerminal() };
+            Display.Send(Screen.AskIfShown);
             return;
         }
 
@@ -111,25 +130,18 @@ internal sealed class Sight : IDisposable
         }
 
         var isSeen = counts.Length == 3 ? counts[0] != "0" : counts[0] == "1" && counts[1] != "0";
-        return new(isSeen && (isZoomed != "1" || isPane == "1"), [.. lines[1..].Where(l => l.Length > 0)]);
+        return new(isSeen && (isZoomed != "1" || isPane == "1"), [.. lines[1..].Where(l => l.Length > 0)], counts[^1] != "0");
     }
 
-    /// <summary>Takes what GNU Screen says, if it is that.</summary>
-    public void Learn(string answer)
-    {
-        if (_isInScreen && ReadScreen(answer) is { } isShown)
-        {
-            _shown = new(isShown, []);
-        }
-    }
-
-    /// <summary>What GNU Screen says: a window that nobody looks at is an icon to it, and so are all while it is detached.</summary>
+    /// <summary>What GNU Screen says: to it, a window that nobody looks at is an icon, and so are all while it is detached.</summary>
     internal static bool? ReadScreen(string answer) => answer switch
     {
         "1t" => true,
         "2t" => false,
         _ => null,
     };
+
+    private bool IsInScreen => _question is null && _screen.Length > 0;
 
     private static string Variable(string name) => Environment.GetEnvironmentVariable(name) ?? "";
 
@@ -138,6 +150,22 @@ internal sealed class Sight : IDisposable
     {
         var front = console == 0 ? 0 : _seat.Front;
         return front == 0 || front == console;
+    }
+
+    /// <summary>GNU Screen marks its socket as one that can be run while someone looks at it.</summary>
+    private bool HasTerminal()
+    {
+        var user = Environment.UserName;
+        string[] folders = [Variable("SCREENDIR"), $"/run/screens/S-{user}", $"/run/screen/S-{user}", $"/tmp/screens/S-{user}", Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".screen")];
+        try
+        {
+            return folders.Where(f => f.Length > 0).Select(f => Path.Combine(f, _screen)).FirstOrDefault(File.Exists) is not { } socket
+                || File.GetUnixFileMode(socket).HasFlag(UnixFileMode.UserExecute);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return true;
+        }
     }
 
     private async Task<string?> AskAsync(string program, string[] arguments)
@@ -166,5 +194,5 @@ internal sealed class Sight : IDisposable
     }
 
     /// <summary>It is shown to someone, and on which terminals, as far as that is known.</summary>
-    internal sealed record Shown(bool Is, string[] Terminals);
+    internal sealed record Shown(bool Is, string[] Terminals, bool IsAttached = true);
 }

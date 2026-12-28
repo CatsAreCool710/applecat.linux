@@ -241,6 +241,11 @@ internal sealed partial class TerminalApp : IClientActions
         Add("conversations", "List windows", "Alt+W", TellWindows);
         Add("page_up", "The page of messages before", "Page up", () => _ = PageAsync(-1), () => _shown is not null);
         Add("page_down", "The page of messages after", "Page down", () => _ = PageAsync(1), () => _shown is not null);
+        Add("next_split", "Next part of a split screen", "F6", () => GoToNextPane(1));
+        Add("previous_split", "Previous part of a split screen", "Shift+F6", () => GoToNextPane(-1));
+        Add("nicks_up", "Page up in the nicks at the side", "Alt+Page up", () => ScrollNicks(-1), () => IsFull);
+        Add("nicks_down", "Page down in the nicks at the side", "Alt+Page down", () => ScrollNicks(1), () => IsFull);
+        Add("to_end", "Go to the newest message", "Ctrl+End", GoToEnd, () => _shown is not null);
         Add("message_up", "Previous message", "Alt+Up", () => Read(-1), () => _shown is not null);
         Add("message_down", "Next message", "Alt+Down", () => Read(1), () => _shown is not null);
         Add("message_first", "First message", "Alt+Home", () => Read(-1_000_000), () => _shown is not null);
@@ -272,7 +277,7 @@ internal sealed partial class TerminalApp : IClientActions
         Add("older", "Older messages", "Alt+O", () => _ = WriteEarlierAsync(_shown!), () => _shown is not null);
         AddCommand("say_lag", "Lag", "", "/lag");
         Add("status", "Status", "Alt+S", () => Tell(WhereText()));
-        Add("status_bar", "Status bar on or off", "", () => ShowStatusBar(!_own.ShowsStatusBar));
+        Add("status_bar", "Status bar on or off", "", () => ShowStatusBar(!ShowsBar));
         AddLooks();
         Add("repeat", "Repeat last speech", "F12", _app.Announcer.Repeat);
         Add("do_not_disturb", "Do not disturb", "", () =>
@@ -293,7 +298,7 @@ internal sealed partial class TerminalApp : IClientActions
         Add("reverse", "Reverse colors", "", () => Format('\u0016'));
         Add("color", "Color, with its number after it", "", () => Format('\u0003'));
         Add("plain", "Plain text", "", () => Format('\u000f'));
-        Add("redraw", "Empty the screen", "Ctrl+L", _display.Wipe);
+        Add("redraw", "Empty the screen, or with windows draw it again", "Ctrl+L", _display.Wipe);
         Add("raw_log", "Raw log on or off", "", () =>
         {
             _app.ShowRawLines(!_app.ShowsRawLines);
@@ -372,6 +377,9 @@ internal sealed partial class TerminalApp : IClientActions
 
     private ChatLine? _reading;
 
+    /// <summary>It is marked on the screen, until something is sent or another window is opened.</summary>
+    private bool _marksReading;
+
     private void Read(int step)
     {
         var lines = _shown!.Lines;
@@ -405,6 +413,14 @@ internal sealed partial class TerminalApp : IClientActions
 
         // Whoever goes to a long one wants to read it.
         _reading.Unfold();
+
+        if (IsFull)
+        {
+            _marksReading = true;
+            Reveal(_splits.Active, line);
+            SpeakRead(line.ToString());
+            return;
+        }
 
         // It is written again, at the place where the user is, and doesn't count as new.
         _display.Add(RowsOf(_reading));
@@ -532,18 +548,62 @@ internal sealed partial class TerminalApp : IClientActions
     // ---- Longer things.
 
     /// <summary>Asks what matters most, for those who would rather be asked. Nothing asks it by itself.</summary>
-    private async Task SetUpAsync()
+    /// <summary>What the first start asks, and /setup again. A command instead of an answer ends it.</summary>
+    /// <param name="isWhole">Not only what nobody has been asked yet.</param>
+    private async Task SetUpAsync(bool isWhole = true)
     {
-        var nick = UsualNick;
-        do
+        var command = "";
+        async Task<string?> AskAsync(string question, string label, string usual = "")
         {
-            nick = (await _questions.AskAsync("Which nick do you want to use?", "Nick: ", nick))?.Trim() ?? "";
+            var answer = (await _questions.AskAsync(question, label, usual))?.Trim();
+            command = answer is not null && IsCommand(answer) ? answer : "";
+            return command.Length > 0 ? null : answer;
         }
-        while (nick.Length > 0 && !ChangeNick(nick));
 
-        _app.Settings.IsSetUp = true;
+        var nick = isWhole ? await AskAsync("Which nick do you want to use?", "Nick: ", UsualNick) : "";
+        while (nick is { Length: > 0 } && nick != UsualNick && !ChangeNick(nick))
+        {
+            nick = await AskAsync("Which nick do you want to use?", "Nick: ", nick);
+        }
+
+        // Whoever leaves the first question doesn't want the others.
+        if (nick is not null)
+        {
+            var asked = "Do you use a screen reader? Then the status bar is left out, because it would be read each time it changes. Alt+S or /status says what is in it. Type yes or no.";
+            while (await AskAsync(asked, "Yes or no: ") is { } answer)
+            {
+                bool? uses = answer.Length == 0 ? null : "yes".StartsWith(answer, StringComparison.OrdinalIgnoreCase) ? true : "no".StartsWith(answer, StringComparison.OrdinalIgnoreCase) ? false : null;
+                if (uses is { } does)
+                {
+                    _ = TerminalOptions.ScreenReader.Write(_app.Preferences, does ? "on" : "off");
+                    Tell(does ? "The status bar is off. /set screen_reader changes it" : "The status bar is on. /set screen_reader changes it");
+                    break;
+                }
+
+                asked = "Type yes or no. Escape leaves it as it is.";
+            }
+        }
+
+        if (command.Length == 0)
+        {
+            _own.WasAskedForReader = true;
+            _own.Save();
+        }
+
+        if (isWhole)
+        {
+            _app.Settings.IsSetUp = true;
+        }
+
         _app.ApplyPreferences();
-        TellNetworks();
+        if (command.Length > 0)
+        {
+            await DoAfterAsync(command);
+        }
+        else if (isWhole)
+        {
+            TellNetworks();
+        }
     }
 
     private async Task<string?> AskFileAsync(string question, string usual = "")

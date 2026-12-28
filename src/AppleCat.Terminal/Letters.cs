@@ -74,6 +74,9 @@ internal static class Letters
     /// <summary>The terminal shows those signs twice as wide.</summary>
     public static bool HasWideSigns { get; set; }
 
+    /// <summary>The line between parts of the screen that are beside each other.</summary>
+    public static string Beside => HasWideSigns ? "|" : "│";
+
     /// <summary>The letters of a text, one after the other.</summary>
     public static IEnumerable<string> Of(string text)
     {
@@ -142,7 +145,16 @@ internal static class Letters
             seen = '\u25CC' + seen;
         }
 
-        to.Append(Charset.Now.Fit(seen));
+        if (seen.Length > 1)
+        {
+            // Half a character isn't one. And as few as there can be for a letter, since some terminals are
+            // bad at putting them together.
+            seen = string.Concat(seen.EnumerateRunes());
+            var whole = seen.Normalize();
+            seen = whole.Length < seen.Length ? whole : seen;
+        }
+
+        to.Append(char.IsSurrogate(seen[0]) && seen.Length == 1 ? "\uFFFD" : Charset.Now.Fit(seen));
     }
 
     /// <summary>A letter without what isn't seen, and without more marks than letters have.</summary>
@@ -189,9 +201,19 @@ internal static class Letters
 
     /// <summary>
     /// The most cells that any terminal gives a letter. Older ones draw the parts of an emoji side by side.
-    /// A row that turned out longer than the terminal is wide would push the others out of place.
+    /// A row that turned out longer than the terminal is wide would push the others out of place. GNU Screen
+    /// 5.0 goes on by a cell for each mark while it is shown.
     /// </summary>
-    public static int Room(string letter) => letter.Length == 1 ? Width(letter) : Math.Max(Width(letter), letter.EnumerateRunes().Sum(Width));
+    public static int Room(string letter)
+    {
+        if (letter is [>= ' ' and <= '~'])
+        {
+            return 1;
+        }
+
+        var isInScreen = Abilities.Now.Inside == Multiplexer.Screen && letter != MayBreak;
+        return Math.Max(Width(letter), letter.EnumerateRunes().Sum(r => Width(r) is 0 && isInScreen ? 1 : Width(r)));
+    }
 
     /// <summary>Terminals don't agree on how wide it is.</summary>
     public static bool IsUncertain(string letter) => letter.Length > 1 && (letter.Contains('\uFE0F', StringComparison.Ordinal) || Room(letter) != Width(letter));

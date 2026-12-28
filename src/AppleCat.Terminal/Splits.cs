@@ -1,0 +1,333 @@
+// AppleCat, an accessible IRC client for Linux
+// Copyright (C) 2026 Jeremiah Ticket
+//
+// This program is free software: you can redistribute it and/or modify it under
+// the terms of the GNU General Public License as published by the Free Software
+// Foundation, either version 3 of the License, or (at your option) any later
+// version.
+//
+// This program is distributed in the hope that it will be useful, but WITHOUT ANY
+// WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+// PARTICULAR PURPOSE. See the GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License along with
+// this program. If not, see <https://www.gnu.org/licenses/>.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+using AppleCat.Core;
+
+namespace AppleCat.Terminal;
+
+/// <summary>A part of the screen, in cells.</summary>
+internal readonly record struct Area(int X, int Y, int Width, int Height)
+{
+    public bool Has(int x, int y) => x >= X && x < X + Width && y >= Y && y < Y + Height;
+}
+
+/// <summary>Where one is from another.</summary>
+internal enum Side
+{
+    Up,
+    Down,
+    Left,
+    Right,
+}
+
+/// <summary>One of the parts that the screen is split in. It shows a window.</summary>
+internal sealed class Pane
+{
+    /// <summary>What it shows, or null as long as that isn't there.</summary>
+    public Conversation? Shown { get; set; }
+
+    /// <summary>What it showed the last time, until that is there again.</summary>
+    public (string Network, string Name)? Awaited { get; set; }
+
+    /// <summary>Going to another window doesn't change what is in this one.</summary>
+    public bool IsStuck { get; set; }
+
+    /// <summary>
+    /// The line at the top and how many of its rows are above that, when the user went back. Null at the end,
+    /// where new lines come in. What comes before the first line has none.
+    /// </summary>
+    public (ChatLine? Line, int Row)? Top { get; set; }
+
+    /// <summary>The same for what was drawn last, wherever the user is.</summary>
+    public (ChatLine? Line, int Row) Drawn { get; set; }
+
+    /// <summary>How many lines there are below those that were drawn.</summary>
+    public int Below { get; set; }
+
+    /// <summary>How many rows of messages were drawn.</summary>
+    public int Rows { get; set; } = 1;
+
+    /// <summary>The first nick that is shown at the side.</summary>
+    public int FirstNick { get; set; }
+
+    public Area Place { get; set; }
+}
+
+/// <summary>What is saved about a pane, or about the two halves of a split.</summary>
+internal sealed record SavedSplit
+{
+    public string Network { get; init; } = "";
+
+    public string Name { get; init; } = "";
+
+    public bool IsStuck { get; init; }
+
+    public bool IsActive { get; init; }
+
+    public bool IsBeside { get; init; }
+
+    public double Part { get; init; }
+
+    public SavedSplit? First { get; init; }
+
+    public SavedSplit? Second { get; init; }
+}
+
+/// <summary>How the screen is split. Each part can be split again, into two above each other or beside each other.</summary>
+internal sealed class Splits
+{
+    /// <summary>With less, nothing useful fits in it.</summary>
+    public const int LeastHeight = 3;
+    public const int LeastWidth = 20;
+
+    private sealed class Node
+    {
+        public Node? Parent;
+        public Pane? Pane;
+        public Node First = null!;
+        public Node Second = null!;
+        public bool IsBeside;
+        public double Part = 0.5;
+
+        public IEnumerable<Pane> Panes => Pane is { } one ? [one] : First.Panes.Concat(Second.Panes);
+
+        /// <summary>How many share the room that way.</summary>
+        public int CountOf(bool isBeside) => Pane is not null || IsBeside != isBeside ? 1 : First.CountOf(isBeside) + Second.CountOf(isBeside);
+    }
+
+    private Node _root;
+
+    public Splits()
+    {
+        Active = new();
+        _root = new() { Pane = Active };
+    }
+
+    public Pane Active { get; set; }
+
+    /// <summary>Only the active one is shown, across all of the screen.</summary>
+    public bool IsZoomed { get; set; }
+
+    /// <summary>From the first at the top to the last at the bottom.</summary>
+    public IReadOnlyList<Pane> All => [.. _root.Panes];
+
+    /// <summary>The lines between those beside each other, from the last time they were placed.</summary>
+    public List<Area> Lines { get; } = [];
+
+    /// <summary>Splits the active one. The new one comes after it and becomes the active one.</summary>
+    public Pane Split(bool isBeside)
+    {
+        var node = NodeOf(Active);
+        var pane = new Pane();
+        node.First = new() { Pane = Active, Parent = node };
+        node.Second = new() { Pane = pane, Parent = node };
+        (node.Pane, node.IsBeside, node.Part) = (null, isBeside, 0.5);
+        (Active, IsZoomed) = (pane, false);
+        return pane;
+    }
+
+    /// <summary>Takes one away, and what was beside it gets the room. False for the only one.</summary>
+    public bool Remove(Pane pane)
+    {
+        if (NodeOf(pane) is not { Parent: { } parent } node)
+        {
+            return false;
+        }
+
+        var all = All.ToList();
+        var other = parent.First == node ? parent.Second : parent.First;
+        (parent.Pane, parent.First, parent.Second, parent.IsBeside, parent.Part) = (other.Pane, other.First, other.Second, other.IsBeside, other.Part);
+        if (parent.Pane is null)
+        {
+            (parent.First.Parent, parent.Second.Parent) = (parent, parent);
+        }
+
+        if (Active == pane)
+        {
+            Active = all[Math.Max(0, all.IndexOf(pane) - 1)] is var before && before != pane ? before : all[1];
+        }
+
+        IsZoomed = false;
+        return true;
+    }
+
+    /// <summary>Only the active one is left.</summary>
+    public void RemoveOthers()
+    {
+        _root = new() { Pane = Active };
+        IsZoomed = false;
+    }
+
+    /// <summary>Gives each its place. Where not all of them fit, only the active one has one.</summary>
+    /// <returns>Whether all fit.</returns>
+    public bool Arrange(Area area)
+    {
+        Lines.Clear();
+        foreach (var pane in All)
+        {
+            pane.Place = default;
+        }
+
+        if (!IsZoomed && Place(_root, area))
+        {
+            return true;
+        }
+
+        Lines.Clear();
+        foreach (var pane in All)
+        {
+            pane.Place = default;
+        }
+
+        Active.Place = area;
+        return IsZoomed || _root.Pane is not null;
+    }
+
+    private bool Place(Node node, Area area)
+    {
+        if (node.Pane is { } pane)
+        {
+            pane.Place = area;
+            return node == _root || area is { Width: >= LeastWidth, Height: >= LeastHeight };
+        }
+
+        if (node.IsBeside)
+        {
+            var width = Share(area.Width - 1, node.Part, LeastWidth);
+            Lines.Add(new(area.X + width, area.Y, 1, area.Height));
+            return Place(node.First, area with { Width = width })
+                && Place(node.Second, area with { X = area.X + width + 1, Width = area.Width - width - 1 });
+        }
+
+        var height = Share(area.Height, node.Part, LeastHeight);
+        return Place(node.First, area with { Height = height }) && Place(node.Second, area with { Y = area.Y + height, Height = area.Height - height });
+    }
+
+    private static int Share(int all, double part, int least) => Math.Clamp((int)Math.Round(all * part), Math.Min(least, all / 2), Math.Max(all / 2, all - least));
+
+    /// <summary>Makes one so many cells larger, or smaller. False when nothing beside it can give or take them.</summary>
+    public bool Grow(Pane pane, int cells, bool isWider)
+    {
+        var node = NodeOf(pane);
+        while (node.Parent is { } parent && parent.IsBeside != isWider)
+        {
+            node = parent;
+        }
+
+        if (node.Parent is not { } split || IsZoomed)
+        {
+            return false;
+        }
+
+        int SizeOf(Node of) => of.Panes.Select(p => isWider ? p.Place.X + p.Place.Width : p.Place.Y + p.Place.Height).Max() - of.Panes.Select(p => isWider ? p.Place.X : p.Place.Y).Min();
+        var least = isWider ? LeastWidth : LeastHeight;
+        var (first, second) = (SizeOf(split.First), SizeOf(split.Second));
+        var all = first + second;
+        var wanted = Math.Clamp(first + (split.First == node ? cells : -cells), Math.Min(least, first), Math.Max(all - least, first));
+        if (wanted == first || all == 0)
+        {
+            return false;
+        }
+
+        split.Part = (double)wanted / all;
+        return true;
+    }
+
+    /// <summary>All get the same room.</summary>
+    public void Balance()
+    {
+        static void Even(Node node)
+        {
+            if (node.Pane is null)
+            {
+                node.Part = (double)node.First.CountOf(node.IsBeside) / node.CountOf(node.IsBeside);
+                Even(node.First);
+                Even(node.Second);
+            }
+        }
+
+        Even(_root);
+    }
+
+    /// <summary>The one that is next in that direction, or null.</summary>
+    public Pane? Neighbor(Side side)
+    {
+        var here = Active.Place;
+        var (x, y) = (here.X + (here.Width / 2), here.Y + (here.Height / 2));
+        return All.Where(p => p != Active && p.Place.Width > 0 && side switch
+        {
+            Side.Up => p.Place.Y + p.Place.Height <= here.Y,
+            Side.Down => p.Place.Y >= here.Y + here.Height,
+            Side.Left => p.Place.X + p.Place.Width <= here.X,
+            _ => p.Place.X >= here.X + here.Width,
+        })
+            .MinBy(p => (Away(p.Place.X, p.Place.Width, x), Away(p.Place.Y, p.Place.Height, y)) is var (wide, high) && side is Side.Up or Side.Down ? high + (wide * 1000) : wide + (high * 1000));
+
+        static int Away(int start, int length, int from) => from < start ? start - from : from >= start + length ? from - start - length + 1 : 0;
+    }
+
+    /// <summary>The next one, or the one before, going round at the ends.</summary>
+    public Pane Next(int step)
+    {
+        var all = All.ToList();
+        return all[(((all.IndexOf(Active) + step) % all.Count) + all.Count) % all.Count];
+    }
+
+    public SavedSplit Save(Func<Pane, (string Network, string Name)> nameOf)
+    {
+        SavedSplit Of(Node node) => node.Pane is { } pane
+            ? nameOf(pane) is var (network, name) ? new() { Network = network, Name = name, IsStuck = pane.IsStuck, IsActive = pane == Active } : new()
+            : new() { IsBeside = node.IsBeside, Part = Math.Round(node.Part, 3), First = Of(node.First), Second = Of(node.Second) };
+        return Of(_root);
+    }
+
+    public static Splits Load(SavedSplit? saved)
+    {
+        var splits = new Splits();
+        if (saved is not null)
+        {
+            Pane? active = null;
+            Node Of(SavedSplit from, Node? parent)
+            {
+                var node = new Node { Parent = parent };
+                if (from is { First: { } first, Second: { } second })
+                {
+                    (node.IsBeside, node.Part) = (from.IsBeside, double.IsFinite(from.Part) ? Math.Clamp(from.Part, 0.05, 0.95) : 0.5);
+                    (node.First, node.Second) = (Of(first, node), Of(second, node));
+                }
+                else
+                {
+                    node.Pane = new() { Awaited = from.Name.Length > 0 ? (from.Network, from.Name) : null, IsStuck = from.IsStuck };
+                    active = from.IsActive ? node.Pane : active;
+                }
+
+                return node;
+            }
+
+            splits._root = Of(saved, null);
+            splits.Active = active ?? splits._root.Panes.First();
+        }
+
+        return splits;
+    }
+
+    private Node NodeOf(Pane pane)
+    {
+        static Node? Find(Node node, Pane pane) => node.Pane is { } one ? one == pane ? node : null : Find(node.First, pane) ?? Find(node.Second, pane);
+        return Find(_root, pane) ?? throw new ArgumentException("It isn't on the screen", nameof(pane));
+    }
+}

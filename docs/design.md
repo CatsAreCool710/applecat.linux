@@ -12,15 +12,16 @@ Bugs and versions named here were looked up on 26 December 2026.
 
 ## The terminal
 
-- **Plain lines, and no full screen.** A program that draws its whole window again and again is hard on a screen reader, which can't tell what is new. Here a message is written once and stays. The terminal's own scrollback, search and copying work on it.
+- **Two layouts.** The usual one takes the whole screen, with bars and windows, as people know it from IRC in a terminal. All that can distract is off at first: splits, nicks at the side, and the mouse. In the plain one a message is written once and stays, and the terminal's own scrollback, search and copying work on it.
+- **Only what changed is drawn.** New messages move the others up with the terminal's own scrolling, and only their rows are sent. So a screen reader finds just those new, and a slow connection has little to do.
 - **The line that is typed in stays in the last row.** For a new message, the rows above move up and it is written between. The line itself is only moved, so it isn't read out again.
-- **It starts in a window of its own,** the status window, with nothing to answer first. The core knows no conversation without a network, so behind that window is one that is in no list and never connects. What the servers say is all shown there, so a network has no window here, as it does on the desktop.
-- **The status is in the title of the terminal,** which screen readers read when asked. A status bar can be turned on. It isn't on at first, because NVDA and others read whatever changes on the screen, and can't be told to leave out a row.
+- **It starts in a window of its own,** the status window. The first start asks two things there, and a command is an answer too, so nobody has to go through them. The core knows no conversation without a network, so behind that window is one that is in no list and never connects. What the servers say is all shown there, so a network has no window here, as it does on the desktop.
+- **The status is in the title of the terminal** too, which screen readers read when asked. The status bar can be turned off, because NVDA and others read whatever changes on the screen, and can't be told to leave out a row.
 - **What Tab finds is written as a whole.** NVDA compares lines, and says only the letters that differ when there are few. So the old word goes away for a tenth of a second before the new one comes. Orca is told the word instead.
 - **GNU Readline does the typing.** It has the keys that people know, their own `~/.inputrc`, and years of work with every kind of terminal and screen reader. Its license, GPL 3 or later, is ours.
 - **One row for typing,** which goes sideways when the text is long. A row that grows would have to move everything above it.
 - **What the core says is written too,** unless it is about a line that is there already. So the speech settings also decide what is seen of other conversations.
-- **Older messages come below,** between two lines that say so, because nothing above can be changed.
+- **In the plain layout, older messages come below,** between two lines that say so, because nothing above can be changed.
 - **Everything others write is cleaned** of what a terminal would take as a command.
 - **The terminal says whether it is in front,** where it can. Then notifications come only when it isn't.
 
@@ -29,7 +30,8 @@ Orca 51 reads new text of a terminal by itself after a letter, Enter, Tab or the
 Fenrir reads what changes on the console in front, and nothing of the others. So AppleCat only speaks through Fenrir's socket while its own lines can't be seen:
 
 - On a console, `/sys/class/tty/tty0/active` says which one is in front.
-- tmux and GNU Screen are asked every two seconds whether someone looks at the window, and tmux also on which terminals.
+- tmux is asked every two seconds whether someone looks at the window, and on which terminals.
+- GNU Screen shows the answer to such a question to the user, and version 5 holds back everything else meanwhile. So AppleCat asks as one asks a terminal, whether the window is an icon: Screen answers that by itself, without showing anything, and says yes for a window that nobody looks at. Whether it is detached, the permissions of its socket say.
 - A terminal of a desktop tells by itself whether it is in front.
 
 This is for the version of Fenrir that is written in Go, the only one that is developed now. Its older versions in Python aren't supported. What matters about its socket:
@@ -38,10 +40,10 @@ This is for the version of Fenrir that is written in Go, the only one that is de
 - The usual socket, `/tmp/fenrirscreenreader-daemon.sock`, only takes programs whose console it can tell, and so none in tmux or on the desktop. AppleCat asks with `ls` which readers run, and uses the own socket of the one that reads its window, or else of the one that reads the console.
 - Anyone can put a socket in `/tmp`, so one that belongs neither to root nor to the user gets nothing.
 
-A library for full-screen terminal programs would have brought windows and lists that are drawn, which is what this avoids.
+The drawing is our own, as a library for full-screen terminal programs would want the keyboard and the last row too, which are Readline's.
 
-- **Windows of scripts are lines too.** A list is written with numbers, the first one last, so that it is nearest to the prompt. A window that changes writes only the part that changed.
-- **Joins and quits in one line** can't be added to a line that is written already. The first one is written at once, and those that follow come together a little later, or before the next line.
+- **Windows of scripts are lines.** A list is written with numbers, the first one last, so that it is nearest to the prompt. A window that changes writes only the part that changed.
+- **Joins and quits in one line** can't be added to a line that is written already in the plain layout. The first one is written at once, and those that follow come together a little later, or before the next line.
 
 ## The desktop: GTK 4
 
@@ -98,6 +100,15 @@ Without either, they are kept in memory only, and the user is told. A key beside
 ## One at a time
 
 Both versions share a data folder, and only one of them can have it open, because each keeps the settings and history in memory. The lock is on a file, so it goes away with the program however that ends.
+
+A second one asks the first over a Unix socket that only the user can open. It can ask three things: who are you, open this, and close for me.
+
+- **Only the user closes it,** by saying yes in the second one or with `--take-over`. The first one says which one it is, by a number that is new at each start. Only a call with that number closes it, so an answer never reaches another one that was started in the meantime.
+- **The answer goes first.** Then whoever asked says once more that it goes on. A program that was suspended finds old calls when it goes on, and nothing may come of those.
+- **It isn't ended by force.** While it has the lock, nothing else starts.
+- **Older versions only know texts.** A call begins with a number that they take for an empty text.
+
+GTK tells screen readers about a program only when its first window gets the keyboard, and Orca ignores what had it at that moment. So the text of the question gets it a little later.
 
 ## Updates
 

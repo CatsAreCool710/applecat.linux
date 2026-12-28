@@ -41,11 +41,11 @@ public sealed class ScreenTests
     public void The_status_bar_stays_above_that_line()
     {
         var screen = new SmallTerminal(12, 5);
-        screen.Write(Screen.ToBottom + "\n" + Screen.Bar("#cats", 12) + "[#cats] ha");
+        screen.Write(Screen.ToBottom + "\n" + Screen.Bar("#cats") + "[#cats] ha");
         screen.Write(Screen.Insert(["one", "two"], 5, below: 2));
         screen.Write("y");
         Assert.Equal(["", "one", "two", "#cats", "[#cats] hay"], screen.Rows);
-        screen.Write(Screen.Bar("#cats | unread", 12));
+        screen.Write(Screen.Bar("#cats | unre"));
         screen.Write(Screen.Insert(["three", "four", "five", "six"], 5, below: 2));
         Assert.Equal(["four", "five", "six", "#cats | unre"], screen.Rows[..4]);
         screen.Write(Screen.NoBar);
@@ -96,6 +96,14 @@ public sealed class ScreenTests
     public void Nicks_in_columns_are_not_written_again(bool expected, string said) =>
         Assert.Equal(expected, TerminalApp.IsInColumns(said, "13:44", ["@ann, cat", "bob"]));
 
+    [Theory]
+    [InlineData("#cats: You joined", "")]
+    [InlineData("#cats: 3 users. Topic: Cats. And dogs", "#cats: 3 users")]
+    [InlineData("#dogs: You joined", "#dogs: You joined")]
+    [InlineData("#cats: 3 users", "#cats: 3 users")]
+    public void What_a_line_says_already_isnt_written_again(string said, string rest) =>
+        Assert.Equal(rest, TerminalApp.AfterTitle(said, "#cats", ["You joined #cats", "Topic: Cats. And dogs"]));
+
     [Fact]
     public void Rows_break_between_words()
     {
@@ -142,89 +150,5 @@ public sealed class ScreenTests
     {
         var paint = Paint.For(name => name switch { "TERM" => term, "COLORTERM" => colors, "NO_COLOR" => none, _ => null });
         Assert.Equal(depth != 0, paint.HasColors);
-    }
-
-    /// <summary>As much of a terminal as <see cref="Screen"/> uses.</summary>
-    private sealed class SmallTerminal(int width, int height)
-    {
-        private readonly List<char[]> _rows = [.. Enumerable.Range(0, height).Select(_ => Empty(width))];
-        private (int Row, int Column) _at;
-        private (int Row, int Column) _saved;
-
-        public List<string> Scrollback { get; } = [];
-
-        public string[] Rows => [.. _rows.Select(r => new string(r).TrimEnd())];
-
-        public void Write(string text)
-        {
-            for (var i = 0; i < text.Length; i++)
-            {
-                switch (text[i])
-                {
-                    case '\r':
-                        _at.Column = 0;
-                        break;
-                    case '\n' when _at.Row == height - 1:
-                        Scrollback.Add(new string(_rows[0]).TrimEnd());
-                        _rows.RemoveAt(0);
-                        _rows.Add(Empty(width));
-                        break;
-                    case '\n':
-                        _at.Row++;
-                        break;
-                    case '\e' when text[i + 1] == '7':
-                        _saved = _at;
-                        i++;
-                        break;
-                    case '\e' when text[i + 1] == '8':
-                        _at = _saved;
-                        i++;
-                        break;
-                    case '\e':
-                        var end = i + 2;
-                        while (!char.IsAsciiLetter(text[end]))
-                        {
-                            end++;
-                        }
-
-                        Command(text[end], [.. text[(i + 2)..end].Split(';').Select(n => int.TryParse(n, CultureInfo.InvariantCulture, out var number) ? number : 1)]);
-                        i = end;
-                        break;
-                    default:
-                        _rows[_at.Row][_at.Column++] = text[i];
-                        break;
-                }
-            }
-        }
-
-        private static char[] Empty(int width) => [.. new StringBuilder().Append(' ', width).ToString()];
-
-        private void Command(char letter, int[] numbers)
-        {
-            switch (letter)
-            {
-                case 'A':
-                    _at.Row = Math.Max(0, _at.Row - numbers[0]);
-                    break;
-                case 'H':
-                    _at = (Math.Min(height, numbers[0]) - 1, numbers[1] - 1);
-                    break;
-                case 'L':
-                    for (var i = 0; i < numbers[0]; i++)
-                    {
-                        _rows.RemoveAt(height - 1);
-                        _rows.Insert(_at.Row, Empty(width));
-                    }
-
-                    break;
-                case 'K':
-                    _rows[_at.Row] = Empty(width);
-                    break;
-                case 'm':
-                    break;
-                default:
-                    throw new InvalidOperationException("Not in here: " + letter);
-            }
-        }
     }
 }

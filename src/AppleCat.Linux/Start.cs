@@ -17,17 +17,19 @@
 
 using AppleCat.Core;
 using AppleCat.Core.Extensions;
+using AppleCat.Irc.Net;
 using AppleCat.Irc.Protocol;
 
 namespace AppleCat.Linux;
 
 /// <summary>What AppleCat was started with: where its data is, and a link or a package to open.</summary>
-public sealed record Start(string Folder, string? Link)
+/// <param name="TakesOver">Another one that is running with that folder closes, without a question.</param>
+public sealed record Start(string Folder, string? Link, bool TakesOver = false)
 {
     private const string DataName = "Data";
 
     /// <summary>
-    /// Reads <c>--data FOLDER</c> and an irc: link or a package. Without a folder, it is the one named
+    /// Reads <c>--data FOLDER</c>, <c>--take-over</c> and an irc: link or a package. Without a folder, it is the one named
     /// Data beside the program when there is one, and otherwise the usual place for the user's data.
     /// </summary>
     public static Start Read(IReadOnlyList<string> args)
@@ -35,11 +37,16 @@ public sealed record Start(string Folder, string? Link)
         ArgumentNullException.ThrowIfNull(args);
         string? folder = null;
         string? link = null;
+        var takesOver = false;
         for (var i = 0; i < args.Count && link is null; i++)
         {
             if (args[i] == "--data" && i + 1 < args.Count)
             {
                 folder = Path.GetFullPath(args[++i]);
+            }
+            else if (args[i] == "--take-over")
+            {
+                takesOver = true;
             }
             else if (args[i].EndsWith(ExtensionPackage.Ending, StringComparison.OrdinalIgnoreCase) && File.Exists(args[i]))
             {
@@ -57,7 +64,7 @@ public sealed record Start(string Folder, string? Link)
             }
         }
 
-        return new(folder ?? UsualFolder(), link);
+        return new(folder ?? UsualFolder(), link, takesOver);
     }
 
     /// <summary>The folder, or null when it is the one that AppleCat takes by itself.</summary>
@@ -110,6 +117,35 @@ public sealed record Start(string Folder, string? Link)
         }
 
         return new(app, problem);
+    }
+
+    /// <summary>The ids of the networks that are in use, for whoever goes on in our place.</summary>
+    public static IReadOnlyList<string> NetworksOf(ChatApp app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        return [.. app.Networks.Where(n => n.State != ConnectionState.Disconnected).Select(n => n.Config.Id)];
+    }
+
+    /// <summary>
+    /// Starts what was opened. When it goes on in place of another one, the networks that were in use
+    /// there are connected to as well, also those that aren't connected to at every start.
+    /// </summary>
+    /// <param name="networks">Their ids.</param>
+    public static async Task BeginAsync(ChatApp app, IReadOnlyList<string> networks)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        var (network, name) = (app.Settings.Window.OpenNetwork, app.Settings.Window.OpenName);
+        await app.StartAsync();
+        var before = app.Current;
+        foreach (var next in app.Networks.Where(n => networks.Contains(n.Config.Id) && n.State == ConnectionState.Disconnected).ToList())
+        {
+            _ = next.ConnectAsync();
+            if (next.Config.Id == network && app.Current == before && app.MayOpen())
+            {
+                // The core couldn't open what was open, as the network wasn't in use yet.
+                app.Current = (name.Length == 0 ? null : next.Find(name)) ?? next.Server;
+            }
+        }
     }
 
     private static string UsualFolder()

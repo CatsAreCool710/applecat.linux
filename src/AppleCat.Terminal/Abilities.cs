@@ -77,6 +77,9 @@ internal sealed record Abilities
     /// <summary>It says when it comes to the front.</summary>
     public bool TellsFocus { get; init; } = true;
 
+    /// <summary>It says where it is clicked, in the form that has no letters of its own.</summary>
+    public bool HasMouse { get; init; } = true;
+
     /// <summary>It says which colors it has, when asked.</summary>
     public bool TellsColors { get; init; } = true;
 
@@ -139,6 +142,7 @@ internal sealed record Abilities
             HasTitle = !isOld,
             MarksPastes = !isOld,
             TellsFocus = !isOld,
+            HasMouse = !isOld,
 
             // Screen would only pass the question on, and to a terminal of which nothing is known here.
             TellsColors = !isOld && (inside != Multiplexer.Screen || Has("COLORTERM") || Has("VTE_VERSION") || Has("KONSOLE_VERSION") || Has("TERM_PROGRAM") || Has("WT_SESSION") || Has("WINDOWID")),
