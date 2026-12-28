@@ -22,6 +22,8 @@
 set -eu
 cd "$(dirname "$0")/.."
 
+scripts/try-install.sh
+
 place=$(mktemp -d)
 trap 'rm -rf "$place"' EXIT
 for file in artifacts/release/*.tar.gz; do
@@ -33,12 +35,12 @@ for file in artifacts/release/*.tar.gz; do
     esac
     "$folder/install.sh" "$place/there"
     "$place/there/bin/$name" --version
-    mkdir "$place/there/lib/$name/Data"
+    mkdir -m 700 "$place/there/lib/$name/Data"
     "$folder/install.sh" "$place/there"
     "$folder/install.sh" --uninstall "$place/there"
     # The desktop's own lists stay.
     left=$(find "$place/there" ! -type d \( -ipath '*applecat*' -o -path '*/bin/*' \))
-    if [ -n "$left" ] || [ ! -d "$place/there/lib/$name/Data" ]; then
+    if [ -n "$left" ] || [ "$(stat -c %a "$place/there/lib/$name/Data")" != 700 ]; then
         echo "After uninstalling $name, these are left, and its Data should be: $left" >&2
         exit 1
     fi

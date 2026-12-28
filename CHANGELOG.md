@@ -142,6 +142,8 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Fixed
 
+- `install.sh` copies a new version completely before it takes the place of the one that is there. When that fails, such as on a full disk, the earlier one stays. It replaces and takes away only the program's own files, so a data folder in there keeps its files and their permissions. It says when AppleCat is running.
+- After `install.sh`, AppleCat starts from the menu of the desktop also when that doesn't look for programs in `~/.local/bin`. Uninstalling also takes away what starts it at login and opens links in it.
 - In the desktop version, the back button of the mouse goes back once. It could end where it started.
 - In the desktop version, a window with who someone is no longer takes the keyboard from another program when the answer comes late.
 - In the desktop version, links that are opened while AppleCat asks you something wait until you have answered.
