@@ -31,7 +31,7 @@ Fenrir reads what changes on the console in front, and nothing of the others. So
 
 - On a console, `/sys/class/tty/tty0/active` says which one is in front.
 - tmux is asked every two seconds whether someone looks at the window, and on which terminals.
-- GNU Screen shows the answer to such a question to the user, and version 5 holds back everything else meanwhile. So AppleCat asks the terminal through it, with a status report in a control string that only arrives from the window that is shown. While the user types, it doesn't ask. Whether it is detached, the permissions of its socket say.
+- GNU Screen shows the answer to such a question to the user, and version 5 holds back everything else meanwhile. So AppleCat asks as one asks a terminal, whether the window is an icon: Screen answers that by itself, without showing anything, and says yes for a window that nobody looks at. Whether it is detached, the permissions of its socket say.
 - A terminal of a desktop tells by itself whether it is in front.
 
 This is for the version of Fenrir that is written in Go, the only one that is developed now. Its older versions in Python aren't supported. What matters about its socket:

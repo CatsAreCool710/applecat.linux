@@ -194,29 +194,21 @@ public sealed class ScreenReaderTests : IDisposable
         Assert.Equal(terminals, string.Join(' ', shown.Terminals));
     }
 
-    [Fact]
-    public void A_window_that_isnt_answered_is_not_shown()
+    [Theory]
+    [InlineData("1t", true)]
+    [InlineData("2t", false)]
+    [InlineData("11;rgb:0000/0000/0000", null)]
+    public void What_GNU_Screen_says_is_read(string answer, bool? isShown)
     {
-        static long At(double seconds) => (long)((100 + seconds) * Stopwatch.Frequency);
-        var window = new Sight.SilentWindow();
+        Assert.Equal(isShown, Sight.ReadScreen(answer));
 
-        // Nothing is known of a terminal that never answers.
-        Assert.True(window.Asks(At(0)));
-        Assert.True(window.IsShown(At(4)));
-        Assert.False(window.Asks(At(4)));
-        Assert.True(window.Asks(At(6)));
-        window.WasReached(At(6.1), isAnswer: true);
-        Assert.True(window.IsShown(At(9)));
-
-        // While the user types there is nothing to ask.
-        window.WasReached(At(12), isAnswer: false);
-        Assert.False(window.Asks(At(16)));
-        Assert.True(window.Asks(At(18)));
-        Assert.True(window.IsShown(At(18.5)));
-        Assert.False(window.IsShown(At(20)));
-        Assert.True(window.Asks(At(20.5)));
-        window.WasReached(At(21), isAnswer: false);
-        Assert.True(window.IsShown(At(30)));
+        // It is no key, wherever it comes.
+        var input = new Input();
+        var (answers, keys) = (new List<string>(), 0);
+        input.Answered += answers.Add;
+        input.Key += (_, _) => keys++;
+        input.Add("a\e[2tb"u8);
+        Assert.Equal((2, "2t"), (keys, Assert.Single(answers)));
     }
 
     /// <summary>Takes and answers what is sent to a socket, as Fenrir does.</summary>

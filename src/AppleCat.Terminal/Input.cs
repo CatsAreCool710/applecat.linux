@@ -193,6 +193,9 @@ internal sealed class Input
                 case [Escape, (byte)'[', (byte)'O']:
                     Focused?.Invoke(false);
                     break;
+                case [Escape, (byte)'[', (byte)'1' or (byte)'2', (byte)'t']:
+                    Answered?.Invoke(Encoding.UTF8.GetString(key)[2..]);
+                    break;
                 case [Escape, (byte)']' or (byte)'P', _, ..]:
                     Answered?.Invoke(Encoding.UTF8.GetString(key).TrimEnd('\a', '\\', '\e')[2..]);
                     break;

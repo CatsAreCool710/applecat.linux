@@ -54,7 +54,7 @@ internal sealed partial class TerminalApp
     {
         var p = _app.Preferences;
         var wasFull = IsFull;
-        _display.Use(TerminalOptions.Layout.IsOn(p), TerminalOptions.Mouse.IsOn(p));
+        _display.Use(TerminalOptions.Layout.IsOn(p), TerminalOptions.Mouse.IsOn(p) && Abilities.Now.HasMouse);
         if (IsFull == wasFull || _shown is null)
         {
             return;
@@ -461,7 +461,7 @@ internal sealed partial class TerminalApp
         {
             for (var y = line.Y; y < line.Y + line.Height; y++)
             {
-                rows[y].Add((line.X, "│", 1));
+                rows[y].Add((line.X, Letters.Beside, 1));
             }
         }
 
@@ -503,7 +503,7 @@ internal sealed partial class TerminalApp
             pane.FirstNick = Math.Clamp(pane.FirstNick, 0, Math.Max(0, people.Count - count));
             for (var i = 0; i < count; i++)
             {
-                rows[top + i].Add((place.X + width, "│", 1));
+                rows[top + i].Add((place.X + width, Letters.Beside, 1));
                 rows[top + i].Add((place.X + width + 1, pane.FirstNick + i < people.Count ? _paint.Row(_layout.Nick(people[pane.FirstNick + i]), nicks, fills: false) : "", nicks));
             }
         }

@@ -76,8 +76,8 @@ internal static class Screen
     /// <summary>Asks for the color of the background. Terminals that don't know this say nothing.</summary>
     public static string AskBackground => Abilities.Now.AskColors;
 
-    /// <summary>Asks the terminal behind GNU Screen whether it is there, which gets it only from the window that is shown.</summary>
-    public const string AskThroughScreen = "\eP\e[5n\e\\";
+    /// <summary>Asks whether the window is an icon.</summary>
+    public const string AskIfShown = "\e[11t";
 
     public const string Clear = "\e[2J";
 

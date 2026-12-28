@@ -613,7 +613,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
 
     private void OnAnswered(string text)
     {
-        LearnColors(text);
+        _ = _sight.Learn(text) || LearnColors(text);
     }
 
     // ---- What is shown.

@@ -54,17 +54,21 @@ internal sealed class Frame
             }
         }
 
+        var hasOthers = false;
         for (var i = 0; i < rows.Count; i++)
         {
             if (_drawn[i] != rows[i])
             {
+                hasOthers |= rows[i].AsSpan().ContainsAnyExceptInRange('\0', '\x7F');
+
                 // Emptied first: after a row that fills the width, that would take its last letter.
                 all.Append(CultureInfo.InvariantCulture, $"\e[{i + 1};1H\e[2K").Append(rows[i]);
                 _drawn[i] = rows[i];
             }
         }
 
-        return all.Length == 0 ? "" : $"\e7{all}\e8";
+        // A terminal that shows a letter wider than it should be would go on in the next row.
+        return all.Length == 0 ? "" : hasOthers ? $"\e7\e[?7l{all}\e[?7h\e8" : $"\e7{all}\e8";
     }
 
     /// <summary>By how many rows a part moved up, or 0 when it is another text altogether.</summary>
@@ -103,12 +107,19 @@ internal sealed class Frame
             row.Append(parts[i].Text);
             if (i < parts.Count - 1)
             {
+                if (Letters.HasRightToLeft(parts[i].Text))
+                {
+                    // Terminals that turn such text around would take it and what is beside it for one.
+                    row.Append(Letters.LeftToRight[0]);
+                }
+
                 row.Append(' ', Math.Max(0, parts[i].Width - WidthOf(parts[i].Text)));
                 at += parts[i].Width;
-                if (parts[i].Text.Any(l => l > '\x7F') && Abilities.Now.GoesToColumns)
+                if (parts[i].Text.Any(l => l > '\x7F'))
                 {
                     // Terminals don't agree on how wide some letters are.
-                    row.Append(CultureInfo.InvariantCulture, $"\e[{at + 1}G");
+                    _ = Abilities.Now.GoesToColumns ? row.Append(CultureInfo.InvariantCulture, $"\e[{at + 1}G")
+                        : at > 0 ? row.Append(CultureInfo.InvariantCulture, $"\r\e[{at}C") : row.Append('\r');
                 }
             }
         }

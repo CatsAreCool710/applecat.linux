@@ -28,8 +28,8 @@ namespace AppleCat.Terminal;
 /// </summary>
 /// <remarks>
 /// GNU Screen can be asked with a command too, but shows the answer to the user, and nothing else for
-/// seconds. So the terminal is asked through it: what is sent that way only arrives from the window that
-/// is shown, and the terminal answers it.
+/// seconds. So it is asked as a terminal is, whether the window is an icon. It answers that by itself,
+/// whatever terminal it is on, and shows nothing of it.
 /// </remarks>
 internal sealed class Sight : IDisposable
 {
@@ -38,7 +38,6 @@ internal sealed class Sight : IDisposable
     private readonly int _console;
     private readonly (string Program, string[] Arguments)? _question;
     private readonly string _screen;
-    private readonly SilentWindow _silent = new();
     private readonly CancellationTokenSource _end = new();
     private bool _isAsking;
     private long? _askedAt;
@@ -67,28 +66,30 @@ internal sealed class Sight : IDisposable
 
     private const string TmuxFormat = "#{window_active_clients} #{window_active} #{session_attached} #{window_zoomed_flag} #{pane_active}";
 
-    /// <summary>A key came, or the terminal's answer. Both only come to the window that is shown.</summary>
-    public void WasReached(bool isAnswer)
+    /// <summary>Takes what GNU Screen answers. False if it is an answer to something else.</summary>
+    public bool Learn(string answer)
     {
-        if (_question is null && _screen.Length > 0)
+        if (ReadScreen(answer) is not { } isShown)
         {
-            _silent.WasReached(Stopwatch.GetTimestamp(), isAnswer);
-            _shown = new(true, []);
+            return false;
         }
+
+        if (IsInScreen)
+        {
+            _shown = _shown with { Is = isShown };
+        }
+
+        return true;
     }
 
     /// <summary>Asks again, now and then.</summary>
     public async Task TickAsync()
     {
-        if (_question is null && _screen.Length > 0)
+        if (IsInScreen && (_askedAt is not { } asked || Stopwatch.GetElapsedTime(asked) >= _often))
         {
-            var isAttached = HasTerminal();
-            _shown = new(isAttached && _silent.IsShown(Stopwatch.GetTimestamp()), [], isAttached);
-            if (isAttached && _silent.Asks(Stopwatch.GetTimestamp()))
-            {
-                Display.Send(Screen.AskThroughScreen);
-            }
-
+            _askedAt = Stopwatch.GetTimestamp();
+            _shown = _shown with { IsAttached = HasTerminal() };
+            Display.Send(Screen.AskIfShown);
             return;
         }
 
@@ -131,6 +132,16 @@ internal sealed class Sight : IDisposable
         var isSeen = counts.Length == 3 ? counts[0] != "0" : counts[0] == "1" && counts[1] != "0";
         return new(isSeen && (isZoomed != "1" || isPane == "1"), [.. lines[1..].Where(l => l.Length > 0)], counts[^1] != "0");
     }
+
+    /// <summary>What GNU Screen says: to it, a window that nobody looks at is an icon, and so are all while it is detached.</summary>
+    internal static bool? ReadScreen(string answer) => answer switch
+    {
+        "1t" => true,
+        "2t" => false,
+        _ => null,
+    };
+
+    private bool IsInScreen => _question is null && _screen.Length > 0;
 
     private static string Variable(string name) => Environment.GetEnvironmentVariable(name) ?? "";
 
@@ -180,38 +191,6 @@ internal sealed class Sight : IDisposable
         {
             return null;
         }
-    }
-
-    /// <summary>Whether a window is shown, by whether what is asked in it is answered.</summary>
-    internal sealed class SilentWindow
-    {
-        private static readonly TimeSpan _pause = TimeSpan.FromSeconds(5);
-        private static readonly TimeSpan _pauseWhenHidden = TimeSpan.FromSeconds(2);
-        private static readonly TimeSpan _patience = TimeSpan.FromSeconds(1);
-        private long? _reachedAt;
-        private long? _askedAt;
-        private bool _hasAnswered;
-
-        public void WasReached(long now, bool isAnswer)
-        {
-            _reachedAt = now;
-            _hasAnswered |= isAnswer;
-        }
-
-        /// <summary>It is time for a question. While the user types there is no need for one.</summary>
-        public bool Asks(long now)
-        {
-            if ((_reachedAt is { } reached && Stopwatch.GetElapsedTime(reached, now) < _pause) || (_askedAt is { } asked && Stopwatch.GetElapsedTime(asked, now) < (IsShown(now) ? _pause : _pauseWhenHidden)))
-            {
-                return false;
-            }
-
-            _askedAt = now;
-            return true;
-        }
-
-        /// <summary>No answer means that another window is shown, unless the terminal never answers.</summary>
-        public bool IsShown(long now) => !_hasAnswered || _askedAt is not { } asked || _reachedAt >= asked || Stopwatch.GetElapsedTime(asked, now) < _patience;
     }
 
     /// <summary>It is shown to someone, and on which terminals, as far as that is known.</summary>
