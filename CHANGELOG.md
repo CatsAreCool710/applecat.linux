@@ -48,6 +48,10 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Changed
 
+- Removing a network asks about its history only when there is some. For one that never connected it is just yes or no.
+- AppleCat also asks about one very long line that makes many messages, and about commands such as `/me` with many lines. On the desktop it says how long sending takes and where an upload goes, and doesn't offer to upload what you write in an encrypted chat.
+- A connection that breaks every few minutes is retried more slowly each time. Connect works while AppleCat waits, and connects at once.
+- What you send from another device, such as your phone, is read in the background too, as are reactions, deleted messages and channels you join or leave.
 - The Conversation menu has menus of their own for muting, DCC and the order of windows.
 - Shortcuts of your own go before the number keys, so Alt+Q and the like can do something else. Two uses of the number keys can't have the same keys.
 - Variables of scripts and plugins start with the name of what they are from, such as `$nowplaying.title`.
@@ -55,6 +59,8 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Fixed
 
+- Closed private chats stay closed until someone writes something new there. They could come back after connecting.
+- A ban on the network behind your bouncer no longer cuts AppleCat off from the bouncer.
 - The message list has a row for the keyboard again after you were in another conversation. Tab went to a row out of sight, and nothing was read.
 - Tab goes to the open conversation in the list of conversations, not to the first one.
 - Settings, passwords and logs can only be read by you, also those from before.

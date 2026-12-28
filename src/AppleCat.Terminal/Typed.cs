@@ -25,7 +25,7 @@ internal readonly record struct Typed(string Name, string Rest)
     /// <summary>The commands of the core that do nothing without a network.</summary>
     private static readonly FrozenSet<string> _ofNetworks = new[]
     {
-        "accept", "admin", "ame", "amsg", "anick", "away", "awaylist", "awaytell", "back", "ban", "bans", "bitlbee", "bookmark", "bot", "bouncer", "bouncerserv", "bridge", "bs",
+        "accept", "admin", "ame", "amsg", "anick", "as", "away", "awaylist", "awaytell", "back", "ban", "bans", "bitlbee", "bookmark", "bot", "bouncer", "bouncerserv", "bridge", "bs",
         "cancel", "cap", "catchup", "certificate", "chanset", "clientinfo", "close", "controlpanel", "count", "cs", "ctcp", "ctcpreplies", "cycle",
         "dcc", "dehalfop", "deletehistory", "delkey", "deop", "describe", "detach", "devoice", "disconnect", "dline", "dns", "eline", "exceptions",
         "export", "finger", "friend", "gline", "globops", "halfop", "hs", "info", "invite", "invites", "ison", "join", "key", "keys", "kick",
@@ -34,7 +34,7 @@ internal readonly record struct Typed(string Name, string Rest)
         "persistence", "picture", "pin", "ping", "playback", "profile", "qline", "query", "quiets", "raw", "react", "reconnect", "redact", "register", "rehash", "reply", "requests",
         "rmreconns", "rules", "sajoin", "samode", "sanick", "sapart", "setkey", "setname", "shun", "silence", "slap", "source", "stats", "time",
         "topic", "typing", "umode", "unban", "unbridge", "unfriend", "unmute", "unpin", "unreact", "upload", "uptime", "userhost", "userinfo",
-        "verify", "voice", "wait", "wallops", "wc", "who", "whois", "whowas", "wii", "zline", "znc",
+        "verify", "voice", "wait", "wallops", "wc", "who", "whois", "whowas", "wii", "x3", "zline", "znc",
     }.ToFrozenSet(StringComparer.Ordinal);
 
     public bool NeedsNetwork => _ofNetworks.Contains(Name) || (Name == "network" && First is "SET" or "MOVE");

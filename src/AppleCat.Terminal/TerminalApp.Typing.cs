@@ -171,8 +171,7 @@ internal sealed partial class TerminalApp
         var replyTo = here.ReplyingTo;
         Readline.Put("");
         Readline.Draw();
-        var lines = text.TrimEnd().Split('\n').Length;
-        if (_app.Preferences.PasteAsksFrom is > 0 and var many && lines >= many && !await _questions.AgreesAsync($"Send {lines} lines to {here.Title}?"))
+        if (PasteGuard.Asks(here, text) is { } count && !await _questions.AgreesAsync(PasteGuard.Question(here, text, count) + (IsCommand(text) ? ". Run it?" : "?")))
         {
             PutBack();
             return;

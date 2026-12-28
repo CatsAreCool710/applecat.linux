@@ -27,6 +27,7 @@ namespace AppleCat.Desktop;
 /// </summary>
 internal sealed class WriteBox : ITextBox
 {
+    private readonly ChatApp _app;
     private readonly Gtk.TextBuffer _buffer;
     private bool _isPutting;
     private bool _isChanged;
@@ -38,6 +39,7 @@ internal sealed class WriteBox : ITextBox
     /// <param name="page">Scrolls the messages a page back or on.</param>
     public WriteBox(ChatApp app, IDialogs dialogs, Func<Task, Task> run, Func<bool> paste, Action<int> page)
     {
+        _app = app;
         View = Gtk.TextView.New().Named("Message");
         View.WrapMode = Gtk.WrapMode.WordChar;
         View.AcceptsTab = false;
@@ -161,6 +163,15 @@ internal sealed class WriteBox : ITextBox
         _buffer.PlaceCursor(at);
         View.ScrollToMark(_buffer.GetInsert(), 0, false, 0, 0);
         _isPutting = false;
+    }
+
+    /// <summary>Screen readers read the line that the caret is on by themselves, but only that one.</summary>
+    public void Read(string text, bool waits = false)
+    {
+        if (!waits && text.Contains('\n', StringComparison.Ordinal))
+        {
+            _app.Announcer.Answer(text);
+        }
     }
 
     /// <summary>GTK counts whole characters, and .NET counts an emoji as two.</summary>
