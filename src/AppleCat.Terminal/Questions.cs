@@ -27,9 +27,10 @@ internal sealed class Questions(Display display, Action<string> say, Func<string
 {
     private readonly SemaphoreSlim _turn = new(1);
     private readonly StringBuilder _secret = new();
-    private TaskCompletionSource<string?>? _answer;
+    private readonly TypedLine _line = new();
+    private TaskCompletionSource<WrittenText?>? _answer;
     private bool _isSecret;
-    private (string Text, int Caret) _before;
+    private (WrittenText Text, int Caret) _before = (WrittenText.None, 0);
 
     public bool IsAsking => _answer is not null;
 
@@ -40,25 +41,67 @@ internal sealed class Questions(Display display, Action<string> say, Func<string
     public bool IsFile { get; private set; }
 
     /// <summary>What is typed there for the message now, also while a question is open.</summary>
-    public string Written
+    public WrittenText Message
     {
-        get => IsAsking ? _before.Text : Readline.Text;
+        get => IsAsking ? _before.Text : _line.Now;
         set
         {
             if (IsAsking)
             {
-                _before = (value, value.Length);
+                _before = (value, value.Text.Length);
             }
             else
             {
-                Readline.Put(value);
+                Put(value);
                 Readline.Draw();
             }
         }
     }
 
+    /// <summary>The text of the message. What is put there counts as typed, and what was there already stays what it was.</summary>
+    public string Written
+    {
+        get => Message.Text;
+        set => Message = Message.Changed(value);
+    }
+
+    /// <summary>What the Up key goes through.</summary>
+    public void SetHistory(IReadOnlyList<string> sent)
+    {
+        Readline.SetHistory(sent);
+        _line.SetHistory(sent);
+    }
+
+    /// <summary>Puts a pasted text where the cursor is, in the message or an answer.</summary>
+    public void Paste(string text)
+    {
+        // Several lines of a message stay several, and are sent when the user presses Enter.
+        var at = Readline.Caret;
+        Readline.Insert(IsAsking ? text.ReplaceLineEndings(" ").Trim() : text);
+        _line.Paste(Readline.Text, at);
+        Readline.Draw();
+    }
+
+    /// <summary>To be called after a key did something to the line.</summary>
+    public void Took(byte[] key) => _line.Take(Readline.Text, key is [>= 0x20 and not 0x7F, ..] ? Encoding.UTF8.GetString(key) : "");
+
+    /// <summary>To be called after AppleCat itself changed the line.</summary>
+    public void Follow() => _line.Follow(Readline.Text);
+
+    private void Put(WrittenText text, int? caret = null)
+    {
+        Readline.Put(text.Text, caret);
+        _line.Put(text);
+        Follow();
+    }
+
     /// <summary>Gives what was typed, or null when the user didn't want to answer or it was taken back.</summary>
-    public async Task<string?> AskAsync(string question, string label = "Answer: ", string usual = "", bool isSecret = false, bool isFile = false, CancellationToken cancel = default)
+    public async Task<string?> AskAsync(string question, string label = "Answer: ", string usual = "", bool isSecret = false, bool isFile = false, Action? shows = null, CancellationToken cancel = default) =>
+        (await AnswerAsync(question, label, usual, isSecret, isFile, shows, cancel))?.Text;
+
+    /// <summary>The same, for an answer that can be a command. Then it matters whether it was pasted.</summary>
+    /// <param name="shows">Writes what the question is about, when its turn has come.</param>
+    public async Task<WrittenText?> AnswerAsync(string question, string label = "Answer: ", string usual = "", bool isSecret = false, bool isFile = false, Action? shows = null, CancellationToken cancel = default)
     {
         await _turn.WaitAsync(CancellationToken.None);
         if (cancel.IsCancellationRequested)
@@ -67,15 +110,16 @@ internal sealed class Questions(Display display, Action<string> say, Func<string
             return null;
         }
 
-        _before = (Readline.Text, Readline.Caret);
+        _before = (_line.Now, Readline.Caret);
         try
         {
+            shows?.Invoke();
             say(question);
             var answer = _answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
             await using var _ = cancel.Register(() => answer.TrySetResult(null));
             (_isSecret, IsFile) = (isSecret, isFile);
             _secret.Clear();
-            Readline.Put(usual);
+            Put(new(usual));
             display.Prompt(label);
             Readline.Draw();
             return await answer.Task;
@@ -85,7 +129,7 @@ internal sealed class Questions(Display display, Action<string> say, Func<string
             _answer = null;
             _secret.Clear();
             (_isSecret, IsFile) = (false, false);
-            Readline.Put(_before.Text, _before.Caret);
+            Put(_before.Text, _before.Caret);
             display.Prompt(prompt());
             Readline.Draw();
             _turn.Release();
@@ -115,7 +159,7 @@ internal sealed class Questions(Display display, Action<string> say, Func<string
             : text.Length == 3 || !isRisky ? true : null;
 
     /// <summary>Enter was pressed.</summary>
-    public void Accept() => _answer?.TrySetResult(_isSecret ? _secret.ToString() : Readline.Text);
+    public void Accept() => _answer?.TrySetResult(_isSecret ? new(_secret.ToString()) : _line.Now);
 
     public void Cancel() => _answer?.TrySetResult(null);
 
