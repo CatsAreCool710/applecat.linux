@@ -142,6 +142,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Fixed
 
+- In the desktop version, Show sound names in the status bar can be changed on the Hearing tab of Accessibility too. The Sounds page put it back.
 - In the desktop version, the raw log keeps to its last 5,000 lines after a burst of them.
 - In the desktop version, adding or renaming a channel or a server to one that a network has already is refused, and takes you to the one there. It lost its key, commands or password. Channels compare as the network does, so #a[ and #a{ are the same.
 - In the desktop version, saving a layout, or ignoring someone, asks before it replaces what is there.
