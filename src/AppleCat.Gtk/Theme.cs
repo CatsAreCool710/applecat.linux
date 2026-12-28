@@ -208,7 +208,7 @@ internal sealed class Theme
         // With the strongest contrast, there is no dimmer color for it.
         rule("button:disabled, entry:disabled", "border-style: dashed;");
         rule("entry, textview", $"caret-color: {Hex(c.Text)};");
-        rule("*:focus:focus-visible, entry:focus-within", $"outline: {(isStrong ? 3 : 2)}px solid {Hex(c.Accent)}; outline-offset: -2px;");
+        rule("*:focus:focus-visible, entry:focus-within, textview:focus", $"outline: {(isStrong ? 3 : 2)}px solid {Hex(c.Accent)}; outline-offset: -2px;");
 
         // On the accent color itself, the outline would not be seen.
         rule("button:checked:focus:focus-visible, button.suggested-action:focus:focus-visible", $"outline-color: {Hex(c.AccentText)}; outline-offset: -4px;");
