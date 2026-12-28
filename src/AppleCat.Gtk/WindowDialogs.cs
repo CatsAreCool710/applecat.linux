@@ -30,6 +30,9 @@ internal class WindowDialogs(Func<Gtk.Window> owner, Action<string> say) : IDial
     /// <summary>Such a window came up while there was none, or the last one went.</summary>
     public static event Action<bool>? Asking;
 
+    /// <summary>Something was copied from one of our windows.</summary>
+    public static event Action? Copied;
+
     public static bool IsAsking => _questions > 0;
 
     public bool HasWebPages => WebPage.IsThere;
@@ -180,6 +183,7 @@ internal class WindowDialogs(Func<Gtk.Window> owner, Action<string> say) : IDial
     {
         owner().GetClipboard().SetText(text);
         say(said);
+        Copied?.Invoke();
     }
 
     public bool CopyPicture(ReadOnlyMemory<byte> picture, string said)
@@ -191,6 +195,7 @@ internal class WindowDialogs(Func<Gtk.Window> owner, Action<string> say) : IDial
 
         owner().GetClipboard().SetTexture(texture);
         say(said);
+        Copied?.Invoke();
         return true;
     }
 

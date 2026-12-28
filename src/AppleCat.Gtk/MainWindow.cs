@@ -625,6 +625,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
                 Front.ShowSound("♪ " + Wording.Shorten(about, 100));
             }
         };
+        Copied += () => _app.OwnSound(SoundEvent.Copied);
         _app.Avatars.Came += OnPictureCame;
         _app.ColorsChanged += OnPictureCame;
         _app.Networks.CollectionChanged += OnNetworksChanged;

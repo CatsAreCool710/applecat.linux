@@ -135,6 +135,10 @@ internal sealed partial class MainWindow
             case "Up" or "Page up" when _messages is { HasFocus: true, IsAtTop: true }:
                 _messages.AskForOlder();
                 return true;
+            case "Down" or "Page down" when _messages is { HasFocus: true, IsAtNewest: true }:
+                // Nothing is newer.
+                _app.OwnSound(SoundEvent.Edge);
+                return true;
             case "Page up" or "Page down" when _messages.HasFocus && _app.Preferences.ScrollsHalfPages:
                 _messages.MoveHalfPage(keys.Key == "Page up" ? -1 : 1);
                 return true;
@@ -664,6 +668,7 @@ internal sealed partial class MainWindow
             ErrorLog.Write(e);
         }
 
+        await _outside.Player.FinishAsync();
         _program.Quit();
     }
 

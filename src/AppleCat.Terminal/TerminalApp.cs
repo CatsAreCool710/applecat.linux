@@ -302,6 +302,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         }
 
         _display.End();
+        await _outside.Player.FinishAsync();
         _loop.End();
     }
 
@@ -1097,6 +1098,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         }
 
         Tell("Copied " + text + _app.CopyNotice(text));
+        _app.OwnSound(SoundEvent.Copied);
     }
 
     private async Task BrowseAsync(string address)

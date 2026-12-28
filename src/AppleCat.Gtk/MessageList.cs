@@ -129,6 +129,9 @@ internal sealed class MessageList
     /// <summary>The user is at the first line, and wants to go on from there.</summary>
     public bool IsAtTop => _rows.Index <= 0;
 
+    /// <summary>The user is at the newest message.</summary>
+    public bool IsAtNewest => _rows.Items.Count > 0 && _rows.Index == _rows.Items.Count - 1;
+
     public event Action<ChatLine>? Chosen;
 
     /// <summary>Older messages are wanted. True when that was by keyboard, and so has to be said.</summary>

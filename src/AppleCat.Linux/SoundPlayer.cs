@@ -44,6 +44,9 @@ public sealed class SoundPlayer : IDisposable
     /// <summary>The user's own file can be a whole song. This much of it is enough.</summary>
     private static readonly TimeSpan Longest = TimeSpan.FromSeconds(15);
 
+    /// <summary>How long the last sounds may go on when AppleCat closes.</summary>
+    private static readonly TimeSpan Ending = TimeSpan.FromSeconds(2);
+
     private static readonly SoundSystem[] _all = [SoundSystem.PipeWire, SoundSystem.PulseAudio, SoundSystem.Alsa];
     private readonly HashSet<CancellationTokenSource> _playing = [];
     private readonly Lock _lock = new();
@@ -143,6 +146,26 @@ public sealed class SoundPlayer : IDisposable
                 }
             }
         });
+    }
+
+    private bool IsPlaying
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _playing.Count > 0;
+            }
+        }
+    }
+
+    /// <summary>Waits until what was asked for last, such as the sound of disconnecting, is heard to its end, but not for long.</summary>
+    public async Task FinishAsync()
+    {
+        for (var since = Stopwatch.GetTimestamp(); IsPlaying && Stopwatch.GetElapsedTime(since) < Ending;)
+        {
+            await Task.Delay(20).ConfigureAwait(false);
+        }
     }
 
     public void Dispose()
