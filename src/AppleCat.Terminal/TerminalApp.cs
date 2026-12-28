@@ -33,7 +33,7 @@ namespace AppleCat.Terminal;
 /// AppleCat in a terminal. New messages of the open conversation, and what is said about the others,
 /// come as plain lines above the one that is typed in. Nothing that was written is changed afterwards.
 /// </summary>
-internal sealed partial class TerminalApp : ISpeaker, IDisposable
+internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
 {
     /// <summary>How many lines of a conversation that wasn't seen before are shown.</summary>
     private const int FirstLines = 10;
@@ -159,7 +159,8 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
     /// <summary>Somebody hears what is said, as far as that can be asked.</summary>
     public bool IsHeard => _readers.IsThere;
 
-    public async void Begin(string? link)
+    /// <param name="networks">The ids of networks that another one was using, in whose place this goes on.</param>
+    public async void Begin(string? link, IReadOnlyList<string> networks)
     {
         // There is something to type in at once, and nothing has to be answered first.
         _shown = _status.Window;
@@ -181,7 +182,7 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
         FillInNicks();
         _app.Networks.CollectionChanged += (_, _) => FillInNicks();
         Greet();
-        await _app.StartAsync();
+        await Start.BeginAsync(_app, networks);
         if (MorePages.NewsAfterUpdate(_app) is { } news)
         {
             Write(news);
@@ -206,6 +207,17 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
             _ = OpenLinkAsync(text);
         }
     }
+
+    public bool IsLeaving => _isLeaving;
+
+    public IReadOnlyList<string> Networks => Start.NetworksOf(_app);
+
+    public void GoOnIn(AppKind program) => _ = LeaveAsync(program switch
+    {
+        AppKind.Desktop => "Going on in the desktop version",
+        AppKind.Terminal => "Going on in another terminal",
+        _ => "Going on in another AppleCat",
+    });
 
     public void Resized() => _display.Resized();
 
@@ -241,7 +253,8 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
         }
     }
 
-    public async Task LeaveAsync()
+    /// <param name="why">What is said about it.</param>
+    public async Task LeaveAsync(string why = "Leaving")
     {
         if (_isLeaving)
         {
@@ -249,7 +262,7 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
         }
 
         _isLeaving = true;
-        Tell("Leaving");
+        Tell(why);
         _display.Flush();
         KeepDraft();
         try

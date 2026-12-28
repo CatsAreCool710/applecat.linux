@@ -36,9 +36,23 @@ The first is `applecat`, for the desktop, and the second `applecat-cli`, for the
 
 The desktop version needs GTK 4.14 or later, and the terminal version GNU Readline, which is on nearly every system. What else is used when it is there: the keyring of your desktop, or systemd, for passwords; PipeWire, PulseAudio or ALSA for sounds; Speech Dispatcher for the system's own voice; and libotr for Off-the-Record.
 
-Settings, history and errors are kept in `~/.local/share/applecat`, or in `$XDG_DATA_HOME/applecat`. To keep them elsewhere, add `-- --data FOLDER`. A folder named `Data` beside the program makes it portable. Both versions use the same folder, one at a time. An `irc:` link or a package given to a second one is opened by the first.
+Settings, history and errors are kept in `~/.local/share/applecat`, or in `$XDG_DATA_HOME/applecat`. To keep them elsewhere, add `-- --data FOLDER`. A folder named `Data` beside the program makes it portable. [Both versions share it](#using-both-versions).
 
 Passwords are encrypted in a file. The key is in your keyring, or is protected by systemd for your user where there is no keyring. Without either, passwords are forgotten when AppleCat closes, and it says so.
+
+## Using both versions
+
+The desktop and the terminal version share settings, history and passwords, and one of them runs at a time. To switch, start the other one:
+
+- **`applecat` while the terminal version runs** opens a window that offers to close it there and go on here.
+- **`applecat-cli` while either version runs** asks the same in the terminal. Enter alone means no.
+- **`--take-over`** switches without asking, with either version, such as in a script or over SSH.
+
+The one that was running keeps what you were writing, disconnects, says why, and closes. The new one connects to the same networks and opens the same conversation. As with every start, you are no longer away, file transfers stop, and Off-the-Record chats have to be started again. If the running one doesn't answer or doesn't close, the new one says so and doesn't start.
+
+With an `irc:` link or a package, you can also have the running one open it.
+
+To use both at once, give one of them a folder of its own with `--data FOLDER`. It then has its own settings, history and passwords, and its own connections.
 
 ## On the desktop
 

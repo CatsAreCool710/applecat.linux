@@ -30,7 +30,7 @@ namespace AppleCat.Desktop;
 /// The window: conversations on the left, messages with the box to write in below them, and the
 /// nick list on the right. The keyboard moves only when the user moves it.
 /// </summary>
-internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IDisposable
+internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, IDisposable
 {
     private readonly Gtk.Application _program;
     private readonly Gtk.ApplicationWindow _window;
@@ -81,6 +81,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IDisposab
     private bool _isAsking;
     private bool _isFillWaiting;
     private Task? _leaving;
+    private string _why = "";
     private uint _awake;
 
     /// <param name="main">The main window, for one that has a conversation of its own.</param>
@@ -187,9 +188,10 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IDisposab
     }
 
     /// <summary>Shows the window, and connects to what is connected to at the start.</summary>
-    public Task BeginAsync(string? link) => RunAsync(BeginNowAsync(link));
+    /// <param name="networks">The ids of networks that another one was using, in whose place this goes on.</param>
+    public Task BeginAsync(string? link, IReadOnlyList<string> networks) => RunAsync(BeginNowAsync(link, networks));
 
-    private async Task BeginNowAsync(string? link)
+    private async Task BeginNowAsync(string? link, IReadOnlyList<string> networks)
     {
         _window.Present();
         _box.View.GrabFocus();
@@ -214,7 +216,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IDisposab
             await TellAsync(problem);
         }
 
-        await _app.StartAsync();
+        await Start.BeginAsync(_app, networks);
         if (MorePages.NewsAfterUpdate(_app) is { } news)
         {
             ShowText("What's new", news);
@@ -254,6 +256,30 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IDisposab
                 _ = RunAsync(_actions.OpenLinkAsync(text));
             }
         }
+    }
+
+    public bool IsLeaving => _leaving is not null;
+
+    public IReadOnlyList<string> Networks => Start.NetworksOf(_app);
+
+    /// <summary>Another one takes our place. The main window stays until everything is saved, and says why it goes.</summary>
+    public void GoOnIn(AppKind program)
+    {
+        if (_leaving is not null)
+        {
+            return;
+        }
+
+        _why = program switch
+        {
+            AppKind.Desktop => "Going on in another window",
+            AppKind.Terminal => "Going on in the terminal version",
+            _ => "Going on in another AppleCat",
+        };
+        _bar.Visible = true;
+        ShowCaption(_why, seconds: 60);
+        Say(_why);
+        _ = LeaveAsync();
     }
 
     /// <summary>The user locked the computer, or came back to it.</summary>

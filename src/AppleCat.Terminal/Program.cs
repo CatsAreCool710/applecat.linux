@@ -16,6 +16,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 using System.Runtime.InteropServices;
+using System.Text;
 using AppleCat.Core;
 using AppleCat.Linux;
 
@@ -24,11 +25,13 @@ namespace AppleCat.Terminal;
 internal static class Program
 {
     private const string Usage = """
-        Usage: applecat-cli [--data FOLDER] [irc: LINK or PACKAGE]
+        Usage: applecat-cli [--data FOLDER] [--take-over] [irc: LINK or PACKAGE]
 
         AppleCat for IRC in a terminal. Inside, type /help for the commands.
 
           --data FOLDER  keeps settings, history and passwords in that folder
+          --take-over    closes an AppleCat that is running with that folder, in a
+                         window or a terminal, without asking, and goes on here
           --version      says which version this is
           --help         says this
         """;
@@ -61,10 +64,10 @@ internal static class Program
             Readline.Load();
             Start.Make(start.Folder);
             ErrorLog.Path = Path.Combine(start.Folder, "errors.log");
-            using var instance = SingleInstance.Start(start.Folder, start.Link ?? "");
+            using var instance = SingleInstance.Start(start.Folder, out var other, waits: () => Say(1, "Waiting for the AppleCat that is running", 0)) ?? TakeOver(start, other!);
             if (instance is null)
             {
-                return Say(1, "AppleCat is already running with this data folder." + (start.Link is null ? "" : " It opens the link."), start.Link is null ? 1 : 0);
+                return start.Link is null ? 1 : 0;
             }
 
             if (!Run(start, instance))
@@ -80,6 +83,50 @@ internal static class Program
 
         Restart.Again(["--data", start.Folder]);
         return Say(1, "The backup is restored. Start AppleCat again.", 0);
+    }
+
+    /// <summary>
+    /// Goes on in place of the one that is running, if the user wants that. Otherwise that one opens the
+    /// link, if there is any, and this gives null.
+    /// </summary>
+    private static SingleInstance? TakeOver(Start start, RunningCopy other)
+    {
+        var isLink = start.Link is not null;
+        if (!start.TakesOver)
+        {
+            if (other.IsOlder && !isLink)
+            {
+                Say(1, $"{other.Text} with this data folder. {RunningCopy.OlderText}", 1);
+                return null;
+            }
+
+            if (other.IsOlder || !Agrees(other.Text + (isLink ? ". Close it there and open this here? With no, it opens there." : " with this data folder. Close it there and go on here?")))
+            {
+                if (isLink)
+                {
+                    Say(1, other.Open(start.Link!) ? "It opens there" : throw new IOException(other.Text + ", but doesn't answer."), 0);
+                }
+
+                return null;
+            }
+        }
+
+        Say(1, "Closing the other AppleCat", 0);
+        return other.TakeOver(AppKind.Terminal);
+    }
+
+    /// <summary>Asks before AppleCat has the terminal, so it is a plain line that is answered in the way of the shell.</summary>
+    private static bool Agrees(string question)
+    {
+        Native.Write(1, question + " Type yes or no, or press Enter for no: ");
+        if (Native.Read(0) is not { } typed)
+        {
+            // The end of the input, which isn't followed by a new line.
+            Native.Write(1, "\n");
+            return false;
+        }
+
+        return Questions.Agrees(Encoding.UTF8.GetString(typed).Trim(), isRisky: false) == true;
     }
 
     /// <summary>Runs until the user leaves. Gives whether to start again.</summary>
@@ -115,8 +162,8 @@ internal static class Program
 
         loop.Post(() =>
         {
-            app.Begin(start.Link);
-            _ = instance.ListenAsync(app.Called);
+            app.Begin(start.Link, instance.Networks);
+            _ = instance.ListenAsync(AppKind.Terminal, app);
         });
         try
         {

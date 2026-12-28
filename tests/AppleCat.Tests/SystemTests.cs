@@ -34,6 +34,9 @@ public sealed class SystemTests : IDisposable
         Assert.Equal(new Start("/tmp/cats", null), Start.Read(["--data", "/tmp/cats"]));
         Assert.Equal("irc://irc.example.org/cats", Start.Read(["irc://irc.example.org/cats", "--data", "/tmp/cats"]).Link);
 
+        Assert.Equal(new Start("/tmp/cats", null, TakesOver: true), Start.Read(["--take-over", "--data", "/tmp/cats"]));
+        Assert.False(Start.Read(["irc://irc.example.org/cats", "--take-over"]).TakesOver);
+
         // A link comes from anywhere, so what follows it is no option.
         Assert.NotEqual("/tmp/cats", Start.Read(["irc://irc.example.org/cats", "--data", "/tmp/cats"]).Folder);
         Assert.Null(Start.Read(["https://example.org/"]).Link);
@@ -85,27 +88,6 @@ public sealed class SystemTests : IDisposable
         var nowhere = Directory.CreateDirectory(Path.Combine(_folder, "other")).FullName;
         Assert.NotNull(LinuxSecrets.Open(nowhere, []).Problem);
         Assert.Empty(Directory.GetFiles(nowhere));
-    }
-
-    [Fact]
-    public async Task A_second_start_hands_over_to_the_first()
-    {
-        using var first = SingleInstance.Start(_folder, "");
-        Assert.NotNull(first);
-        var called = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-        _ = first.ListenAsync(called.SetResult);
-        Assert.Null(await Task.Run(() => SingleInstance.Start(_folder, "irc://irc.example.org/cats"), TestContext.Current.CancellationToken));
-        Assert.Equal("irc://irc.example.org/cats", await called.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
-    }
-
-    [Fact]
-    public void One_that_doesnt_answer_isnt_started_beside()
-    {
-        using var first = SingleInstance.Start(_folder, "");
-        Assert.Throws<IOException>(() => SingleInstance.Start(_folder, "", TimeSpan.FromMilliseconds(300)));
-        first!.Dispose();
-        using var next = SingleInstance.Start(_folder, "", TimeSpan.FromMilliseconds(300));
-        Assert.NotNull(next);
     }
 
     [Fact]

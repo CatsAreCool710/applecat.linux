@@ -99,6 +99,15 @@ Without either, they are kept in memory only, and the user is told. A key beside
 
 Both versions share a data folder, and only one of them can have it open, because each keeps the settings and history in memory. The lock is on a file, so it goes away with the program however that ends.
 
+A second one asks the first over a Unix socket that only the user can open. It can ask three things: who are you, open this, and close for me.
+
+- **Only the user closes it,** by saying yes in the second one or with `--take-over`. The first one says which one it is, by a number that is new at each start. Only a call with that number closes it, so an answer never reaches another one that was started in the meantime.
+- **The answer goes first.** Then whoever asked says once more that it goes on. A program that was suspended finds old calls when it goes on, and nothing may come of those.
+- **It isn't ended by force.** While it has the lock, nothing else starts.
+- **Older versions only know texts.** A call begins with a number that they take for an empty text.
+
+GTK tells screen readers about a program only when its first window gets the keyboard, and Orca ignores what had it at that moment. So the text of the question gets it a little later.
+
 ## Updates
 
 The updater of the Windows version isn't used here. On Linux, programs come from the system's package manager or a store, which also updates them, checks signatures and can go back. A program that replaces its own files gets in the way of that. So AppleCat doesn't look for new versions of itself. It does look for those of scripts and plugins, as often as the settings say.
