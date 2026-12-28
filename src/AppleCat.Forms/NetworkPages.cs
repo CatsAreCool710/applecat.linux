@@ -43,9 +43,6 @@ public sealed class NetworkPages
     private TextField? _trusted;
     private readonly string _trustedBefore;
 
-    /// <summary>Says which channels are joined on connecting.</summary>
-    private Action<NetworkConfig>? _setJoins;
-
     private NetworkPages(ChatApp app, NetworkConfig config, bool isNew, IDialogs dialogs, string? channelKey)
     {
         (_app, _config, _dialogs) = (app, config, dialogs);
@@ -93,9 +90,6 @@ public sealed class NetworkPages
         }
 
         var needsConnecting = NetworkEdits.Change(network, config, made!.SecretsTyped(), made.HasNewTrust ? config.AcceptedCertificates : null);
-
-        // A network that is open keeps what it knows about its conversations, so this has to be said to it.
-        made._setJoins?.Invoke(network.Config);
         if (needsConnecting && await dialogs.AgreesAsync("Reconnect now to use the changes?"))
         {
             await network.DisconnectAsync();
@@ -710,9 +704,8 @@ public sealed class NetworkPages
         {
             c.Channels = [.. channels.Select(one => new ChannelConfig { Name = one.Name, HasKey = one.HasKey, Bots = one.Bots }),
                 .. c.Channels.Where(o => o.IsLeft && !channels.Exists(one => one.Name.Equals(o.Name, StringComparison.OrdinalIgnoreCase)))];
-            _setJoins!(c);
+            channels.ForEach(one => NetworkEdits.SetJoinsOnConnect(c, one.Name, one.Joins));
         });
-        _setJoins = config => channels.ForEach(one => NetworkEdits.SetJoinsOnConnect(config, one.Name, one.Joins));
         f.Lines("_Commands to run on connect, one per line", c.CommandsOnConnect, v => c.CommandsOnConnect = v);
         f.Variables(_dialogs, _app.AllVariables, hasPlace: false, "_Variables for commands");
         f.Number("_Wait before commands and joins (seconds)", c.JoinDelay, 0, 600, v => c.JoinDelay = v);
@@ -830,6 +823,7 @@ public sealed class NetworkPages
         Own(f, "_Widest line of them, in characters (0 for the width of the list)", "names_max_width");
         Own(f, "Ask the server for addresses, accounts and more of the people in a channel you _join", "channel_sync");
         Own(f, "In channels with at _most so many people", "channel_max_who_sync");
+        Own(f, "Look up the accounts of at most so many who join at once, where the server doesn't say them (_0 for none)", "account_max_chase");
         Own(f, "Join any channel when _invited", "join_on_invite");
         Own(f, "Join a channel when invited if it is one that is joined on _connecting", "join_auto_chans_on_invite");
         Own(f, "_Ask whether to join channels when invited", "invite_ask");
@@ -935,6 +929,8 @@ public sealed class NetworkPages
         Own(f, "Errors from ser_vers and connections", "notify_errors");
         Own(f, "When a _login fails", "notify_login");
         Own(f, "When fri_ends come online", "notify_friends");
+        Own(f, "On servers that don't tell, ask who is online every (minutes)", "notify_check_time");
+        Own(f, "And ask whether friends are away every (minutes, 0 for never)", "notify_whois_time");
         Own(f, "_Reactions to your messages", "notify_reactions");
         Own(f, "Sho_w encrypted message text in notifications", "notify_encrypted");
         f.Lines("_Friends, one nick per line", c.Friends, v => c.Friends = v);

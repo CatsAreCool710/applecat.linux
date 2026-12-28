@@ -992,6 +992,7 @@ public sealed class SettingsPages
         f.Number("_Widest line of them, in characters (0 for the width of the list)", _p.NamesWidth, 0, 1000, v => _p.NamesWidth = v);
         f.Check("Ask the server for addresses, accounts and more of the people in a channel you _join", _p.SyncsChannels, v => _p.SyncsChannels = v);
         f.Number("In channels with at _most so many people", _p.MostToAskAbout, 1, 100_000, v => _p.MostToAskAbout = v);
+        f.Number("Look up the accounts of at most so many who join at once, where the server doesn't say them (_0 for none)", _p.MostAccountsToAsk, 0, 1000, v => _p.MostAccountsToAsk = v);
         f.Check("Join any channel when _invited", _p.JoinsOnInvite, v => _p.JoinsOnInvite = v);
         f.Check("Join a channel when invited if it is one that is joined on _connecting", _p.JoinsKnownOnInvite, v => _p.JoinsKnownOnInvite = v);
         f.Check("_Ask whether to join channels when invited", _p.AsksOnInvite, v => _p.AsksOnInvite = v);
@@ -1639,6 +1640,8 @@ public sealed class SettingsPages
         f.Check("When a file _transfer is over", _p.NotifiesFiles, v => _p.NotifiesFiles = v);
         f.Check("When fri_ends come online", _p.NotifiesFriends, v => _p.NotifiesFriends = v);
         f.Check("When friends _go offline", _p.NotifiesFriendsGone, v => _p.NotifiesFriendsGone = v);
+        f.Number("On servers that don't tell, ask who is online every (minutes)", _p.FriendCheckMinutes, 1, 60, v => _p.FriendCheckMinutes = v);
+        f.Number("And ask whether friends are a_way every (minutes, 0 for never)", _p.FriendWhoisMinutes, 0, 1440, v => _p.FriendWhoisMinutes = v);
         f.Check("_Reactions to your messages", _p.NotifiesReactions, v => _p.NotifiesReactions = v);
         f.Check("Pop up even if a _screen reader has read the message", _p.PopsUpSpoken, v => _p.PopsUpSpoken = v);
         f.Check("While AppleCat is in front too, for con_versations that aren't open", _p.NotifiesInFront, v => _p.NotifiesInFront = v);
