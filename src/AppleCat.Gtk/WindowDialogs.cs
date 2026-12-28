@@ -64,6 +64,10 @@ internal class WindowDialogs(Func<Gtk.Window> owner, Action<string> say) : IDial
 
     public async Task TellAsync(string problem) => await ChooseAsync(problem, 0, "OK");
 
+    public string? WhyNotPicture(string file) => Pictures.Backdrops.WhyNot(file);
+
+    public bool ReducesMotion => Moving.IsStill;
+
     public async Task<string?> OpenFileAsync(string title, params string[] types)
     {
         using var dialog = Make(title);

@@ -33,6 +33,57 @@ internal static class Pictures
     /// <summary>What was read of each, and for which width. They come again and again as the list scrolls.</summary>
     private static readonly ConditionalWeakTable<LinkPreview, StrongBox<(int Most, Gdk.Texture? Picture)>> _below = [];
 
+    /// <summary>The pictures behind the messages of all windows.</summary>
+    public static Backdrops<Gdk.Texture> Backdrops { get; } = new(static file => ReadPoints(file, Backdrops<Gdk.Texture>.Widest, Backdrops<Gdk.Texture>.MostPixels), Of);
+
+    /// <summary>Each point of a picture: blue, green, red and alpha. Null when the system can't read it.</summary>
+    public static (byte[] Points, int Width, int Height)? ReadPoints(ReadOnlyMemory<byte> file, int widest, long most)
+    {
+        if (Load(file, widest, most) is not { } picture)
+        {
+            return null;
+        }
+
+        var (width, height, parts, along) = (picture.GetWidth(), picture.GetHeight(), picture.GetNChannels(), picture.GetRowstride());
+        using var held = picture.ReadPixelBytes();
+        var from = held.GetRegionSpan<byte>(0, held.GetSize());
+        var points = new byte[width * height * 4];
+        for (var (y, to) = (0, 0); y < height; y++)
+        {
+            for (var at = y * along; to < (y + 1) * width * 4; at += parts, to += 4)
+            {
+                (points[to], points[to + 1], points[to + 2], points[to + 3]) = (from[at + 2], from[at + 1], from[at], parts == 4 ? from[at + 3] : (byte)255);
+            }
+        }
+
+        return (points, width, height);
+    }
+
+    /// <summary>A picture of such points.</summary>
+    public static Gdk.Texture Of(byte[] points, int width, int height)
+    {
+        using var bytes = GLib.Bytes.New(points);
+        return Gdk.MemoryTexture.New(width, height, Gdk.MemoryFormat.B8g8r8a8, bytes, (nuint)width * 4);
+    }
+
+    /// <summary>The middle of a picture, as wide as it is high.</summary>
+    public static Gdk.Paintable? Middle(Gdk.Texture picture)
+    {
+        var (width, height) = (picture.GetWidth(), picture.GetHeight());
+        var side = Math.Min(width, height);
+        using var draw = Gtk.Snapshot.New();
+        using var whole = Graphene.Rect.Alloc();
+        using var seen = Graphene.Rect.Alloc();
+        using var size = Graphene.Size.Alloc();
+        whole.Init((side - width) / 2, (side - height) / 2, width, height);
+        seen.Init(0, 0, side, side);
+        size.Init(side, side);
+        draw.PushClip(seen);
+        draw.AppendTexture(picture, whole);
+        draw.Pop();
+        return draw.ToPaintable(size);
+    }
+
     /// <summary>The picture, or null when the system can't read it.</summary>
     public static Gdk.Texture? Read(ReadOnlyMemory<byte> file) => Load(file, Widest) is { } picture ? Gdk.Texture.NewForPixbuf(picture) : null;
 
@@ -103,15 +154,22 @@ internal static class Pictures
         return Gdk.MemoryTexture.New(Side, Side, Gdk.MemoryFormat.R8g8b8, bytes, Side * 3);
     }
 
-    private static GdkPixbuf.Pixbuf? Load(ReadOnlyMemory<byte> file, int widest)
+    private static GdkPixbuf.Pixbuf? Load(ReadOnlyMemory<byte> file, int widest, long most = PicturePages.MostPixels)
     {
+        // Reading each of a hundred thousand frames would take minutes.
+        file = MovingPicture.FirstOnly(file);
+        if (file.IsEmpty)
+        {
+            return null;
+        }
+
         try
         {
             using var loader = GdkPixbuf.PixbufLoader.New();
             var isTooLarge = false;
             loader.OnSizePrepared += (_, e) =>
             {
-                isTooLarge = (long)e.Width * e.Height is 0 or > PicturePages.MostPixels;
+                isTooLarge = (long)e.Width * e.Height is var all && (all == 0 || all > most);
                 if (isTooLarge)
                 {
                     loader.SetSize(1, 1);

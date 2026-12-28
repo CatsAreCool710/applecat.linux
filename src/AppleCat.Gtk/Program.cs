@@ -109,6 +109,8 @@ internal static class Program
     /// <param name="problem">Why AppleCat can't start, which is all that is shown then.</param>
     private static bool? Run(Start start, ref SingleInstance? ours, RunningCopy? other, string? problem)
     {
+        Renderer.Choose(start.Folder);
+
         // Which copy is running depends on the data folder, so GTK doesn't look for one itself.
         var program = Gtk.Application.New(Registration.Id, Gio.ApplicationFlags.NonUnique);
         var instance = ours;

@@ -67,6 +67,47 @@ public sealed class DesktopTests
     });
 
     [Theory]
+    [InlineData(null, true)]
+    [InlineData("not in order", true)]
+    [InlineData("{}", true)]
+    [InlineData("""{"Preferences":{"UsesGraphicsCard":true}}""", true)]
+    [InlineData("""{"Preferences":{"Zoom":1,"UsesGraphicsCard":false}}""", false)]
+    public void The_settings_say_what_draws_the_windows(string? settings, bool usesCard)
+    {
+        var folder = Directory.CreateTempSubdirectory().FullName;
+        try
+        {
+            if (settings is not null)
+            {
+                File.WriteAllText(Path.Combine(folder, "settings.json"), settings);
+            }
+
+            Assert.Equal(usesCard, Renderer.UsesCard(folder));
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    [Fact]
+    public void What_draws_the_windows_is_saved_where_the_start_looks_for_it()
+    {
+        var folder = Directory.CreateTempSubdirectory().FullName;
+        try
+        {
+            var settings = new Settings();
+            settings.Preferences.UsesGraphicsCard = false;
+            new SettingsStore(folder).Save(settings);
+            Assert.False(Renderer.UsesCard(folder));
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    [Theory]
     [InlineData("<b>&amp;</b> \"it's\"")]
     [InlineData("a\0b\u0002c\u001Fd\uFFFE")]
     [InlineData("half \uD83D of an emoji")]

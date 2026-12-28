@@ -34,10 +34,11 @@ internal sealed partial class MainWindow
         Fonts = Fonts(),
         HasSpelling = true,
         SpellingProblem = _speller.Problem,
+        EmojiProblem = EmojiFont.Problem,
         Tray = Main._tray!.IsThere ? "system tray" : "background",
         Attention = "Have the icon in the _dock or panel ask for attention",
         Waiting = "Show how many wait _on the icon in the dock or panel",
-        Traits = WindowTraits.ThickFocus | WindowTraits.LargeTargets | WindowTraits.Frame,
+        Traits = WindowTraits.ThickFocus | WindowTraits.LargeTargets | WindowTraits.Frame | WindowTraits.Card,
         Voice = _speaker.Voices,
         SpeechFields =
         [
@@ -108,6 +109,11 @@ internal sealed partial class MainWindow
                 else
                 {
                     FocusBox();
+                    if (_shown is { } here)
+                    {
+                        // F3 still goes on from there.
+                        Finding.Unmark(here);
+                    }
                 }
 
                 return true;

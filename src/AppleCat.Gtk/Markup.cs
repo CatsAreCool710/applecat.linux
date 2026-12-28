@@ -77,6 +77,11 @@ internal static partial class Markup
             Say("background", Hex(b));
         }
 
+        if (look.IsLarge)
+        {
+            Say("size", "200%");
+        }
+
         if (look.IsBold)
         {
             Say("weight", "bold");

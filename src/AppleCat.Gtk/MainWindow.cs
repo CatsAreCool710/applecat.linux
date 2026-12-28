@@ -62,6 +62,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
     private readonly Gtk.TextView _topic = Gtk.TextView.New().Named("Topic");
     private readonly Gtk.ScrolledWindow _topicPart;
     private readonly MessageList _messages;
+    private readonly MessagePane _pane;
     private readonly Gtk.Box _messageBox;
     private readonly Gtk.Label _typing = Widgets.Text("", wraps: false).Lasting().Styled("dim").Margin(8, 2);
     private readonly Gtk.Label _replyText = Widgets.Text("", wraps: false);
@@ -136,11 +137,12 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
         _conversations = new RowsView<Conversation>("Conversations", _tree.Spoken, () => new ConversationRow(_tree, c => OpenBranch(c, _tree.PlaceOf(c).IsOpen == false)), opensOnClick: true) { PlaceOf = _tree.PlaceOf, NameOf = MorePages.NameOf };
         _tabs = new RowsView<Conversation>("Conversation tabs", c => c.Spoken, () => new ConversationRow(() => _shown), opensOnClick: true, isAcross: true) { NameOf = MorePages.NameOf };
         _messages = new MessageList(() => _look);
+        _pane = new MessagePane(_messages, () => _actions!, () => _look, text => _app.Announcer.Answer(text));
         _people = new RowsView<Person>("Nick list", p => p.Spoken, () => new PersonRow(() => _shown), takesSeveral: true) { NameOf = p => p.Nick };
         _speller = main?._speller ?? new Speller();
         _marks = new SpellingMarks(_app, _speller, () => _shown, text => _ = RunAsync(TellAsync(text)));
         _box = new WriteBox(_app, this, RunAsync, Paste, step => _messages.Page(step, _app.Preferences.ScrollsHalfPages), _marks);
-        (_conversationBox, _messageBox, _peopleBox) = (Widgets.Column(0, _conversations.Widget).Styled("conversations"), Widgets.Column(0, _messages.Rows.Widget), Widgets.Column(0, _people.Widget).Styled("nicks"));
+        (_conversationBox, _messageBox, _peopleBox) = (Widgets.Column(0, _conversations.Widget).Styled("conversations"), _pane.Widget, Widgets.Column(0, _people.Widget).Styled("nicks"));
         _tabBox = Widgets.Column(0, _tabs.Widget).Styled("conversations").Styled("tabs");
         (_topic.Editable, _topic.WrapMode, _topic.AcceptsTab) = (false, Gtk.WrapMode.WordChar, false);
         _topicPart = Widgets.Scrolled(_topic.Styled("topic"));
@@ -359,6 +361,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
 
     public void Dispose()
     {
+        _pane.Dispose();
         _watch.Dispose();
         _outside.Dispose();
         _tray?.Dispose();
@@ -439,7 +442,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
     {
         Widgets.Later(() => _ = RunAsync(_actions.OpenTargetAsync(target, line)));
         return true;
-    }, picture => Widgets.Later(() => _actions.Enlarge(picture)))
+    }, picture => Widgets.Later(() => _actions.Enlarge(picture)), () => _shown?.Found)
     { Width = () => _messages.Rows.View.GetWidth() };
 
     private void UsePreferences()
@@ -449,6 +452,9 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
         _theme.Use(p);
         _speaker.Use(p);
         _look = NewLook();
+        Moving.All.Choice = p.Animations;
+        EmojiFont.Use(p.ColorsEmoji);
+        _pane.UsePreferences(p);
         _messages.Rows.View.ShowSeparators = p.HasDividers;
         _box.Widget.MaxContentHeight = Math.Max(160, (int)(60 * p.TextScale * p.BoxSize / 100));
         foreach (var person in _shown?.People ?? [])
@@ -656,7 +662,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
         _people.Chosen += p => _actions.ChooseNick(p.Nick);
         _messages.Chosen += _ => _actions.ChooseMessage();
         _messages.OlderWanted += isAsked => _ = RunAsync(LoadOlderAsync(isAsked));
-        _box.Writing.Sent += _messages.GoToEnd;
+        _box.Writing.Sent += _messages.Answered;
         _conversations.MenuWanted += (x, y) => Menus.Show(_conversationBox, x, y, _actions.ConversationMenu(_conversations.Selected));
         _people.MenuWanted += (x, y) => Menus.Show(_peopleBox, x, y, _actions.PeopleMenu(_shown, [.. _people.AllSelected.Select(p => p.Nick)]));
         _messages.Rows.MenuWanted += (x, y) => Menus.Show(_messageBox, x, y, _actions.MessageMenu(_messages.Rows.Selected));
@@ -755,6 +761,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
     /// <summary>The buttons below the messages are only there while they lead somewhere.</summary>
     private void ShowJumps()
     {
+        _toUnread.Label = _messages.UnreadText;
         foreach (var (button, isWanted) in new[] { (_toUnread, _messages.IsUnreadAway), (_toLatest, _messages.IsFarBack) })
         {
             if (!isWanted && button.HasFocusWithin())
@@ -1003,6 +1010,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
         _tabs.Refresh();
         _box.Writing.Show(next);
         _messages.Show(next);
+        _pane.Show(next);
         _people.Swap(next is null ? [] : [.. next.People]);
         ShowPeople();
         ShowTopic();

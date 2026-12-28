@@ -114,6 +114,7 @@ internal sealed class Theme
         }
 
         css.Append(MessageCss(p, colors, ".messages"));
+        MessagePane.AddStyle(Rule, colors, Hex);
         var attention = Follows(p) ? Hex(colors.Accent) : colors.IsDark ? "#ff9d5c" : "#b34700";
         Rule("listview row:selected", $"background-color: {Hex(colors.Selected)}; color: {Hex(colors.Text)};");
         Rule("listview row:selected .shaded, listview row:selected .mention", $"background-color: transparent; color: {Hex(colors.Text)};");

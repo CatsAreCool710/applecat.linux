@@ -469,6 +469,15 @@ internal sealed class FormView
         });
         field.Changed += Resize;
         Resize();
+        if (field.CanMove)
+        {
+            var moving = new MovingPlace(picture);
+            moving.Show(field.Image, frame => picture.SetPaintable(frame ?? texture), hasSwitch: true);
+            void Play() => moving.Switch(field.Plays);
+            field.Changed += Play;
+            Play();
+        }
+
         return scroll;
     }
 
