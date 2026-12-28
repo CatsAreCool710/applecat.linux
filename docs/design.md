@@ -12,15 +12,15 @@ Bugs and versions named here were looked up on 26 December 2026.
 
 ## The terminal
 
-- **Two layouts.** The usual one takes the whole screen, with bars and windows, as people know it from IRC in a terminal. All that can distract is off at first: splits, nicks at the side, and the mouse. In the plain one a message is written once and stays, and the terminal's own scrollback, search and copying work on it.
+- **Two layouts.** The usual one takes the whole screen, with bars and one buffer or several, as people know it from IRC in a terminal. All that can distract is off at first: splits, nicks at the side, and the mouse. In the plain one a message is written once and stays, and the terminal's own scrollback, search and copying work on it.
 - **Only what changed is drawn.** New messages move the others up with the terminal's own scrolling, and only their rows are sent. So a screen reader finds just those new, and a slow connection has little to do.
 - **The line that is typed in stays in the last row.** For a new message, the rows above move up and it is written between. The line itself is only moved, so it isn't read out again.
-- **It starts in a window of its own,** the status window. The first start asks two things there, and a command is an answer too, so nobody has to go through them. The core knows no conversation without a network, so behind that window is one that is in no list and never connects. What the servers say is all shown there, so a network has no window here, as it does on the desktop.
+- **It starts in a buffer of its own,** the status buffer. The first start asks two things there, and a command is an answer too, so nobody has to go through them. The core knows no buffer without a network, so behind that is one that is in no list and never connects. What the servers say is all shown there, so a network has none here, as it does on the desktop.
 - **The status is in the title of the terminal** too, which screen readers read when asked. The status bar can be turned off, because NVDA and others read whatever changes on the screen, and can't be told to leave out a row.
 - **What Tab finds is written as a whole.** NVDA compares lines, and says only the letters that differ when there are few. So the old word goes away for a tenth of a second before the new one comes. Orca is told the word instead.
 - **GNU Readline does the typing.** It has the keys that people know, their own `~/.inputrc`, and years of work with every kind of terminal and screen reader. Its license, GPL 3 or later, is ours.
 - **One row for typing,** which goes sideways when the text is long. A row that grows would have to move everything above it.
-- **What the core says is written too,** unless it is about a line that is there already. So the speech settings also decide what is seen of other conversations.
+- **What the core says is written too,** unless it is about a line that is there already. So the speech settings also decide what is seen of other buffers.
 - **In the plain layout, older messages come below,** between two lines that say so, because nothing above can be changed.
 - **Everything others write is cleaned** of what a terminal would take as a command.
 - **The terminal says whether it is in front,** where it can. Then notifications come only when it isn't.
@@ -68,7 +68,7 @@ How it is used here:
 - **Lists are GTK's list views,** which only have the rows that are in sight, so thousands of messages stay quick.
 - **Tabs are a row of buttons** above the page. Tab stops at the open one, Left and Right go along them, and Ctrl+Tab says the name of the tab it goes to.
 - **Orca is spoken to directly** over D-Bus, where version 49 or later runs, and so is Cthulhu, which comes from Orca, because an announcement from a window is dropped by some versions while another window is in front. When a text console is in front, Fenrir is spoken to instead, if it runs. Which session is in front comes from systemd-logind. Otherwise GTK announces.
-- **A conversation can have a window of its own.** The window in front decides which conversation is the open one, and windows that were open are opened again behind the main one at the next start.
+- **A buffer can have a window of its own.** The window in front decides which buffer is the open one, and windows that were open are opened again behind the main one at the next start.
 - **Files and pictures from the clipboard** are read with GTK's own functions, as Gir.Core has none for them yet.
 - **Shortcuts are looked at by the window itself,** because the user can change them. The menus only show them.
 

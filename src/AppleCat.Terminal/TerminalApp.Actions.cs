@@ -226,20 +226,27 @@ internal sealed partial class TerminalApp : IClientActions
         // What is a command of the core gets only a key.
         void AddCommand(string id, string about, string keys, string command) => Add(id, about, keys, () => _ = DoAsync(command));
 
-        _actions.Add(new("next_conversation", "Next window", "Alt+Right", () => Go(_status.Neighbor(_shown!, 1), "")) { Also = "Ctrl+N" });
-        _actions.Add(new("previous_conversation", "Previous window", "Alt+Left", () => Go(_status.Neighbor(_shown!, -1), "")) { Also = "Ctrl+P" });
+        _actions.Add(new("next_conversation", "Next buffer", "Alt+Right", () => Go(_status.Neighbor(_shown!, 1), "")) { Also = "Ctrl+N" });
+        _actions.Add(new("previous_conversation", "Previous buffer", "Alt+Left", () => Go(_status.Neighbor(_shown!, -1), "")) { Also = "Ctrl+P" });
         Add("activity", "Next unread", "Alt+A", () => Go(_app.NextWithActivity(), "Nothing unread"));
         Add("previous_activity", "Previous unread", "", () => Go(_app.NextWithActivity(isBack: true), "Nothing unread"));
-        Add("last_window", "Last viewed window", "Alt+Z", () => GoToLast());
-        Add("next_network", "Next network, which commands in the status window go to", "Ctrl+X", GoToNextNetwork);
+        Add("last_window", "Last viewed buffer", "Alt+Z", () => GoToLast());
+        Add("next_network", "Next channel to type to, in a buffer that has several. Elsewhere the next network, which commands in the status buffer go to", "Ctrl+X", GoToNextNetwork);
+        Add("next_channel", "Type to the next channel of a buffer that has several", "", () =>
+        {
+            if (!TypeToNext())
+            {
+                Tell("There is no other channel in this buffer");
+            }
+        }, () => _shown is not null);
         Add("last_query", "Last private chat", "Alt+Q", () => Go(_app.NextQuery(), "No private chats"));
         for (var i = 1; i <= 10; i++)
         {
             var number = i;
-            Add($"conversation_{i}", $"Window {i}", $"Alt+{i % 10}", () => GoToNumber(number));
+            Add($"conversation_{i}", $"Buffer {i}", $"Alt+{i % 10}", () => GoToNumber(number));
         }
 
-        Add("conversations", "List windows", "Alt+W", TellWindows);
+        Add("conversations", "List buffers", "Alt+W", TellWindows);
         Add("page_up", "The page of messages before", "Page up", () => _ = PageAsync(-1), () => _shown is not null);
         Add("page_down", "The page of messages after", "Page down", () => _ = PageAsync(1), () => _shown is not null);
         Add("next_split", "Next part of a split screen", "F6", () => GoToNextPane(1));
@@ -262,8 +269,15 @@ internal sealed partial class TerminalApp : IClientActions
                 return;
             }
 
-            _shown.ReplyingTo = _shown.ReplyingTo == line ? null : line;
-            Tell(_shown.ReplyingTo is null ? "No longer replying" : $"Replying to {line.Sender}: {Wording.Shorten(line.ShownPlainText)}");
+            // In a buffer with several channels, the reply goes to the one that the message is from.
+            var to = Here.IsPart && ChatApp.ReplyPlace(Here, line) is { } its && its.Buffer == _shown ? its : Writes!;
+            if (to != Writes)
+            {
+                _app.Current = to;
+            }
+
+            to.ReplyingTo = to.ReplyingTo == line ? null : line;
+            Tell(to.ReplyingTo is null ? "No longer replying" : $"Replying to {line.Sender}: {Wording.Shorten(line.ShownPlainText)}");
         }, () => _shown is not null);
         AddCommand("nick_list", "Nick list", "Alt+N", "/names");
         AddCommand("say_topic", "Topic", "Alt+T", "/topic");

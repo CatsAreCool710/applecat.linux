@@ -76,7 +76,7 @@ internal sealed class StatusWindow
     public IReadOnlyList<ChatNetwork> Networks => [.. _app.Networks.Where(n => n.IsShown)];
 
     /// <summary>The window that a conversation of the core is shown in.</summary>
-    public Conversation ViewOf(Conversation? conversation) => conversation is null or { Kind: ConversationKind.Server } ? Window : conversation;
+    public Conversation ViewOf(Conversation? conversation) => conversation is null or { Kind: ConversationKind.Server } ? Window : conversation.Buffer;
 
     /// <summary>
     /// The windows by number. This one is the first, and the others fill the places after it, except

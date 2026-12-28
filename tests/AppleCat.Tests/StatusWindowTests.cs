@@ -25,15 +25,15 @@ public sealed class StatusWindowTests
 {
     /// <summary>
     /// The commands that work without a network. When the core has a new one, it goes in here or among
-    /// those that need a network, or it would do something odd in the status window.
+    /// those that need a network, or it would do something odd in the status buffer.
     /// </summary>
     private static readonly string[] _everywhere =
     [
-        "aaway", "again", "alerts", "alias", "allchan", "allserv", "backup", "beep", "bind", "bookmarks", "cat", "channel", "clear", "colors", "colortheme", "connect", "copy", "debug", "debugreport", "dehilight", "dnd", "echo", "eval", "exec",
+        "aaway", "again", "alerts", "alias", "allchan", "allserv", "backup", "beep", "bind", "bookmarks", "buffer", "cat", "channel", "clear", "colors", "colortheme", "connect", "copy", "debug", "debugreport", "dehilight", "dnd", "echo", "eval", "exec",
         "filter", "find", "foreach", "format", "ftts", "goto", "gsearch", "help", "hilight", "history", "hush", "ignore", "import", "input", "last", "layout", "lastlog", "log", "markread",
         "mentions", "missed", "network", "nick", "notifications", "own_sounds", "personsound", "plugin", "portable_copy", "rawlog", "save", "say", "script", "scrollback", "search", "server", "set", "soundprofile", "sounds",
         "soundtheme", "spam", "speak", "speech", "speechfilter", "speechignore", "speechunignore", "spell", "timer", "title", "toggle", "unalias", "unfold", "unignore",
-        "unread", "update", "url", "urls", "variables", "version", "view", "window",
+        "unread", "update", "url", "urls", "variables", "version", "view",
     ];
 
     [Fact]
@@ -127,11 +127,11 @@ public sealed class StatusWindowTests
         await using var app = new TestApp();
         app.App.Settings.Aliases["w"] = "/window $*";
         app.App.Settings.Aliases["nick"] = "/echo mine $*";
-        Assert.Equal(new Typed("window", "3"), Typed.Read(app.App, "/w 3"));
+        Assert.Equal(new Typed("buffer", "3"), Typed.Read(app.App, "/w 3"));
         Assert.Equal(new Typed("quit", "good night"), Typed.Read(app.App, "/quit  good night "));
 
-        // A number is a window, unless that is turned off or there is more to it.
-        Assert.Equal(new Typed("window", "12"), Typed.Read(app.App, "/12"));
+        // A number is a buffer, unless that is turned off or there is more to it.
+        Assert.Equal(new Typed("buffer", "12"), Typed.Read(app.App, "/12"));
         Assert.Equal(new Typed("12", "x"), Typed.Read(app.App, "/12 x"));
         app.App.Preferences.HasNumberCommands = false;
         Assert.Equal(new Typed("12", ""), Typed.Read(app.App, "/12"));

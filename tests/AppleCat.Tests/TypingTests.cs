@@ -198,19 +198,19 @@ public sealed class TypingTests
         static WorkingKeys Bound(string next, string also, string first)
         {
             var keys = new WorkingKeys();
-            keys.Add(TerminalKey.Parse(next), "next", "Next window");
-            keys.Add(TerminalKey.Parse(also), "next", "Next window");
-            keys.Add(TerminalKey.Parse(first), "conversation_1", "Window 1");
+            keys.Add(TerminalKey.Parse(next), "next", "Next buffer");
+            keys.Add(TerminalKey.Parse(also), "next", "Next buffer");
+            keys.Add(TerminalKey.Parse(first), "conversation_1", "Buffer 1");
             foreach (var i in Enumerable.Range(2, 9))
             {
-                keys.Add(TerminalKey.Parse($"Alt+{i % 10}"), $"conversation_{i}", $"Window {i}");
+                keys.Add(TerminalKey.Parse($"Alt+{i % 10}"), $"conversation_{i}", $"Buffer {i}");
             }
 
             return keys;
         }
 
         var keys = Bound("Alt+Right", "Ctrl+N", "Alt+1");
-        Assert.Equal(["Alt+1 to Alt+0: The first ten windows. The first is the status window", "Alt+Right or Ctrl+N: Next window"], keys.Lines());
+        Assert.Equal(["Alt+1 to Alt+0: The first ten buffers. The first is the status buffer", "Alt+Right or Ctrl+N: Next buffer"], keys.Lines());
 
         // A command got one of them, and another a number.
         keys.Add(TerminalKey.Parse("Ctrl+N"), "", "/away Lunch");
@@ -218,12 +218,12 @@ public sealed class TypingTests
         keys.Add(TerminalKey.Parse("Shift+Tab"), "status", "Status");
         keys.Take("\t", "\e[Z");
         var lines = keys.Lines().ToList();
-        Assert.Equal(["Alt+1: Window 1, which is the status window", "Alt+3: Window 3"], lines[..2]);
+        Assert.Equal(["Alt+1: Buffer 1, which is the status buffer", "Alt+3: Buffer 3"], lines[..2]);
         Assert.DoesNotContain(lines, l => l.Contains("Window 2", StringComparison.Ordinal) || l.Contains("Status", StringComparison.Ordinal));
-        Assert.Equal(["Alt+Right: Next window", "Ctrl+N: /away Lunch", "Alt+2: /lag"], lines[^3..]);
+        Assert.Equal(["Alt+Right: Next buffer", "Ctrl+N: /away Lunch", "Alt+2: /lag"], lines[^3..]);
 
         // An old form of a key that something else has doesn't take away the others.
-        Assert.Contains("F9: Window 1, which is the status window", Bound("Alt+Right", "Ctrl+N", "F9").Lines());
+        Assert.Contains("F9: Buffer 1, which is the status buffer", Bound("Alt+Right", "Ctrl+N", "F9").Lines());
     }
 
     [Fact]

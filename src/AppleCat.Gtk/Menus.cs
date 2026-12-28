@@ -24,7 +24,7 @@ internal static class Menus
 {
     /// <summary>Makes the menu bar's entries, and gives what brings them up to date.</summary>
     /// <param name="run">Runs something once the menu is gone.</param>
-    public static (Gio.Menu Menu, Action Update) Bar(ChatActions actions, Gio.ActionMap window, Action<Action> run)
+    public static (Gio.Menu Menu, Action Update) Bar(ChatActions actions, Gtk.ApplicationWindow window, Action<Action> run)
     {
         var updates = new List<Action>();
         var bar = Gio.Menu.New();
@@ -32,6 +32,13 @@ internal static class Menus
         foreach (var (title, entries) in actions.Menus)
         {
             var menu = Gio.Menu.New();
+            if (title == ChatActions.BufferMenuTitle)
+            {
+                updates.Add(Refill(menu, actions, window, run));
+                bar.AppendSubmenu(title, menu);
+                continue;
+            }
+
             var section = Gio.Menu.New();
             var (group, inner) = ("", section);
             foreach (var action in entries)
@@ -71,6 +78,35 @@ internal static class Menus
 
         return (bar, () => updates.ForEach(u => u()));
     }
+
+    /// <summary>Keeps the menu of what is open as it has to be, and gives what does so again.</summary>
+    private static Action Refill(Gio.Menu menu, ChatActions actions, Gtk.ApplicationWindow window, Action<Action> run)
+    {
+        var shown = "";
+        void Update()
+        {
+            var entries = actions.BufferMenu();
+            var now = Describe(entries);
+
+            // It stays as it is while it is open, or the keyboard would lose its place in it.
+            if (now == shown || (window.GetFocus() is { } focus && MainWindow.IsInPopover(focus)))
+            {
+                return;
+            }
+
+            shown = now;
+            var group = Gio.SimpleActionGroup.New();
+            window.InsertActionGroup("buffer", group);
+            menu.RemoveAll();
+            Fill(menu, entries, group, "buffer", action => run(action ?? (static () => { })));
+        }
+
+        Update();
+        return Update;
+    }
+
+    private static string Describe(IEnumerable<MenuEntry> entries) =>
+        string.Join('\n', entries.Select(e => $"{e.Title}\t{e.IsOn}\t{e.CanRun}\t{e.Keys}\t{(e.Entries is { } more ? "{" + Describe(more) + "}" : "")}"));
 
     /// <summary>Shows a menu at a place in a box.</summary>
     public static void Show(Gtk.Box box, double x, double y, IReadOnlyList<MenuEntry> entries)
@@ -123,12 +159,19 @@ internal static class Menus
     /// <param name="choose">Called with what an entry does when it is chosen.</param>
     private static Gio.Menu Make(IReadOnlyList<MenuEntry> entries, Gio.ActionMap group, Action<Action?> choose)
     {
-        var number = 0;
-        return Part(entries);
+        var menu = Gio.Menu.New();
+        Fill(menu, entries, group, "menu", choose);
+        return menu;
+    }
 
-        Gio.Menu Part(IReadOnlyList<MenuEntry> all)
+    /// <param name="prefix">What the group is called in the window.</param>
+    private static void Fill(Gio.Menu whole, IReadOnlyList<MenuEntry> entries, Gio.ActionMap group, string prefix, Action<Action?> choose)
+    {
+        var number = 0;
+        Part(whole, entries);
+
+        Gio.Menu Part(Gio.Menu menu, IReadOnlyList<MenuEntry> all)
         {
-            var menu = Gio.Menu.New();
             var section = Gio.Menu.New();
             foreach (var entry in all)
             {
@@ -139,13 +182,13 @@ internal static class Menus
                 }
                 else if (entry.Entries is { } more)
                 {
-                    section.AppendSubmenu(entry.Title, Part(more));
+                    section.AppendSubmenu(entry.Title, Part(Gio.Menu.New(), more));
                 }
                 else
                 {
                     var name = $"m{number++}";
-                    section.Append(entry.Title, "menu." + name);
-                    Add(group, name, entry.IsOn is { } isOn ? () => isOn : null, static () => true, () => choose(entry.Run));
+                    section.AppendItem(Item(entry.Title, $"{prefix}.{name}", entry.Keys));
+                    Add(group, name, entry.IsOn is { } isOn ? () => isOn : null, () => entry.CanRun, () => choose(entry.Run));
                 }
             }
 

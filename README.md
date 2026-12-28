@@ -48,7 +48,7 @@ The desktop and the terminal version share settings, history and passwords, and 
 - **`applecat-cli` while either version runs** asks the same in the terminal. Enter alone means no.
 - **`--take-over`** switches without asking, with either version, such as in a script or over SSH.
 
-The one that was running keeps what you were writing, disconnects, says why, and closes. The new one connects to the same networks and opens the same conversation. As with every start, you are no longer away, file transfers stop, and Off-the-Record chats have to be started again. If the running one doesn't answer or doesn't close, the new one says so and doesn't start.
+The one that was running keeps what you were writing, disconnects, says why, and closes. The new one connects to the same networks and opens the same buffer. As with every start, you are no longer away, file transfers stop, and Off-the-Record chats have to be started again. If the running one doesn't answer or doesn't close, the new one says so and doesn't start.
 
 With an `irc:` link or a package, you can also have the running one open it.
 
@@ -56,12 +56,12 @@ To use both at once, give one of them a folder of its own with `--data FOLDER`. 
 
 ## On the desktop
 
-Conversations are on the left, messages with the message box below them in the middle, and the nick list on the right. F6 goes from one to the next. F1 opens the guide, and Ctrl+Shift+/ lists every command.
+Buffers are on the left, messages with the message box below them in the middle, and the nick list on the right. F6 goes from one to the next. F1 opens the guide, and Ctrl+Shift+/ lists every command.
 
 - Each message is one item of a list, with one sentence for a screen reader.
 - With Orca 49 or later, or Cthulhu, what is announced is spoken and shown in braille whatever window is in front. On a text console, Fenrir speaks it, in its newer version that is written in Go. Other screen readers get it from the window.
 - It follows the dark or light style of your desktop, unless you choose one in the settings. Color themes, one for day and one for night if you like, an accent color and every single color are on the Colors tab of its Appearance page. Nicks and networks can have colors of your own.
-- Below the message box are buttons for formatting, color and emoji, which is one Tab stop with the arrow keys inside. Conversations can be tabs too, or up to four beside each other, and pictures of people can be shown.
+- Below the message box are buttons for formatting, color and emoji, which is one Tab stop with the arrow keys inside. Buffers can be tabs too, or up to four beside each other, and pictures of people can be shown.
 - Spelling is checked where a hunspell dictionary for your language is installed, such as from the package hunspell-en_us, hunspell-en-us or hunspell-en-US. Without one, the Spelling tab of Settings says what is missing.
 - It can keep running when its window is closed, with an icon in the tray where the desktop has one. Starting AppleCat again always brings the window back.
 - The settings have a page for accessibility, with zoom, high contrast, bold text, shapes before nicks, larger buttons, a frame around the window for mentions, and a fallback voice for when no screen reader runs.
@@ -70,17 +70,17 @@ A plugin can also be for some systems only, and AppleCat says so.
 
 ## In the terminal
 
-AppleCat takes the whole screen: the topic at the top, the messages of one window, a status bar, and the line you type in. When you leave, what was there before comes back. `/set terminal_layout plain` only writes new messages above the line you type in instead, where nothing changes afterwards and your terminal's own scrollback and search have them.
+AppleCat takes the whole screen: the topic at the top, the messages of one buffer, a status bar, and the line you type in. When you leave, what was there before comes back. `/set terminal_layout plain` only writes new messages above the line you type in instead, where nothing changes afterwards and your terminal's own scrollback and search have them.
 
 The first start asks for your nick, and whether you use a screen reader. With one, there is no status bar that would be read all the time, and Alt+S says what is in it. Escape leaves a question, a command does too, and `/setup` asks again.
 
-It starts in the status window, which is there before any network is. What every server says comes there, and commands typed there go to the network you used last; Ctrl+X goes to the next one. Channels and private chats each have a window of their own. The line you type in begins with where you are, such as `[(status)]` or `[#cats]`.
+It starts in the status buffer, which is there before any network is. What every server says comes there, and commands typed there go to the network you used last; Ctrl+X goes to the next one. Channels and private chats each have a buffer of their own, and `/buffer new pets #cats #dogs` puts several together, where Ctrl+X goes from one to the next. The line you type in begins with where you are, such as `[(status)]` or `[#cats]`.
 
     [(status)] /connect Libera.Chat
     [(status)] /join #cats
     [#cats] Hello!
 
-You see the open window, and what is said about the others: mentions, private messages, and whatever else you choose in the speech settings. Going to another one shows what you haven't seen there.
+You see the open buffer, and what is said about the others: mentions, private messages, and whatever else you choose in the speech settings. Going to another one shows what you haven't seen there.
 
 Your screen reader reads what is on the screen by itself. While AppleCat isn't on it, on another console or in another window of tmux or GNU Screen, it hands what is said to Fenrir, Orca or Cthulhu directly. `/set speech_through` chooses one of them, or none.
 
@@ -88,15 +88,15 @@ Your screen reader reads what is on the screen by itself. While AppleCat isn't o
 - `/nick` changes your nick, also before you connect. It starts as your name on the computer.
 - `/help` lists the commands, and `/help join` says how to use one.
 - `/set` lists the settings, and `/set NAME VALUE` changes one.
-- `/shortcuts` lists the keys, `/bind` changes them, and `/bind -list` has everything that can have one. Alt+1 to Alt+0 go to the first ten windows, Alt+A to the next unread one, and Alt+Left and Alt+Right, or Ctrl+P and Ctrl+N, to those beside. `/window` lists them, and `/window 12` goes to one.
+- `/shortcuts` lists the keys, `/bind` changes them, and `/bind -list` has everything that can have one. Alt+1 to Alt+0 go to the first ten buffers, Alt+A to the next unread one, and Alt+Left and Alt+Right, or Ctrl+P and Ctrl+N, to those beside. `/buffer` lists them, and `/buffer 12` goes to one.
 - Alt+Up and Alt+Down read message by message, and Alt+J goes to the first unread one. Alt+R replies to the one last read.
 - Tab completes nicks, channels, commands, and what comes after a command: networks, settings and their values, files. In an empty line it goes through the people you wrote with last. Up and Down go through what you sent, and Ctrl+R searches it.
 - Tab after `/topic` fills in the topic, so that you can change it. After the only choice, another Tab goes on with what comes next.
 - Joins and quits that come together are gathered in one line, when you turn that on, and long messages are folded. `/unfold` writes all of it.
 - A list or window of a script is written as numbered lines. Type a number to choose one, or press Enter to close it. A command closes it too.
 - Page up and Page down go back and forth, and load older messages at the beginning. The status bar says how much is below, and Ctrl+End goes to the newest. In the plain layout, the pages are written below what is there.
-- `/status`, or Alt+S, says where you are, how you are connected and what is unread. The title of the terminal always says it too, and so does the status bar. A `!` after a window there means that someone wants you. `/status_bar` turns it on and off, and `/set status_bar_parts` chooses what is in it.
-- `/window split` shows another window below this one, and `/window split right` one beside it. F6 goes from one to the next. `/window grow`, `shrink`, `wider`, `narrower` and `balance` change their sizes, `zoom` shows only one for a while, `stick` keeps a window in its place, and `unsplit` takes one away. The next start has them again.
+- `/status`, or Alt+S, says where you are, how you are connected and what is unread. The title of the terminal always says it too, and so does the status bar. A `!` after a buffer there means that someone wants you. `/status_bar` turns it on and off, and `/set status_bar_parts` chooses what is in it.
+- `/buffer split` shows another buffer below this one, and `/buffer split right` one beside it. F6 goes from one to the next. `/buffer grow`, `shrink`, `wider`, `narrower` and `balance` change their sizes, `zoom` shows only one for a while, `stick` keeps a buffer in its place, and `unsplit` takes one away. The next start has them again.
 - These are off until you turn them on: `/set nick_list_bar on` for the nicks beside a channel, `/set mouse on` for clicking and the wheel, and `/set away_when_detached on` to be away while tmux or GNU Screen is detached. `/set topic_bar off` takes the topic away.
 - `/backup` and `/restore`, `/setup` for those who would rather be asked, and `/quit`.
 

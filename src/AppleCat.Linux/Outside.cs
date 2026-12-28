@@ -72,7 +72,7 @@ public sealed class Outside : IDisposable
     private void OnAlert(Alert alert)
     {
         var p = _app.Preferences;
-        if (alert.IsSeen || (_app.IsActive && (!p.NotifiesInFront || alert.Conversation == _app.Current)))
+        if (alert.IsSeen || (_app.IsActive && (!p.NotifiesInFront || _app.IsAt(alert.Conversation))))
         {
             return;
         }
@@ -120,7 +120,7 @@ public sealed class Outside : IDisposable
                 _app.Announcer.Answer($"{where.SpokenTitle}: notifications off for 1 hour");
                 break;
             default:
-                _open(_app.Conversations.Contains(where) ? where : null);
+                _open(_app.Conversations.Contains(where.Buffer) ? where : null);
                 break;
         }
     }

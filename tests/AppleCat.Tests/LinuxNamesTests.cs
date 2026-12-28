@@ -40,6 +40,8 @@ public sealed class LinuxNamesTests
     [Fact]
     public void No_setting_or_choice_goes_away() =>
         SavedNames.Check(SavedNamesTests.List, "/set ", LinuxSettings.All.AddRange(TerminalOptions.All)
+            // This one was only here at first, and is the core's now.
+            .Add(Options.Program.Single(o => o.Name == "speech_fallback_voice"))
             .SelectMany(s => s.Choices.Select(c => $"/set {s.Name} {c}").Prepend("/set " + s.Name))
             .Concat(TerminalOptions.Parts.Append("time").Select(p => $"/set {TerminalOptions.StatusParts.Name} {p}")));
 

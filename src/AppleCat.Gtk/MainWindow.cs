@@ -115,7 +115,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
         }
 
         _conversations = new RowsView<Conversation>("Buffers", _tree.Spoken, () => new ConversationRow(_tree, c => OpenBranch(c, _tree.PlaceOf(c).IsOpen == false)), opensOnClick: true) { PlaceOf = _tree.PlaceOf, NameOf = MorePages.NameOf };
-        _tabs = new RowsView<Conversation>("Buffer tabs", c => c.Spoken, () => new ConversationRow(() => _shown), opensOnClick: true, isAcross: true) { NameOf = MorePages.NameOf };
+        _tabs = new RowsView<Conversation>("Buffer tabs", c => c.Spoken, () => new ConversationRow(() => _shown?.Buffer), opensOnClick: true, isAcross: true) { NameOf = MorePages.NameOf };
         _people = new RowsView<Person>("Nick list", p => p.Spoken, () => new PersonRow(() => _shown), takesSeveral: true) { NameOf = p => p.Nick };
         _speller = main?._speller ?? new Speller();
         _panes = [_active = NewPane()];
@@ -741,6 +741,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
         _messages.PlaceChanged += () => In(pane, ShowJumps);
         _messages.Chosen += _ => _actions.ChooseMessage();
         _messages.OlderWanted += isAsked => _ = RunAsync(LoadOlderAsync(pane, isAsked));
+        _box.Writing.Sending += _messages.Answering;
         _box.Writing.Sent += _messages.Answered;
         _messages.Rows.MenuWanted += (x, y) => Menus.Show(pane.Around.Widget, x, y, _actions.MessageMenu(pane.Messages.Rows.Selected));
         WatchPane();
@@ -885,7 +886,13 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
         FillSoon();
     }
 
-    private void OnConversationsChanged(object? sender, NotifyCollectionChangedEventArgs e) => FillSoon();
+    private void OnConversationsChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        _listed!.Look();
+        FillSoon();
+    }
+
+    private ListWatch? _listed;
 
     private void WatchNetworks()
     {
@@ -901,6 +908,15 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
             added.PropertyChanged += OnNetworkChanged;
             added.Conversations.CollectionChanged += OnConversationsChanged;
         }
+
+        _listed ??= new ListWatch(_app, FillSoon, () => Widgets.Later(() =>
+        {
+            if (ListWatch.Follow(_app))
+            {
+                FollowCurrent();
+            }
+        }));
+        _listed.Look();
     }
 
     private void OnNetworkChanged(object? sender, PropertyChangedEventArgs e)
@@ -980,12 +996,12 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
 
         if (!_tabs.HasFocus && _tabBox.Visible)
         {
-            _tabs.Select(_shown);
+            _tabs.Select(_shown?.Buffer);
         }
 
         if (!_conversations.HasFocus && _shown is not null)
         {
-            _conversations.Select(_tree.RowOf(_shown));
+            _conversations.Select(_tree.RowOf(_shown.Buffer));
         }
     }
 
@@ -1038,8 +1054,12 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
         }
 
         _box.Writing.Show(next);
-        _messages.Show(next);
-        _pane.Around.Show(next);
+        if (_messages.Shown != next?.Buffer)
+        {
+            _messages.Show(next?.Buffer);
+            _pane.Around.Show(next?.Buffer);
+        }
+
         ShowTopic();
         ShowTyping();
         ShowReply();
@@ -1068,7 +1088,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
                 _shownNetwork = _shown!.Network;
                 if (_main is not null)
                 {
-                    _app.Rename(_place, _shown);
+                    _app.Rename(_place, _shown.Buffer);
                 }
 
                 _messages.ShowName();

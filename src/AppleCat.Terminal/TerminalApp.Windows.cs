@@ -16,6 +16,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System.Globalization;
 using AppleCat.Core;
+using AppleCat.Forms;
 
 namespace AppleCat.Terminal;
 
@@ -29,11 +30,17 @@ internal sealed partial class TerminalApp
     private string _title = "";
 
     /// <summary>
-    /// Where commands go: the open conversation, and in the status window the network that was used
+    /// Where commands go: the open conversation, and in the status buffer the network that was used
     /// last. Without one, a place that is on no network.
     /// </summary>
-    private Conversation Here => _shown is { } open && open != _status.Window ? open
+    private Conversation Here => _shown is { } open && open != _status.Window ? TalkOf(open)
         : _app.Current is { Kind: ConversationKind.Server } server && _status.Networks.Contains(server.Network) ? server : _status.Window;
+
+    /// <summary>The one that the user types to in a buffer: the one that is open, or in a buffer of theirs the channel or chat they are at.</summary>
+    private Conversation TalkOf(Conversation buffer) => _app.Current is { } current && current.Buffer == buffer ? current : buffer.Talk;
+
+    /// <summary>What is written is kept with this, and sent from it. The status buffer has its own, whichever network commands go to.</summary>
+    private Conversation? Writes => _shown is null || _shown == _status.Window ? _shown : Here;
 
     /// <summary>The network that commands go to, or null.</summary>
     private ChatNetwork? NetworkHere => Here is var here && here != _status.Window ? here.Network : null;
@@ -96,14 +103,14 @@ internal sealed partial class TerminalApp
     // ---- What is where.
 
     /// <summary>A window as it is spoken when it opens.</summary>
-    private string SpokenOf(Conversation window) => window != _status.Window ? window.Spoken
+    private string SpokenOf(Conversation window) => window != _status.Window ? window.Parts.Count > 0 ? MorePages.SpokenOf(TalkOf(window)) : window.Spoken
         : "Status" + (NetworkHere is { } network ? ", " + Wording.StateOf(network) : "") + (_status.UnreadOf(window) is > 0 and var unread && window != _shown ? $", {unread} unread" : "");
 
     /// <summary>What a status bar says, which is in the title of the terminal too.</summary>
     private string StatusText()
     {
         var network = NetworkHere;
-        List<string> parts = [_shown == _status.Window || network is null ? _shown?.Title ?? StatusWindow.Name : $"{_shown!.Title} on {network.Title}"];
+        List<string> parts = [_shown == _status.Window || network is null ? _shown?.Title ?? StatusWindow.Name : (Here.IsPart ? Here.Title + " in " : "") + $"{_shown!.Title}{(Here.IsPart && _shown.Title.Length > 0 ? "" : " on " + network.Title)}"];
         if (_shown == _status.Window && network is not null)
         {
             parts.Add($"{network.Title}{(network.IsConnected ? "" : ", " + Wording.State(network.State).ToLowerInvariant())}");
@@ -192,8 +199,14 @@ internal sealed partial class TerminalApp
             return false;
         }
 
+        var talk = to.Talk;
         to = _status.ViewOf(to);
-        if (to == _shown)
+        if (to == _shown && talk != Here && talk.IsPart)
+        {
+            // Another one in the same buffer, and the core says which.
+            _app.Current = talk;
+        }
+        else if (to == _shown)
         {
             Tell(SpokenOf(to));
         }
@@ -204,20 +217,37 @@ internal sealed partial class TerminalApp
         }
         else
         {
-            _app.Current = to;
+            _app.Current = talk;
         }
 
         return true;
     }
 
-    private bool GoToNumber(int number) => Go(_status.Numbered.ElementAtOrDefault(number - 1), $"There is no window {number}");
+    private bool GoToNumber(int number) => Go(_status.Numbered.ElementAtOrDefault(number - 1), $"There is no buffer {number}");
 
-    private bool GoToLast() => Go(_status.Numbered.Contains(_before) ? _before : null, "No other window was open");
+    private bool GoToLast() => Go(_status.Numbered.Contains(_before) ? _before : null, "No other buffer was open");
 
-    /// <summary>Has commands in the status window go to the next network. Elsewhere, goes to what was open there.</summary>
+    /// <summary>In a buffer with several channels, what is typed goes to the next one from now on, and the core says which. False when there is no other.</summary>
+    private bool TypeToNext()
+    {
+        if (_app.NeighborPart(1) is not { } part)
+        {
+            return false;
+        }
+
+        _app.Current = part;
+        return true;
+    }
+
+    /// <summary>Has commands in the status buffer go to the next network. Elsewhere, goes to what was open there.</summary>
     private void GoToNextNetwork()
     {
         var all = _status.Networks;
+        if (TypeToNext())
+        {
+            return;
+        }
+
         if (all.Count == 0)
         {
             Tell(NoNetwork);
@@ -274,7 +304,7 @@ internal sealed partial class TerminalApp
         static Task<bool> Done(bool isDone = true) => Task.FromResult(isDone);
         switch (typed.Name)
         {
-            case "window":
+            case "buffer":
                 return Window(typed) is { } went ? Done(went) : null;
             case "layout" when typed.First == "SAVE":
                 // The core numbers the networks too, which leaves alone what has a number.
@@ -283,13 +313,13 @@ internal sealed partial class TerminalApp
             case "goto" when IsStatus(typed.Rest):
                 return Done(Go(_status.Window, ""));
             case "close" or "wc" when isStatus && typed.Rest.Length == 0:
-                return Problem("The status window stays open. /disconnect disconnects from a network, and /quit leaves AppleCat");
+                return Problem("The status buffer stays open. /disconnect disconnects from a network, and /quit leaves AppleCat");
             case "quit":
                 return QuitAsync(typed.Rest);
             case "help" when typed.Rest.TrimStart('/').Equals("quit", StringComparison.OrdinalIgnoreCase):
                 Tell("/quit [REASON]. Disconnects from every network and leaves AppleCat. The reason is for the others to see. To disconnect from one network only, type /disconnect");
                 return Done();
-            case "help" when typed.Rest.TrimStart('/').Equals("window", StringComparison.OrdinalIgnoreCase):
+            case "help" when typed.Rest.TrimStart('/').ToLowerInvariant() is "buffer" or "window":
                 return HelpWithWindowsAsync();
             case "nick" when typed.Rest.Length == 0:
                 Tell("Your nick is " + (NetworkHere is { IsConnected: true } there ? there.Nick : UsualNick));
@@ -326,7 +356,7 @@ internal sealed partial class TerminalApp
 
     private async Task<bool> HelpWithWindowsAsync()
     {
-        await Commands.TypedAsync(_app, Here, "/help window");
+        await Commands.TypedAsync(_app, Here, "/help buffer");
         Tell(SplitUsage);
         return true;
     }
@@ -376,7 +406,7 @@ internal sealed partial class TerminalApp
             case "MOVE" when _shown != _status.Window:
                 return MoveWindow(typed.After);
             case "CLOSE" or "NUMBER" or "MOVE" when _shown == _status.Window:
-                Tell("The status window stays open, and is always number 1");
+                Tell("The status buffer stays open, and is always number 1");
                 return false;
             default:
                 return null;
@@ -398,12 +428,12 @@ internal sealed partial class TerminalApp
         };
         if (to is not { } place)
         {
-            Tell("/window move needs up, down, first, last or a number from 2, as the status window is always number 1");
+            Tell("/buffer move needs up, down, first, last or a number from 2, as the status buffer is always number 1");
             return false;
         }
 
         _status.Move(_shown!, place);
-        Tell($"{_shown!.Title} is window {_status.Numbered.ToList().IndexOf(_shown) + 1}");
+        Tell($"{_shown!.Title} is buffer {_status.Numbered.ToList().IndexOf(_shown) + 1}");
         return true;
     }
 
@@ -470,7 +500,7 @@ internal sealed partial class TerminalApp
         var end = first >= 0 ? first : FitsBefore(where, where.Lines.Count);
         if (end <= 0)
         {
-            if (where != _status.Window && await Commands.LoadOlderAsync(_app, where, says: false) > 0 && _shown == where)
+            if (where != _status.Window && await Commands.LoadOlderAsync(_app, TalkOf(where), says: false) > 0 && _shown == where)
             {
                 end = _page is { } still ? where.Lines.IndexOf(still.First) : FitsBefore(where, where.Lines.Count);
             }

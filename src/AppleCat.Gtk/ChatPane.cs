@@ -141,5 +141,5 @@ internal sealed class ChatPane : IDisposable
     }
 
     /// <summary>The message box is called by what is written in it.</summary>
-    public void NameBox() => Widgets.SetName(Box.View, SplitLook.Name(Shown?.ReplyingTo is { } line ? $"Reply to {line.Sender}" : "Message", Called));
+    public void NameBox() => Widgets.SetName(Box.View, SplitLook.BoxName(Shown, Called));
 }

@@ -146,7 +146,7 @@ internal sealed partial class TerminalApp
     private bool IsCommand(string text) => Commands.IsCommand(text, _app.Preferences);
 
     /// <summary>Lets the Up key go through what was sent from here.</summary>
-    private void RefreshHistory() => _questions.SetHistory(_shown is { } here ? _app.SentFrom(here) : []);
+    private void RefreshHistory() => _questions.SetHistory(Writes is { } here ? _app.SentFrom(here) : []);
 
     private void Accept()
     {
@@ -209,7 +209,7 @@ internal sealed partial class TerminalApp
     /// <summary>Sends a message, or does a command.</summary>
     private async Task SendAsync(WrittenText written)
     {
-        if (_shown is not { } here)
+        if (Writes is not { } here)
         {
             return;
         }
@@ -251,14 +251,14 @@ internal sealed partial class TerminalApp
             return;
         }
 
-        if (to != _status.Window && !(to.Kind == ConversationKind.Server ? _app.Networks.Contains(to.Network) : _app.Conversations.Contains(to)))
+        if (to != _status.Window && !(to.Kind == ConversationKind.Server ? _app.Networks.Contains(to.Network) : _app.Conversations.Contains(to.Buffer)))
         {
             _questions.Message = _questions.Written.Length == 0 ? written : _questions.Message;
             Tell($"Not sent, because {to.Title} was closed");
             return;
         }
 
-        if (IsCommand(text) && (_shown != here || Here != to))
+        if (IsCommand(text) && (Writes != here || Here != to))
         {
             PutBack();
             Tell($"The command wasn't run, because something else is open now. It is still in {here.Title}");
@@ -290,13 +290,14 @@ internal sealed partial class TerminalApp
         // Nothing is lost, unless something else is there by now.
         void PutBack()
         {
-            if (_shown == here && _questions.Written.Length == 0)
+            var buffer = here.Buffer;
+            if (_shown == buffer && _questions.Written.Length == 0)
             {
                 _questions.Message = written;
             }
-            else if (_shown != here && here.Draft.Length == 0)
+            else if (_shown != buffer && buffer.Draft.Length == 0)
             {
-                KeepDraft(here, written);
+                KeepDraft(buffer, written);
             }
         }
     }
@@ -371,11 +372,11 @@ internal sealed partial class TerminalApp
         }
     }
 
-    /// <summary>What /window has here and nowhere else, together with the rest.</summary>
+    /// <summary>What /buffer has here and nowhere else, together with the rest.</summary>
     private (List<string> All, string Before)? OwnWords(string text)
     {
         var start = text.LastIndexOf(' ') + 1;
-        if (start == 0 || Typed.Read(_app, text) is not { Name: "window" } typed)
+        if (start == 0 || Typed.Read(_app, text) is not { Name: "buffer" } typed)
         {
             return null;
         }

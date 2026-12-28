@@ -30,7 +30,7 @@ internal static class TerminalOptions
     public static readonly string[] Parts = ["window", "network", "nick", "modes", "lag", "typing", "activity", "scripts", "more"];
 
     public static NamedSetting<Preferences> Layout { get; } = Options.OfSystem(
-        Section, "terminal_layout", "windows takes the whole screen, with one window that can be split. plain only writes new messages above the line you type in, and nothing changes afterwards", "windows", "plain");
+        Section, "terminal_layout", "windows takes the whole screen, which can be split to see several buffers. plain only writes new messages above the line you type in, and nothing changes afterwards", "windows", "plain");
 
     /// <summary>What the first start asks. It goes before the others, since it changes them.</summary>
     public static NamedSetting<Preferences> ScreenReader { get; } = WithEffect(Options.OfSystem(

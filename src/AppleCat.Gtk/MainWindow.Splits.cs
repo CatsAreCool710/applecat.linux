@@ -99,7 +99,7 @@ internal sealed partial class MainWindow
 
     private void InEach(Action action) => _panes.ForEach(p => In(p, action));
 
-    private ChatPane? PaneOf(Conversation? conversation) => conversation is null ? null : _panes.Find(p => p.Shown == conversation);
+    private ChatPane? PaneOf(Conversation? conversation) => conversation is null ? null : _panes.Find(p => p.Shown?.Buffer == conversation.Buffer);
 
     private ChatPane NewPane() => new(_app, this, _speller, RunAsync, Paste, text => _ = RunAsync(TellAsync(text)));
 
@@ -170,7 +170,7 @@ internal sealed partial class MainWindow
     {
         if (pane != _active && _in is null && pane.Shown is { } shown && _panes.Contains(pane))
         {
-            _unread = SplitLook.UnreadOf(shown);
+            _unread = SplitLook.UnreadOf(shown.Buffer);
             _app.Current = shown;
             if (_active != pane)
             {
@@ -207,7 +207,7 @@ internal sealed partial class MainWindow
         _active = _panes[splits.At];
 
         // Whoever loses a conversation gives up what was being written before another one shows it.
-        var changed = _panes.Where(p => p.Shown != p.Split!.Shown).ToList();
+        var changed = _panes.Where(p => p.Messages.Shown != p.Split!.Shown).ToList();
         var gone = old.Except(_panes).ToList();
         foreach (var pane in changed.Concat(gone))
         {
@@ -224,17 +224,22 @@ internal sealed partial class MainWindow
         _area.Show(_panes, _active);
         foreach (var pane in changed.Where(p => p != _active))
         {
-            In(pane, () => ShowConversation(pane.Split!.Shown, isQuiet: true));
+            In(pane, () => ShowConversation(pane.Split!.Shown?.Talk, isQuiet: true));
         }
 
         // A screen reader reads the name of a pane that the user comes into, which says it all.
         var isMoving = focused is not null && focused != _active;
         var isEntered = _active != before && _active.Widget.HasFocusWithin();
         var isNamed = splits.IsSplit && (isMoving || isEntered);
-        var isQuiet = _app.Current != splits.Here.Shown || isNamed;
+        var isQuiet = _app.Current?.Buffer != splits.Here.Shown || isNamed;
         if (changed.Contains(_active))
         {
-            ShowConversation(splits.Here.Shown, isQuiet);
+            ShowConversation(splits.Here.Shown?.Talk, isQuiet);
+        }
+        else if (_active.Shown != splits.Here.Shown?.Talk)
+        {
+            // Another channel in the same buffer, which the core tells of.
+            ShowConversation(splits.Here.Shown?.Talk, isQuiet: _active == before || isQuiet);
         }
         else if (_active != before)
         {
@@ -271,7 +276,7 @@ internal sealed partial class MainWindow
         _updateMenus();
         if (_shown is { } open && !isQuiet && Activity.IsAny)
         {
-            Say(_arriving ?? open.Spoken);
+            Say(_arriving ?? MorePages.SpokenOf(open));
         }
 
         _arriving = null;
@@ -282,7 +287,7 @@ internal sealed partial class MainWindow
     {
         foreach (var pane in _panes)
         {
-            var its = pane.Split?.Shown ?? pane.Shown;
+            var its = pane.Split?.Shown ?? pane.Shown?.Buffer;
             pane.Call(_main is null ? SplitLook.NameOf(_app.Splits, its) : "", SplitLook.TitleOf(its), pane == _active);
         }
     }

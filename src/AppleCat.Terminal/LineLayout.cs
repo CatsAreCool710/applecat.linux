@@ -40,17 +40,21 @@ internal sealed partial class LineLayout
     public LineLayout(Preferences preferences, Paint paint, Rgb background)
     {
         (_preferences, _paint) = (preferences, paint);
-        _composer = new(preferences, paint.HasColors, background);
+        _composer = new(preferences, paint.HasColors, background) { HomeOf = _ => _network };
 
         // It checks once more whether text can be read, in the colors that the terminal really has.
         (paint.Background, paint.Enough) = (background, preferences.HasHighContrast ? ReadableColors.Strong : ReadableColors.Enough);
     }
+
+    /// <summary>What the line that is being laid out is about. Nicks can have colors of the user's there.</summary>
+    private ChatNetwork? _network;
 
     /// <summary>The rows of a line.</summary>
     /// <param name="origin">The network it is from, where lines of several are together.</param>
     /// <param name="network">The network it is about, which knows who is away.</param>
     public List<string> Rows(ChatLine line, ServerRules rules, int width, string origin = "", ChatNetwork? network = null)
     {
+        _network = network;
         var body = new List<Piece>();
         if (origin.Length > 0 && !line.IsSeparator)
         {

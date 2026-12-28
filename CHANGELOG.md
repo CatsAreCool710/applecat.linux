@@ -6,20 +6,24 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Added
 
+- Desktop: Buffers of your own can show several channels and private chats together, with each message saying where it is from. Ctrl+Shift+K goes to the next one to type to. New buffer in the Buffer menu makes one, and so does `/buffer new pets #cats #dogs`.
+- Terminal: `/buffer new pets #cats #dogs` shows several channels in one buffer, and Ctrl+X goes to the next one to type to.
+- Desktop: Only networks that I use, in the Networks window, leaves out the others. So does `/set networks_used_only on`.
+- AppleCat tells you once about a network that you added to your bouncer from another program, or adds it by itself with `/set bouncer_add_networks on`.
 - `/set speech_fallback_voice on` turns on the fallback voice, which speaks when no screen reader is running.
-- Desktop: Up to four conversations can be beside each other or below each other in the main window, each with its messages and message box. Splits in the View menu opens them, Ctrl+F6 goes to the next, and they come back after a restart and with a layout.
-- Desktop: Conversations can be dragged into another order with the mouse, in the list and in the tabs. Ctrl+Shift+Page up and Page down do the same for the one that you are at in the list: they move it there, and not only its number.
+- Desktop: Up to four buffers can be beside each other or below each other in the main window, each with its messages and message box. Splits in the View menu opens them, Ctrl+F6 goes to the next, and they come back after a restart and with a layout.
+- Desktop: Buffers can be dragged into another order with the mouse, in the list and in the tabs. Ctrl+Shift+Page up and Page down do the same for the one that you are at in the list: they move it there, and not only its number.
 - Desktop: The title bar has the colors of a color theme, where the desktop leaves it to programs. `/set color_title_bar off` turns it off.
 - Desktop: Lists, dialogs, the message box and the status bar can have another font than messages, with `/set window_font` or on the Window tab of Appearance.
 - Desktop: The window can let what is behind it shine through, with `/set window_opacity 90`, on desktops that can do it. Dialogs stay solid, and with high contrast everything does.
 - Desktop: The Colors tab shows a small AppleCat in the colors that you choose, and says the same in words. You can have one color theme for day and one for night, and choose the accent color from a list, with that of your desktop, where it has one, among them.
 - Desktop: Color themes have a window of their own, with an example and the colors of each in words. The colors of a theme can be changed there. The color manager says how well each color stands out, makes it lighter or darker, and saves the colors as a theme.
-- Desktop: You can give a nick a color of your own, with Nick color in its menu, and a network one that marks its conversations. Conversations with something new are colored in the list and the tabs, by whether it is a message, a private message or a mention, and `/set activity_colors off` turns that off.
+- Desktop: You can give a nick a color of your own, with Nick color in its menu, and a network one that marks its buffers. Buffers with something new are colored in the list and the tabs, by whether it is a message, a private message or a mention, and `/set activity_colors off` turns that off.
 - Desktop: Emoji are in color or in the color of the text, and larger in messages that are nothing but a few. The settings are `color_emoji` and `large_emoji`.
-- Desktop: Words you search for are marked in the messages, until Escape, another conversation or `/find -clear`. `/set mark_found off` turns it off.
+- Desktop: Words you search for are marked in the messages, until Escape, another buffer or `/find -clear`. `/set mark_found off` turns it off.
 - Desktop: Marks beside the scroll bar show mentions, bookmarks, found messages and the first unread one. Point at one to read what it is, and click to go there. `/set scroll_marks off` turns them off.
 - Desktop: The message under the mouse has buttons: Reply, React, Copy and More. They never cover words, and the menu of a message has the same for the keyboard. `/set message_buttons off` hides them.
-- Desktop: There can be a picture behind the messages, for all conversations or for one, and moving pictures can move. Both are off until you turn them on, on the Effects tab of Appearance. A picture is always made faint enough to read on.
+- Desktop: There can be a picture behind the messages, for all buffers or for one, and moving pictures can move. Both are off until you turn them on, on the Effects tab of Appearance. A picture is always made faint enough to read on.
 - Desktop: Jump to first unread says what time that message is from. Two new settings say when it and Jump to latest show: `scroll_jump_unread` and `scroll_jump_latest`.
 - Desktop: `/set graphics_acceleration off` draws without the graphics card, from the next start, for when the window stays empty or looks broken.
 - `/set alternate_nick`, also on the General page of Settings, has the nicks to take when yours is in use, for networks that have none of their own.
@@ -27,19 +31,19 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - Desktop: F1 opens AppleCat help, a guide to all of it, which Ctrl+F searches. The commands are on Ctrl+Shift+/ now.
 - Desktop: The Edit menu has Undo, Redo, Cut, Copy, Copy link, Paste and Select all. In the message list, Copy and Select all are about messages.
 - Desktop: A long message that shows only its start ends with Show more, which a click opens.
-- Desktop: The conversation list is a tree. Left puts away the conversations of a network, Right shows them again, and screen readers say the level. What is unread in them is then counted at the network. Space opens a conversation, like Enter.
+- Desktop: The buffer list is a tree. Left puts away the buffers of a network, Right shows them again, and screen readers say the level. What is unread in them is then counted at the network. Space opens a buffer, like Enter.
 - Desktop: AppleCat can keep running when you close its window, with `/set keep_running on` or on the General page of Settings. Where the desktop has a tray, AppleCat's icon is in it, with a menu to open AppleCat or exit. Without one, start AppleCat again to come back to its window.
 - Desktop: The icon in the dock or panel shows how many messages wait and asks for attention when one comes, where the dock or panel can do that. `/set taskbar_count` and `/set flash_taskbar` turn it off.
 - Desktop: AppleCat checks spelling in the message box, with the dictionaries that are installed for all programs, such as those from hunspell packages. What is wrong has a wavy underline, which screen readers tell of too, and the menu has suggestions, ignores a word or adds it to your dictionary. `/set spelling off` turns it off, and `/set spelling_language` chooses the language.
-- Desktop: Typing the first letters goes to a nick or a conversation in its list. The back button of the mouse goes to the last viewed conversation, and pointing at a name that is cut short shows all of it.
+- Desktop: Typing the first letters goes to a nick or a buffer in its list. The back button of the mouse goes to the last viewed buffer, and pointing at a name that is cut short shows all of it.
 - Desktop: A shortcut can have any number of keys, such as Ctrl+K, C, X, also for what is in the menus. Each step is spoken, and Escape cancels it.
 - Desktop: Pages of scripts and what is new have their headings in a list beside the text, and their links below it.
 - Desktop: Network settings is in the AppleCat menu. Starting at login and opening irc: links can have shortcuts too.
 - Desktop: Several files can be chosen to upload at once.
-- Desktop: Go to conversation says the first match while you type, and adds the network when there are several.
+- Desktop: Go to buffer says the first match while you type, and adds the network when there are several.
 - Desktop: The setup asks how often to look for updates of scripts and plugins.
-- Desktop: Pictures of links can be shown below the messages, with the settings `link_pictures` and `link_picture_width`, or for one conversation with `pictures`. A click makes one larger. The title of a page is shown there too, with `link_titles`.
-- Desktop: Joins, parts and other events, encrypted messages and conversations have icons, which `/set icons off` takes away. Roles can be icons too. Screen readers say what they mean, and not that there is an icon.
+- Desktop: Pictures of links can be shown below the messages, with the settings `link_pictures` and `link_picture_width`, or for one buffer with `pictures`. A click makes one larger. The title of a page is shown there too, with `link_titles`.
+- Desktop: Joins, parts and other events, encrypted messages and buffers have icons, which `/set icons off` takes away. Roles can be icons too. Screen readers say what they mean, and not that there is an icon.
 - Desktop: Several messages can be selected, with Shift and the arrows, Ctrl+A or the mouse, and copied together with Ctrl+C. Several nicks can be selected in the same way, to mention, copy, invite, ignore, op or kick them all from their menu.
 - Desktop: While you type a command, or a word that starts with @, # or a colon, suggestions come up: commands, nicks, channels and emoji. Up and Down choose one, Tab uses it, and Escape puts them away. Focus stays in the message box. The first one is spoken when you pause. The Typing tab of Settings has it all, and `/set suggestions off` turns it off.
 - A network can have several servers, each with its own password, port and kind of address. They are tried in turn.
@@ -62,11 +66,11 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - Terminal: `/names` shows people who are away fainter, and says who they are.
 - Terminal: Codes for bold, colors and so on are letters in reverse while you type them, such as B for bold.
 - Terminal: Terminals and systems without UTF-8 get the closest letters that they have, and emoji by their names. `/terminal_encoding` sets it.
-- The desktop version and the terminal version know of each other. Start one while the other runs, and it offers to close that one and go on with the same networks, conversation and unsent text. `--take-over` does it without asking.
+- The desktop version and the terminal version know of each other. Start one while the other runs, and it offers to close that one and go on with the same networks, buffer and unsent text. `--take-over` does it without asking.
 - Desktop: Colors for what you write are all there: the 99 numbered ones by name, any exact color, and a background, with a line that shows how it looks. Ctrl+Shift+J finds an emoji by its name, for the message box and for reactions.
 - Desktop: Color themes can be chosen, saved from the colors you have, added from a file, given to others and removed, on the Colors tab of Appearance in Settings. There is an accent color, and every color can be changed there, also those of the windows and the 16 that people use in messages. The window follows them, and high contrast, in all its parts.
 - Desktop: How formatted text will look can be shown above the message box, and buttons for formatting, color and emoji below it. Text that people type as \*bold\* or \_underlined\_ is shown that way, with /slashes/ for italics if you like, and with or without the signs.
-- Desktop: Conversations can be tabs in a row above or below the messages, besides the list.
+- Desktop: Buffers can be tabs in a row above or below the messages, besides the list.
 - Desktop: What happens with a text that is too long for one message can be chosen on the new Writing page of Settings: ask, upload it, join it into one line, send it, or put it on a paste site.
 - Terminal: AppleCat asks what to do with a text that is too long for one message, and a word answers: upload it, join it into one line, send it, or put it on a paste site.
 - `/paste` puts a file or a text on a paste site.
@@ -74,14 +78,14 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - Desktop: Pictures of people and of networks can be shown. This is off at first, since the sites they are on see your IP address.
 - Desktop: People who are away are dimmer in the nick list, and pointing at a nick shows what is known about them. Details in the menu of a nick has the same.
 - Alt+Shift+Up and Alt+Shift+Down go through the messages that mention you.
-- Desktop: Ctrl+Shift+H lists all mentions, Ctrl+Shift+R marks everything as read, Ctrl+Shift+Q goes to the last viewed conversation, and F2 changes the topic.
+- Desktop: Ctrl+Shift+H lists all mentions, Ctrl+Shift+R marks everything as read, Ctrl+Shift+Q goes to the last viewed buffer, and F2 changes the topic.
 - Text can be struck through, in letters of equal width, or with reversed colors, and Ctrl+O goes back to plain text.
 - Desktop: Ctrl+Shift+X strikes text through. All of the formatting is under Format in the Edit menu.
 - Desktop: Settings has a Connection page: prefer IPv4 or IPv6, how long to wait and how often to try again, which channels to join then, and one proxy for all networks and the web. Each network can have its own.
 - `/set` changes how AppleCat connects: IPv4 or IPv6, how long to wait and how often to try again, which channels to join then, and one proxy for all networks and the web. Each network can have its own.
 - Desktop: Plugins can put something in the status bar, such as what is playing or how busy the computer is, in a format of your own. Status bar in the Extras menu turns each on, and Say status reads it.
 - Terminal: Plugins can put something in the status bar and the title, such as what is playing or how busy the computer is, in a format of your own.
-- `/exec` runs a program and shows what it writes, or sends it to a conversation or a person.
+- `/exec` runs a program and shows what it writes, or sends it to a buffer or a person.
 - You choose whether the time of a new message is spoken always, only while AppleCat is in the foreground, or only in the background.
 - What AppleCat speaks through and what plays its sounds can be chosen with `/set speech_through`, `/set fenrir_socket` and `/set sound_system`.
 - Desktop: The Speech and Sounds pages of Settings have what AppleCat speaks through and what plays its sounds.
@@ -90,20 +94,20 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - Terminal: What happens while you are on another console, or in another window of tmux or GNU Screen, is spoken as the speech settings say for the background.
 - Bookmarks keep a message for later, with a note. `/bookmark` adds one.
 - Desktop: Bookmarks are in the Go menu.
-- Desktop: Conversations move up and down with Ctrl+Shift+Page up and Page down.
-- A layout saves the whole order of the conversations, with pins and windows, to go back to it. `/layout` does that.
-- Terminal: `/window move` moves a conversation.
-- The settings of a conversation have what is spoken there, whether that is everything, only mentions or nothing, your own messages, and whether many at once are summarized. What Settings hides everywhere can still be shown there.
+- Desktop: Buffers move up and down with Ctrl+Shift+Page up and Page down.
+- A layout saves the whole order of the buffers, with pins and windows, to go back to it. `/layout` does that.
+- Terminal: `/buffer move` moves a buffer.
+- The settings of a buffer have what is spoken there, whether that is everything, only mentions or nothing, your own messages, and whether many at once are summarized. What Settings hides everywhere can still be shown there.
 - What you missed can be told when you come back from another program, with who wrote and how many messages mention you. `/missed` does it at any time.
 - Someone can have a sound of their own, for all their messages or only for private ones, some channels or a network. `/personsound` adds one.
 - Desktop: The People tab of Sounds in Settings lists the sounds of people, and Sound in the menu of a nick adds one.
 - Desktop: Sound files, or a zip file with many, can be imported and used for people, with Manage people sounds on the People tab of Sounds. AppleCat keeps copies, and backups have them too.
 - `/cap info` shows what a server offers and what of it is used.
 - Desktop: What a server offers is in the Tools menu too, and the settings of a network turn each one on or off.
-- Desktop: You choose what a double click on a nick and a middle click on a conversation do. Page up and Page down in the message box can scroll the messages, or go half a page, and Ctrl with the mouse wheel changes the zoom.
-- Desktop: Messages, the message box and the list of conversations each have a text size of their own, beside the zoom.
+- Desktop: You choose what a double click on a nick and a middle click on a buffer do. Page up and Page down in the message box can scroll the messages, or go half a page, and Ctrl with the mouse wheel changes the zoom.
+- Desktop: Messages, the message box and the list of buffers each have a text size of their own, beside the zoom.
 - Before a script or plugin is installed, the files that come with it are listed, with where they are from and their license.
-- Search history looks in the open conversation, its network or everywhere, for one person or all, and in what the bouncer keeps too.
+- Search history looks in the open buffer, its network or everywhere, for one person or all, and in what the bouncer keeps too.
 - Desktop: Find their messages, in the menu of a message, goes back through what one person said.
 - Do not disturb can turn itself on every day, in hours you choose.
 - Desktop: A script or plugin that needs a key for a site has a button to sign in on its page in Settings, and a command of its own for it.
@@ -115,28 +119,28 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - Desktop: A picture that a link goes to can be shown in a window, and saved.
 - Several joins and quits can be gathered in one line, and long messages folded. `/unfold` shows all of it.
 - Desktop: The settings have new pages for private chats, reading, links, spam and scams, many sounds at once, and privacy.
-- Desktop: The list of conversations can be hidden, and the window made more compact.
+- Desktop: The list of buffers can be hidden, and the window made more compact.
 - Drawings made of letters stay whole, and are made smaller to fit.
-- The number keys can go to conversations or networks, or read messages, and a shortcut can be two keys one after the other.
+- The number keys can go to buffers or networks, or read messages, and a shortcut can be two keys one after the other.
 - What's new is shown once after an update.
 - Sounds can go to a device you choose.
 - Terminal: Tab after `/topic` fills in the topic, and another Tab after the only choice goes on with what comes next.
 - Terminal: Lists, windows and questions of scripts are written as numbered lines, and answered at the prompt.
 - A command that you pasted is run only after a question.
 - Desktop: Tools for channels, server operators, bouncers and timers, and lists of who is ignored, a friend or a relay bot, each in a window.
-- Desktop: File transfers and direct chats in a window. Files can be dropped on a conversation or pasted into the message box.
+- Desktop: File transfers and direct chats in a window. Files can be dropped on a buffer or pasted into the message box.
 - Desktop: Scripts and plugins can be found, installed, updated and set up in one window, which also says what is new in each.
-- Desktop: A conversation can have a window of its own (Ctrl+Shift+W).
+- Desktop: A buffer can have a window of its own (Ctrl+Shift+W).
 - Desktop: One message, or a report for whoever looks into a fault, opens as text that can be read by letter, word and line (F4).
 - Desktop: Lists of every mention of you and every link, and F3 to find the same words again.
 - Desktop: Buttons to go to the first unread and to the newest message, which are there only while they lead somewhere.
 - Networks can be imported from other programs, and accounts registered.
 - Desktop: Encryption, saved history and the raw log each have a window.
-- Desktop: AppleCat for the desktop, with networks, conversations, the nick list, search, backups and every setting.
+- Desktop: AppleCat for the desktop, with networks, buffers, the nick list, search, backups and every setting.
 - Terminal: AppleCat in a terminal, with commands for everything.
 - Terminal: Tab completes commands and what comes after them, windows have numbers, Page up and Page down go through messages, and a status bar can be turned on.
 - Desktop: Settings has the other format for copying, with one of your own, on the Copying tab of Messages. The Events tab of Sounds says which profile its sounds belong to.
-- Desktop: The settings of a conversation have its window number, its pin, the name of its log file, and joins and parts from inactive nicks.
+- Desktop: The settings of a buffer have its window number, its pin, the name of its log file, and joins and parts from inactive nicks.
 - Desktop: The windows for formats explain the names in curly brackets, and the formats of a network can go by the settings again with one choice.
 - The first start asks whether to look for updates of scripts and plugins.
 - Desktop: The window of a picture can copy it, and show it in its full size, to go around in with the arrow keys.
@@ -146,13 +150,17 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Changed
 
+- Buffer is the word for everything in the list now: servers, channels, private chats and what you make yourself. The command is `/buffer`. `/window`, `/w` and `/wc` still work.
+- Desktop: The Buffer menu fits what is open: a server has its connection, features and settings there, a channel its topic and channel tools, a private chat Whois and direct connections, and a buffer of your own Change buffer and Type to. New buffer is in it now, and no longer in the View menu.
+- Closing a buffer goes back to the one you used last, and closing that to the one before it, through all networks. `/set buffer_after_close neighbor` goes to the next in the list instead.
+- soju or ZNC itself is only in the list while you are at it or while it can't connect. On the desktop, Ctrl+Shift+B opens its window from anywhere, with a button for its messages, and `/soju`, `/znc` and `/bouncer` work on any network. `/set show_bouncers on` has it in the list as before.
 - Terminal: `/set screen_reader on` also turns off the topic above the messages and the nicks at the side, and not only the status bar.
 - Desktop: Jump to latest shows once a screen and 50 newer messages are below you, and no longer after one screen.
 - The Speech page of Settings is easier to find your way in. Each tab answers one question: what is spoken, how it is spoken, what is different in the background, what is summarized, and how lists are read. The presets are right there instead of behind a button, also for each network.
 - There are more presets for speech: the word "mention" before or after a message, a short form, only the message, or the time last. The message list has more too, such as without the word "mention".
 - What is added after a message that ends a sentence no longer makes screen readers say its period.
 - What's new only tells what is new in the program that you use, the one for the desktop or the one for the terminal.
-- Desktop: The conversation list goes back to the open conversation when you leave it. A click on Jump to latest goes on to the message box, and with the keyboard you stay in the messages.
+- Desktop: The buffer list goes back to the open buffer when you leave it. A click on Jump to latest goes on to the message box, and with the keyboard you stay in the messages.
 - Desktop: AppleCat starts quietly when you log in: minimized, or without a window if it keeps running when closed. `--quiet` does so too.
 - Desktop: In GNOME, messages that a screen reader has read already are in the list of notifications too, also when they don't pop up.
 - Desktop: Day lines and the line for new messages are told as separators, and aren't counted in the position that a screen reader says.
@@ -167,7 +175,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - Desktop: The question about many lines says how long sending takes and where an upload goes, and doesn't offer to upload what you write in an encrypted chat.
 - A connection that breaks every few minutes is retried more slowly each time. Connect works while AppleCat waits, and connects at once.
 - What you send from another device, such as your phone, is read in the background too, as are reactions, deleted messages and channels you join or leave.
-- Desktop: The Conversation menu has menus of their own for muting, DCC and the order of windows.
+- Desktop: The Buffer menu has menus of their own for muting, DCC and the order of windows.
 - Shortcuts of your own go before the number keys, so Alt+Q and the like can do something else. Two uses of the number keys can't have the same keys.
 - Variables of scripts and plugins start with the name of what they are from, such as `$nowplaying.title`.
 - Terminal: Questions about something risky, such as trusting a certificate or restoring a backup, take the whole word yes. A letter typed by mistake doesn't do it any more.
@@ -186,7 +194,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 - Desktop: A command leaves the message box also when you have no network at all. Up brings it back.
 - Desktop: The time, the icons and the nick stay on the same line as the message when lines are higher than usual.
-- Desktop: New messages keep scrolling in after you read a few lines back, and when you leave a conversation and come back. A message that has focus is never moved out of sight, and pictures that load later no longer push the newest message away.
+- Desktop: New messages keep scrolling in after you read a few lines back, and when you leave a buffer and come back. A message that has focus is never moved out of sight, and pictures that load later no longer push the newest message away.
 - In the settings of scripts and plugins, the example under a format has the values of their own variables, instead of the variables as they are written.
 - Terminal: A command leaves the line when you press Enter, also when it fails or there is none by that name. Up brings it back.
 - Desktop: The time is shown after the message when you choose that. It always came first.
@@ -195,11 +203,11 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - Desktop: A network can't have the same server twice, which lost its password. Channels in its list compare as the network does, so #a[ and #a{ are the same, and one that is only kept open keeps its key and commands when you add it. When a name is refused, Cancel goes to the one in the list.
 - Desktop: Saving a layout, or ignoring someone, asks before it replaces what is there.
 - Desktop: A network's name keeps its underscores when AppleCat asks whether to remove it and its history.
-- Desktop: A pasted command is asked about wherever it was pasted, also in front of, inside or after what you typed. It stays a pasted one when you type on, undo, or go to another conversation and back, which could make it run without the question.
+- Desktop: A pasted command is asked about wherever it was pasted, also in front of, inside or after what you typed. It stays a pasted one when you type on, undo, or go to another buffer and back, which could make it run without the question.
 - Desktop: The back button of the mouse goes back once. It could end where it started.
 - Desktop: A window with who someone is no longer takes the keyboard from another program when the answer comes late.
 - Desktop: Links that are opened while AppleCat asks you something wait until you have answered.
-- Desktop: AppleCat comes back in full screen when you left it so, as do windows of conversations.
+- Desktop: AppleCat comes back in full screen when you left it so, as do windows of buffers.
 - Desktop: When you log out, the system waits until your messages and settings are saved, and why AppleCat can't start is shown in a window.
 - What was said is saved after a crash too.
 - Errors in the background that AppleCat gets over are told, and written to `errors.log`.
@@ -225,7 +233,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - Desktop: When the system refuses to start AppleCat at login or to open links in it, you are told after the settings have closed. The message closed together with them.
 - Terminal: A message with a certain broken character in it no longer keeps AppleCat from drawing the screen.
 - Desktop: Stop in the Timers window stops the timer that is shown there, also when another one has ended since the window was opened.
-- Terminal: A split window whose conversation isn't open yet can't become the active one. What you typed went to the conversation you were in before.
+- Terminal: A split window whose buffer isn't open yet can't become the active one. What you typed went to the buffer you were in before.
 - Desktop: Channel tools can be used as soon as you become an operator, without opening the window again.
 - Desktop: When something goes wrong in what AppleCat does each second, it says so and goes on. Reconnecting, timers and being away could stop for good.
 - Desktop: Notifications are looked for again when the desktop didn't have them at first.
@@ -244,8 +252,8 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - Terminal: Notifications, and speech through Orca and Cthulhu, work when the terminal wasn't told where the desktop is, such as over SSH, on a console, or in a terminal multiplexer that was started before it.
 - Closed private chats stay closed until someone writes something new there. They could come back after connecting.
 - A ban on the network behind your bouncer no longer cuts AppleCat off from the bouncer.
-- Desktop: The message list has a row for the keyboard again after you were in another conversation. Tab went to a row out of sight, and nothing was read.
-- Desktop: Tab goes to the open conversation in the list of conversations, not to the first one.
+- Desktop: The message list has a row for the keyboard again after you were in another buffer. Tab went to a row out of sight, and nothing was read.
+- Desktop: Tab goes to the open buffer in the list of buffers, not to the first one.
 - Settings, passwords and logs can only be read by you, also those from before.
 - You are marked away by yourself after the time you chose. GNOME and X tell how long the computer wasn't used. On other desktops it is the time since AppleCat was used.
 - Shortcuts with Shift and a number work, and so do all shortcuts with a keyboard for another alphabet, such as Russian or Greek.
@@ -271,7 +279,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - Desktop: Show in folder, for a file that was sent, selects the file where your file manager can do that.
 - Desktop: Restoring a backup says when it has no saved passwords, and Back up says that its password is needed to restore them.
 - The text of a license that Acornima needs comes with AppleCat, and About names three libraries that were missing there.
-- Terminal: AppleCat asks before every command that you pasted, as it should: also when you pasted it before or into other text, typed more, went to another conversation or said no at first, and when it is the answer to a question or a list. A command that was left in the message when AppleCat ended is asked about too.
+- Terminal: AppleCat asks before every command that you pasted, as it should: also when you pasted it before or into other text, typed more, went to another buffer or said no at first, and when it is the answer to a question or a list. A command that was left in the message when AppleCat ended is asked about too.
 - Terminal: A command that you type instead of an answer no longer takes away the message you were writing.
 - Terminal: A password that AppleCat or a script asks for isn't shown while you type it.
 - Terminal: `/list` on two networks at once shows both lists, whichever comes first, and says so when the connection is lost before the list is there.

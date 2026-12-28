@@ -60,13 +60,13 @@ internal sealed class WorkingKeys
         var windows = working.Where(k => k.Id.StartsWith(Window, StringComparison.Ordinal)).ToList();
         if (Enumerable.Range(1, 10).All(i => windows.Exists(k => k.Id == Window + i && k.Key.Name == $"Alt+{i % 10}")))
         {
-            yield return "Alt+1 to Alt+0: The first ten windows. The first is the status window";
+            yield return "Alt+1 to Alt+0: The first ten buffers. The first is the status buffer";
             windows.Clear();
         }
 
         foreach (var key in windows)
         {
-            yield return $"{key.Key.Name}: {key.About}{(key.Id == Window + "1" ? ", which is the status window" : "")}";
+            yield return $"{key.Key.Name}: {key.About}{(key.Id == Window + "1" ? ", which is the status buffer" : "")}";
         }
 
         foreach (var same in working.Where(k => !k.Id.StartsWith(Window, StringComparison.Ordinal)).GroupBy(k => k.Id.Length > 0 ? k.Id : "/" + k.Key.Name))

@@ -91,7 +91,7 @@ internal sealed partial class MainWindow
         }
 
         var p = _app.Preferences;
-        _ = _icon!.ShowAsync(p.ShowsWaitingOnTaskbar ? MorePages.WaitingIn(_app.Conversations) : 0, _isWanted);
+        _ = _icon!.ShowAsync(p.ShowsWaitingOnTaskbar ? MorePages.WaitingIn(_app.AllConversations) : 0, _isWanted);
         _tray!.IsWanted = p.KeepsRunning;
         _tray.Alert(_isWanted);
     }

@@ -16,6 +16,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 using System.Collections.Specialized;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using AppleCat.Core;
@@ -124,7 +125,10 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         {
             if (e.PropertyName == nameof(ChatApp.Current))
             {
-                _ = ShowAsync(_status.ViewOf(_app.Current));
+                _current?.PropertyChanged -= OnCurrentChanged;
+                _current = _app.Current;
+                _current?.PropertyChanged += OnCurrentChanged;
+                ShowCurrent();
             }
         };
         _app.PreferencesChanged += () =>
@@ -608,12 +612,12 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
     }
 
     private List<string> RowsOf(ChatLine line) =>
-        _layout.Rows(line, (_status.NetworkOf(line) ?? _shown!.Network).Rules, _display.Width, _shown == _status.Window ? _status.OriginOf(line) : "", _status.NetworkOf(line) ?? _shown!.Network);
+        _layout.Rows(line, (_status.NetworkOf(line) ?? ChatApp.HomeOf(_shown!, line).Network).Rules, _display.Width, _shown == _status.Window ? _status.OriginOf(line) : "", _status.NetworkOf(line) ?? ChatApp.HomeOf(_shown!, line).Network);
 
     /// <summary>Mentions and private messages from elsewhere are written even when they aren't spoken.</summary>
     private void OnAlerted(Alert alert)
     {
-        if (!alert.IsSeen && alert.Conversation != _app.Current && alert.Kind is AlertKind.Mention or AlertKind.PrivateMessage
+        if (!alert.IsSeen && !_app.IsAt(alert.Conversation) && alert.Kind is AlertKind.Mention or AlertKind.PrivateMessage
             && !(_app.Preferences.Speaks && _app.Preferences.SpeaksInBackground))
         {
             Write($"{alert.Title}: {alert.Line.ShownPlainText}");
@@ -641,7 +645,34 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
 
     // ---- What is shown.
 
-    private string Prompt() => $"[{Wording.Shorten(Screen.Plain(_shown?.Title ?? StatusWindow.Name), 24)}] ";
+    private Conversation? _current;
+
+    /// <summary>The open channel has gone into a buffer of the user's, or come out of one that was closed.</summary>
+    private async void OnCurrentChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(Conversation.Buffer))
+        {
+            await _loop.YieldAsync();
+            if (_shown != _status.ViewOf(_app.Current))
+            {
+                ShowCurrent();
+            }
+        }
+    }
+
+    private void ShowCurrent()
+    {
+        if (_status.ViewOf(_app.Current) is var next && next == _shown)
+        {
+            ShowTalk();
+        }
+        else
+        {
+            _ = ShowAsync(next);
+        }
+    }
+
+    private string Prompt() => $"[{Wording.Shorten(Screen.Plain(Writes?.Title ?? StatusWindow.Name), 24)}] ";
 
     private void KeepDraft()
     {
@@ -665,6 +696,18 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
     /// <summary>A text that is from an earlier start can have been pasted then. What came to it since, such as the link of an upload, is known.</summary>
     private WrittenText DraftOf(Conversation where) =>
         _drafts.TryGetValue(where, out var kept) ? kept.Changed(where.Draft) : new(where.Draft, isPasted: true) { IsFromBefore = where.Draft.Length > 0 };
+
+    /// <summary>The user types to another channel of the same buffer. What they were writing goes there then.</summary>
+    private void ShowTalk()
+    {
+        TellTyping(TypingState.Done);
+        (_completion, _people) = (null, null);
+        RefreshHistory();
+        if (!_questions.IsAsking)
+        {
+            _display.Prompt(Prompt());
+        }
+    }
 
     private async Task ShowAsync(Conversation next)
     {
@@ -784,7 +827,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         }
 
         const int Most = 50;
-        if (_shown != where || Written(where).First > 0 || where == _status.Window || await Commands.LoadOlderAsync(_app, where, says: false) is >= 0)
+        if (_shown != where || Written(where).First > 0 || where == _status.Window || await Commands.LoadOlderAsync(_app, TalkOf(where), says: false) is >= 0)
         {
             var end = Written(where).First;
             if (_shown != where || end <= 0)

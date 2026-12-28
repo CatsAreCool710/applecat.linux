@@ -66,11 +66,18 @@ internal readonly record struct Typed(string Name, string Rest)
         var (name, rest) = end < 0 ? (text[1..], "") : (text[1..end], text[end..].Trim());
         var isHushed = name is ['^', _, ..];
         name = isHushed ? name[1..].TrimStart('/') : name;
-        if (app.Settings.Aliases.FirstOrDefault(a => a.Key.Equals(name, StringComparison.OrdinalIgnoreCase)) is { Key: not null } alias)
+
+        // One can stand for another, as /w for /window did, which is /buffer now.
+        for (var i = 0; i < 5 && app.Settings.Aliases.FirstOrDefault(a => a.Key.Equals(name, StringComparison.OrdinalIgnoreCase)) is { Key: not null } alias; i++)
         {
             if (alias.Value.TrimStart('/').Split(' ') is not [{ Length: > 0 } command, "$*"])
             {
                 return null;
+            }
+
+            if (command.Equals(name, StringComparison.OrdinalIgnoreCase))
+            {
+                break;
             }
 
             name = command;
@@ -78,7 +85,7 @@ internal readonly record struct Typed(string Name, string Rest)
 
         if (app.Preferences.HasNumberCommands && rest.Length == 0 && name.Length is > 0 and < 4 && name.All(char.IsAsciiDigit))
         {
-            (name, rest) = ("window", name);
+            (name, rest) = ("buffer", name);
         }
 
         if (app.Extensions.Commands.Any(c => c.Command.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))

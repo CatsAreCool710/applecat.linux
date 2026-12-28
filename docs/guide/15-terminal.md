@@ -4,7 +4,7 @@
 
 ## What it looks like
 
-It takes the whole screen. The topic is at the top, then the messages of one window, a status bar, and the line you type in. When you leave, what was there before comes back.
+It takes the whole screen. The topic is at the top, then the messages of one buffer, a status bar, and the line you type in. When you leave, what was there before comes back.
 
 The line you type in begins with where you are:
 
@@ -26,35 +26,42 @@ Then connect to a network and join a channel:
 
 `/help` lists the commands, and `/help join` explains one. `/set` lists the settings, and `/set NAME VALUE` changes one. `/quit` leaves AppleCat, and `/disconnect` only the network you are in.
 
-## Windows
+## Buffers
 
-The status window is always number 1. What servers say comes there, and commands that you type there go to the network you used last. Ctrl+X goes to the next network. Each channel and private chat has a window of its own.
+What other programs in the terminal call windows are buffers here: the status buffer, and one for each channel and private chat. `/window`, `/w` and `/wc` work as well as `/buffer`.
 
-You see the open window, and what is said about the others: mentions, private messages, and whatever else you choose in the speech settings. When you go to another window, it shows what you haven't seen there.
+The status buffer is always number 1. What servers say comes there, and commands that you type there go to the network you used last. Ctrl+X goes to the next network.
 
-- **Alt+1 to Alt+0** go to the first ten windows, and `/window 12` to any.
+You see the open buffer, and what is said about the others: mentions, private messages, and whatever else you choose in the speech settings. When you go to another buffer, it shows what you haven't seen there.
+
+- **Alt+1 to Alt+0** go to the first ten buffers, and `/buffer 12` to any.
 - **Alt+Left and Alt+Right,** or Ctrl+P and Ctrl+N, go to the previous and next one.
 - **Alt+A** goes to the next one with something unread, and Alt+Z to the one you were in before.
-- **Alt+W** lists all windows, as `/window` does. `/window move up` changes the order.
+- **Alt+W** lists all buffers, as `/buffer` does. `/buffer move up` changes the order.
+- **`/wc`** closes one, and you are back in the one you used last. `/set buffer_after_close neighbor` goes to the next one instead.
 
 Page up and Page down go back and forth in the messages, and load older ones at the beginning. Ctrl+End goes to the newest.
 
+### Several channels in one buffer
+
+`/buffer new pets #cats #dogs` makes a buffer that shows both, and each message says where it is from. What you type goes to one of them, which the start of the line names. Ctrl+X goes to the next, and `/buffer talk #dogs` to one of your choice. `/buffer add #birds` and `/buffer remove #birds` change what is in it, and closing it leaves no channel.
+
 ### Splits
 
-You can see several windows at once.
+You can see several buffers at once.
 
-- `/window split` shows another window below this one, and `/window split right` one beside it. A number after it says which.
+- `/buffer split` shows another buffer below this one, and `/buffer split right` one beside it. A number after it says which.
 - F6 and Shift+F6 go from one to the next.
-- `/window grow`, `shrink`, `wider` and `narrower` change the size, and `/window balance` makes all the same.
-- `/window zoom` shows only one for a while.
-- `/window stick` keeps a window in its place while you go to others.
-- `/window unsplit` takes one away, and `/window unsplit all` all but one.
+- `/buffer grow`, `shrink`, `wider` and `narrower` change the size, and `/buffer balance` makes all the same.
+- `/buffer zoom` shows only one for a while.
+- `/buffer stick` keeps a buffer in its place while you go to others.
+- `/buffer unsplit` takes one away, and `/buffer unsplit all` all but one.
 
 The next start has them again. Splits are for the usual layout, not the plain one.
 
 ## The status bar
 
-It has where you are, your nick, how slow the connection is, who is typing, and which windows have something new. A `!` after a window there means that someone wants you. Alt+S says all of it, also without a status bar.
+It has where you are, your nick, how slow the connection is, who is typing, and which buffers have something new. A `!` after a buffer there means that someone wants you. Alt+S says all of it, also without a status bar.
 
 `/status_bar` turns it on and off, and `/set status_bar_parts` chooses what is in it. `/set topic_bar off` takes the topic away. `/set nick_list_bar on` shows the nicks beside a channel, which Alt+Page up and Alt+Page down go through.
 
@@ -130,7 +137,7 @@ Both versions share your settings, history and passwords, and one of them runs a
 - **`applecat-cli`** asks the same in the terminal. Enter alone means no.
 - **`--take-over`** with either version does it without asking, such as over SSH.
 
-The one that was running keeps what you were writing, disconnects and closes. The new one connects to the same networks and opens the same conversation. You are no longer away then, file transfers stop, and Off-the-Record chats have to be started again.
+The one that was running keeps what you were writing, disconnects and closes. The new one connects to the same networks and opens the same buffer. You are no longer away then, file transfers stop, and Off-the-Record chats have to be started again.
 
 To use both at once, start one of them with `--data FOLDER`. It then has settings, history, passwords and connections of its own.
 

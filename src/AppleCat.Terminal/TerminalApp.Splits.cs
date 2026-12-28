@@ -29,9 +29,9 @@ internal sealed partial class TerminalApp
     private static readonly string[] SplitWords =
         ["split", "unsplit", "up", "down", "left", "right", "grow", "shrink", "wider", "narrower", "balance", "zoom", "stick"];
 
-    private const string SplitUsage = "/window split, split right, or either with a number: shows another window below this one, or beside it. unsplit takes one away, and unsplit all the others. "
+    private const string SplitUsage = "/buffer split, split right, or either with a number: shows another buffer below this one, or beside it. unsplit takes one away, and unsplit all the others. "
         + "up, down, left and right go to the one there. grow, shrink and balance change how high they are, and wider and narrower how wide. "
-        + "zoom shows only this one until you type it again. stick keeps a window where it is, whatever else you open";
+        + "zoom shows only this one until you type it again. stick keeps a buffer where it is, whatever else you open";
 
     /// <summary>What was written in a conversation that is no line of it, such as answers, by the line that it came after.</summary>
     private readonly ConditionalWeakTable<Conversation, Notes> _notes = [];
@@ -156,7 +156,7 @@ internal sealed partial class TerminalApp
 
     // ---- Commands.
 
-    /// <summary>What /window does with splits, or null when it is none of that.</summary>
+    /// <summary>What /buffer does with splits, or null when it is none of that.</summary>
     private bool? Split(Typed typed)
     {
         var side = typed.First switch { "UP" => Side.Up, "DOWN" => Side.Down, "LEFT" => Side.Left, "RIGHT" => Side.Right, _ => (Side?)null };
@@ -172,7 +172,7 @@ internal sealed partial class TerminalApp
 
         if (!IsFull || _splits.All.Count == 1)
         {
-            Tell("The screen isn't split. /window split shows another window below this one");
+            Tell("The screen isn't split. /buffer split shows another buffer below this one");
             return false;
         }
 
@@ -181,7 +181,7 @@ internal sealed partial class TerminalApp
         {
             case "UNSPLIT" when typed.After.Equals("all", StringComparison.OrdinalIgnoreCase):
                 _splits.RemoveOthers();
-                Tell("Only this window is shown");
+                Tell("Only this buffer is shown");
                 return true;
             case "UNSPLIT":
                 _splits.Remove(_splits.Active);
@@ -211,7 +211,7 @@ internal sealed partial class TerminalApp
                 return true;
             case "ZOOM":
                 _splits.IsZoomed = !_splits.IsZoomed;
-                Tell(_splits.IsZoomed ? "Only this window is shown, until you type /window zoom again" : "All are shown again");
+                Tell(_splits.IsZoomed ? "Only this buffer is shown, until you type /buffer zoom again" : "All are shown again");
                 return true;
             case "STICK":
                 _splits.Active.IsStuck = typed.After.ToUpperInvariant() switch { "ON" => true, "OFF" => false, _ => !_splits.Active.IsStuck };
@@ -239,7 +239,7 @@ internal sealed partial class TerminalApp
             to = int.TryParse(rest[0], NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? _status.Numbered.ElementAtOrDefault(number - 1) : null;
             if (to is null)
             {
-                Tell($"There is no window {rest[0]}");
+                Tell($"There is no buffer {rest[0]}");
                 return false;
             }
         }
@@ -250,7 +250,7 @@ internal sealed partial class TerminalApp
                 .FirstOrDefault(c => c is not null && c != _shown && _status.Numbered.Contains(c) && !_splits.All.Any(p => p.Shown == c));
             if (to is null)
             {
-                Tell("There is no other window to show");
+                Tell("There is no other buffer to show");
                 return false;
             }
         }
@@ -302,7 +302,7 @@ internal sealed partial class TerminalApp
         var next = _splits.Next(step, p => p.Shown is not null);
         if (next == _splits.Active)
         {
-            Tell("No other window is open yet");
+            Tell("No other buffer is open yet");
             return;
         }
 
@@ -321,7 +321,7 @@ internal sealed partial class TerminalApp
             return;
         }
 
-        if (where != _status.Window && await Commands.LoadOlderAsync(_app, where, says: false) > 0 && _shown == where)
+        if (where != _status.Window && await Commands.LoadOlderAsync(_app, TalkOf(where), says: false) > 0 && _shown == where)
         {
             Scroll(pane, rows);
         }
@@ -403,7 +403,7 @@ internal sealed partial class TerminalApp
     private void ScrollNicks(int step)
     {
         var pane = _splits.Active;
-        var count = pane.Shown?.People.Count ?? 0;
+        var count = TalkIn(pane)?.People.Count ?? 0;
         pane.FirstNick = Math.Clamp(pane.FirstNick + (step * Math.Max(1, pane.Rows - 1)), 0, Math.Max(0, count - pane.Rows));
     }
 
@@ -430,7 +430,7 @@ internal sealed partial class TerminalApp
                     pane.FirstNick = Math.Max(0, pane.FirstNick - 3);
                     break;
                 case 65 when NickWidthOf(pane) is > 0 and var nicks && x - 1 >= pane.Place.X + pane.Place.Width - nicks:
-                    pane.FirstNick = Math.Clamp(pane.FirstNick + 3, 0, Math.Max(0, pane.Shown!.People.Count - pane.Rows));
+                    pane.FirstNick = Math.Clamp(pane.FirstNick + 3, 0, Math.Max(0, TalkIn(pane)!.People.Count - pane.Rows));
                     break;
                 case 64 or 65:
                     Scroll(pane, button == 64 ? -3 : 3);
@@ -448,7 +448,7 @@ internal sealed partial class TerminalApp
     {
         var line = at < 0 ? null : where.Lines[at];
         List<string> rows = line is null ? []
-            : _layout.Rows(line, (_status.NetworkOf(line) ?? where.Network).Rules, width, where == _status.Window ? _status.OriginOf(line) : "", _status.NetworkOf(line) ?? where.Network);
+            : _layout.Rows(line, (_status.NetworkOf(line) ?? ChatApp.HomeOf(where, line).Network).Rules, width, where == _status.Window ? _status.OriginOf(line) : "", _status.NetworkOf(line) ?? ChatApp.HomeOf(where, line).Network);
         if (line is not null && _marksReading && line == _reading && where == _shown)
         {
             rows = [.. rows.Select(r => Frame.Marked(r, width))];
@@ -463,7 +463,10 @@ internal sealed partial class TerminalApp
     }
 
     /// <summary>How wide the nicks at the side are, or 0 when they aren't there.</summary>
-    private int NickWidthOf(Pane pane) => pane.Shown is { Kind: ConversationKind.Channel } && TerminalOptions.NickList.IsOn(_app.Preferences)
+    /// <summary>The channel or chat that a part of the screen is about, which in a buffer with several is the one to type to.</summary>
+    private Conversation? TalkIn(Pane pane) => pane.Shown is { } shown && shown != _status.Window ? TalkOf(shown) : pane.Shown;
+
+    private int NickWidthOf(Pane pane) => TalkIn(pane) is { Kind: ConversationKind.Channel } && TerminalOptions.NickList.IsOn(_app.Preferences)
         && TerminalOptions.WidthOf(_app.Preferences) is var width && pane.Place.Width - width - 1 >= 30 ? width : 0;
 
     private int WidthOf(Pane pane) => Math.Max(1, pane.Place.Width - (NickWidthOf(pane) is > 0 and var nicks ? nicks + 1 : 0));
@@ -504,7 +507,7 @@ internal sealed partial class TerminalApp
     {
         var place = pane.Place;
         var (top, count) = (place.Y, place.Height);
-        if (pane.Shown is { Kind: ConversationKind.Channel, Topic.Length: > 0 } channel && count >= 4 && TerminalOptions.TopicBar.IsOn(_app.Preferences))
+        if (TalkIn(pane) is { Kind: ConversationKind.Channel, Topic.Length: > 0 } channel && count >= 4 && TerminalOptions.TopicBar.IsOn(_app.Preferences))
         {
             rows[top++].Add((place.X, _paint.Row(_layout.Topic(channel, BarColors.Look(_paint, _app.Preferences, BarPart.Plain)), place.Width), place.Width));
             count--;
@@ -526,7 +529,7 @@ internal sealed partial class TerminalApp
 
         if (nicks > 0)
         {
-            var people = pane.Shown!.People;
+            var people = TalkIn(pane)!.People;
             pane.FirstNick = Math.Clamp(pane.FirstNick, 0, Math.Max(0, people.Count - count));
             for (var i = 0; i < count; i++)
             {
@@ -614,7 +617,7 @@ internal sealed partial class TerminalApp
             }
         }
 
-        var (network, open) = (NetworkHere, _shown!);
+        var (network, open, talk) = (NetworkHere, _shown!, Writes!);
         foreach (var part in TerminalOptions.PartsOf(_app.Preferences))
         {
             switch (part)
@@ -623,7 +626,7 @@ internal sealed partial class TerminalApp
                     Add(_app.Clock.GetLocalNow().ToString("t", CultureInfo.CurrentCulture));
                     break;
                 case "window":
-                    Add($"{_status.Numbered.ToList().IndexOf(open) + 1} {open.Title}");
+                    Add($"{_status.Numbered.ToList().IndexOf(open) + 1} {open.Title}{(talk.IsPart ? ": " + talk.Title : "")}");
                     break;
                 case "network" when network is not null:
                     Add(network.Title + (network.IsConnected ? "" : ", " + Wording.State(network.State).ToLowerInvariant()));
@@ -631,14 +634,14 @@ internal sealed partial class TerminalApp
                 case "nick":
                     Add((network?.Nick is { Length: > 0 } nick ? nick : UsualNick) + (network?.IsAway == true ? ", away" : ""));
                     break;
-                case "modes" when open.Kind == ConversationKind.Channel && open.KnowsModes:
-                    Add(open.ModeText);
+                case "modes" when talk.Kind == ConversationKind.Channel && talk.KnowsModes:
+                    Add(talk.ModeText);
                     break;
                 case "lag" when network is { IsConnected: true, Lag: { } lag } && lag.TotalMilliseconds > _app.Preferences.LeastLag * 10:
                     Add("lag " + Wording.Lag(lag));
                     break;
                 case "typing":
-                    Add(open.TypingText);
+                    Add(talk.TypingText);
                     break;
                 case "activity":
                     var all = _status.Unread(open).Where(w => !IsFull || _splits.All.All(p => p.Shown != w.Window || p.Place.Width == 0 || p.Top is not null)).ToList();
