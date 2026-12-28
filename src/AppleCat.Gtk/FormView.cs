@@ -556,7 +556,7 @@ internal sealed class FormView
 
     private Gtk.Box Make(ListField field)
     {
-        var rows = new RowsView<Line>(field.Name, r => r.Text, () => field.Signs is null ? new TextRow<Line>(r => r.Text) : new SignedRow(), takesSeveral: field.TakesSeveral);
+        var rows = new RowsView<Line>(field.Name, r => r.Text, () => field.Signs is null ? new TextRow<Line>(r => r.Text) : new SignedRow(), takesSeveral: field.TakesSeveral) { NameOf = r => r.Text };
         var isFilling = false;
         void Fill(bool focuses)
         {

@@ -86,7 +86,8 @@ public sealed record Start(string Folder, string? Link, bool TakesOver = false, 
     }
 
     /// <summary>Opens what is in a data folder. Its settings, passwords and history are read, but nothing is connected to yet.</summary>
-    public static Opened Open(string folder, ISpeaker speaker, Func<Task> pause)
+    /// <param name="bouncerPlace">Where the bouncer is in the menus, for hints about it.</param>
+    public static Opened Open(string folder, ISpeaker speaker, Func<Task> pause, string bouncerPlace = "")
     {
         string? problem = null;
         try
@@ -110,6 +111,7 @@ public sealed record Start(string Folder, string? Link, bool TakesOver = false, 
             UsualLogFolder = LogFolder,
             MayCheckForUpdates = true,
             Pause = pause,
+            BouncerPlace = bouncerPlace,
         };
         app.Files.UsualFolder = Programs.Downloads();
         app.Failed += ErrorLog.Write;

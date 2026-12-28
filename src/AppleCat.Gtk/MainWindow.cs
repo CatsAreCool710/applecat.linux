@@ -67,6 +67,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
     private readonly Gtk.Paned _inner = Gtk.Paned.New(Gtk.Orientation.Horizontal);
     private readonly Gtk.Label _status = Widgets.Text("", wraps: false);
     private readonly Gtk.Label _caption = Widgets.Text("", wraps: false);
+    private readonly Gtk.Label _sound = Widgets.Text("", wraps: false);
     private readonly Gtk.Box _bar;
     private readonly HashSet<ChatNetwork> _networks = [];
 
@@ -75,6 +76,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
     private Action _updateMenus = static () => { };
     private string? _arriving;
     private long _captionUntil;
+    private long _soundUntil;
     private long _frameAt;
     private KeyChord? _down;
     private bool _isByMouse;
@@ -122,7 +124,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
         _area = new SplitArea(_app, Say);
         (_conversationBox, _peopleBox) = (Widgets.Column(0, _conversations.Widget).Styled("conversations"), Widgets.Column(0, _people.Widget).Styled("nicks"));
         _tabBox = Widgets.Column(0, _tabs.Widget).Styled("conversations").Styled("tabs");
-        _bar = Widgets.Row(8, _status, _caption).Styled("status");
+        _bar = Widgets.Row(8, _status, _caption, _sound).Styled("status");
         _actions = new ChatActions(_app, this) { IdleTime = () => _idle.Now };
         BuildPane();
         BuildLayout();
@@ -173,7 +175,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
     public static MainWindow Open(Gtk.Application program, string folder)
     {
         var speaker = new Speaker();
-        var opened = Start.Open(folder, speaker, static async () => await Task.Yield());
+        var opened = Start.Open(folder, speaker, static async () => await Task.Yield(), "open Bouncer in the AppleCat menu, or ");
         return new MainWindow(program, Gtk.ApplicationWindow.New(program), speaker, opened, folder, null, opened.App.Current, opened.App.Settings.Window);
     }
 
@@ -359,6 +361,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
         _status.Hexpand = true;
         _status.Ellipsize = Pango.EllipsizeMode.End;
         (_caption.Ellipsize, _caption.MaxWidthChars) = (Pango.EllipsizeMode.End, 80);
+        (_sound.Ellipsize, _sound.MaxWidthChars) = (Pango.EllipsizeMode.End, 40);
         _conversationBox.Visible = _main is null && _app.Preferences.ShowsConversations;
         _area.Show(_panes, _active);
         _inner.SetStartChild(_area.Widget);
@@ -605,21 +608,21 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
         {
             if (_app.Preferences.ShowsSounds)
             {
-                Front.ShowCaption("♪ " + Sounds.Of(sound).Name, seconds: 5);
+                Front.ShowSound("♪ " + Sounds.Of(sound).Name);
             }
         };
         _app.SoundTried += (sound, _) =>
         {
             if (_app.Preferences.ShowsSounds)
             {
-                Front.ShowCaption("♪ " + Sounds.Of(sound).Name, seconds: 5);
+                Front.ShowSound("♪ " + Sounds.Of(sound).Name);
             }
         };
         _app.FileSounded += (_, about) =>
         {
             if (_app.Preferences.ShowsSounds)
             {
-                Front.ShowCaption("♪ " + Wording.Shorten(about, 100), seconds: 5);
+                Front.ShowSound("♪ " + Wording.Shorten(about, 100));
             }
         };
         _app.Avatars.Came += OnPictureCame;
@@ -755,6 +758,14 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
         ShowBar();
     }
 
+    /// <summary>Shows what was played, beside an answer that is still to be read.</summary>
+    private void ShowSound(string text)
+    {
+        _sound.SetText(text.ReplaceLineEndings(" "));
+        _soundUntil = Environment.TickCount64 + 5000;
+        ShowBar();
+    }
+
     /// <summary>
     /// What a screen reader is told is seen too, or a command that can't be done would seem to do
     /// nothing. Without a status bar, only what answers a command brings it out for a moment.
@@ -771,7 +782,8 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
     {
         _status.Visible = _app.Preferences.ShowsStatusBar;
         _caption.Visible = _caption.GetText().Length > 0;
-        _bar.Visible = _status.Visible || _caption.Visible;
+        _sound.Visible = _sound.GetText().Length > 0;
+        _bar.Visible = _status.Visible || _caption.Visible || _sound.Visible;
     }
 
     /// <summary>The buttons below the messages are only there while they lead somewhere.</summary>
@@ -865,6 +877,13 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
         {
             _caption.SetText("");
             _captionUntil = 0;
+            ShowBar();
+        }
+
+        if (_soundUntil > 0 && Environment.TickCount64 > _soundUntil)
+        {
+            _sound.SetText("");
+            _soundUntil = 0;
             ShowBar();
         }
     }
@@ -1187,6 +1206,10 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
     private void ShowState()
     {
         _window.Title = MorePages.TitleOf(_active.Shown);
-        _status.SetText(MorePages.StatusOf(_app, _active.Shown));
+        var status = MorePages.StatusOf(_app, _active.Shown);
+        _status.SetText(status);
+
+        // What plugins and scripts put there can be too long for it.
+        _status.TooltipText = _app.Extensions.StatusTexts.Count > 0 ? status : null;
     }
 }

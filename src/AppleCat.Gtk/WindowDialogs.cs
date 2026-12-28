@@ -60,11 +60,16 @@ internal class WindowDialogs(Func<Gtk.Window> owner, Action<string> say) : IDial
         }
     }
 
-    public async Task<bool> AgreesAsync(string question, bool isRisky = false) => await ChooseAsync(question, isRisky ? 0 : 1, "No", "Yes") == 1;
+    public async Task<bool> AgreesAsync(string question, bool isRisky = false) => await ChooseAsync(question, isRisky ? 0 : 1, ["No", "Yes"]) == 1;
 
-    public async Task<bool?> AskToSaveAsync(string question) => await ChooseAsync(question, 2, "Cancel", "_Don't save", "_Save") switch { 0 => null, var chosen => chosen == 2 };
+    public Task<bool?> AskToSaveAsync(string question) => ChooseAsync(question, 2, "_Save", "_Don't save");
 
-    public async Task TellAsync(string problem) => await ChooseAsync(problem, 0, "OK");
+    public Task<bool?> ChooseAsync(string title, string question, string first, string second) => ChooseAsync(question, 0, first, second);
+
+    private async Task<bool?> ChooseAsync(string question, int usual, string first, string second) =>
+        await ChooseAsync(question, usual, ["Cancel", second, first]) switch { 0 => null, var chosen => chosen == 2 };
+
+    public async Task TellAsync(string problem) => await ChooseAsync(problem, 0, ["OK"]);
 
     public string? WhyNotPicture(string file) => Pictures.Backdrops.WhyNot(file);
 
@@ -246,7 +251,7 @@ internal class WindowDialogs(Func<Gtk.Window> owner, Action<string> say) : IDial
         }
     }
 
-    private async Task<int> ChooseAsync(string text, int usual, params string[] buttons)
+    private async Task<int> ChooseAsync(string text, int usual, string[] buttons)
     {
         // The first line is the question, and the rest explains it.
         var end = text.IndexOf("\n\n", StringComparison.Ordinal);

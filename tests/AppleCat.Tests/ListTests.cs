@@ -18,6 +18,7 @@
 using AppleCat.Core;
 using AppleCat.Core.Tests;
 using AppleCat.Desktop;
+using AppleCat.Forms;
 
 namespace AppleCat.Tests;
 

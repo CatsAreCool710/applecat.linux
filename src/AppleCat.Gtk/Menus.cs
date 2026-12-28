@@ -61,7 +61,7 @@ internal static class Menus
                 }
 
                 var name = $"a{number++}";
-                var item = Item(action.Title, "win." + name, actions.KeysOf(action));
+                var item = Item(actions.TitleOf(action), "win." + name, actions.KeysOf(action));
                 if (action.IsAdded)
                 {
                     // What a script has for other conversations would only be in the way here.

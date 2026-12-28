@@ -17,10 +17,10 @@
 
 using System.Globalization;
 
-namespace AppleCat.Desktop;
+namespace AppleCat.Forms;
 
 /// <summary>Finds a row by its first letters, typed one after the other. The same letter again goes on to the next.</summary>
-internal sealed class FirstLetters
+public sealed class FirstLetters
 {
     /// <summary>How long (in milliseconds) the next letter still belongs to the last.</summary>
     private const int Pause = 1000;
@@ -35,6 +35,8 @@ internal sealed class FirstLetters
     /// <param name="now">The time in milliseconds.</param>
     public int Find(string letter, IReadOnlyList<string> names, int from, long now)
     {
+        ArgumentNullException.ThrowIfNull(letter);
+        ArgumentNullException.ThrowIfNull(names);
         _typed = now - _at > Pause ? letter : _typed + letter;
         _at = now;
 

@@ -184,7 +184,16 @@ internal sealed class DialogWindow
     /// <summary>Shows it until the user agrees or cancels.</summary>
     public Task<bool> ShowAsync()
     {
-        Window.Present();
+        if (Activity.IsAny || Window.Modal)
+        {
+            Window.Present();
+        }
+        else
+        {
+            // Such as a list of a script, which can come at any time. Another program keeps the keyboard.
+            Window.Show();
+        }
+
         if (_categories is not null)
         {
             var all = _pages.All.ToList();
