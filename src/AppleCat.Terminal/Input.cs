@@ -43,7 +43,10 @@ internal sealed class Input
     private const byte Bell = 0x07;
     private static readonly byte[] _pasteStart = "\e[200~"u8.ToArray();
     private static readonly byte[] _pasteEnd = "\e[201~"u8.ToArray();
+    private static readonly TimeSpan _together = TimeSpan.FromMilliseconds(50);
     private readonly List<byte> _waiting = [];
+    private bool _marksPastes;
+    private long? _pastedAt;
 
     /// <summary>One key.</summary>
     public event Action<byte[], KeyKind>? Key;
@@ -62,7 +65,54 @@ internal sealed class Input
     public void Add(ReadOnlySpan<byte> bytes)
     {
         _waiting.AddRange(bytes);
-        Work(isOver: false);
+        if (_marksPastes || !TakeUnmarked())
+        {
+            Work(isOver: false);
+        }
+    }
+
+    /// <summary>
+    /// Some terminals don't say what was pasted. But nobody types several lines at once, so these
+    /// don't count as keys either, or each would be sent by itself.
+    /// </summary>
+    private bool TakeUnmarked()
+    {
+        var bytes = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_waiting);
+        foreach (var one in bytes)
+        {
+            if (one is < 0x20 and not ((byte)'\r' or (byte)'\n' or (byte)'\t') or 0x7F)
+            {
+                return false;
+            }
+        }
+
+        // A long text comes in parts, of which the last can be one line.
+        var isMore = _pastedAt is { } last && Stopwatch.GetElapsedTime(last) < _together;
+        if (!isMore && bytes.TrimEnd("\r\n"u8).IndexOfAny((byte)'\r', (byte)'\n') < 0)
+        {
+            return false;
+        }
+
+        // The last letter may not be all there.
+        var end = bytes.Length;
+        for (var at = end - 1; at >= Math.Max(0, end - 4); at--)
+        {
+            if (bytes[at] is < 0x80 or >= 0xC0)
+            {
+                end = LengthOf(bytes[at..]) == 0 ? at : end;
+                break;
+            }
+        }
+
+        var text = Encoding.UTF8.GetString(bytes[..end]);
+        _waiting.RemoveRange(0, end);
+        _pastedAt = Stopwatch.GetTimestamp();
+        if (text.Length > 0)
+        {
+            Pasted?.Invoke(text.ReplaceLineEndings("\n"));
+        }
+
+        return true;
     }
 
     /// <summary>Nothing more came, so what there is was all: Escape by itself, for example.</summary>
@@ -75,6 +125,7 @@ internal sealed class Input
             var bytes = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_waiting);
             if (bytes.StartsWith(_pasteStart))
             {
+                _marksPastes = true;
                 var end = bytes.IndexOf(_pasteEnd);
                 if (end < 0)
                 {

@@ -93,8 +93,26 @@ internal sealed class Questions(Display display, Action<string> say, Func<string
     }
 
     /// <summary>Asks for yes or no. Anything else than yes is no.</summary>
-    public async Task<bool> AgreesAsync(string question) =>
-        (await AskAsync(question + " Type yes or no.", "Yes or no: "))?.Trim() is { Length: > 0 } text && "yes".StartsWith(text, StringComparison.OrdinalIgnoreCase);
+    /// <param name="isRisky">A letter typed by mistake mustn't do it, so it takes the whole word.</param>
+    public async Task<bool> AgreesAsync(string question, bool isRisky = false)
+    {
+        var asked = question + (isRisky ? " Type yes, the whole word, or no." : " Type yes or no.");
+        while (true)
+        {
+            var text = (await AskAsync(asked, "Yes or no: "))?.Trim() ?? "";
+            if (Agrees(text, isRisky) is { } answer)
+            {
+                return answer;
+            }
+
+            asked = "Type yes, the whole word, or no.";
+        }
+    }
+
+    /// <summary>What an answer means, or null when it isn't enough of one.</summary>
+    internal static bool? Agrees(string text, bool isRisky) =>
+        text.Length == 0 || !"yes".StartsWith(text, StringComparison.OrdinalIgnoreCase) ? false
+            : text.Length == 3 || !isRisky ? true : null;
 
     /// <summary>Enter was pressed.</summary>
     public void Accept() => _answer?.TrySetResult(_isSecret ? _secret.ToString() : Readline.Text);

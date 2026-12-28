@@ -74,6 +74,19 @@ internal sealed partial class TerminalApp : IClientActions
         }
     }
 
+    void IClientActions.Insert(string text)
+    {
+        FinishChoice();
+        if (_questions.IsAsking)
+        {
+            _questions.Written += text;
+            return;
+        }
+
+        Readline.Insert(text);
+        Readline.Draw();
+    }
+
     string? IClientActions.Bind(string action, string? keys)
     {
         var changed = _app.Preferences.Keys;
@@ -529,7 +542,7 @@ internal sealed partial class TerminalApp : IClientActions
 
         var path = await AskFileAsync("Where should the backup go?", Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), $"AppleCat backup {_app.Clock.GetLocalNow():yyyy-MM-dd}.zip"));
-        if (path is null || (File.Exists(path) && !await _questions.AgreesAsync($"There is a file {path} already. Replace it?")))
+        if (path is null || (File.Exists(path) && !await _questions.AgreesAsync($"There is a file {path} already. Replace it?", isRisky: true)))
         {
             Tell("No backup made");
             return;
@@ -561,7 +574,7 @@ internal sealed partial class TerminalApp : IClientActions
             {
                 var contents = Backup.Look(path);
                 var what = "settings" + (contents.HasScripts ? ", scripts" : "") + (contents.HasHistory ? ", history" : "");
-                if (!await _questions.AgreesAsync($"This replaces: {what}. AppleCat restarts to do it. What you have now is kept in the folder {Backup.Replaced}, beside your settings, until the next time you restore. Restore the backup?"))
+                if (!await _questions.AgreesAsync($"This replaces: {what}. AppleCat restarts to do it. What you have now is kept in the folder {Backup.Replaced}, beside your settings, until the next time you restore. Restore the backup?", isRisky: true))
                 {
                     return;
                 }
@@ -669,7 +682,7 @@ internal sealed partial class TerminalApp : IClientActions
             return;
         }
 
-        if (!await _questions.AgreesAsync($"These details come from the package, and nobody has checked them. Only install what you trust. {(_app.Extensions.Has(package) ? "Replace the one you have with" : "Install and load")} {info.Name}?"))
+        if (!await _questions.AgreesAsync($"These details come from the package, and nobody has checked them. Only install what you trust. {(_app.Extensions.Has(package) ? "Replace the one you have with" : "Install and load")} {info.Name}?", isRisky: true))
         {
             return;
         }

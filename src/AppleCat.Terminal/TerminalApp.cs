@@ -128,6 +128,7 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
         };
         _app.Uploads.Finished += OnUploaded;
         _app.Failed += e => Tell("Something went wrong: " + e.Message);
+        _app.Announcer.Answered += _unsaid.Add;
 
         _input.Key += OnKey;
         _input.Pasted += OnPasted;
@@ -203,6 +204,9 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
     }
 
     public void Resized() => _display.Resized();
+
+    /// <summary>Leaves the terminal as the shell needs it, if that isn't done yet.</summary>
+    public void GiveBack() => _display.GiveBack();
 
     /// <summary>The shell gets the terminal back until it calls us again.</summary>
     public void Pause()
@@ -280,6 +284,12 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
     /// </summary>
     public void Say(string text, bool interrupts, ChatLine? about)
     {
+        if (_unsaid.Count > 0)
+        {
+            // It comes right after it was announced, and is written from here.
+            _unsaid.RemoveAt(_unsaid.Count - 1);
+        }
+
         if (_isLoading)
         {
             // Such as who is in a channel that was just joined. Its lines come first.
@@ -288,8 +298,7 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
         }
 
         // An answer about a line, such as reading it again, is written again too.
-        var written = _justWritten.Where(l => !l.Line.IsChat).Select(l => (Text: l.Line.LaidText ?? l.Line.ShownPlainText, Time: _app.Wording.Time(l.Line))).ToList();
-        var rest = about is null ? Unwritten(Untimed(text, written), written.Select(l => l.Text))
+        var rest = about is null ? Rest(text)
             : !interrupts && (_shown?.Lines.Contains(about) == true || _group?.Known.Contains(about) == true) ? "" : text;
         if (rest.Length > 0)
         {
@@ -298,6 +307,31 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
 
         _said = text;
         Speak(text, interrupts);
+    }
+
+    /// <summary>Answers and problems that aren't spoken, such as with speech off. They are written all the same.</summary>
+    private readonly List<string> _unsaid = [];
+
+    private void WriteUnsaid()
+    {
+        if (_unsaid.Count == 0 || _isLoading)
+        {
+            return;
+        }
+
+        foreach (var text in _unsaid.Select(Rest).Where(t => t.Length > 0).ToList())
+        {
+            Write(text);
+        }
+
+        _unsaid.Clear();
+    }
+
+    /// <summary>What of an answer isn't there yet as a line of its own.</summary>
+    private string Rest(string text)
+    {
+        var written = _justWritten.Where(l => !l.Line.IsChat).Select(l => (Text: l.Line.LaidText ?? l.Line.ShownPlainText, Time: _app.Wording.Time(l.Line))).ToList();
+        return Unwritten(Untimed(text, written), written.Select(l => l.Text));
     }
 
     /// <summary>
@@ -726,6 +760,7 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
     private void OnIdle()
     {
         WriteOlder();
+        WriteUnsaid();
         if (!_isLeaving && _shown is not null)
         {
             ShowStatus();
@@ -780,7 +815,7 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
             if (await _questions.AgreesAsync(
                 $"The certificate of {network.Title} can't be trusted: {certificate.Problems}\n"
                 + $"Someone could be listening in, or the server made its own certificate. It says it is for {certificate.Subject}.\n"
-                + $"SHA-256 fingerprint: {certificate.Fingerprint}\nTrust this certificate from now on?"))
+                + $"SHA-256 fingerprint: {certificate.Fingerprint}\nTrust this certificate from now on?", isRisky: true))
             {
                 await network.AcceptCertificateAsync(certificate.Fingerprint);
             }
@@ -856,7 +891,7 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
     private async Task BrowseAsync(string address)
     {
         // One that may be fake is asked about first.
-        if (_app.WarningAbout(address) is not { } warning || await _questions.AgreesAsync(warning.Question.Replace("\n\n", "\n", StringComparison.Ordinal)))
+        if (_app.WarningAbout(address) is not { } warning || await _questions.AgreesAsync(warning.Question.Replace("\n\n", "\n", StringComparison.Ordinal), isRisky: true))
         {
             Tell(Programs.Browse(address) ?? "Opening " + address);
         }

@@ -217,9 +217,10 @@ internal sealed partial class TerminalApp
     // ---- Commands.
 
     /// <summary>Does what was typed, or what a key was given to do.</summary>
-    private Task<bool> DoAsync(string text, ChatLine? replyTo = null, bool isKey = false) =>
+    /// <param name="to">Where it goes, when that isn't what is open.</param>
+    private Task<bool> DoAsync(string text, ChatLine? replyTo = null, bool isKey = false, Conversation? to = null) =>
         Typed.Read(_app, text) is { } typed && Own(typed) is { } own ? own
-            : isKey ? Commands.KeyedAsync(_app, Here, text) : Commands.TypedAsync(_app, Here, text, replyTo);
+            : isKey ? Commands.KeyedAsync(_app, Here, text) : Commands.TypedAsync(_app, to ?? Here, text, replyTo);
 
     /// <summary>What a command does here, or null when it does what it does everywhere.</summary>
     private Task<bool>? Own(Typed typed)

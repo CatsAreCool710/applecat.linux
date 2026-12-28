@@ -38,10 +38,19 @@ internal static unsafe partial class Readline
     /// <summary>Something went wrong in what a key does. It can't go through Readline.</summary>
     public static event Action<Exception>? Failed;
 
+    /// <summary>Finds the library, or throws a <see cref="DllNotFoundException"/>.</summary>
+    public static void Load()
+    {
+        if (_library == 0 && !NativeLibrary.TryLoad(Library, out _library))
+        {
+            throw new DllNotFoundException("it needs GNU Readline 8. The package is called readline, and libreadline8 or libreadline8t64 on Debian and Ubuntu.");
+        }
+    }
+
     public static void Start(string prompt)
     {
         Native.UseUtf8();
-        _library = NativeLibrary.Load(Library);
+        Load();
         Set("rl_readline_name", Marshal.StringToCoTaskMemUTF8("AppleCat"));
         Set("rl_getc_function", (nint)(delegate* unmanaged[Cdecl]<nint, int>)&NextByte);
         Set("rl_input_available_hook", (nint)(delegate* unmanaged[Cdecl]<int>)&HasByte);

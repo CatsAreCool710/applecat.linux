@@ -166,6 +166,8 @@ internal sealed partial class TerminalApp
             return;
         }
 
+        // The questions name this place, and it stays the one, whatever else is open by the time they are answered.
+        var to = Here;
         var replyTo = here.ReplyingTo;
         Readline.Put("");
         Readline.Draw();
@@ -179,9 +181,23 @@ internal sealed partial class TerminalApp
         var pasted = _pasted;
         _pasted = null;
         if (pasted is not null && _app.Preferences.AsksAboutPastedCommands && text.TrimStart().StartsWith(pasted, StringComparison.Ordinal)
-            && !await _questions.AgreesAsync($"You pasted this command: {Wording.Shorten(text, 300)}\nRun it?"))
+            && !await _questions.AgreesAsync($"You pasted this command: {Wording.Shorten(text, 300)}\nRun it?", isRisky: true))
         {
             PutBack();
+            return;
+        }
+
+        if (to != _status.Window && !(to.Kind == ConversationKind.Server ? _app.Networks.Contains(to.Network) : _app.Conversations.Contains(to)))
+        {
+            _questions.Written = _questions.Written.Length == 0 ? text : _questions.Written;
+            Tell($"Not sent, because {to.Title} was closed");
+            return;
+        }
+
+        if (IsCommand(text) && (_shown != here || Here != to))
+        {
+            PutBack();
+            Tell($"The command wasn't run, because something else is open now. It is still in {here.Title}");
             return;
         }
 
@@ -191,7 +207,7 @@ internal sealed partial class TerminalApp
         var isDone = false;
         try
         {
-            isDone = await DoAsync(text, replyTo);
+            isDone = await DoAsync(text, replyTo, to: to);
         }
         finally
         {

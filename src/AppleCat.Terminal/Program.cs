@@ -58,6 +58,7 @@ internal static class Program
         var start = Start.Read(args);
         try
         {
+            Readline.Load();
             Start.Make(start.Folder);
             ErrorLog.Path = Path.Combine(start.Folder, "errors.log");
             using var instance = SingleInstance.Start(start.Folder, start.Link ?? "");
@@ -93,6 +94,8 @@ internal static class Program
             {
                 ErrorLog.Write(problem);
             }
+
+            app.GiveBack();
         };
 
         PosixSignalRegistration On(PosixSignal signal, Action action) => PosixSignalRegistration.Create(signal, context =>
@@ -115,7 +118,15 @@ internal static class Program
             app.Begin(start.Link);
             _ = instance.ListenAsync(app.Called);
         });
-        loop.Run();
+        try
+        {
+            loop.Run();
+        }
+        finally
+        {
+            app.GiveBack();
+        }
+
         return app.StartsAgain;
     }
 

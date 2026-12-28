@@ -30,6 +30,7 @@ internal sealed class Display
     private string _prompt = "";
     private string? _bar;
     private bool _isPaused;
+    private bool _isOurs;
 
     public int Width { get; private set; }
 
@@ -40,6 +41,7 @@ internal sealed class Display
     {
         _prompt = prompt;
         Native.Write(1, "\e[22;0t" + Screen.Begin);
+        _isOurs = true;
         Readline.Start(prompt);
         Measure();
         Settle(hasRoomForBar: false);
@@ -53,6 +55,18 @@ internal sealed class Display
         Readline.Clear();
         Readline.End();
         Native.Write(1, Screen.End + "\e[23;0t\r" + (lastWords is null ? "" : lastWords + "\r\n"));
+        _isOurs = false;
+    }
+
+    /// <summary>Gives the terminal back in a hurry, when the program ends by a mistake. Otherwise the shell would show nothing of what is typed.</summary>
+    public void GiveBack()
+    {
+        if (_isOurs)
+        {
+            _isOurs = false;
+            Readline.Leave();
+            Native.Write(1, Screen.End + "\e[23;0t\r\n");
+        }
     }
 
     /// <summary>Puts rows above the line that is typed in, at the next <see cref="Flush"/>.</summary>

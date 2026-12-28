@@ -47,6 +47,24 @@ public sealed class LayoutTests
 
     private static string Bare(string row) => System.Text.RegularExpressions.Regex.Replace(row, "\e\\[[0-9;]*m", "");
 
+    [Theory]
+    [InlineData("a", 1)]
+    [InlineData("é", 1)]
+    [InlineData("e\u0301", 1)]
+    [InlineData("猫", 2)]
+    [InlineData("👍🏽", 2)]
+    [InlineData("👩‍🚀", 2)]
+    [InlineData("❤️", 2)]
+    [InlineData("🇫🇮", 2)]
+    [InlineData("कि", 2)]
+    [InlineData("น้ำ", 2)]
+    [InlineData("กี่", 1)]
+    public void A_letter_takes_as_many_cells_as_the_terminal_gives_it(string letter, int cells)
+    {
+        Native.UseUtf8();
+        Assert.Equal(cells, System.Globalization.StringInfo.ParseCombiningCharacters(letter) is { Length: 1 } ? Paint.Width(letter) : -1);
+    }
+
     [Fact]
     public void In_one_line() => With(_ => { }, (rows, _) => Assert.Equal(["@ann: Hello you there", "* @ann purrs", "bob: see https://example.org/a."], rows()));
 

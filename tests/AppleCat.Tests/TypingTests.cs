@@ -67,6 +67,28 @@ public sealed class TypingTests
         Assert.Equal(["Pasted /quit\none\ntwo\e[A", "Typing x"], Read(false, "\e[200~/quit\rone\r\n", "two\e[A\e[20", "1~x"));
 
     [Fact]
+    public void Several_lines_at_once_were_pasted_also_when_the_terminal_doesnt_say_so()
+    {
+        Assert.Equal(["Pasted one\ntwo\n"], Read(false, "one\rtwo\r"));
+        Assert.Equal(["Pasted one\ncaf", "Pasted é", "Pasted  three\n"], Read(false, "one\ncaf\u00c3", "\u00a9", " three\r"));
+        Assert.Equal(["Typing o", "Typing k", "Enter \r"], Read(false, "ok\r"));
+        Assert.Equal(["Enter \r", "Enter \r"], Read(false, "\r\r"));
+        Assert.Equal(["Other \u0015", "Typing a", "Enter \r", "Typing b"], Read(false, "\u0015a\rb"));
+
+        // One that says what is pasted says so each time, and then these were typed on a slow line.
+        Assert.Equal(["Pasted x", "Typing a", "Enter \r", "Typing b"], Read(false, "\e[200~x\e[201~", "a\rb"));
+    }
+
+    [Fact]
+    public void A_letter_is_not_enough_for_what_is_risky()
+    {
+        Assert.True(Questions.Agrees("y", isRisky: false));
+        Assert.Null(Questions.Agrees("Y", isRisky: true));
+        Assert.True(Questions.Agrees("Yes", isRisky: true));
+        Assert.All(["", "n", "no", "yess", "yes please"], text => Assert.False(Questions.Agrees(text, isRisky: true)));
+    }
+
+    [Fact]
     public void The_terminal_answers_and_tells_of_focus() =>
         Assert.Equal(["In", "Out", "Answer 11;rgb:1e1e/2020/ffff", "Answer 11;rgb:0/0/0"], Read(false, "\e[I\e[O\e]11;rgb:1e1e/2020/ffff\e\\\e]11;rgb:0/0/0\a"));
 

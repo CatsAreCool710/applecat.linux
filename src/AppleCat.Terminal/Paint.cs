@@ -133,9 +133,12 @@ internal sealed class Paint(ColorDepth depth, bool hasLinks)
             return 1;
         }
 
-        // What follows in the same letter, such as an accent or a skin tone, is drawn on top of it.
+        // What follows a wide one in the same letter, such as a skin tone, is drawn on top of it. After
+        // others it can have a place of its own, as vowels of Hindi and Thai and the second half of a flag do.
         var width = Native.wcwidth(letter.EnumerateRunes().First().Value);
-        return width < 0 ? 1 : width == 1 && letter.Contains('\uFE0F', StringComparison.Ordinal) ? 2 : width;
+        return width < 0 ? 1 : width == 2 ? 2
+            : width == 1 && letter.Contains('\uFE0F', StringComparison.Ordinal) ? 2
+            : width + letter.EnumerateRunes().Skip(1).Sum(r => Math.Max(0, Native.wcwidth(r.Value)));
     }
 
     private static IEnumerable<List<(string Letter, Look Look)>> Words(IReadOnlyList<Piece> pieces)
