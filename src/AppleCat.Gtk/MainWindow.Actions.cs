@@ -92,8 +92,12 @@ internal sealed partial class MainWindow
 
                 return true;
             case "Ctrl+C" when _messages is { HasFocus: true, Selected: { } line }:
-                _actions.Copy(line);
+                _actions.CopySelected(line);
                 return true;
+            case "Ctrl+A" when _messages.HasFocus:
+                // The list does it itself, right after this.
+                Widgets.Later(_actions.SaySelected);
+                return false;
             case "Up" or "Page up" when _messages is { HasFocus: true, IsAtTop: true }:
                 _messages.AskForOlder();
                 return true;
@@ -153,7 +157,7 @@ internal sealed partial class MainWindow
         }
 
         (Gtk.Box, IReadOnlyList<MenuEntry>)? menu = _messages.HasFocus ? (_messageBox, _actions.MessageMenu(_messages.Rows.Selected))
-            : _people.HasFocus ? (_peopleBox, _actions.PersonMenu(_shown, _people.Selected?.Nick))
+            : _people.HasFocus ? (_peopleBox, _actions.PeopleMenu(_shown, [.. _people.AllSelected.Select(p => p.Nick)]))
             : _tabs.HasFocus ? (_tabBox, _actions.ConversationMenu(_tabs.Selected))
             : _conversations.HasFocus ? (_conversationBox, _actions.ConversationMenu(_conversations.Selected)) : null;
         if (menu is not var (box, entries))

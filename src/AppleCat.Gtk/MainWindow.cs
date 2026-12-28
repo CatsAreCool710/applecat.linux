@@ -120,7 +120,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
         _conversations = new RowsView<Conversation>("Conversations", c => c.Spoken, () => new ConversationRow(), opensOnClick: true);
         _tabs = new RowsView<Conversation>("Conversation tabs", c => c.Spoken, () => new ConversationRow(() => _shown), opensOnClick: true, isAcross: true);
         _messages = new MessageList(() => _look);
-        _people = new RowsView<Person>("Nick list", p => p.Spoken, () => new PersonRow(() => _shown));
+        _people = new RowsView<Person>("Nick list", p => p.Spoken, () => new PersonRow(() => _shown), takesSeveral: true);
         _box = new WriteBox(_app, this, RunAsync, Paste, step => _messages.Page(step, _app.Preferences.ScrollsHalfPages));
         (_conversationBox, _messageBox, _peopleBox) = (Widgets.Column(0, _conversations.Widget).Styled("conversations"), Widgets.Column(0, _messages.Rows.Widget), Widgets.Column(0, _people.Widget).Styled("nicks"));
         _tabBox = Widgets.Column(0, _tabs.Widget).Styled("conversations").Styled("tabs");
@@ -147,6 +147,8 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
     public Conversation? Shown => _shown;
 
     public ChatLine? Selected => _messages.Selected;
+
+    public IReadOnlyList<ChatLine> Several => _messages.Several;
 
     public bool IsInMessages => _messages.HasFocus;
 
@@ -562,7 +564,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
         _messages.OlderWanted += isAsked => _ = RunAsync(LoadOlderAsync(isAsked));
         _box.Writing.Sent += _messages.GoToEnd;
         _conversations.MenuWanted += (x, y) => Menus.Show(_conversationBox, x, y, _actions.ConversationMenu(_conversations.Selected));
-        _people.MenuWanted += (x, y) => Menus.Show(_peopleBox, x, y, _actions.PersonMenu(_shown, _people.Selected?.Nick));
+        _people.MenuWanted += (x, y) => Menus.Show(_peopleBox, x, y, _actions.PeopleMenu(_shown, [.. _people.AllSelected.Select(p => p.Nick)]));
         _messages.Rows.MenuWanted += (x, y) => Menus.Show(_messageBox, x, y, _actions.MessageMenu(_messages.Rows.Selected));
 
         var keys = Gtk.EventControllerKey.New();

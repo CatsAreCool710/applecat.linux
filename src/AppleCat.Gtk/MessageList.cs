@@ -40,7 +40,7 @@ internal sealed class MessageList
 
     public MessageList(Func<MessageLook> look)
     {
-        _rows = new RowsView<ChatLine>("Messages", l => l.ToString(), () => new MessageRow(look));
+        _rows = new RowsView<ChatLine>("Messages", l => l.ToString(), () => new MessageRow(look), takesSeveral: true);
         _rows.Widget.AddCssClass("messages");
         _rows.SelectionChanged += OnSelected;
         _rows.Chosen += line => Chosen?.Invoke(line);
@@ -107,6 +107,9 @@ internal sealed class MessageList
 
     /// <summary>The line that commands are about, or null when the user isn't at any.</summary>
     public ChatLine? Selected => _isReading ? _rows.Selected : null;
+
+    /// <summary>What is selected when it is more than one message, without what only divides them.</summary>
+    public IReadOnlyList<ChatLine> Several => _isReading && _rows.AllSelected.Where(l => !l.IsSeparator).ToList() is { Count: > 1 } several ? several : [];
 
     /// <summary>The user is at the first line, and wants to go on from there.</summary>
     public bool IsAtTop => _rows.Index <= 0;
@@ -334,6 +337,12 @@ internal sealed class MessageList
             default:
                 _rows.Fill([.. _conversation!.Lines]);
                 break;
+        }
+
+        if (_isFollowing)
+        {
+            // Tab goes to the newest, also while everything fits and nothing scrolls.
+            ScrollToEnd();
         }
     }
 

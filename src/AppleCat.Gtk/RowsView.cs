@@ -46,7 +46,13 @@ internal sealed class RowsView<T>
 {
     private readonly List<T> _items = [];
     private readonly Gtk.StringList _model = Gtk.StringList.New([]);
-    private readonly Gtk.SingleSelection _selection;
+
+    /// <summary>One of the two has what is selected.</summary>
+    private readonly Gtk.SingleSelection? _one;
+    private readonly Gtk.MultiSelection? _several;
+
+    /// <summary>With several selected, the row that the keyboard is at.</summary>
+    private T? _lead;
     private readonly Func<T, string> _spoken;
     private readonly Dictionary<nint, Bound> _bound = [];
     private bool _isChanging;
@@ -55,12 +61,21 @@ internal sealed class RowsView<T>
     /// <param name="spoken">What a screen reader says for a row.</param>
     /// <param name="opensOnClick">One click does what Enter does.</param>
     /// <param name="isAcross">They are beside each other instead of under each other.</param>
-    public RowsView(string name, Func<T, string> spoken, Func<IRow<T>> make, bool opensOnClick = false, bool isAcross = false)
+    /// <param name="takesSeveral">Several rows can be selected, with Shift and the arrows, Ctrl+A or the mouse.</param>
+    public RowsView(string name, Func<T, string> spoken, Func<IRow<T>> make, bool opensOnClick = false, bool isAcross = false, bool takesSeveral = false)
     {
         _spoken = spoken;
-        _selection = Gtk.SingleSelection.New(_model);
-        _selection.Autoselect = false;
-        _selection.CanUnselect = true;
+        if (takesSeveral)
+        {
+            _several = Gtk.MultiSelection.New(_model);
+        }
+        else
+        {
+            _one = Gtk.SingleSelection.New(_model);
+            _one.Autoselect = false;
+            _one.CanUnselect = true;
+        }
+
         var factory = Gtk.SignalListItemFactory.New();
         factory.OnSetup += (_, e) =>
         {
@@ -77,7 +92,7 @@ internal sealed class RowsView<T>
         factory.OnBind += (_, e) => BoundOf(e.Object)?.Bind();
         factory.OnUnbind += (_, e) => BoundOf(e.Object)?.Unbind();
         factory.OnTeardown += (_, e) => _bound.Remove(e.Object.Handle.DangerousGetHandle());
-        View = Gtk.ListView.New(_selection, factory).Named(name);
+        View = Gtk.ListView.New((Gtk.SelectionModel?)_several ?? _one!, factory).Named(name);
         View.TabBehavior = Gtk.ListTabBehavior.Item;
         View.OnActivate += (_, e) =>
         {
@@ -86,18 +101,40 @@ internal sealed class RowsView<T>
                 Chosen?.Invoke(_items[(int)e.Position]);
             }
         };
-        _selection.OnNew("selected", () =>
+        void OnSelected()
         {
             if (!_isChanging)
             {
                 SelectionChanged?.Invoke();
             }
-        });
+        }
+
+        _one?.OnNew("selected", OnSelected);
+        if (_several is not null)
+        {
+            _several.OnSelectionChanged += (_, _) =>
+            {
+                // GTK moves the keyboard before it selects, and has no other way to ask where that is.
+                _lead = Focused ?? _lead;
+                OnSelected();
+            };
+            View.OnKey(keys =>
+            {
+                if (keys.Modifiers == Forms.KeyModifiers.Shift && AllSelected.Count == 1 && Index is >= 0 and var at)
+                {
+                    // More are selected from here on, and not from the row that was last clicked on.
+                    View.ScrollTo((uint)at, Gtk.ListScrollFlags.Select, null);
+                }
+
+                return false;
+            });
+        }
+
         var focus = Gtk.EventControllerFocus.New();
         focus.OnEnter += (_, _) => Widgets.Later(() =>
         {
             // The row that Tab went to can be far away, when the mouse has scrolled since.
-            if (_bound.Values.FirstOrDefault(b => b.Row.Widget.GetParent()?.HasFocusWithin() == true)?.Item is { } item && !IsInView(item))
+            if (Focused is { } item && !IsInView(item))
             {
                 ScrollTo(_items.IndexOf(item));
             }
@@ -174,8 +211,43 @@ internal sealed class RowsView<T>
     /// <summary>The middle button of the mouse, on a row.</summary>
     public event Action<T>? MiddleClicked;
 
-    /// <summary>The selected row, or -1.</summary>
-    public int Index => _selection.Selected == Gtk.Constants.INVALID_LIST_POSITION ? -1 : (int)_selection.Selected;
+    /// <summary>The selected row, or -1. With several, the one that the keyboard is at.</summary>
+    public int Index
+    {
+        get
+        {
+            if (_one is not null)
+            {
+                return _one.Selected == Gtk.Constants.INVALID_LIST_POSITION ? -1 : (int)_one.Selected;
+            }
+
+            using var all = _several!.GetSelection();
+            return all.GetSize() switch
+            {
+                0 => -1,
+                > 1 when _lead is not null && _items.IndexOf(_lead) is >= 0 and var at && all.Contains((uint)at) => at,
+                _ => (int)all.GetMinimum(),
+            };
+        }
+    }
+
+    /// <summary>All that is selected, from the top.</summary>
+    public IReadOnlyList<T> AllSelected
+    {
+        get
+        {
+            if (_several is null)
+            {
+                return Selected is { } one ? [one] : [];
+            }
+
+            using var all = _several.GetSelection();
+            return [.. Enumerable.Range(0, (int)all.GetSize()).Select(i => (int)all.GetNth((uint)i)).Where(i => i < _items.Count).Select(i => _items[i])];
+        }
+    }
+
+    /// <summary>The row that the keyboard is at.</summary>
+    private T? Focused => _bound.Values.FirstOrDefault(b => b.Row.Widget.GetParent()?.HasFocusWithin() == true)?.Item;
 
     public T? Selected => Index is >= 0 and var at && at < _items.Count ? _items[at] : null;
 
@@ -216,7 +288,12 @@ internal sealed class RowsView<T>
     {
         if (at < 0 || at >= _items.Count)
         {
-            _selection.Selected = Gtk.Constants.INVALID_LIST_POSITION;
+            if (_one is not null)
+            {
+                _one.Selected = Gtk.Constants.INVALID_LIST_POSITION;
+            }
+
+            _several?.UnselectAll();
         }
         else if (scrolls || focuses)
         {
@@ -229,7 +306,12 @@ internal sealed class RowsView<T>
         }
         else
         {
-            _selection.Selected = (uint)at;
+            if (_one is not null)
+            {
+                _one.Selected = (uint)at;
+            }
+
+            _several?.SelectItem((uint)at, true);
         }
     }
 
@@ -295,7 +377,11 @@ internal sealed class RowsView<T>
         {
             if (bound.Item is { } item)
             {
-                Select(_items.IndexOf(item));
+                if (!AllSelected.Contains(item))
+                {
+                    Select(_items.IndexOf(item));
+                }
+
                 bound.Row.Widget.TranslateCoordinates(View, e.X, e.Y, out var x, out var y);
                 MenuWanted?.Invoke(x, y);
             }

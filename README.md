@@ -64,7 +64,7 @@ Conversations are on the left, messages with the message box below them in the m
 - Below the message box are buttons for formatting, color and emoji, which is one Tab stop with the arrow keys inside. Conversations can be tabs too, and pictures of people can be shown.
 - The settings have a page for accessibility, with zoom, high contrast, bold text, shapes before nicks, larger buttons, a frame around the window for mentions, and the system's own voice.
 
-Not there yet: pictures of links inside the list of messages, icons for joins and other events, checking the spelling, selecting several messages, and an icon in the tray. A plugin can also be for some systems only, and AppleCat says so.
+Not there yet: pictures of links inside the list of messages, icons for joins and other events, checking the spelling, and an icon in the tray. A plugin can also be for some systems only, and AppleCat says so.
 
 ## In the terminal
 
