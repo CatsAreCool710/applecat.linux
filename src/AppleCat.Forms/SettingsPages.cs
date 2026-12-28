@@ -73,6 +73,9 @@ public sealed record SettingsHost(ChatApp App, IReadOnlyList<AppAction> Actions)
 
     /// <summary>The spelling can be checked.</summary>
     public bool HasSpelling { get; init; }
+
+    /// <summary>Why it isn't checked although it is turned on, such as without a dictionary. Null when it is.</summary>
+    public string? SpellingProblem { get; init; }
 }
 
 [Flags]
@@ -600,6 +603,11 @@ public sealed class SettingsPages
     {
         var f = new Form("Spelling");
         f.Check("_Check spelling", _p.ChecksSpelling, v => _p.ChecksSpelling = v);
+        if (_host.SpellingProblem is { } problem)
+        {
+            f.Note(Field.Escape(problem));
+        }
+
         f.Text("_Language, such as en-US (blank for the system's language)", _p.SpellingLanguage, v => _p.SpellingLanguage = v);
         f.Lines("_Dictionary, one word per line", _p.SpellingWords, v => _p.SpellingWords = v);
         return f;

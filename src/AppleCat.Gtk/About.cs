@@ -44,6 +44,7 @@ internal static class About
         "SQLitePCLRaw, copyright SourceGear, LLC, Apache-2.0. SQLite itself is in the public domain",
         "NAudio, copyright Mark Heath, MIT",
         "Tmds.DBus.Protocol, copyright Tom Deseyn, MIT",
+        "WeCantSpell.Hunspell, copyright Aaron Dandy, László Németh, Kevin Hendricks and others, GPL-2.0 or later",
     ];
 
     public static Pages Make(string folder)

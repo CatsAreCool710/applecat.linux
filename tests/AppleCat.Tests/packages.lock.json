@@ -348,7 +348,8 @@
         "dependencies": {
           "AppleCat.Forms": "[0.1.0, )",
           "AppleCat.Linux": "[0.1.0, )",
-          "GirCore.Gtk-4.0": "[0.8.1, )"
+          "GirCore.Gtk-4.0": "[0.8.1, )",
+          "WeCantSpell.Hunspell": "[7.0.1, )"
         }
       },
       "applecat-cli": {
@@ -415,6 +416,12 @@
         "requested": "[0.95.2, )",
         "resolved": "0.95.2",
         "contentHash": "4zlJSYYZGCKnF5xE1L5VEm5YsfjLTz5jlWBgvBxHA7yk8Lnys/6WWpeD+CWmNm4QmawR+x0xIbGGZNcMxcy8nQ=="
+      },
+      "WeCantSpell.Hunspell": {
+        "type": "CentralTransitive",
+        "requested": "[7.0.1, )",
+        "resolved": "7.0.1",
+        "contentHash": "Ha0x66QWA+IPj2kJYoweA8MSnB1tymBW6kAIS6Kkj/U3SlMLCBPjDlUXzrrY1zJAxVItrGpFIXjkl3eEIYIE9A=="
       }
     }
   }

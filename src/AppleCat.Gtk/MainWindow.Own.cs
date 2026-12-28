@@ -201,6 +201,7 @@ internal sealed partial class MainWindow
         ShowConversation(null, isQuiet: true);
         _app.PreferencesChanged -= UsePreferences;
         _actions.Changed -= OnActionsChanged;
+        _marks.Dispose();
         _actions.Dispose();
         _app.TakeOwnWindow(_place);
         if (_app.Client == _actions)

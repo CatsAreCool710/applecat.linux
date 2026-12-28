@@ -32,6 +32,8 @@ internal sealed partial class MainWindow
         WhyNotSound = file => File.Exists(file) ? _outside.Player.Problem : "There is no such file",
         Devices = _outside.Player.Devices(),
         Fonts = Fonts(),
+        HasSpelling = true,
+        SpellingProblem = _speller.Problem,
         Tray = Main._tray!.IsThere ? "system tray" : "background",
         Attention = "Have the icon in the _dock or panel ask for attention",
         Waiting = "Show how many wait _on the icon in the dock or panel",

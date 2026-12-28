@@ -64,6 +64,8 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
     private readonly Gtk.Label _replyText = Widgets.Text("", wraps: false);
     private readonly Gtk.Box _replyBar;
     private readonly WriteBox _box;
+    private readonly Speller _speller;
+    private readonly SpellingMarks _marks;
     private readonly FormatBar _formatBar;
 
     /// <summary>How what is in the message box will look.</summary>
@@ -132,7 +134,9 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
         _tabs = new RowsView<Conversation>("Conversation tabs", c => c.Spoken, () => new ConversationRow(() => _shown), opensOnClick: true, isAcross: true) { NameOf = MorePages.NameOf };
         _messages = new MessageList(() => _look);
         _people = new RowsView<Person>("Nick list", p => p.Spoken, () => new PersonRow(() => _shown), takesSeveral: true) { NameOf = p => p.Nick };
-        _box = new WriteBox(_app, this, RunAsync, Paste, step => _messages.Page(step, _app.Preferences.ScrollsHalfPages));
+        _speller = main?._speller ?? new Speller();
+        _marks = new SpellingMarks(_app, _speller, () => _shown, text => _ = RunAsync(TellAsync(text)));
+        _box = new WriteBox(_app, this, RunAsync, Paste, step => _messages.Page(step, _app.Preferences.ScrollsHalfPages), _marks);
         (_conversationBox, _messageBox, _peopleBox) = (Widgets.Column(0, _conversations.Widget).Styled("conversations"), Widgets.Column(0, _messages.Rows.Widget), Widgets.Column(0, _people.Widget).Styled("nicks"));
         _tabBox = Widgets.Column(0, _tabs.Widget).Styled("conversations").Styled("tabs");
         (_topic.Editable, _topic.WrapMode, _topic.AcceptsTab) = (false, Gtk.WrapMode.WordChar, false);
@@ -446,6 +450,11 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
         }
 
         PlaceTabs();
+        if (_main is null)
+        {
+            _ = RunAsync(UseSpellingAsync());
+        }
+
         _formatBar.Widget.Visible = p.ShowsFormatBar;
         _formatBar.Update();
         ShowPreview();
@@ -454,6 +463,15 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
         ShowState();
         _bar.Visible = p.ShowsStatusBar;
         _updateMenus();
+    }
+
+    /// <summary>Someone who has just turned it on, or chosen a language, is told when there is no dictionary.</summary>
+    private async Task UseSpellingAsync()
+    {
+        if (await _speller.UseAsync(_app.Preferences) && _speller.Problem is { } problem)
+        {
+            Say(problem);
+        }
     }
 
     /// <summary>The tabs above all of the window, or below it.</summary>

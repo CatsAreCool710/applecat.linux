@@ -15,6 +15,7 @@
       <_Parameter1>linux</_Parameter1>
     </AssemblyAttribute>
     <PackageReference Include="GirCore.Gtk-4.0" />
+    <PackageReference Include="WeCantSpell.Hunspell" />
     <EmbeddedResource Include="../../packaging/icons/48.png" LogicalName="icon.png" />
     <None Include="../../LICENSE" CopyToOutputDirectory="PreserveNewest" Link="Licenses/GPL-3.0.txt" />
     <ProjectReference Include="../AppleCat.Forms/AppleCat.Forms.csproj" />

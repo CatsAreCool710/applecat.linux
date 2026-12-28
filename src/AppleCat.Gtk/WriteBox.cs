@@ -34,10 +34,12 @@ internal sealed class WriteBox : ITextBox
     private bool _isTyped;
     private bool _isComposing;
     private int _letters;
+    private bool _isNew;
 
     /// <param name="paste">Pastes files or a picture. False when there are none.</param>
     /// <param name="page">Scrolls the messages a page back or on.</param>
-    public WriteBox(ChatApp app, IDialogs dialogs, Func<Task, Task> run, Func<bool> paste, Action<int> page)
+    /// <param name="speller">Marks what is spelled wrong.</param>
+    public WriteBox(ChatApp app, IDialogs dialogs, Func<Task, Task> run, Func<bool> paste, Action<int> page, SpellingMarks speller)
     {
         _app = app;
         View = Gtk.TextView.New().Named("Message");
@@ -46,10 +48,12 @@ internal sealed class WriteBox : ITextBox
         View.Margin(4);
         _buffer = View.GetBuffer();
         Writing = new Writing(app, dialogs, this);
+        speller.Mark(View);
         _buffer.OnChanged += (_, _) =>
         {
             var before = _letters;
             _letters = _buffer.GetCharCount();
+            _isNew = true;
             if (!_isPutting)
             {
                 _isTyped = _letters == before + 1;
@@ -84,6 +88,10 @@ internal sealed class WriteBox : ITextBox
                     {
                         Writing.Moved();
                     }
+
+                    // The word that is just being typed isn't wrong yet.
+                    speller.Look(Text, _isNew && _isTyped ? Caret : null);
+                    _isNew = false;
 
                     Moved?.Invoke();
                 });
