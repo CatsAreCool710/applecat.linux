@@ -47,7 +47,7 @@ id=io.github.applecat.AppleCat
 root=${DESTDIR:-}$prefix
 program=$root/lib/$name
 
-# A folder named Data in it has someone's settings, and stays.
+# Earlier versions kept settings in a folder named Data in it, so that one stays.
 clear_program() {
     [ -e "$program/$name" ] || return 0
     find "$program" -mindepth 1 -maxdepth 1 ! -name Data -exec rm -r {} +

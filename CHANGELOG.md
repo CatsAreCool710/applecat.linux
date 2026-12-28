@@ -100,6 +100,10 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - Variables of scripts and plugins start with the name of what they are from, such as `$nowplaying.title`.
 - In the terminal, questions about something risky, such as trusting a certificate or restoring a backup, take the whole word yes. A letter typed by mistake doesn't do it any more.
 
+### Removed
+
+- A folder named `Data` beside the program is no longer used, and AppleCat leaves it as it is. If you have one, start AppleCat with `--data` and that folder to go on with it, or move what is in it to `~/.local/share/applecat` while AppleCat is closed.
+
 ### Fixed
 
 - A list of choices in the desktop version opens at what is chosen, and the first arrow key works in it. It always opened at the first choice.

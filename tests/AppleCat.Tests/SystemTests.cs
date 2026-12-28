@@ -50,6 +50,29 @@ public sealed class SystemTests : IDisposable
     }
 
     [Fact]
+    public void A_folder_named_Data_beside_the_program_is_not_used()
+    {
+        var beside = Path.Combine(AppContext.BaseDirectory, "Data");
+        var usual = Start.Read([]).Folder;
+        Assert.False(Directory.Exists(beside));
+        Directory.CreateDirectory(beside);
+        try
+        {
+            Assert.Equal(usual, Start.Read([]).Folder);
+            Assert.EndsWith("/applecat", usual, StringComparison.Ordinal);
+            Assert.Null(Start.Unusual(usual));
+            Assert.Equal(beside, Start.Unusual(beside));
+
+            // Whoever has one can still name it.
+            Assert.Equal(beside, Start.Read(["--data", beside]).Folder);
+        }
+        finally
+        {
+            Directory.Delete(beside);
+        }
+    }
+
+    [Fact]
     public void Only_the_user_can_look_into_the_data()
     {
         var data = Path.Combine(_folder, "data");

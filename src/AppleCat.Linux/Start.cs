@@ -26,11 +26,9 @@ namespace AppleCat.Linux;
 /// <param name="TakesOver">Another one that is running with that folder closes, without a question.</param>
 public sealed record Start(string Folder, string? Link, bool TakesOver = false)
 {
-    private const string DataName = "Data";
-
     /// <summary>
-    /// Reads <c>--data FOLDER</c>, <c>--take-over</c> and an irc: link or a package. Without a folder, it is the one named
-    /// Data beside the program when there is one, and otherwise the usual place for the user's data.
+    /// Reads <c>--data FOLDER</c>, <c>--take-over</c> and an irc: link or a package. Without a folder, it is
+    /// the usual place for the user's data.
     /// </summary>
     public static Start Read(IReadOnlyList<string> args)
     {
@@ -150,11 +148,6 @@ public sealed record Start(string Folder, string? Link, bool TakesOver = false)
 
     private static string UsualFolder()
     {
-        if (Path.Combine(AppContext.BaseDirectory, DataName) is var beside && Directory.Exists(beside))
-        {
-            return beside;
-        }
-
         // The specification says to ignore a path that isn't whole.
         var data = Environment.GetEnvironmentVariable("XDG_DATA_HOME");
         return Path.Combine(
