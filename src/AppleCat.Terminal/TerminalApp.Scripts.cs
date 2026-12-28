@@ -83,11 +83,12 @@ internal sealed partial class TerminalApp
                 ExtensionSettingKind.Choice => field.Choices.ToArray(),
                 _ => Array.Empty<string>(),
             };
-            var asked = label + (choices.Length > 0 ? $" ({string.Join(", ", choices)})" : "");
+            var isSecret = field.Kind == ExtensionSettingKind.Secret;
+            var asked = label + (isSecret ? ". It isn't shown." : choices.Length > 0 ? $" ({string.Join(", ", choices)})" : "");
             var value = field.Usual;
             while (true)
             {
-                if (await _questions.AskAsync(asked, "Answer: ", value) is not { } answer)
+                if (await _questions.AskAsync(asked, isSecret ? "Password: " : "Answer: ", isSecret ? "" : value, isSecret) is not { } answer)
                 {
                     Tell("Canceled");
                     return null;
@@ -118,7 +119,7 @@ internal sealed partial class TerminalApp
         list.Opened();
         using var closing = new CancellationTokenSource();
         list.Closing += closing.Cancel;
-        var (words, command) = ("", "");
+        var (words, command) = ("", (WrittenText?)null);
         try
         {
             await _loop.YieldAsync();
@@ -140,11 +141,11 @@ internal sealed partial class TerminalApp
                     : Wording.Count(rows.Count, "row", "rows") + (rows.Count > MostRows ? $", the first {MostRows} listed" : "");
                 var help = (rows.Count > 0 && list.Buttons.Any(b => b.NeedsRow) ? "the number of one, " : "") + (list.Rows.Count > 0 ? "words to look for, " : "")
                     + string.Concat(whole.Select(b => Name(b.Title) + ", "));
-                var answer = (await _questions.AskAsync(
-                    $"{list.Title}: {count}. {(help.Length > 0 ? $"Type {help}or press Enter to close the list" : "Press Enter to close the list")}.", "List: ", cancel: closing.Token))?.Trim() ?? "";
-                if (answer.Length == 0 || IsCommand(answer))
+                var written = (await _questions.AnswerAsync(
+                    $"{list.Title}: {count}. {(help.Length > 0 ? $"Type {help}or press Enter to close the list" : "Press Enter to close the list")}.", "List: ", cancel: closing.Token))?.Trimmed();
+                if (written is not { Text: { Length: > 0 } answer } || IsCommand(answer))
                 {
-                    command = answer;
+                    command = written;
                     break;
                 }
 
@@ -203,7 +204,7 @@ internal sealed partial class TerminalApp
     private async Task ShowScreenAsync(ScreenContent screen)
     {
         using var closing = new CancellationTokenSource();
-        var (before, isWaiting, command) = (new List<ScreenPart>(), false, "");
+        var (before, isWaiting, command) = (new List<ScreenPart>(), false, (WrittenText?)null);
         screen.Closing += closing.Cancel;
         screen.Changed += OnChanged;
         screen.Opened();
@@ -214,12 +215,12 @@ internal sealed partial class TerminalApp
             {
                 WriteChanges();
                 var all = Buttons();
-                var answer = (await _questions.AskAsync(
+                var written = (await _questions.AnswerAsync(
                     $"{screen.Title}\n{Choices(all.Select(b => b.Title))}{(all.Count > 0 ? "\n" : "")}Type {(all.Count > 0 ? "the number of a button, " : "")}? to see all of it, or press Enter to close it.",
-                    "Choose: ", cancel: closing.Token))?.Trim() ?? "";
-                if (answer.Length == 0 || IsCommand(answer))
+                    "Choose: ", cancel: closing.Token))?.Trimmed();
+                if (written is not { Text: { Length: > 0 } answer } || IsCommand(answer))
                 {
-                    command = answer;
+                    command = written;
                     break;
                 }
 
@@ -277,10 +278,10 @@ internal sealed partial class TerminalApp
         }
     }
 
-    /// <summary>A command closes what was open, and then does what it always does.</summary>
-    private async Task DoAfterAsync(string command)
+    /// <summary>A command closes what was open, and then does what it always does. What was being written stays.</summary>
+    private async Task DoAfterAsync(WrittenText? command)
     {
-        if (command.Length > 0)
+        if (command is { Text.Length: > 0 })
         {
             await _loop.YieldAsync();
             await SendAsync(command);

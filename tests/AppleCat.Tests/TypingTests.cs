@@ -193,6 +193,40 @@ public sealed class TypingTests
     }
 
     [Fact]
+    public void The_list_of_shortcuts_has_only_the_keys_that_work()
+    {
+        static WorkingKeys Bound(string next, string also, string first)
+        {
+            var keys = new WorkingKeys();
+            keys.Add(TerminalKey.Parse(next), "next", "Next window");
+            keys.Add(TerminalKey.Parse(also), "next", "Next window");
+            keys.Add(TerminalKey.Parse(first), "conversation_1", "Window 1");
+            foreach (var i in Enumerable.Range(2, 9))
+            {
+                keys.Add(TerminalKey.Parse($"Alt+{i % 10}"), $"conversation_{i}", $"Window {i}");
+            }
+
+            return keys;
+        }
+
+        var keys = Bound("Alt+Right", "Ctrl+N", "Alt+1");
+        Assert.Equal(["Alt+1 to Alt+0: The first ten windows. The first is the status window", "Alt+Right or Ctrl+N: Next window"], keys.Lines());
+
+        // A command got one of them, and another a number.
+        keys.Add(TerminalKey.Parse("Ctrl+N"), "", "/away Lunch");
+        keys.Add(TerminalKey.Parse("Alt+2"), "", "/lag");
+        keys.Add(TerminalKey.Parse("Shift+Tab"), "status", "Status");
+        keys.Take("\t", "\e[Z");
+        var lines = keys.Lines().ToList();
+        Assert.Equal(["Alt+1: Window 1, which is the status window", "Alt+3: Window 3"], lines[..2]);
+        Assert.DoesNotContain(lines, l => l.Contains("Window 2", StringComparison.Ordinal) || l.Contains("Status", StringComparison.Ordinal));
+        Assert.Equal(["Alt+Right: Next window", "Ctrl+N: /away Lunch", "Alt+2: /lag"], lines[^3..]);
+
+        // An old form of a key that something else has doesn't take away the others.
+        Assert.Contains("F9: Window 1, which is the status window", Bound("Alt+Right", "Ctrl+N", "F9").Lines());
+    }
+
+    [Fact]
     public void Every_key_is_one_key_to_the_input()
     {
         foreach (var name in new[] { "Alt+A", "Alt+Up", "Ctrl+Left", "F1", "F3", "F5", "F12", "Alt+Enter", "Shift+Tab", "Delete", "Alt+Home", "Alt+0" })
