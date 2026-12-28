@@ -6,6 +6,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Added
 
+- In the desktop version, while you type a command, or a word that starts with @, # or a colon, suggestions come up: commands, nicks, channels and emoji. Up and Down choose one, Tab uses it, and Escape puts them away. Focus stays in the message box. The first one is spoken when you pause. The Typing tab of Settings has it all, and `/set suggestions off` turns it off.
 - A network can have several servers, each with its own password, port and kind of address. They are tried in turn. The desktop version has them in a list in the network's settings, where you can choose which is the first.
 - `/network add -nick ann Example irc.example.org` adds a network with all that goes with it, and `/server` and `/channel` do so for its servers and channels. Add, modify, remove and list work with all three. A server can be typed in any usual way, such as `irc.example.org:+6697`.
 - Settings has a Channels page, with when and how channels are joined, what they show, and how bans and the like work for ops. A network can have its own of these.

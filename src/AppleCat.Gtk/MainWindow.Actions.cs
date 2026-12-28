@@ -76,6 +76,11 @@ internal sealed partial class MainWindow
         switch (keys.ToString())
         {
             case "Escape":
+                if (_box.View.HasFocusWithin() && _box.Writing.Suggestions.Hide())
+                {
+                    return true;
+                }
+
                 if (_box.View.HasFocusWithin() && _shown?.ReplyingTo is not null)
                 {
                     _actions.CancelReply();

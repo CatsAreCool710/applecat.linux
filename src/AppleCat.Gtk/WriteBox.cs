@@ -80,6 +80,11 @@ internal sealed class WriteBox : ITextBox
                 Widgets.Later(() =>
                 {
                     isMoving = false;
+                    if (!_isChanged)
+                    {
+                        Writing.Moved();
+                    }
+
                     Moved?.Invoke();
                 });
             }
@@ -92,6 +97,10 @@ internal sealed class WriteBox : ITextBox
         View.OnPreeditChanged += (_, e) => _isComposing = e.Preedit.Length > 0;
         View.OnKey(keys => !_isComposing && keys.ToString() switch
         {
+            "Enter" when Writing.EnterTakesSuggestion() => true,
+            "Tab" when Writing.TakeSuggestion() => true,
+            "Up" when Writing.Suggestions.Move(-1) => true,
+            "Down" when Writing.Suggestions.Move(1) => true,
             "Enter" when app.Preferences.SendsOnEnter => Send(),
             "Ctrl+Enter" when !app.Preferences.SendsOnEnter => Send(),
             "Ctrl+V" or "Shift+Insert" => paste(),
@@ -107,6 +116,10 @@ internal sealed class WriteBox : ITextBox
         Widget.PropagateNaturalHeight = true;
         Widget.MinContentHeight = 34;
         Widget.MaxContentHeight = 160;
+        _ = new SuggestionList(Widget, Writing.Suggestions, index => Writing.TakeSuggestion(index));
+        var focus = Gtk.EventControllerFocus.New();
+        focus.OnLeave += (_, _) => Writing.Suggestions.Hide();
+        View.AddController(focus);
 
         void Tell()
         {
