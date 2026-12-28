@@ -107,13 +107,16 @@ internal sealed class Frame
             row.Append(parts[i].Text);
             if (i < parts.Count - 1)
             {
-                if (Letters.HasRightToLeft(parts[i].Text))
+                var free = Math.Max(0, parts[i].Width - WidthOf(parts[i].Text));
+                if (free > 0 && Letters.HasRightToLeft(parts[i].Text))
                 {
-                    // Terminals that turn such text around would take it and what is beside it for one.
-                    row.Append(Letters.LeftToRight[0]);
+                    // Terminals that turn such text around would take it and what is beside it for one. After
+                    // a space, as GNU Screen can lose the letter that the mark is on.
+                    row.Append(' ').Append(Letters.LeftToRight[0]);
+                    free--;
                 }
 
-                row.Append(' ', Math.Max(0, parts[i].Width - WidthOf(parts[i].Text)));
+                row.Append(' ', free);
                 at += parts[i].Width;
                 if (parts[i].Text.Any(l => l > '\x7F'))
                 {

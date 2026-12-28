@@ -133,7 +133,8 @@ internal static class Letters
             return;
         }
 
-        var seen = Seen(letter);
+        // Half a character isn't one, and becomes the sign for that.
+        var seen = Seen(char.IsSurrogate(letter[0]) ? string.Concat(letter.EnumerateRunes()) : letter);
         if (seen.Length == 0)
         {
             return;
@@ -147,14 +148,12 @@ internal static class Letters
 
         if (seen.Length > 1)
         {
-            // Half a character isn't one. And as few as there can be for a letter, since some terminals are
-            // bad at putting them together.
-            seen = string.Concat(seen.EnumerateRunes());
+            // As few characters as there can be for a letter, since some terminals are bad at putting them together.
             var whole = seen.Normalize();
             seen = whole.Length < seen.Length ? whole : seen;
         }
 
-        to.Append(char.IsSurrogate(seen[0]) && seen.Length == 1 ? "\uFFFD" : Charset.Now.Fit(seen));
+        to.Append(Charset.Now.Fit(seen));
     }
 
     /// <summary>A letter without what isn't seen, and without more marks than letters have.</summary>

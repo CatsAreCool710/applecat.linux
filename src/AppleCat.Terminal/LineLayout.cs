@@ -118,6 +118,15 @@ internal sealed partial class LineLayout
     /// <summary>A color of the user's for something, such as "mention". Null for the terminal's own.</summary>
     public Rgb? Color(string name) => _composer.Chat(name);
 
+    /// <summary>The topic of a channel as it was written, on a bar.</summary>
+    public IReadOnlyList<Piece> Topic(Conversation channel, Look bar)
+    {
+        // The first says how the rest of the bar looks.
+        List<Piece> pieces = [new("", bar)];
+        _composer.AddFormatted(pieces, channel.FormattedTopic, bar);
+        return pieces;
+    }
+
     /// <summary>Someone in the list at the side of a channel.</summary>
     public IReadOnlyList<Piece> Nick(Person person)
     {
