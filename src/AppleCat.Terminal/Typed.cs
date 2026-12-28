@@ -37,7 +37,7 @@ internal readonly record struct Typed(string Name, string Rest)
         "verify", "voice", "wait", "wallops", "wc", "who", "whois", "whowas", "wii", "x3", "zline", "znc",
     }.ToFrozenSet(StringComparer.Ordinal);
 
-    public bool NeedsNetwork => _ofNetworks.Contains(Name) || (Name == "network" && First is "SET" or "MOVE");
+    public bool NeedsNetwork => _ofNetworks.Contains(Name) || (Name == "network" && ((First == "MOVE" && Words.Length < 3) || (First == "SET" && !After.StartsWith('-'))));
 
     /// <summary>The first word after the command, in capitals.</summary>
     public string First => Words is [var first, ..] ? first.ToUpperInvariant() : "";

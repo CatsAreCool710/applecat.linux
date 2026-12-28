@@ -29,7 +29,7 @@ public sealed class StatusWindowTests
     /// </summary>
     private static readonly string[] _everywhere =
     [
-        "aaway", "again", "alerts", "alias", "allchan", "allserv", "bind", "bookmarks", "clear", "colors", "colortheme", "connect", "copy", "debug", "debugreport", "dehilight", "dnd", "echo", "eval", "exec",
+        "aaway", "again", "alerts", "alias", "allchan", "allserv", "bind", "bookmarks", "channel", "clear", "colors", "colortheme", "connect", "copy", "debug", "debugreport", "dehilight", "dnd", "echo", "eval", "exec",
         "filter", "find", "ftts", "goto", "gsearch", "help", "hilight", "history", "hush", "ignore", "import", "input", "last", "layout", "lastlog", "log", "markread",
         "mentions", "missed", "network", "nick", "notifications", "own_sounds", "personsound", "plugin", "rawlog", "say", "script", "scrollback", "search", "server", "set", "soundprofile", "sounds",
         "soundtheme", "spam", "speak", "speech", "speechfilter", "speechignore", "speechunignore", "spell", "timer", "title", "toggle", "unalias", "unfold", "unignore",
@@ -115,6 +115,9 @@ public sealed class StatusWindowTests
     {
         Assert.All(Commands.All, c => Assert.True(new Typed(c.Name, "").NeedsNetwork != _everywhere.Contains(c.Name), c.Name));
         Assert.True(new Typed("network", "set tls off").NeedsNetwork);
+        Assert.False(new Typed("network", "set -network Net tls off").NeedsNetwork);
+        Assert.True(new Typed("network", "move up").NeedsNetwork);
+        Assert.False(new Typed("network", "move up Net").NeedsNetwork);
         Assert.False(new Typed("network", "add Net irc.example.org").NeedsNetwork);
     }
 

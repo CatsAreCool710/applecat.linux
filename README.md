@@ -82,7 +82,7 @@ You see the open window, and what is said about the others: mentions, private me
 
 Your screen reader reads what is on the screen by itself. While AppleCat isn't on it, on another console or in another window of tmux or GNU Screen, it hands what is said to Fenrir, Orca or Cthulhu directly. `/set speech_through` chooses one of them, or none.
 
-- `/connect` takes the name of a network, or an address. `/network` lists those you have, `/network add NAME ADDRESS` adds one, and `/network set` changes the one that is open.
+- `/connect` takes the name of a network, or an address. `/network` lists those you have, `/network add -nick ann Example irc.example.org` adds one, and `/network set` changes the one that is open. `/server add -network Example irc2.example.org:+6697` gives a network another server, which is tried when the first can't be reached, and `/channel add #cats Example` joins a channel whenever it connects. Modify, remove and list work with all three, and `/help network`, `/help server` and `/help channel` have the options.
 - `/nick` changes your nick, also before you connect. It starts as your name on the computer.
 - `/help` lists the commands, and `/help join` says how to use one.
 - `/set` lists the settings, and `/set NAME VALUE` changes one.

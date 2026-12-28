@@ -6,6 +6,9 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Added
 
+- A network can have several servers, each with its own password, port and kind of address. They are tried in turn. The desktop version has them in a list in the network's settings, where you can choose which is the first.
+- `/network add -nick ann Example irc.example.org` adds a network with all that goes with it, and `/server` and `/channel` do so for its servers and channels. Add, modify, remove and list work with all three. A server can be typed in any usual way, such as `irc.example.org:+6697`.
+- Channels of a network can have commands to run after joining, only when a certain bot is there if you like, and can be kept without joining them.
 - The first start in the terminal asks for your nick, and whether you use a screen reader. `/set screen_reader` changes that later.
 - The terminal version takes the whole screen, with the topic, a status bar, and windows that can be split above and beside each other. The nicks at the side, the mouse, and being away while tmux or GNU Screen is detached can be turned on. `/set terminal_layout plain` keeps the plain lines it had before.
 - In the terminal, colors go by what it has: 24-bit, 256, 88, 16, 8 or none, also in tmux and GNU Screen, and stay readable in each. `/terminal_colors` sets it.
