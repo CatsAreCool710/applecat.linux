@@ -34,6 +34,12 @@ internal sealed class WriteBox : ITextBox
     private bool _isTyped;
     private bool _isComposing;
     private int _letters;
+
+    /// <summary>What came into the box since the user was last told of a change, from where to where as GTK counts.</summary>
+    private (int Start, int End)? _come;
+    private bool _isDropping;
+    private bool _isDropped;
+    private bool _isBroughtBack;
     private bool _isNew;
 
     /// <param name="paste">Pastes files or a picture. False when there are none.</param>
@@ -57,11 +63,6 @@ internal sealed class WriteBox : ITextBox
             if (!_isPutting)
             {
                 _isTyped = _letters == before + 1;
-                if (before == 0 && _letters > 1)
-                {
-                    Writing!.WasPasted();
-                }
-
                 _isChanged = true;
 
                 // An emoji can take the place of what was typed, which GTK doesn't allow while it is still
@@ -73,6 +74,32 @@ internal sealed class WriteBox : ITextBox
                 });
             }
         };
+
+        // GTK says that something was pasted once it is there, in the same step.
+        _buffer.OnInsertText += (_, e) =>
+        {
+            if (!_isPutting)
+            {
+                var (at, more) = (e.Location.GetOffset(), e.Text.EnumerateRunes().Count());
+                _come = _come is var (start, end) ? (Math.Min(start, at), Math.Max(at, end) + more) : (at, at + more);
+                (_isDropping, _isDropped) = (false, _isDropped || _isDropping);
+            }
+        };
+        _buffer.OnPasteDone += (_, _) => TellPasted();
+        _buffer.OnUndo += (_, _) => BringBack();
+        _buffer.OnRedo += (_, _) => BringBack();
+
+        // Text that is dropped is put in by GTK too, a moment later and without a word about it.
+        var drops = Gtk.EventControllerLegacy.New();
+        drops.SetPropagationPhase(Gtk.PropagationPhase.Capture);
+        drops.OnEvent += (_, _) =>
+        {
+            // The one that comes with the signal can't be read from here.
+            var type = drops.GetCurrentEvent()?.GetEventType();
+            _isDropping = type == Gdk.EventType.DropStart || (_isDropping && type != Gdk.EventType.KeyPress);
+            return false;
+        };
+        View.AddController(drops);
 
         // One for all that a key changes.
         var isMoving = false;
@@ -131,11 +158,41 @@ internal sealed class WriteBox : ITextBox
 
         void Tell()
         {
+            if (_isDropped)
+            {
+                TellPasted();
+            }
+
             if (_isChanged)
             {
+                if (_isBroughtBack)
+                {
+                    Writing.WasBroughtBack();
+                }
+
                 _isChanged = false;
                 Writing.Changed(_isTyped);
             }
+
+            (_come, _isBroughtBack) = (null, false);
+        }
+
+        void TellPasted()
+        {
+            if (_come is var (start, end))
+            {
+                var text = Text;
+                Writing.WasPasted(ToLetters(text, start), ToLetters(text, end));
+            }
+
+            (_come, _isDropped) = (null, false);
+        }
+
+        // It isn't done yet, and there can be nothing to undo.
+        void BringBack()
+        {
+            _isBroughtBack = true;
+            Widgets.Later(() => _isBroughtBack = false);
         }
 
         bool Page(int step)
@@ -195,11 +252,15 @@ internal sealed class WriteBox : ITextBox
 
     public void Put(string text, int caret)
     {
-        (_isPutting, _isChanged) = (true, false);
+        (_isPutting, _isChanged, _come, _isDropped) = (true, false, null, false);
         if (text != Text)
         {
             _buffer.SetText(text, -1);
         }
+
+        // Undo must not bring back what was written to someone else, even when both texts are the same now.
+        _buffer.EnableUndo = false;
+        _buffer.EnableUndo = true;
 
         _buffer.GetIterAtOffset(out var at, ToRunes(text, caret));
         _buffer.PlaceCursor(at);

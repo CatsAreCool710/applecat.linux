@@ -125,6 +125,9 @@ internal sealed class MessageRow : IRow<ChatLine>
         _text.SetMarkup(isArt ? Whole(markup, look.Width() - (isGrouped ? 0 : Beside()) - 24)
             : p.LineHeight == 100 ? markup : string.Create(CultureInfo.InvariantCulture, $"<span line_height=\"{p.LineHeight / 100d}\">{markup}</span>"));
         PutText(isGrouped);
+
+        // After what is said it is at the edge, as clocks are. After a nick above its text it is beside that.
+        _first.ReorderChildAfter(_time, p.ShownTime != TimePlace.After ? null : isGrouped ? _who : _text);
         ShowBelow(line, look);
     }
 

@@ -406,15 +406,22 @@ internal sealed class FormView
     /// <summary>It can be reached with Tab, so that nobody misses it.</summary>
     private Gtk.Label Note(NoteField field)
     {
-        var label = Widgets.Text(field.Text);
-        field.Changed += () =>
-        {
-            if (label.GetText() != field.Text)
-            {
-                label.SetText(field.Text);
-            }
-        };
+        var label = Widgets.Text("").Lasting();
         label.Selectable = true;
+        string? shown = null;
+        void Show()
+        {
+            if (shown != field.Text)
+            {
+                // Some are empty until there is something to tell. Nobody should come to one of those.
+                shown = field.Text;
+                Widgets.SetLine(label, shown);
+                label.CanFocus = shown.Length > 0;
+            }
+        }
+
+        field.Changed += Show;
+        Show();
         label.OnKey(keys => keys.Modifiers == KeyModifiers.None && keys.Key is "Up" or "Down" && MoveLine(label, keys.Key == "Up" ? -1 : 1));
         _controls[field] = label;
         return label;

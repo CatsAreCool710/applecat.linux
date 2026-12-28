@@ -60,6 +60,8 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
     private readonly ConnectionWatch _watch;
     private readonly Awake _awake;
     private readonly Queue<CertificateQuestion> _certificates = new();
+    private readonly ChannelLists _channelLists;
+    private readonly DetachedAway _detached;
 
     /// <summary>The first and last line of each conversation that were written, to go on from there.</summary>
     private readonly Dictionary<Conversation, (ChatLine First, ChatLine Last)> _written = [];
@@ -113,6 +115,8 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         _outside.Alerted += OnAlerted;
         _watch = new(_app);
         _awake = new(_app);
+        _channelLists = new(_app);
+        _detached = new(_app);
         _app.IsActive = true;
         _app.Client = this;
         _app.MayOpen = () => _questions.Written.Trim().Length == 0;
@@ -136,7 +140,6 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         _app.WindowAsked += OnWindowAsked;
         _app.LineAsked += (where, line) => _ = ShowFromAsync(where, line);
         _app.RawLine += (network, line) => Write($"{network.Title} {(line.IsFromServer ? "received" : "sent")}: {line.Line}");
-        _app.ChannelsListed += network => _listed?.TrySetResult(network);
         _app.CertificateAsked += question =>
         {
             _certificates.Enqueue(question);
@@ -264,8 +267,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         }
         else if (Readline.Text.Length > 0)
         {
-            Readline.Put("");
-            Readline.Draw();
+            _questions.Message = WrittenText.None;
         }
         else
         {
@@ -646,10 +648,23 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         FinishChoice();
         if (_shown is { } old)
         {
-            old.Draft = _questions.Written;
+            KeepDraft(old, _questions.Message);
             TellTyping(TypingState.Done);
         }
     }
+
+    /// <summary>What is kept for each conversation that was open. The core only keeps the text.</summary>
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<Conversation, WrittenText> _drafts = [];
+
+    private void KeepDraft(Conversation where, WrittenText written)
+    {
+        where.Draft = written.Text;
+        _drafts.AddOrUpdate(where, written);
+    }
+
+    /// <summary>A text that is from an earlier start can have been pasted then. What came to it since, such as the link of an upload, is known.</summary>
+    private WrittenText DraftOf(Conversation where) =>
+        _drafts.TryGetValue(where, out var kept) ? kept.Changed(where.Draft) : new(where.Draft, isPasted: true) { IsFromBefore = where.Draft.Length > 0 };
 
     private async Task ShowAsync(Conversation next)
     {
@@ -675,7 +690,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         _marksReading = false;
         _older.Clear();
         (_completion, _people, _page) = (null, null, null);
-        _questions.Written = next.Draft;
+        _questions.Message = DraftOf(next);
         RefreshHistory();
         if (!_questions.IsAsking)
         {
@@ -955,7 +970,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         _ = _readers.TickAsync();
         Readline.HasLongCodes = _readers.IsThere;
         _ = _sight.TickAsync();
-        LookForDetaching();
+        _detached.Tick(_sight.IsAttached, TerminalOptions.DetachedAway.IsOn(_app.Preferences));
         LookAround();
         _outside.Clean();
         if (_typing == TypingState.Active && Stopwatch.GetElapsedTime(_lastKeyAt) > TimeSpan.FromSeconds(5))

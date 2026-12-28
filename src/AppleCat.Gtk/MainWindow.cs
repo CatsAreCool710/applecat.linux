@@ -64,7 +64,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
     private readonly Gtk.ScrolledWindow _topicPart;
     private readonly MessageList _messages;
     private readonly Gtk.Box _messageBox;
-    private readonly Gtk.Label _typing = Widgets.Text(" ", wraps: false).Styled("dim").Margin(8, 2);
+    private readonly Gtk.Label _typing = Widgets.Text("", wraps: false).Lasting().Styled("dim").Margin(8, 2);
     private readonly Gtk.Label _replyText = Widgets.Text("", wraps: false);
     private readonly Gtk.Box _replyBar;
     private readonly WriteBox _box;
@@ -744,7 +744,8 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
     private void ShowBar()
     {
         _status.Visible = _app.Preferences.ShowsStatusBar;
-        _bar.Visible = _status.Visible || _caption.GetText().Length > 0;
+        _caption.Visible = _caption.GetText().Length > 0;
+        _bar.Visible = _status.Visible || _caption.Visible;
     }
 
     /// <summary>The buttons below the messages are only there while they lead somewhere.</summary>
@@ -1119,7 +1120,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
     }
 
     // Its line stays when it is empty, so that the messages don't jump.
-    private void ShowTyping() => _typing.SetText(_shown?.TypingText is { Length: > 0 } text ? text : " ");
+    private void ShowTyping() => Widgets.SetLine(_typing, _shown?.TypingText ?? "");
 
     private void ShowReply()
     {
