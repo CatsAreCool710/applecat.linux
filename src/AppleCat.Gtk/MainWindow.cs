@@ -400,6 +400,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IDisposab
         _whole.ReorderChildAfter(_tabBox, place == TabPlace.Bottom ? _outer : _menuBar);
         _tabBox.Visible = true;
         _tabs.Refresh();
+        SelectTab();
     }
 
     /// <summary>

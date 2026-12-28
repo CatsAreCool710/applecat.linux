@@ -127,6 +127,7 @@ internal sealed class Theme
         Rule(".card-name", "font-weight: bold; font-size: 1.15em;");
         Rule(".row-sign", "font-size: 1.4em;");
         Rule(".format-bar button", "min-width: 28px; padding: 2px 6px;");
+        Rule(".format-bar image", "-gtk-icon-size: 1.1em;");
         Rule(".format-bold", "font-weight: bold;");
         Rule(".format-italic", "font-style: italic;");
         Rule(".format-underline", "text-decoration: underline;");
@@ -148,9 +149,12 @@ internal sealed class Theme
 
         if (p.HasThickFocus)
         {
-            Rule(":focus-visible, row:focus, textview:focus", "outline: 3px solid currentColor; outline-offset: -3px;");
+            // What the one with the keyboard is in is focus-visible as well.
+            Rule("*:focus:focus-visible, entry:focus-within, row:focus, textview:focus", "outline: 3px solid currentColor; outline-offset: -3px;");
         }
 
+        // The frame of a text field has the outline, and what is inside needs none.
+        Rule("entry > text", "outline: none;");
         return css.ToString();
     }
 
@@ -189,18 +193,25 @@ internal sealed class Theme
         rule("checkbutton check, checkbutton radio", $"{On(c.Back, c.Text)} border: {line}; box-shadow: none;");
         rule("checkbutton check:checked, checkbutton radio:checked", $"{On(c.Accent, c.AccentText)} border-color: {Hex(c.Accent)};");
         rule("menubar", $"box-shadow: inset 0 -1px {Hex(c.Line)};");
+        rule("menubar > item:selected", $"box-shadow: inset 0 -3px {Hex(c.Accent)};");
         rule("menubar > item:selected, modelbutton:hover, modelbutton:selected, modelbutton:focus, row:selected, dropdown popover listview row:hover", On(c.Selected, c.Text));
         rule("selection, entry selection, label selection, textview text selection", $"background-color: {Hex(c.Selected)}; color: {Hex(c.Text)};");
-        rule("separator, paned > separator", $"background-color: {Hex(c.Line)}; background-image: none;");
+        rule("separator", $"background-color: {Hex(c.Line)}; background-image: none;");
+
+        // The part to take hold of is wider than the line that is seen, and lies over what is beside it.
+        rule("paned > separator", $"background-color: transparent; background-image: image({Hex(c.Line)});");
         rule("scrollbar", $"background-color: {Hex(c.Back)}; border-color: {Hex(c.Line)};");
         rule("scrollbar slider", $"background-color: {Hex(c.Line)};");
         rule("link, label link, button.link", $"color: {Hex(c.Accent)};");
         rule("placeholder, accelerator, modelbutton accelerator, button:disabled, entry:disabled, label:disabled, checkbutton:disabled, modelbutton:disabled, *:disabled label", $"color: {Hex(c.Dim)}; opacity: 1;");
+
+        // With the strongest contrast, there is no dimmer color for it.
+        rule("button:disabled, entry:disabled", "border-style: dashed;");
         rule("entry, textview", $"caret-color: {Hex(c.Text)};");
-        rule(":focus-visible, entry:focus-within, row:focus-visible, textview:focus-visible", $"outline: {(isStrong ? 3 : 2)}px solid {Hex(c.Accent)}; outline-offset: -2px;");
+        rule("*:focus:focus-visible, entry:focus-within", $"outline: {(isStrong ? 3 : 2)}px solid {Hex(c.Accent)}; outline-offset: -2px;");
 
         // On the accent color itself, the outline would not be seen.
-        rule("button:checked:focus-visible, button.suggested-action:focus-visible, check:checked:focus-visible", $"outline-color: {Hex(c.AccentText)}; outline-offset: -4px;");
+        rule("button:checked:focus:focus-visible, button.suggested-action:focus:focus-visible", $"outline-color: {Hex(c.AccentText)}; outline-offset: -4px;");
     }
 
     private static string Hex(Rgb c) => string.Create(CultureInfo.InvariantCulture, $"#{c.R:x2}{c.G:x2}{c.B:x2}");
