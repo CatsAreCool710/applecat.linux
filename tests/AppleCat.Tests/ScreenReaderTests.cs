@@ -194,12 +194,21 @@ public sealed class ScreenReaderTests : IDisposable
     }
 
     [Theory]
-    [InlineData("2 (bash)", "2", true, true)]
-    [InlineData("2 (bash)", "12", true, false)]
-    [InlineData("2 (bash)", "2", false, false)]
-    [InlineData("", "2", true, true)]
-    public void What_GNU_Screen_says_is_read(string answer, string window, bool isAttached, bool isShown) =>
-        Assert.Equal(isShown, Sight.ReadScreen(answer, window, isAttached).Is);
+    [InlineData("1t", true)]
+    [InlineData("2t", false)]
+    [InlineData("11;rgb:0000/0000/0000", null)]
+    public void What_GNU_Screen_says_is_read(string answer, bool? isShown)
+    {
+        Assert.Equal(isShown, Sight.ReadScreen(answer));
+
+        // It is no key, wherever it comes.
+        var input = new Input();
+        var (answers, keys) = (new List<string>(), 0);
+        input.Answered += answers.Add;
+        input.Key += (_, _) => keys++;
+        input.Add("a\e[2tb"u8);
+        Assert.Equal((2, "2t"), (keys, Assert.Single(answers)));
+    }
 
     /// <summary>Takes and answers what is sent to a socket, as Fenrir does.</summary>
     private sealed class StandIn : IDisposable

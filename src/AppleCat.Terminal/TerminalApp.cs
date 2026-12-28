@@ -556,6 +556,7 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
 
     private void OnAnswered(string text)
     {
+        _sight.Learn(text);
         LearnColors(text);
     }
 
