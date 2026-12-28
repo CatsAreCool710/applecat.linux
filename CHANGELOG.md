@@ -6,6 +6,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Added
 
+- In the desktop version, the setup asks how often to look for updates of scripts and plugins.
 - In the desktop version, pictures of links can be shown below the messages, with the settings `link_pictures` and `link_picture_width`, or for one conversation with `pictures`. A click makes one larger. The title of a page is shown there too, with `link_titles`.
 - In the desktop version, joins, parts and other events, encrypted messages and conversations have icons, which `/set icons off` takes away. Roles can be icons too. Screen readers say what they mean, and not that there is an icon.
 - In the desktop version, several messages can be selected, with Shift and the arrows, Ctrl+A or the mouse, and copied together with Ctrl+C. Several nicks can be selected in the same way, to mention, copy, invite, ignore, op or kick them all from their menu.
