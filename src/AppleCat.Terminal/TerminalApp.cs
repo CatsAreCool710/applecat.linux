@@ -90,6 +90,7 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
         _questions = new(_display, text => Tell(text), Prompt);
         _opened = Start.Open(folder, this, loop.YieldAsync);
         _app = _opened.App;
+        _app.Kind = ClientKind.Cli;
         _own = TerminalSettings.Load(folder);
         _status = new(_app);
         _layout = NewLayout();

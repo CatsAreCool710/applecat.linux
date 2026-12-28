@@ -29,6 +29,9 @@ internal sealed partial class TerminalApp
 {
     private const int MostRows = 50;
 
+    /// <summary>All is text here. What a script has in a menu is a command, and a picture is told by its text.</summary>
+    bool IClientActions.Can(ClientAbility ability) => false;
+
     async Task<string?> IClientActions.PickFolderAsync(string title)
     {
         await _loop.YieldAsync();
