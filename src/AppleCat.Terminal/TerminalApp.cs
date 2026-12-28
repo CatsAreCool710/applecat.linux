@@ -202,7 +202,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         {
             await OpenLinkAsync(link);
         }
-        else if (isFirst || !_own.WasAskedForReader)
+        else if (networks.Count == 0 && (isFirst || !_own.WasAskedForReader))
         {
             await SetUpAsync(isWhole: isFirst);
         }
