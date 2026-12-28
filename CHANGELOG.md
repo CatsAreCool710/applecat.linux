@@ -163,6 +163,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Fixed
 
+- Desktop: A command leaves the message box also when you have no network at all. Up brings it back.
 - Terminal: A command leaves the line when you press Enter, also when it fails or there is none by that name. Up brings it back.
 - Desktop: The time is shown after the message when you choose that. It always came first.
 - Desktop: Show sound names in the status bar can be changed on the Hearing tab of Accessibility too. The Sounds page put it back.
