@@ -200,7 +200,13 @@ internal sealed partial class TerminalApp
         return (null, null);
     }
 
-    /// <summary>Sends a message, or does a command. What couldn't be done comes back into the line.</summary>
+    /// <summary>
+    /// Whether what was sent goes into the line again. A message that couldn't be sent does. A command
+    /// doesn't: what was wrong is told, and Up brings it back to be mended.
+    /// </summary>
+    internal static bool ComesBack(string text, bool isDone, Preferences preferences) => !isDone && !Commands.IsCommand(text, preferences);
+
+    /// <summary>Sends a message, or does a command.</summary>
     private async Task SendAsync(WrittenText written)
     {
         if (_shown is not { } here)
@@ -270,7 +276,7 @@ internal sealed partial class TerminalApp
         }
         finally
         {
-            if (!isDone)
+            if (ComesBack(text, isDone, _app.Preferences))
             {
                 PutBack();
             }
@@ -281,7 +287,7 @@ internal sealed partial class TerminalApp
             here.ReplyingTo = null;
         }
 
-        // What couldn't be done comes back to be mended, unless something else is there by now.
+        // Nothing is lost, unless something else is there by now.
         void PutBack()
         {
             if (_shown == here && _questions.Written.Length == 0)

@@ -38,6 +38,20 @@ public sealed class WaitingTests
     }
 
     [Theory]
+    [InlineData("/nosuchcommandatall", false)]
+    [InlineData("/lastlog -nosuchoption", false)]
+    [InlineData("/whois bob", false)]
+    [InlineData("hello", true)]
+    public void Only_a_message_that_failed_comes_back_into_the_line(string text, bool comesBack) => OneThread.Run(async () =>
+    {
+        await using var app = new TestApp();
+        var isDone = await Commands.TypedAsync(app.App, app.Network.OpenChat("ann"), text);
+        Assert.False(isDone);
+        Assert.Equal(comesBack, TerminalApp.ComesBack(text, isDone, app.App.Preferences));
+        Assert.False(TerminalApp.ComesBack(text, isDone: true, app.App.Preferences));
+    });
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public void Lists_of_channels_can_come_in_any_order(bool isInOrder) => OneThread.Run(async () =>
