@@ -90,6 +90,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Fixed
 
+- A list of choices in the desktop version opens at what is chosen, and the first arrow key works in it. It always opened at the first choice.
 - In GNU Screen, the terminal version no longer holds up what is shown, or writes the number of its window at the bottom.
 - The settings window fits on small screens. It was wider than some, because of its tabs.
 - On networks that take IPv6 addresses away every few minutes, AppleCat no longer loses its connections again and again. After it happened once, it connects over IPv4. You can turn that off.
