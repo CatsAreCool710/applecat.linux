@@ -53,6 +53,12 @@ internal sealed class Theme
     /// <summary>The one that the windows have, for previews in others.</summary>
     public static Theme? Now { get; private set; }
 
+    /// <summary>The colors of the windows, for what isn't told by the style sheet.</summary>
+    public static WindowColors ColorsOf(Preferences p) => WindowColors.Of(p, Now?.IsSystemDark == true);
+
+    /// <summary>One of the colors of chat, for what is on the usual background of a window.</summary>
+    public static Rgb Chat(Preferences p, string name) => ColorsOf(p) is var colors ? ChatColors.Of(p, ChatColors.All.First(c => c.Name == name), colors.IsDark, colors.Selected) : default;
+
     /// <summary>The system says that the user wants a dark theme. Null when it doesn't say.</summary>
     public bool? SystemIsDark { get; set; }
 
@@ -122,6 +128,7 @@ internal sealed class Theme
         Rule(".tabs row", "padding: 0;");
         Rule(".tab", "padding: 2px 4px; border-bottom: 3px solid transparent;");
         Rule(".tab.open", $"border-bottom-color: {Hex(colors.Accent)};");
+        Rule(".icon", "-gtk-icon-size: 1em; margin-top: 0.15em;");
         Rule(".avatar", "-gtk-icon-size: 1.4em; border-radius: 9999px;");
         Rule(".card", "padding: 4px;");
         Rule(".card-name", "font-weight: bold; font-size: 1.15em;");

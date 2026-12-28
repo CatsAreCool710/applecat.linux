@@ -40,7 +40,7 @@ internal sealed class MessageList
 
     public MessageList(Func<MessageLook> look)
     {
-        _rows = new RowsView<ChatLine>("Messages", l => l.ToString(), () => new MessageRow(look), takesSeveral: true);
+        _rows = new RowsView<ChatLine>("Messages", PicturePages.SpokenOf, () => new MessageRow(look), takesSeveral: true);
         _rows.Widget.AddCssClass("messages");
         _rows.SelectionChanged += OnSelected;
         _rows.Chosen += line => Chosen?.Invoke(line);

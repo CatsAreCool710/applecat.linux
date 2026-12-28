@@ -381,7 +381,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
     {
         Widgets.Later(() => _ = RunAsync(_actions.OpenTargetAsync(target, line)));
         return true;
-    })
+    }, picture => Widgets.Later(() => _actions.Enlarge(picture)))
     { Width = () => _messages.Rows.View.GetWidth() };
 
     private void UsePreferences()

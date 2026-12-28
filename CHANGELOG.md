@@ -6,6 +6,8 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Added
 
+- In the desktop version, pictures of links can be shown below the messages, with the settings `link_pictures` and `link_picture_width`, or for one conversation with `pictures`. A click makes one larger. The title of a page is shown there too, with `link_titles`.
+- In the desktop version, joins, parts and other events, encrypted messages and conversations have icons, which `/set icons off` takes away. Roles can be icons too. Screen readers say what they mean, and not that there is an icon.
 - In the desktop version, several messages can be selected, with Shift and the arrows, Ctrl+A or the mouse, and copied together with Ctrl+C. Several nicks can be selected in the same way, to mention, copy, invite, ignore, op or kick them all from their menu.
 - In the desktop version, while you type a command, or a word that starts with @, # or a colon, suggestions come up: commands, nicks, channels and emoji. Up and Down choose one, Tab uses it, and Escape puts them away. Focus stays in the message box. The first one is spoken when you pause. The Typing tab of Settings has it all, and `/set suggestions off` turns it off.
 - A network can have several servers, each with its own password, port and kind of address. They are tried in turn. The desktop version has them in a list in the network's settings, where you can choose which is the first.

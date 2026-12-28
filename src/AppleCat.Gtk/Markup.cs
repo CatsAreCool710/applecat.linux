@@ -31,7 +31,10 @@ internal static partial class Markup
         var all = new StringBuilder();
         foreach (var (text, look) in pieces)
         {
-            Add(all, text, look);
+            if (text.Length > 0)
+            {
+                Add(all, text, look);
+            }
         }
 
         return all.ToString();
@@ -95,7 +98,7 @@ internal static partial class Markup
         }
 
         var inside = attributes.Length == 0 ? Escape(text) : $"<span{attributes}>{Escape(text)}</span>";
-        all.Append(look.Link is null ? inside : $"<a href=\"{Escape(look.Link)}\">{inside}</a>");
+        all.Append(look.Link is null ? inside : $"<a href=\"{Escape(look.Link)}\" title=\"{Escape(Escape(look.Link))}\">{inside}</a>");
     }
 
     /// <summary>The same text for Pango by itself, which has no links. Those are something of GTK's.</summary>

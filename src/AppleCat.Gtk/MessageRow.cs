@@ -25,16 +25,19 @@ namespace AppleCat.Desktop;
 
 /// <summary>How messages look, by the settings. It is made again when they change.</summary>
 /// <param name="Home">Where a line is from. Null in a preview.</param>
-internal sealed record MessageLook(Preferences Preferences, WindowColors Colors, Func<ChatLine, Conversation?> Home, Func<string, ChatLine, bool> Open)
+internal sealed record MessageLook(Preferences Preferences, WindowColors Colors, Func<ChatLine, Conversation?> Home, Func<string, ChatLine, bool> Open, Action<LinkPreview>? Enlarge = null)
 {
-    private readonly LineComposer _usual = new(Preferences, hasColors: true, Theme.Hardest(Preferences, Colors, isMention: false));
-    private readonly LineComposer _mention = new(Preferences, hasColors: true, Theme.Hardest(Preferences, Colors, isMention: true));
+    private readonly LineComposer _usual = new(Preferences, hasColors: true, Theme.Hardest(Preferences, Colors, isMention: false)) { HasIcons = true };
+    private readonly LineComposer _mention = new(Preferences, hasColors: true, Theme.Hardest(Preferences, Colors, isMention: true)) { HasIcons = true };
 
     /// <summary>For what is on the usual background, and isn't in the list.</summary>
     public LineComposer Written { get; } = new(Preferences, hasColors: true, Colors.Back);
 
     /// <summary>Mentions have another background, which their colors have to be readable on.</summary>
     public LineComposer ComposerFor(ChatLine line) => line.IsMention ? _mention : _usual;
+
+    /// <summary>The color of plain text in a line.</summary>
+    public Rgb TextOf(ChatLine line) => ChatColors.Of(Preferences, ChatColors.All[0], Colors.IsDark, Theme.Hardest(Preferences, Colors, line.IsMention));
 
     public ServerRules Rules(ChatLine line) => Home(line)?.Network.Rules ?? ServerRules.Default;
 
@@ -47,11 +50,19 @@ internal sealed class MessageRow : IRow<ChatLine>
 {
     private readonly Func<MessageLook> _look;
     private readonly Gtk.Label _time = Widgets.Text("", wraps: false).Styled("time");
+    private readonly IconRow _icons = new();
     private readonly Avatar _avatar = new();
     private readonly Gtk.Label _head = Widgets.Text("", wraps: false);
     private readonly Gtk.Label _text = Widgets.Text("");
+
+    /// <summary>All that is about who wrote it. In columns it ends where its column does.</summary>
+    private readonly Gtk.Box _who;
+    private readonly Gtk.Box _space = Widgets.Row(0);
     private readonly Gtk.Box _first;
     private readonly Gtk.Box _whole;
+
+    /// <summary>The title and the pictures of links, only made for messages that have any.</summary>
+    private Gtk.Box? _below;
     private ChatLine? _line;
 
     /// <summary>Which label has the nick, and between which bytes of its text.</summary>
@@ -61,10 +72,14 @@ internal sealed class MessageRow : IRow<ChatLine>
     {
         _look = look;
         _time.Valign = Gtk.Align.Start;
+        _icons.Widget.Valign = Gtk.Align.Start;
         _head.Valign = Gtk.Align.Start;
         _avatar.Widget.Valign = Gtk.Align.Start;
         _text.Hexpand = true;
-        _first = Widgets.Row(6, _time, _avatar.Widget, _head, _text);
+        _space.Hexpand = true;
+        _who = Widgets.Row(6, _space, _icons.Widget, _avatar.Widget, _head);
+        _who.HexpandSet = true;
+        _first = Widgets.Row(6, _time, _who, _text);
         _whole = Widgets.Column(0, _first).Styled("message");
         foreach (var label in new[] { _head, _text })
         {
@@ -89,20 +104,72 @@ internal sealed class MessageRow : IRow<ChatLine>
         _whole.Mark("shaded", p.ShadesRows && line.IsShaded);
         _nick = PlaceOf(_head, head) ?? PlaceOf(_text, text) ?? default;
         _avatar.Show(_nick.Label is not null && look.Home(line) is { } home ? home.Network.App.Avatars.Of(home.Network, line.Sender) : default);
+
+        // A text here has no room for pictures, so what stands between the words elsewhere goes before them.
+        _icons.Show([.. head.Concat(text).Where(t => t.Icon is not null).Select(t => (t.Icon!, t.Look.Front ?? look.TextOf(line)))]);
         _time.SetText(time);
+        _time.TooltipText = time.Length > 0 ? line.Time.ToLocalTime().ToString("F", CultureInfo.CurrentCulture) : null;
         _time.Visible = time.Length > 0;
         _head.SetMarkup(Markup.Of(head));
         _head.Visible = head.Count > 0 || (p.Layout == MessageLayout.Columns && line.IsChat);
-        _head.WidthRequest = p.Layout == MessageLayout.Columns ? (int)(p.NickColumnWidth * p.TextScale * p.MessageSize / 100) : -1;
-        _head.Xalign = p.Layout == MessageLayout.Columns ? 1 : 0;
+        _space.Visible = p.Layout == MessageLayout.Columns && line.IsChat;
+
+        // With pictures of people, there is room for those as well.
+        _who.WidthRequest = _space.Visible ? (int)((p.NickColumnWidth + (p.ShowsAvatars ? 28 : 0)) * p.TextScale * p.MessageSize / 100) : -1;
+        _who.Visible = _space.Visible || _head.Visible || _icons.Widget.Visible || _avatar.Widget.Visible;
         _head.Ellipsize = p.Layout == MessageLayout.Columns ? Pango.EllipsizeMode.End : Pango.EllipsizeMode.None;
         var markup = Markup.Of(text);
         var isArt = p.FitsArt && line is { IsChat: true, IsDeleted: false } && TextArt.Is(line.ShownPlainText);
         _text.Wrap = !isArt;
         _text.Ellipsize = isArt ? Pango.EllipsizeMode.End : Pango.EllipsizeMode.None;
-        _text.SetMarkup(isArt ? Whole(markup, look.Width() - (isGrouped ? 0 : Beside(p)) - 24)
+        _text.SetMarkup(isArt ? Whole(markup, look.Width() - (isGrouped ? 0 : Beside()) - 24)
             : p.LineHeight == 100 ? markup : string.Create(CultureInfo.InvariantCulture, $"<span line_height=\"{p.LineHeight / 100d}\">{markup}</span>"));
         PutText(isGrouped);
+        ShowBelow(line, look);
+    }
+
+    private void ShowBelow(ChatLine line, MessageLook look)
+    {
+        if (_below is not null)
+        {
+            _whole.Remove(_below);
+            _below = null;
+        }
+
+        var title = look.ComposerFor(line).TitleBelow(line);
+        var most = look.Preferences.LinkPictureWidth;
+        var pictures = PicturePages.Below(line).Select(p => (Link: p, Texture: Pictures.ReadBelow(p, most))).Where(p => p.Texture is not null).ToList();
+        if (title.Count == 0 && pictures.Count == 0)
+        {
+            return;
+        }
+
+        _below = Widgets.Column(4).Margin(16, 1);
+        if (title.Count > 0)
+        {
+            var text = Widgets.Text("");
+            text.SetMarkup(Markup.Of(title));
+            _below.Append(text);
+        }
+
+        foreach (var (link, texture) in pictures)
+        {
+            var (width, height) = PicturePages.SizeBelow(texture!.GetWidth(), texture.GetHeight(), most, look.Width() - 44);
+            var picture = Gtk.Picture.NewForPaintable(Pictures.Smaller(texture, width, height));
+            (picture.Halign, picture.Valign) = (Gtk.Align.Start, Gtk.Align.Start);
+
+            // It takes no more room than there is, but its height has to be asked for.
+            picture.HeightRequest = height;
+            picture.SetCursorFromName("pointer");
+            var click = Gtk.GestureClick.New();
+            click.OnReleased += (_, _) => _look().Enlarge?.Invoke(link);
+            picture.AddController(click);
+            _below.Append(picture);
+        }
+
+        // The row says what the link is and that there is a picture, all at once.
+        Widgets.HideFromScreenReaders(_below);
+        _whole.Append(_below);
     }
 
     private static (Gtk.Label Label, int Start, int End)? PlaceOf(Gtk.Label label, IReadOnlyList<Piece> pieces)
@@ -135,16 +202,15 @@ internal sealed class MessageRow : IRow<ChatLine>
     }
 
     /// <summary>How much of the row the time and the nick take.</summary>
-    private int Beside(Preferences p)
+    private int Beside()
     {
-        static int WidthOf(Gtk.Label label)
+        static int WidthOf(Gtk.Widget widget)
         {
-            label.Measure(Gtk.Orientation.Horizontal, -1, out _, out var width, out _, out _);
+            widget.Measure(Gtk.Orientation.Horizontal, -1, out _, out var width, out _, out _);
             return width + 6;
         }
 
-        _avatar.Widget.Measure(Gtk.Orientation.Horizontal, -1, out _, out var picture, out _, out _);
-        return (_time.Visible ? WidthOf(_time) : 0) + (_avatar.Widget.Visible ? picture + 6 : 0) + (!_head.Visible ? 0 : p.Layout == MessageLayout.Columns ? _head.WidthRequest + 6 : WidthOf(_head));
+        return (_time.Visible ? WidthOf(_time) : 0) + (_who.Visible ? WidthOf(_who) : 0);
     }
 
     /// <summary>Letters that are all as wide, and so small that the line fits. Below a third nobody can see what it is.</summary>

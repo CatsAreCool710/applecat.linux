@@ -26,6 +26,7 @@ internal sealed class ConversationRow : IRow<Conversation>
     private readonly Gtk.Label _count = Widgets.Text("", wraps: false).Styled("unread-count");
     private readonly Gtk.Label _name = Widgets.Text("", wraps: false);
     private readonly Avatar _icon = new();
+    private readonly IconRow _kind = new();
     private readonly Gtk.Box _row;
     private readonly Func<Conversation?>? _open;
 
@@ -41,7 +42,7 @@ internal sealed class ConversationRow : IRow<Conversation>
         }
 
         // The count goes first, so that no name is too long for it.
-        _row = Widgets.Row(6, _icon.Widget, _count, _name).Margin(6, 3);
+        _row = Widgets.Row(6, _icon.Widget, _kind.Widget, _count, _name).Margin(6, 3);
         _row.Mark("tab", open is not null);
     }
 
@@ -54,6 +55,7 @@ internal sealed class ConversationRow : IRow<Conversation>
         _count.Visible = c.Unread > 0;
         _name.Mark("unread-count", c.Unread > 0);
         _icon.Show(c.Kind == ConversationKind.Server ? c.Network.App.Avatars.OfNetwork(c.Network) : default);
+        _kind.Show(c.Network.App.Preferences.ShowsIcons && !_icon.Widget.Visible ? [(Icons.Of(c.Kind), Theme.ColorsOf(c.Network.App.Preferences).Dim)] : []);
         if (_open is null)
         {
             _row.MarginStart = c.IsTalk ? 20 : 6;
@@ -71,6 +73,7 @@ internal sealed class PersonRow : IRow<Person>
 {
     private readonly Gtk.Label _text = Widgets.Text("");
     private readonly Avatar _avatar = new();
+    private readonly IconRow _roles = new();
     private readonly Gtk.Box _row;
     private readonly Func<Conversation?> _where;
     private Person? _person;
@@ -80,7 +83,7 @@ internal sealed class PersonRow : IRow<Person>
     {
         _where = where;
         _text.Hexpand = true;
-        _row = Widgets.Row(6, _avatar.Widget, _text).Margin(6, 3);
+        _row = Widgets.Row(6, _avatar.Widget, _roles.Widget, _text).Margin(6, 3);
         NickCards.AddTo(_row, (_, _) => _person is { } person && where() is { } here ? (here, person.Nick) : null);
     }
 
@@ -96,6 +99,7 @@ internal sealed class PersonRow : IRow<Person>
 
         var preferences = here.Network.App.Preferences;
         _text.SetText(MorePages.TextOf(person, preferences));
+        _roles.Show([.. MorePages.RoleIconsOf(person, preferences).Select(r => (r.Icon, preferences.ColorsRoles ? Theme.Chat(preferences, r.Color) : Theme.ColorsOf(preferences).Text))]);
 
         // The words after the nick say it too.
         _text.Mark("dim", person.IsAway && preferences.DimsAway);

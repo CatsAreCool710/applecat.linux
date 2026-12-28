@@ -16,6 +16,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 
+using System.Runtime.CompilerServices;
 using AppleCat.Core;
 using AppleCat.Forms;
 
@@ -26,6 +27,11 @@ internal static class Pictures
 {
     /// <summary>Wider ones are made smaller while they are read.</summary>
     private const int Widest = 2560;
+
+    private static readonly Dictionary<(string Name, Rgb Color), Gdk.Paintable?> _icons = [];
+
+    /// <summary>What was read of each, and for which width. They come again and again as the list scrolls.</summary>
+    private static readonly ConditionalWeakTable<LinkPreview, StrongBox<(int Most, Gdk.Texture? Picture)>> _below = [];
 
     /// <summary>The picture, or null when the system can't read it.</summary>
     public static Gdk.Texture? Read(ReadOnlyMemory<byte> file) => Load(file, Widest) is { } picture ? Gdk.Texture.NewForPixbuf(picture) : null;
@@ -41,6 +47,52 @@ internal static class Pictures
 
         var side = Math.Min(whole.GetWidth(), whole.GetHeight());
         return side <= 0 ? null : Gdk.Texture.NewForPixbuf(whole.NewSubpixbuf((whole.GetWidth() - side) / 2, (whole.GetHeight() - side) / 2, side, side));
+    }
+
+    /// <summary>The picture of a link as large as it is in the list, or null when there is none that the system can read.</summary>
+    public static Gdk.Texture? ReadBelow(LinkPreview link, int most)
+    {
+        // Twice as many points as are shown, for screens with a high resolution.
+        var known = _below.GetValue(link, l => new((most, Load(l.Image, most * 2) is { } picture ? Gdk.Texture.NewForPixbuf(picture) : null)));
+        if (known.Value.Most != most)
+        {
+            known.Value = (most, Load(link.Image, most * 2) is { } picture ? Gdk.Texture.NewForPixbuf(picture) : null);
+        }
+
+        return known.Value.Picture;
+    }
+
+    /// <summary>A picture as a smaller one, which is still as sharp as the screen can show it.</summary>
+    public static Gdk.Paintable? Smaller(Gdk.Texture picture, int width, int height)
+    {
+        using var draw = Gtk.Snapshot.New();
+        using var place = Graphene.Rect.Alloc();
+        using var size = Graphene.Size.Alloc();
+        place.Init(0, 0, width, height);
+        size.Init(width, height);
+        draw.AppendTexture(picture, place);
+        return draw.ToPaintable(size);
+    }
+
+    /// <summary>One of <see cref="Icons"/>, drawn sharply at any size.</summary>
+    public static Gdk.Paintable? OfIcon(string name, Rgb color)
+    {
+        if (!_icons.TryGetValue((name, color), out var icon))
+        {
+            using var draw = Gtk.Snapshot.New();
+            using var path = Gsk.Path.Parse(Icons.PathOf(name));
+            using var ink = new Gdk.RGBA { Red = color.R / 255f, Green = color.G / 255f, Blue = color.B / 255f, Alpha = 1 };
+            using var size = Graphene.Size.Alloc();
+            size.Init(Icons.Side, Icons.Side);
+            if (path is not null)
+            {
+                draw.AppendFill(path, Gsk.FillRule.EvenOdd, ink);
+            }
+
+            _icons[(name, color)] = icon = draw.ToPaintable(size);
+        }
+
+        return icon;
     }
 
     /// <summary>Nothing but a color.</summary>
