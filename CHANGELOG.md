@@ -225,3 +225,11 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - Show in folder, for a file that was sent, selects the file where your file manager can do that.
 - Restoring a backup says when it has no saved passwords, and Back up says that its password is needed to restore them.
 - The text of a license that Acornima needs comes with AppleCat, and About names three libraries that were missing there.
+- In the terminal, AppleCat asks before every command that you pasted, as it should: also when you pasted it before or into other text, typed more, went to another conversation or said no at first, and when it is the answer to a question or a list. A command that was left in the message when AppleCat ended is asked about too.
+- In the terminal, a command that you type instead of an answer no longer takes away the message you were writing.
+- In the terminal, a password that AppleCat or a script asks for isn't shown while you type it.
+- In the terminal, `/list` on two networks at once shows both lists, whichever comes first, and says so when the connection is lost before the list is there.
+- With `away_when_detached`, a bouncer that AppleCat recognized by itself is left alone too, unless `auto_away_bouncers` is on. When you attach again before the server has answered, you are no longer left away.
+- In the terminal, `/shortcuts` lists only keys that work. It still had some that you gave to something else.
+- AppleCat finds the one that is running also when its data folder is reached through a symbolic link.
+- In the desktop version, screen readers no longer find empty labels, such as above the message box while nobody is typing.

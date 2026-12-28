@@ -67,9 +67,37 @@ internal static partial class Widgets
             return;
         }
 
-        using var given = new Value(value ? 1 : 0);
-        using var values = GObject.Internal.ValueArray2OwnedHandle.Create([given]);
-        Gtk.Internal.Accessible.UpdateState(widget.Handle.DangerousGetHandle(), 1, [Gtk.AccessibleState.Expanded], values);
+        Set(widget, Gtk.AccessibleState.Expanded, new Value(value ? 1 : 0));
+    }
+
+    /// <summary>
+    /// Makes it a line that keeps its place when it has no text. A screen reader would find an empty label
+    /// there, so for it there is nothing then. <see cref="SetLine"/> gives it its text.
+    /// </summary>
+    public static Gtk.Label Lasting(this Gtk.Label label)
+    {
+        // GTK forgets it when the window comes up, a moment after it says so.
+        label.OnMap += (_, _) => Later(() => HideWhenEmpty(label));
+        SetLine(label, "");
+        return label;
+    }
+
+    public static void SetLine(Gtk.Label label, string text)
+    {
+        // Without a letter in it, it would lose its height.
+        label.SetText(text.Length > 0 ? text : " ");
+        HideWhenEmpty(label);
+    }
+
+    private static void HideWhenEmpty(Gtk.Label label) => Set(label, Gtk.AccessibleState.Hidden, new Value(string.IsNullOrWhiteSpace(label.GetText())));
+
+    private static void Set(Gtk.Widget widget, Gtk.AccessibleState state, Value value)
+    {
+        using (value)
+        {
+            using var values = GObject.Internal.ValueArray2OwnedHandle.Create([value]);
+            Gtk.Internal.Accessible.UpdateState(widget.Handle.DangerousGetHandle(), 1, [state], values);
+        }
     }
 
     private static void Set(Gtk.Widget widget, Gtk.AccessibleProperty property, Value value)

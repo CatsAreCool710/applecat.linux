@@ -80,6 +80,11 @@ internal sealed partial class TerminalApp
 
         var before = Readline.Text;
         Readline.Take(key);
+        if (_choice is null)
+        {
+            _questions.Took(key);
+        }
+
         if (!_questions.IsAsking && Readline.Text != before)
         {
             if (kind == KeyKind.Typing || key is [(byte)' '])
@@ -101,16 +106,9 @@ internal sealed partial class TerminalApp
             return;
         }
 
-        _pasted = !_questions.IsAsking && Readline.Text.Length == 0 && text.TrimStart() is { Length: > 1 } command && IsCommand(command) ? command[..Math.Min(command.Length, 40)].TrimEnd() : null;
-
-        // Several lines stay several messages, and are sent when the user presses Enter.
-        Readline.Insert(_questions.IsAsking ? text.ReplaceLineEndings(" ").Trim() : text);
-        Readline.Draw();
+        _questions.Paste(text);
         OnChanged();
     }
-
-    /// <summary>The start of a command that was pasted into the empty line, which nobody typed.</summary>
-    private string? _pasted;
 
     private void OnChanged()
     {
@@ -127,6 +125,7 @@ internal sealed partial class TerminalApp
             && Emoji.Finish(Readline.Text, Readline.Caret, _app.Preferences.SkinTone) is { } finished)
         {
             Readline.Put(finished.Text, finished.Caret);
+            _questions.Follow();
             Readline.Draw();
             SpeakOnly(finished.Emoji.Name);
         }
@@ -147,7 +146,7 @@ internal sealed partial class TerminalApp
     private bool IsCommand(string text) => Commands.IsCommand(text, _app.Preferences);
 
     /// <summary>Lets the Up key go through what was sent from here.</summary>
-    private void RefreshHistory() => Readline.SetHistory(_shown is { } here ? _app.SentFrom(here) : []);
+    private void RefreshHistory() => _questions.SetHistory(_shown is { } here ? _app.SentFrom(here) : []);
 
     private void Accept()
     {
@@ -157,15 +156,16 @@ internal sealed partial class TerminalApp
             return;
         }
 
-        var text = Readline.Text;
-        if (text.Trim().Length > 0)
+        var written = _questions.Message;
+        if (written.Text.Trim().Length > 0 && _shown is not null)
         {
-            _ = SendAsync(text);
+            _questions.Message = WrittenText.None;
+            _ = SendAsync(written);
         }
     }
 
     /// <summary>What to do with a long text, answered with a word. Null when it isn't to be sent, such as when a command was typed instead.</summary>
-    private async Task<(PasteChoice? Choice, string Command)> AskHowAsync(Conversation here, string text, int count)
+    private async Task<(PasteChoice? Choice, WrittenText? Command)> AskHowAsync(Conversation here, string text, int count)
     {
         static string WordFor(PasteChoice choice) => choice switch
         {
@@ -178,29 +178,30 @@ internal sealed partial class TerminalApp
         var choices = PasteGuard.Choices(here, text);
         if (choices.Count == 1)
         {
-            return (await _questions.AgreesAsync(PasteGuard.Question(here, text, count) + (IsCommand(text) ? ". Run it?" : "?")) ? choices[0].Choice : null, "");
+            return (await _questions.AgreesAsync(PasteGuard.Question(here, text, count) + (IsCommand(text) ? ". Run it?" : "?")) ? choices[0].Choice : null, null);
         }
 
         var asked = $"{PasteGuard.Question(here, text, count)}?\n{string.Join('\n', choices.Select(c => $"{WordFor(c.Choice)}: {c.Text}"))}\nno: Don't send it";
-        while (await _questions.AskAsync(asked, "What to do: ") is { } answer && answer.Trim() is { Length: > 0 } word && !"no".StartsWith(word, StringComparison.OrdinalIgnoreCase))
+        while ((await _questions.AnswerAsync(asked, "What to do: "))?.Trimmed() is { Text: { Length: > 0 } word } answer && !"no".StartsWith(word, StringComparison.OrdinalIgnoreCase))
         {
             if (IsCommand(word))
             {
-                return (null, word);
+                return (null, answer);
             }
 
             if (choices.Where(c => WordFor(c.Choice).StartsWith(word, StringComparison.OrdinalIgnoreCase)).ToList() is [var one])
             {
-                return (one.Choice, "");
+                return (one.Choice, null);
             }
 
             asked = $"Type {string.Join(", ", choices.Select(c => WordFor(c.Choice)))} or no";
         }
 
-        return (null, "");
+        return (null, null);
     }
 
-    private async Task SendAsync(string text)
+    /// <summary>Sends a message, or does a command. What couldn't be done comes back into the line.</summary>
+    private async Task SendAsync(WrittenText written)
     {
         if (_shown is not { } here)
         {
@@ -210,23 +211,21 @@ internal sealed partial class TerminalApp
         // The questions name this place, and it stays the one, whatever else is open by the time they are answered.
         var to = Here;
         var replyTo = here.ReplyingTo;
-        Readline.Put("");
-        Readline.Draw();
+        var text = written.Text;
+        var isPasted = written.IsCommandPasted;
         if (PasteGuard.Asks(here, text) is { } count)
         {
-            var (choice, command) = PasteGuard.Usual(here, text) is { } usual ? (usual, "") : await AskHowAsync(here, text, count);
+            var (choice, command) = PasteGuard.Usual(here, text) is { } usual ? (usual, null) : await AskHowAsync(here, text, count);
             switch (choice)
             {
                 case null:
                     PutBack();
-                    if (command.Length > 0)
-                    {
-                        await DoAfterAsync(command);
-                    }
-
+                    await DoAfterAsync(command);
                     return;
                 case PasteChoice.InOneLine:
                     text = Uploads.JoinLines(text);
+                    written = written.Changed(text);
+                    isPasted |= written.IsCommandPasted;
                     break;
                 case (PasteChoice.Upload or PasteChoice.Site) and var where:
                     if (!await (where == PasteChoice.Site ? _app.Uploads.PasteAsync(here, text) : _app.Uploads.SendTextAsync(here, text)))
@@ -238,10 +237,9 @@ internal sealed partial class TerminalApp
             }
         }
 
-        var pasted = _pasted;
-        _pasted = null;
-        if (pasted is not null && _app.Preferences.AsksAboutPastedCommands && text.TrimStart().StartsWith(pasted, StringComparison.Ordinal)
-            && !await _questions.AgreesAsync($"You pasted this command: {Wording.Shorten(text, 300)}\nRun it?", isRisky: true))
+        // One with a password in it is a command to the core even with a space before it.
+        if (isPasted && _app.Preferences.AsksAboutPastedCommands && (IsCommand(text) || Commands.HasSecret(_app, to, text))
+            && !await _questions.AgreesAsync($"{(written.IsFromBefore ? "This command was left here when AppleCat last ran" : "You pasted this command")}: {Wording.Shorten(text, 300)}\nRun it?", isRisky: true))
         {
             PutBack();
             return;
@@ -249,7 +247,7 @@ internal sealed partial class TerminalApp
 
         if (to != _status.Window && !(to.Kind == ConversationKind.Server ? _app.Networks.Contains(to.Network) : _app.Conversations.Contains(to)))
         {
-            _questions.Written = _questions.Written.Length == 0 ? text : _questions.Written;
+            _questions.Message = _questions.Written.Length == 0 ? written : _questions.Message;
             Tell($"Not sent, because {to.Title} was closed");
             return;
         }
@@ -288,11 +286,11 @@ internal sealed partial class TerminalApp
         {
             if (_shown == here && _questions.Written.Length == 0)
             {
-                _questions.Written = text;
+                _questions.Message = written;
             }
             else if (_shown != here && here.Draft.Length == 0)
             {
-                here.Draft = text;
+                KeepDraft(here, written);
             }
         }
     }
@@ -362,6 +360,7 @@ internal sealed partial class TerminalApp
         {
             _choice = null;
             Readline.Put(choice.Text, choice.Caret);
+            _questions.Follow();
             Readline.Draw();
         }
     }
