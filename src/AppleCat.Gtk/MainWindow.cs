@@ -909,13 +909,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
             added.Conversations.CollectionChanged += OnConversationsChanged;
         }
 
-        _listed ??= new ListWatch(_app, FillSoon, () => Widgets.Later(() =>
-        {
-            if (ListWatch.Follow(_app))
-            {
-                FollowCurrent();
-            }
-        }));
+        _listed ??= new ListWatch(_app, FillSoon);
         _listed.Look();
     }
 

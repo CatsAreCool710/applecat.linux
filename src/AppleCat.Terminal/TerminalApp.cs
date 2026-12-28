@@ -125,9 +125,6 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         {
             if (e.PropertyName == nameof(ChatApp.Current))
             {
-                _current?.PropertyChanged -= OnCurrentChanged;
-                _current = _app.Current;
-                _current?.PropertyChanged += OnCurrentChanged;
                 ShowCurrent();
             }
         };
@@ -644,21 +641,6 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
     }
 
     // ---- What is shown.
-
-    private Conversation? _current;
-
-    /// <summary>The open channel has gone into a buffer of the user's, or come out of one that was closed.</summary>
-    private async void OnCurrentChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName == nameof(Conversation.Buffer))
-        {
-            await _loop.YieldAsync();
-            if (_shown != _status.ViewOf(_app.Current))
-            {
-                ShowCurrent();
-            }
-        }
-    }
 
     private void ShowCurrent()
     {
