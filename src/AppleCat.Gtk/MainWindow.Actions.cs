@@ -149,6 +149,7 @@ internal sealed partial class MainWindow
 
         (Gtk.Box, IReadOnlyList<MenuEntry>)? menu = _messages.HasFocus ? (_messageBox, _actions.MessageMenu(_messages.Rows.Selected))
             : _people.HasFocus ? (_peopleBox, _actions.PersonMenu(_shown, _people.Selected?.Nick))
+            : _tabs.HasFocus ? (_tabBox, _actions.ConversationMenu(_tabs.Selected))
             : _conversations.HasFocus ? (_conversationBox, _actions.ConversationMenu(_conversations.Selected)) : null;
         if (menu is not var (box, entries))
         {
@@ -220,6 +221,11 @@ internal sealed partial class MainWindow
             areas.Add((_conversations.View, () => _conversations.Focus()));
         }
 
+        if (_tabBox.Visible && _app.Preferences.ConversationTabs == TabPlace.Top)
+        {
+            areas.Add((_tabs.View, () => _tabs.Focus()));
+        }
+
         if (_topicPart.Visible)
         {
             areas.Add((_topic, () => _topic.GrabFocus()));
@@ -230,6 +236,11 @@ internal sealed partial class MainWindow
         if (_peopleBox.Visible)
         {
             areas.Add((_people.View, () => _people.Focus()));
+        }
+
+        if (_tabBox.Visible && _app.Preferences.ConversationTabs == TabPlace.Bottom)
+        {
+            areas.Add((_tabs.View, () => _tabs.Focus()));
         }
 
         var at = areas.FindIndex(a => a.Area.HasFocusWithin());

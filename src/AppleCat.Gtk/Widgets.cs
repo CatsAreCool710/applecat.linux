@@ -75,6 +75,19 @@ internal static partial class Widgets
         return widget;
     }
 
+    /// <summary>Has a class of the style sheet, or no longer.</summary>
+    public static void Mark(this Gtk.Widget widget, string name, bool isOn)
+    {
+        if (isOn)
+        {
+            widget.AddCssClass(name);
+        }
+        else
+        {
+            widget.RemoveCssClass(name);
+        }
+    }
+
     public static Gtk.Box Row(int space, params Gtk.Widget[] widgets) => Fill(Gtk.Box.New(Gtk.Orientation.Horizontal, space), widgets);
 
     public static Gtk.Box Column(int space, params Gtk.Widget[] widgets) => Fill(Gtk.Box.New(Gtk.Orientation.Vertical, space), widgets);

@@ -54,7 +54,8 @@ internal sealed class RowsView<T>
     /// <param name="name">What the list is called.</param>
     /// <param name="spoken">What a screen reader says for a row.</param>
     /// <param name="opensOnClick">One click does what Enter does.</param>
-    public RowsView(string name, Func<T, string> spoken, Func<IRow<T>> make, bool opensOnClick = false)
+    /// <param name="isAcross">They are beside each other instead of under each other.</param>
+    public RowsView(string name, Func<T, string> spoken, Func<IRow<T>> make, bool opensOnClick = false, bool isAcross = false)
     {
         _spoken = spoken;
         _selection = Gtk.SingleSelection.New(_model);
@@ -103,7 +104,57 @@ internal sealed class RowsView<T>
         });
         View.AddController(focus);
         Widget = Widgets.Scrolled(View);
-        Widget.Vexpand = true;
+        if (isAcross)
+        {
+            LieAcross();
+        }
+        else
+        {
+            Widget.Vexpand = true;
+        }
+    }
+
+    /// <summary>As many as there are, each as wide as it needs, and those that don't fit are scrolled to.</summary>
+    private void LieAcross()
+    {
+        View.SetOrientation(Gtk.Orientation.Horizontal);
+        View.HscrollPolicy = Gtk.ScrollablePolicy.Natural;
+        Widget.SetPolicy(Gtk.PolicyType.Automatic, Gtk.PolicyType.Never);
+        Widget.OverlayScrolling = true;
+        View.OnKey(keys =>
+        {
+            var by = keys.ToString() switch { "Up" => -1, "Down" => 1, _ => 0 };
+            if (by != 0 && _items.Count > 0)
+            {
+                Select(Math.Clamp(Index + by, 0, _items.Count - 1), focuses: true);
+            }
+            else if (keys.ToString() == "Space" && Selected is { } item)
+            {
+                Chosen?.Invoke(item);
+            }
+            else
+            {
+                return by != 0;
+            }
+
+            return true;
+        });
+
+        // The wheel goes up and down, and these go across.
+        var wheel = Gtk.EventControllerScroll.New(Gtk.EventControllerScrollFlags.Vertical);
+        wheel.SetPropagationPhase(Gtk.PropagationPhase.Capture);
+        wheel.OnScroll += (_, e) =>
+        {
+            var bar = Widget.GetHadjustment()!;
+            if (wheel.GetCurrentEventState().HasFlag(Gdk.ModifierType.ControlMask))
+            {
+                return false;
+            }
+
+            bar.SetValue(bar.GetValue() + (e.Dy * 60));
+            return true;
+        };
+        Widget.AddController(wheel);
     }
 
     public Gtk.ListView View { get; }

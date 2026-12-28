@@ -28,7 +28,30 @@ internal static class Pictures
     private const int Widest = 2560;
 
     /// <summary>The picture, or null when the system can't read it.</summary>
-    public static Gdk.Texture? Read(ReadOnlyMemory<byte> file)
+    public static Gdk.Texture? Read(ReadOnlyMemory<byte> file) => Load(file, Widest) is { } picture ? Gdk.Texture.NewForPixbuf(picture) : null;
+
+    /// <summary>The middle of a picture, for a small one that is as wide as it is high.</summary>
+    public static Gdk.Texture? ReadSquare(ReadOnlyMemory<byte> file)
+    {
+        // Enough for the largest zoom, also when it is much higher or wider than the other way.
+        if (Load(file, widest: 256) is not { } whole)
+        {
+            return null;
+        }
+
+        var side = Math.Min(whole.GetWidth(), whole.GetHeight());
+        return side <= 0 ? null : Gdk.Texture.NewForPixbuf(whole.NewSubpixbuf((whole.GetWidth() - side) / 2, (whole.GetHeight() - side) / 2, side, side));
+    }
+
+    /// <summary>Nothing but a color.</summary>
+    public static Gdk.Texture Of(Rgb color)
+    {
+        const int Side = 16;
+        using var bytes = GLib.Bytes.New([.. Enumerable.Repeat(new[] { color.R, color.G, color.B }, Side * Side).SelectMany(c => c)]);
+        return Gdk.MemoryTexture.New(Side, Side, Gdk.MemoryFormat.R8g8b8, bytes, Side * 3);
+    }
+
+    private static GdkPixbuf.Pixbuf? Load(ReadOnlyMemory<byte> file, int widest)
     {
         try
         {
@@ -41,15 +64,15 @@ internal static class Pictures
                 {
                     loader.SetSize(1, 1);
                 }
-                else if (e.Width > Widest)
+                else if (e.Width > widest)
                 {
-                    loader.SetSize(Widest, Math.Max(1, (int)((long)e.Height * Widest / e.Width)));
+                    loader.SetSize(widest, Math.Max(1, (int)((long)e.Height * widest / e.Width)));
                 }
             };
             using var bytes = GLib.Bytes.New(file.ToArray());
             loader.WriteBytes(bytes);
             loader.Close();
-            return !isTooLarge && loader.GetPixbuf() is { } picture ? Gdk.Texture.NewForPixbuf(picture) : null;
+            return isTooLarge ? null : loader.GetPixbuf();
         }
         catch (GLib.GException e)
         {

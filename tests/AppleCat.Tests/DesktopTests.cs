@@ -105,9 +105,31 @@ public sealed class DesktopTests
     [Fact]
     public void A_font_name_cannot_end_its_rule()
     {
-        var css = Theme.Css(new Preferences { Font = "Bad\"; } * { color: red" }, isDark: true);
+        var css = Theme.Css(new Preferences { Font = "Bad\"; } * { color: red" }, WindowColors.Dark);
         Assert.Contains("font-family: \"Bad; } * { color: red\"", css, StringComparison.Ordinal);
         Assert.Equal(0, css.Count(c => c == '"') % 2);
+    }
+
+    [Fact]
+    public void The_controls_keep_the_look_of_the_system_until_there_are_colors_for_them()
+    {
+        Assert.DoesNotContain("menubar", Theme.Css(new(), WindowColors.Light), StringComparison.Ordinal);
+        Assert.DoesNotContain("menubar", Theme.Css(new() { Colors = { ["link"] = "#112233" } }, WindowColors.Light), StringComparison.Ordinal);
+        Assert.Contains("menubar", Theme.Css(new() { HasHighContrast = true }, WindowColors.StrongLight), StringComparison.Ordinal);
+        foreach (var theme in ColorThemes.Own)
+        {
+            var preferences = new Preferences { ColorTheme = theme };
+            var colors = WindowColors.Of(preferences, isSystemDark: false);
+            Assert.Contains($"menubar, popover > contents", Theme.Css(preferences, colors), StringComparison.Ordinal);
+
+            // What is measured there can be read on each of them.
+            foreach (var isMention in new[] { false, true })
+            {
+                var hardest = Theme.Hardest(preferences, colors, isMention);
+                var on = ReadableColors.On(hardest, colors.Text, ReadableColors.Enough);
+                Assert.All([colors.Back, colors.Selected, hardest], b => Assert.True(ReadableColors.Contrast(b, on) >= ReadableColors.Enough, $"{theme.Name}: {b} {on}"));
+            }
+        }
     }
 
     [Fact]
