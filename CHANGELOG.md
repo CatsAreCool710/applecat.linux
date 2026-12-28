@@ -73,6 +73,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Fixed
 
+- In GNU Screen 5, the terminal version no longer holds up what is shown until a key is pressed.
 - The settings window fits on small screens. It was wider than some, because of its tabs.
 - On networks that take IPv6 addresses away every few minutes, AppleCat no longer loses its connections again and again. After it happened once, it connects over IPv4. You can turn that off.
 - Sounds over PulseAudio were much too quiet below full volume.

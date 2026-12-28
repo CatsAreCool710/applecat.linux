@@ -29,7 +29,8 @@ Orca 51 reads new text of a terminal by itself after a letter, Enter, Tab or the
 Fenrir reads what changes on the console in front, and nothing of the others. So AppleCat only speaks through Fenrir's socket while its own lines can't be seen:
 
 - On a console, `/sys/class/tty/tty0/active` says which one is in front.
-- tmux and GNU Screen are asked every two seconds whether someone looks at the window, and tmux also on which terminals.
+- tmux is asked every two seconds whether someone looks at the window, and on which terminals.
+- GNU Screen shows the answer to such a question to the user, and version 5 holds back everything else meanwhile. So AppleCat asks the terminal through it, with a status report in a control string that only arrives from the window that is shown. While the user types, it doesn't ask. Whether it is detached, the permissions of its socket say.
 - A terminal of a desktop tells by itself whether it is in front.
 
 This is for the version of Fenrir that is written in Go, the only one that is developed now. Its older versions in Python aren't supported. What matters about its socket:

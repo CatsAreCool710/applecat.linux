@@ -47,6 +47,13 @@ internal sealed partial class TerminalApp
 
     private void OnKey(byte[] key, KeyKind kind)
     {
+        var isAnswer = key is [0x1B, (byte)'[', (byte)'0', (byte)'n'];
+        _sight.WasReached(isAnswer);
+        if (isAnswer)
+        {
+            return;
+        }
+
         (_lastKey, _lastKeyAt) = (kind, Stopwatch.GetTimestamp());
         FinishChoice();
         if (_isLeaving)

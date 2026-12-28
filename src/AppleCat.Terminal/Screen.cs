@@ -61,6 +61,9 @@ internal static class Screen
     /// <summary>Asks for the color of the background. Terminals that don't know this say nothing.</summary>
     public const string AskBackground = "\e]11;?\e\\";
 
+    /// <summary>Asks the terminal behind GNU Screen whether it is there, which gets it only from the window that is shown.</summary>
+    public const string AskThroughScreen = "\eP\e[5n\e\\";
+
     public const string Clear = "\e[2J";
 
     /// <summary>Writes the status bar in the row above the line that is typed in, across the whole width.</summary>

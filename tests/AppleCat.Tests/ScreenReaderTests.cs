@@ -16,6 +16,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Net.Sockets;
 using System.Text;
 using AppleCat.Core;
@@ -193,13 +194,30 @@ public sealed class ScreenReaderTests : IDisposable
         Assert.Equal(terminals, string.Join(' ', shown.Terminals));
     }
 
-    [Theory]
-    [InlineData("2 (bash)", "2", true, true)]
-    [InlineData("2 (bash)", "12", true, false)]
-    [InlineData("2 (bash)", "2", false, false)]
-    [InlineData("", "2", true, true)]
-    public void What_GNU_Screen_says_is_read(string answer, string window, bool isAttached, bool isShown) =>
-        Assert.Equal(isShown, Sight.ReadScreen(answer, window, isAttached).Is);
+    [Fact]
+    public void A_window_that_isnt_answered_is_not_shown()
+    {
+        static long At(double seconds) => (long)((100 + seconds) * Stopwatch.Frequency);
+        var window = new Sight.SilentWindow();
+
+        // Nothing is known of a terminal that never answers.
+        Assert.True(window.Asks(At(0)));
+        Assert.True(window.IsShown(At(4)));
+        Assert.False(window.Asks(At(4)));
+        Assert.True(window.Asks(At(6)));
+        window.WasReached(At(6.1), isAnswer: true);
+        Assert.True(window.IsShown(At(9)));
+
+        // While the user types there is nothing to ask.
+        window.WasReached(At(12), isAnswer: false);
+        Assert.False(window.Asks(At(16)));
+        Assert.True(window.Asks(At(18)));
+        Assert.True(window.IsShown(At(18.5)));
+        Assert.False(window.IsShown(At(20)));
+        Assert.True(window.Asks(At(20.5)));
+        window.WasReached(At(21), isAnswer: false);
+        Assert.True(window.IsShown(At(30)));
+    }
 
     /// <summary>Takes and answers what is sent to a socket, as Fenrir does.</summary>
     private sealed class StandIn : IDisposable
