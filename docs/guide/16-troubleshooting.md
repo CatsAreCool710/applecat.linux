@@ -57,6 +57,8 @@ With one, look at Speak through under Speech, How it is spoken. It should be the
 
 **Your spelling isn't checked.** That needs a hunspell dictionary for your language, such as from the package hunspell-en_us, hunspell-en-us or hunspell-en-US. The Spelling tab of the Writing page in Settings says what is missing.
 
+**This guide is plain text, with its links in a list below it.** Pages like this one are web pages when WebKitGTK for GTK 4 is installed. The package is webkitgtk-6.0 on Arch Linux, libwebkitgtk-6.0-4 on Debian and Ubuntu, and webkitgtk6.0 on Fedora. Start AppleCat again after you install it.
+
 **There are no notifications.** They come only while AppleCat isn't in front, unless you change that. Your desktop may have a switch for AppleCat as well, and a Do not disturb of its own.
 
 **The window is gone, but AppleCat still runs.** It keeps running when you close it, if you turned that on under General. Start AppleCat again to bring the window back, or use its icon in the tray where your desktop has one.

@@ -49,7 +49,7 @@ internal sealed class DialogWindow
         var isLarge = _pages.All.Count > 1;
         bool Has(Func<Field, bool> what) => _pages.All.Any(p => p.Tabs.Any(t => t.Fields.Any(what)));
         var isTall = Has(f => f is TextField { Fills: true });
-        var needsRoom = isLarge || Has(f => f is CodeField or PictureField);
+        var needsRoom = isLarge || Has(f => f is CodeField or PictureField or WebField);
         Window.SetDefaultSize(needsRoom ? 760 : isTall ? 640 : 520, needsRoom ? 600 : isTall ? 480 : -1);
 
         foreach (var (title, forms) in _pages.All)

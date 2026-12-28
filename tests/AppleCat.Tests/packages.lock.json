@@ -123,6 +123,14 @@
           "GirCore.GObject-2.0": "0.8.1"
         }
       },
+      "GirCore.JavaScriptCore-6.0": {
+        "type": "Transitive",
+        "resolved": "0.8.1",
+        "contentHash": "iOWFjG8FKZCAYefZiezqHN6v4hYqPX6zG/WbQL+uUBWTfzutYO2SZgxwjFgYt7Pu2pBVvPwPwg43G/HivuhKdg==",
+        "dependencies": {
+          "GirCore.GObject-2.0": "0.8.1"
+        }
+      },
       "GirCore.Pango-1.0": {
         "type": "Transitive",
         "resolved": "0.8.1",
@@ -142,6 +150,14 @@
           "GirCore.Cairo-1.0": "0.8.1",
           "GirCore.GObject-2.0": "0.8.1",
           "GirCore.Pango-1.0": "0.8.1"
+        }
+      },
+      "GirCore.Soup-3.0": {
+        "type": "Transitive",
+        "resolved": "0.8.1",
+        "contentHash": "IodvJWL/UEAcdc+iT29KiBkdK3zTc312mfUqI5OrkB/fjeEFIm6BvcTwcurbDWRm4L+nPr0WVDjsb4QnEuxhZw==",
+        "dependencies": {
+          "GirCore.Gio-2.0": "0.8.1"
         }
       },
       "Jint": {
@@ -349,6 +365,7 @@
           "AppleCat.Forms": "[0.1.0, )",
           "AppleCat.Linux": "[0.1.0, )",
           "GirCore.Gtk-4.0": "[0.8.1, )",
+          "GirCore.WebKit-6.0": "[0.8.1, )",
           "WeCantSpell.Hunspell": "[7.0.1, )"
         }
       },
@@ -400,6 +417,17 @@
         "dependencies": {
           "GirCore.Gdk-4.0": "0.8.1",
           "GirCore.Gsk-4.0": "0.8.1"
+        }
+      },
+      "GirCore.WebKit-6.0": {
+        "type": "CentralTransitive",
+        "requested": "[0.8.1, )",
+        "resolved": "0.8.1",
+        "contentHash": "pJ6mFmHcixKr66U1xZxGIOFEwI9SK8XD3uEPPpPYa5zkXMh6QhE3K5vRyvW3JZj4qF2GeN9Sv8hw12iyjcRLjA==",
+        "dependencies": {
+          "GirCore.Gtk-4.0": "0.8.1",
+          "GirCore.JavaScriptCore-6.0": "0.8.1",
+          "GirCore.Soup-3.0": "0.8.1"
         }
       },
       "NAudio.Core": {
