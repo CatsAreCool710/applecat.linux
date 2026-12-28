@@ -56,11 +56,12 @@ public sealed class RunningCopy
     };
 
     /// <summary>Has it open a link or a package, or with an empty text only come to the front. False when it doesn't answer.</summary>
-    public bool Open(string text)
+    /// <param name="token">What the desktop gave this start to come to the front with.</param>
+    public bool Open(string text, string? token = null)
     {
         if (!IsOlder)
         {
-            return Ask(_folder, new(Calls.Open, Text: text)).Answer is { IsDone: true };
+            return Ask(_folder, new(Calls.Open, Text: text, Token: token)).Answer is { IsDone: true };
         }
 
         // An older one came to the front when it was asked who it is.

@@ -81,6 +81,7 @@ internal sealed partial class MainWindow
         _app.Client = _actions;
         _speaker.Window = _window;
         Measure();
+        Welcome();
     }
 
     /// <summary>The open conversation changed. The window that has it shows it, and comes to the front if another is there.</summary>
@@ -119,7 +120,7 @@ internal sealed partial class MainWindow
     private void OpenAgain()
     {
         var wanted = _app.Conversations.Where(c => _app.HasOwnWindow(c) && OwnWindowOf(c) is null).ToList();
-        if (wanted.Count == 0 || _leaving is not null || !_window.Visible)
+        if (wanted.Count == 0 || _leaving is not null || _comes is not null || !_window.Visible)
         {
             return;
         }
@@ -229,7 +230,13 @@ internal sealed partial class MainWindow
     {
         _box.Writing.Keep();
         KeepWidths();
-        _place.IsMaximized = _window.Maximized;
+        if (_comes is not null)
+        {
+            // It was never shown as it was left.
+            return;
+        }
+
+        (_place.IsMaximized, _place.IsFullScreen) = (_window.Maximized, _window.Fullscreened);
         if (!_window.Maximized && !_window.Fullscreened && _window.GetWidth() > 0)
         {
             (_place.Width, _place.Height) = (_window.GetWidth(), _window.GetHeight());

@@ -26,6 +26,9 @@ public static class Registration
     /// <summary>The name of the desktop entry, which is also the program's id.</summary>
     public const string Id = "io.github.applecat.AppleCat";
 
+    /// <summary>Tells AppleCat that the desktop started it with the session, and nobody asked for its window.</summary>
+    public const string Quietly = "--quiet";
+
     private static readonly string[] _kinds = ["x-scheme-handler/irc", "x-scheme-handler/ircs"];
 
     private static string Home => Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
@@ -50,13 +53,37 @@ public static class Registration
             }
 
             Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-            File.WriteAllText(file, Entry(folder is null ? "" : " --data " + Quote(folder)));
+            File.WriteAllText(file, AutostartEntry(folder));
             return null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             ErrorLog.Write(e);
             return "AppleCat can't be started at login: " + e.Message;
+        }
+    }
+
+    internal static string AutostartEntry(string? folder) => Entry($" {Quietly}{DataOf(folder)}");
+
+    /// <summary>It is as AppleCat wrote it before.</summary>
+    internal static bool IsLoud(string entry, string? folder) => entry == Entry(DataOf(folder));
+
+    private static string DataOf(string? folder) => folder is null ? "" : " --data " + Quote(folder);
+
+    /// <summary>One from before it could start quietly does so from now on. If someone has changed it, it stays as it is.</summary>
+    public static void RenewStart(string? folder = null)
+    {
+        try
+        {
+            var file = AutostartFile();
+            if (File.Exists(file) && IsLoud(File.ReadAllText(file), folder))
+            {
+                File.WriteAllText(file, AutostartEntry(folder));
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            ErrorLog.Write(e);
         }
     }
 

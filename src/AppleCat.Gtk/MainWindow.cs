@@ -95,6 +95,8 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
     private bool _isFillWaiting;
     private bool _arePicturesNew;
     private Task? _leaving;
+    private TimeSpan _patience = TimeSpan.FromSeconds(10);
+    private (string Text, long At) _survived;
     private string _why = "";
     private uint _awake;
 
@@ -107,13 +109,17 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
         _theme = main?._theme ?? new Theme(window.GetDisplay());
         _outside = main?._outside ?? new Outside(_app, where =>
         {
-            Front._window.Present();
+            Present(Front._window, _outside!.TakeToken());
             Go(where, focusesBox: true);
-        });
+        })
+        {
+            KeepsSpoken = true,
+        };
         _watch = main?._watch ?? new ConnectionWatch(_app);
         _idle = main?._idle ?? new IdleTime(usesX: Widgets.IsX(_window.GetDisplay()));
         if (main is null)
         {
+            (_tray, _icon) = (MakeTray(), new LauncherIcon());
             speaker.Window = window;
             speaker.Preferences = () => _app.Preferences;
 
@@ -205,13 +211,16 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
 
     /// <summary>Shows the window, and connects to what is connected to at the start.</summary>
     /// <param name="networks">The ids of networks that another one was using, in whose place this goes on.</param>
-    public Task BeginAsync(string? link, IReadOnlyList<string> networks) => RunAsync(BeginNowAsync(link, networks));
+    /// <param name="isQuiet">It was started with the session, and not by the user.</param>
+    public Task BeginAsync(string? link, IReadOnlyList<string> networks, bool isQuiet) => RunAsync(BeginNowAsync(link, networks, isQuiet));
 
-    private async Task BeginNowAsync(string? link, IReadOnlyList<string> networks)
+    private async Task BeginNowAsync(string? link, IReadOnlyList<string> networks, bool isQuiet)
     {
-        _window.Present();
+        ShowFirst(isQuiet);
         _box.View.GrabFocus();
         _ = _speaker.WatchAsync();
+        _ = _tray!.WatchAsync();
+        ShowWaiting();
         GLib.Functions.TimeoutAddSeconds(GLib.Constants.PRIORITY_DEFAULT, 1, () =>
         {
             try
@@ -222,7 +231,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
             catch (Exception e)
 #pragma warning restore CA1031
             {
-                Failed(e);
+                Survived(e);
             }
 
             return _leaving is null;
@@ -237,12 +246,22 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
             }
         }
 
-        if (_opened.Problem is { } problem)
+        if (_opened.Problem is { } problem && _comes is null)
         {
             await TellAsync(problem);
         }
 
         await Start.BeginAsync(_app, networks);
+        if (_comes is { } waiting)
+        {
+            // Everything else is for someone who is there.
+            await waiting.Task;
+            if (_opened.Problem is { } later)
+            {
+                await TellAsync(later);
+            }
+        }
+
         if (MorePages.NewsAfterUpdate(_app) is { } news)
         {
             ShowText("What's new", news);
@@ -272,11 +291,11 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
     }
 
     /// <summary>AppleCat was started again while it was running.</summary>
-    public void Called(string text)
+    public void Called(string text, string? token)
     {
         if (_leaving is null)
         {
-            _window.Present();
+            ComeForward(token);
             if (text.Length > 0)
             {
                 _ = RunAsync(_actions.OpenLinkAsync(text));
@@ -315,6 +334,8 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
     {
         _watch.Dispose();
         _outside.Dispose();
+        _tray?.Dispose();
+        _icon?.Dispose();
         Widgets.Used -= _idle.Used;
         _idle.Dispose();
         _speaker.Dispose();
@@ -331,6 +352,11 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
         if (_place.IsMaximized)
         {
             _window.Maximize();
+        }
+
+        if (_place.IsFullScreen && _main is not null)
+        {
+            _window.Fullscreen();
         }
 
         _replyText.Ellipsize = Pango.EllipsizeMode.End;
@@ -493,6 +519,14 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
             Widgets.Later(() => _ = AskAboutCertificatesAsync());
         };
         _app.Uploads.Finished += OnUploaded;
+        _outside.Alerted += _ =>
+        {
+            if (_app.Preferences.FlashesTaskbar && !_app.IsActive)
+            {
+                Want(true);
+                ShowWaiting();
+            }
+        };
         _app.Alerted += alert =>
         {
             // One frame that goes away again. Nothing blinks, which some people can't have.
@@ -536,6 +570,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
         Activity.Changed += () =>
         {
             _app.IsActive = Activity.IsAny;
+            ShowWaiting();
             if (_app.IsActive)
             {
                 _ = AskAboutCertificatesAsync();
@@ -609,13 +644,17 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
         });
         _window.OnCloseRequest += (_, _) =>
         {
-            if (_main is null)
+            if (_main is not null)
             {
-                _ = RunAsync(ExitAsync());
+                CloseOwn();
+            }
+            else if (_app.Preferences.KeepsRunning)
+            {
+                Widgets.Later(CloseMain);
             }
             else
             {
-                CloseOwn();
+                _ = RunAsync(ExitAsync());
             }
 
             return true;
@@ -682,6 +721,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
         _ = _idle.TickAsync();
         _ = _speaker.TickAsync();
         _outside.Clean();
+        ShowWaiting();
         StayAwake(Awake.IsWanted(_app));
         foreach (var window in All)
         {

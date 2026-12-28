@@ -7,6 +7,8 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 ### Added
 
 - In the desktop version, the conversation list is a tree. Left puts away the conversations of a network, Right shows them again, and screen readers say the level. What is unread in them is then counted at the network. Space opens a conversation, like Enter.
+- The desktop version can keep running when you close its window, with `/set keep_running on` or on the General page of Settings. Where the desktop has a tray, AppleCat's icon is in it, with a menu to open AppleCat or exit. Without one, start AppleCat again to come back to its window.
+- On the desktop, the icon in the dock or panel shows how many messages wait and asks for attention when one comes, where the dock or panel can do that. `/set taskbar_count` and `/set flash_taskbar` turn it off.
 - In the desktop version, typing the first letters goes to a nick or a conversation in its list. The back button of the mouse goes to the last viewed conversation, and pointing at a name that is cut short shows all of it.
 - In the desktop version, several messages can be selected, with Shift and the arrows, Ctrl+A or the mouse, and copied together with Ctrl+C. Several nicks can be selected in the same way, to mention, copy, invite, ignore, op or kick them all from their menu.
 - In the desktop version, while you type a command, or a word that starts with @, # or a colon, suggestions come up: commands, nicks, channels and emoji. Up and Down choose one, Tab uses it, and Escape puts them away. Focus stays in the message box. The first one is spoken when you pause. The Typing tab of Settings has it all, and `/set suggestions off` turns it off.
@@ -92,6 +94,8 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 ### Changed
 
 - In the desktop version, the conversation list goes back to the open conversation when you leave it. A click on Jump to latest goes on to the message box, and with the keyboard you stay in the messages.
+- AppleCat starts quietly when you log in: minimized, or without a window if it keeps running when closed. `--quiet` does so too.
+- In GNOME, messages that a screen reader has read already are in the list of notifications too, also when they don't pop up.
 - In the desktop version, day lines and the line for new messages are told as separators, and aren't counted in the position that a screen reader says.
 - Keyboard shortcuts in Settings lists only what has one. Add takes an action or a command, typed or chosen from a list of everything, and a shortcut, typed or pressed. `/bind`, and `/shortcuts` in the terminal, list only those too, and `/bind -list` has every action.
 - What a command answers is a line in the messages too, and no longer only spoken.
@@ -112,6 +116,10 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Fixed
 
+- The desktop version comes back in full screen when you left it so, as do windows of conversations.
+- When you log out, the desktop asks the system to wait until your messages and settings are saved. What was said is saved after a crash too, and why the desktop version can't start is shown in a window.
+- Errors in the background that AppleCat gets over are told, and written to `errors.log`.
+- A click on a notification brings AppleCat to the front on Wayland, and so does starting it again.
 - In the desktop version, what is selected in a list stays so when it moves, such as when someone takes a new nick. When it goes away, the one that takes its place is selected, and the keyboard is there.
 - A command to run after joining keeps a semicolon in it, written as `;;`. It was split in two each time you saved the channel.
 - A password for NickServ, or in a command on connecting, isn't sent to another server of a network that has no encryption when the first one has.

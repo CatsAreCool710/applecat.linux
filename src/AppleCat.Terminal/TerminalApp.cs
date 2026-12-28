@@ -215,7 +215,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
     }
 
     /// <summary>AppleCat was started again while it was running.</summary>
-    public void Called(string text)
+    public void Called(string text, string? token)
     {
         if (!_isLeaving && text.Length > 0)
         {

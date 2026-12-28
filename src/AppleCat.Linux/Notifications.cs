@@ -37,6 +37,7 @@ public sealed class Notifications : IDisposable
     private readonly TimeProvider _clock;
     private Task<Desktop?>? _desktop;
     private long _askedAt;
+    private string? _token;
 
     /// <param name="address">The bus to use instead of the session's, for tests.</param>
     public Notifications(string? address = null, TimeProvider? clock = null) => (_address, _clock) = (address ?? SessionBus.Address, clock ?? TimeProvider.System);
@@ -44,10 +45,31 @@ public sealed class Notifications : IDisposable
     /// <summary>One was opened, or one of its buttons pressed: what it was about, what to do ("open", "reply", "read" or "mute"), and what was typed.</summary>
     public event Action<Alert, string, string>? Chosen;
 
+    /// <summary>What the desktop gave with the last click, which allows a window to come to the front. It is good for once.</summary>
+    public string? TakeToken() => Interlocked.Exchange(ref _token, null);
+
     /// <summary>Shows it. Without a desktop that has notifications, nothing happens.</summary>
-    public async Task ShowAsync(Alert alert, bool hasSeveralNetworks)
+    /// <param name="isQuiet">It is only kept where notifications can be read later, and doesn't come up. Where the desktop can't do that, nothing happens.</param>
+    public async Task ShowAsync(Alert alert, bool hasSeveralNetworks, bool isQuiet = false)
     {
         ArgumentNullException.ThrowIfNull(alert);
+        await SendAsync(async desktop =>
+        {
+            if (!isQuiet || desktop.CanBeQuiet)
+            {
+                var before = _shown.TryGetValue(alert.Conversation, out var shown) ? shown.Id : 0;
+                var id = await desktop.Bus.CallMethodAsync(Write(desktop, alert, hasSeveralNetworks, before, isQuiet), static (Message m, object? _) => m.GetBodyReader().ReadUInt32());
+                _shown[alert.Conversation] = (id, alert);
+            }
+        });
+    }
+
+    /// <summary>Shows something about AppleCat itself.</summary>
+    public Task TellAsync(string title, string text) => SendAsync(desktop =>
+        desktop.Bus.CallMethodAsync(Write(desktop, title, text, [], 0, isQuiet: false)));
+
+    private async Task SendAsync(Func<Desktop, Task> send)
+    {
 
         // One after the other. The next one of a conversation takes the place of the last, which has to have its number by then.
         await _turn.WaitAsync();
@@ -64,14 +86,10 @@ public sealed class Notifications : IDisposable
                 (_desktop, _askedAt) = (ConnectAsync(), _clock.GetTimestamp());
             }
 
-            if (await _desktop is not { } desktop)
+            if (await _desktop is { } desktop)
             {
-                return;
+                await send(desktop);
             }
-
-            var before = _shown.TryGetValue(alert.Conversation, out var shown) ? shown.Id : 0;
-            var id = await desktop.Bus.CallMethodAsync(Write(desktop, alert, hasSeveralNetworks, before), static (Message m, object? _) => m.GetBodyReader().ReadUInt32());
-            _shown[alert.Conversation] = (id, alert);
         }
         catch (Exception e) when (e is DBusExceptionBase or InvalidOperationException)
         {
@@ -129,9 +147,19 @@ public sealed class Notifications : IDisposable
         {
             await bus.ConnectAsync();
             var able = await bus.CallMethodAsync(Call(bus, "GetCapabilities"), static (Message m, object? _) => m.GetBodyReader().ReadArrayOfString());
+            var program = await bus.CallMethodAsync(Call(bus, "GetServerInformation"), static (Message m, object? _) => m.GetBodyReader().ReadString());
+
+            // This one comes before the others.
+            await WatchAsync(bus, "ActivationToken", (id, token) =>
+            {
+                if (_shown.Values.Any(s => s.Id == id))
+                {
+                    _token = token;
+                }
+            });
             await WatchAsync(bus, "ActionInvoked", (id, what) => Used(id, what == "default" ? "open" : what, ""));
             await WatchAsync(bus, "NotificationReplied", (id, text) => Used(id, "reply", text));
-            return new(bus, able.Contains("body-markup"), able.Contains("actions"), able.Contains("inline-reply"));
+            return new(bus, able.Contains("body-markup"), able.Contains("actions"), able.Contains("inline-reply"), KeepsQuietly(program));
         }
         catch (Exception e) when (e is DBusExceptionBase or InvalidOperationException or IOException)
         {
@@ -186,7 +214,13 @@ public sealed class Notifications : IDisposable
         return writer.CreateMessage();
     }
 
-    private static MessageBuffer Write(Desktop desktop, Alert alert, bool hasSeveralNetworks, uint before)
+    /// <summary>
+    /// Whether what isn't urgent is only put in the list of notifications. The specification leaves that
+    /// open, and all others show it like the rest.
+    /// </summary>
+    internal static bool KeepsQuietly(string program) => program == "gnome-shell";
+
+    private static MessageBuffer Write(Desktop desktop, Alert alert, bool hasSeveralNetworks, uint before, bool isQuiet)
     {
         var where = alert.Conversation;
         var title = hasSeveralNetworks && where.Kind != ConversationKind.Server ? $"{alert.Title} ({where.Network.Title})" : alert.Title;
@@ -205,25 +239,36 @@ public sealed class Notifications : IDisposable
             }
         }
 
+        // Others write the text, so nothing in it may count as markup.
+        return Write(desktop, title, desktop.HasMarkup ? WebUtility.HtmlEncode(alert.Text) : alert.Text, actions, before, isQuiet);
+    }
+
+    /// <param name="text">With markup already escaped.</param>
+    private static MessageBuffer Write(Desktop desktop, string title, string text, List<string> actions, uint before, bool isQuiet)
+    {
         using var writer = desktop.Bus.GetMessageWriter();
         writer.WriteMethodCallHeader(Service, Path, Service, "Notify", "susssasa{sv}i", MessageFlags.None);
         writer.WriteString("AppleCat");
         writer.WriteUInt32(before);
         writer.WriteString(Registration.Id);
         writer.WriteString(title);
-
-        // Others write the text, so nothing in it may count as markup.
-        writer.WriteString(desktop.HasMarkup ? WebUtility.HtmlEncode(alert.Text) : alert.Text);
+        writer.WriteString(text);
         writer.WriteArray(actions);
-        writer.WriteDictionary(new Dictionary<string, VariantValue>
+        var hints = new Dictionary<string, VariantValue>
         {
             ["category"] = "im.received",
             ["desktop-entry"] = Registration.Id,
             ["suppress-sound"] = true,
-        });
+        };
+        if (isQuiet)
+        {
+            hints["urgency"] = (byte)0;
+        }
+
+        writer.WriteDictionary(hints);
         writer.WriteInt32(-1);
         return writer.CreateMessage();
     }
 
-    private sealed record Desktop(DBusConnection Bus, bool HasMarkup, bool HasActions, bool HasReply);
+    private sealed record Desktop(DBusConnection Bus, bool HasMarkup, bool HasActions, bool HasReply, bool CanBeQuiet);
 }

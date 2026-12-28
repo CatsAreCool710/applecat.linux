@@ -24,10 +24,11 @@ namespace AppleCat.Linux;
 
 /// <summary>What AppleCat was started with: where its data is, and a link or a package to open.</summary>
 /// <param name="TakesOver">Another one that is running with that folder closes, without a question.</param>
-public sealed record Start(string Folder, string? Link, bool TakesOver = false)
+/// <param name="IsQuiet">The desktop started it with the session, so it stays out of the way.</param>
+public sealed record Start(string Folder, string? Link, bool TakesOver = false, bool IsQuiet = false)
 {
     /// <summary>
-    /// Reads <c>--data FOLDER</c>, <c>--take-over</c> and an irc: link or a package. Without a folder, it is
+    /// Reads <c>--data FOLDER</c>, <c>--take-over</c>, <c>--quiet</c> and an irc: link or a package. Without a folder, it is
     /// the usual place for the user's data.
     /// </summary>
     public static Start Read(IReadOnlyList<string> args)
@@ -35,7 +36,7 @@ public sealed record Start(string Folder, string? Link, bool TakesOver = false)
         ArgumentNullException.ThrowIfNull(args);
         string? folder = null;
         string? link = null;
-        var takesOver = false;
+        var (takesOver, isQuiet) = (false, false);
         for (var i = 0; i < args.Count && link is null; i++)
         {
             if (args[i] == "--data" && i + 1 < args.Count)
@@ -45,6 +46,10 @@ public sealed record Start(string Folder, string? Link, bool TakesOver = false)
             else if (args[i] == "--take-over")
             {
                 takesOver = true;
+            }
+            else if (args[i] == Registration.Quietly)
+            {
+                isQuiet = true;
             }
             else if (args[i].EndsWith(ExtensionPackage.Ending, StringComparison.OrdinalIgnoreCase) && File.Exists(args[i]))
             {
@@ -62,7 +67,7 @@ public sealed record Start(string Folder, string? Link, bool TakesOver = false)
             }
         }
 
-        return new(folder ?? UsualFolder(), link, takesOver);
+        return new(folder ?? UsualFolder(), link, takesOver, isQuiet);
     }
 
     /// <summary>The folder, or null when it is the one that AppleCat takes by itself.</summary>
