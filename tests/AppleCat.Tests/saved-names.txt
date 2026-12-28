@@ -20,6 +20,9 @@
 /set sound_system auto
 /set sound_system pipewire
 /set sound_system pulseaudio
+/set speech_fallback_voice
+/set speech_fallback_voice off
+/set speech_fallback_voice on
 /set speech_through
 /set speech_through auto
 /set speech_through cthulhu

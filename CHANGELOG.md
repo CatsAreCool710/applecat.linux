@@ -6,6 +6,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Added
 
+- `/set speech_fallback_voice on` turns on the fallback voice, which speaks when no screen reader is running.
 - Desktop: Up to four conversations can be beside each other or below each other in the main window, each with its messages and message box. Splits in the View menu opens them, Ctrl+F6 goes to the next, and they come back after a restart and with a layout.
 - Desktop: Conversations can be dragged into another order with the mouse, in the list and in the tabs. Ctrl+Shift+Page up and Page down do the same for the one that you are at in the list: they move it there, and not only its number.
 - Desktop: The title bar has the colors of a color theme, where the desktop leaves it to programs. `/set color_title_bar off` turns it off.
@@ -145,6 +146,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Changed
 
+- Terminal: `/set screen_reader on` also turns off the topic above the messages and the nicks at the side, and not only the status bar.
 - Desktop: Jump to latest shows once a screen and 50 newer messages are below you, and no longer after one screen.
 - The Speech page of Settings is easier to find your way in. Each tab answers one question: what is spoken, how it is spoken, what is different in the background, what is summarized, and how lists are read. The presets are right there instead of behind a button, also for each network.
 - There are more presets for speech: the word "mention" before or after a message, a short form, only the message, or the time last. The message list has more too, such as without the word "mention".
@@ -182,6 +184,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Fixed
 
+- Desktop: A command leaves the message box also when you have no network at all. Up brings it back.
 - Desktop: The time, the icons and the nick stay on the same line as the message when lines are higher than usual.
 - Desktop: New messages keep scrolling in after you read a few lines back, and when you leave a conversation and come back. A message that has focus is never moved out of sight, and pictures that load later no longer push the newest message away.
 - In the settings of scripts and plugins, the example under a format has the values of their own variables, instead of the variables as they are written.

@@ -45,11 +45,11 @@
 3. Is AppleCat in the background? Ctrl+F5 is for that.
 4. Is Do not disturb on? Ctrl+Shift+D turns it on or off, and it can turn itself on at the hours you chose.
 
-Without a screen reader, nothing is spoken unless the system's voice is on, under Accessibility, System voice in Settings.
+Without a screen reader, nothing is spoken unless the fallback voice is on, under Accessibility, Fallback voice in Settings.
 
 With one, look at Speak through under Speech, How it is spoken. It should be the screen reader in use. AppleCat speaks to Orca directly from version 49 on, and to Fenrir in its newer version that is written in Go.
 
-**The system's voice says nothing.** It comes from Speech Dispatcher, which has to be installed.
+**The fallback voice says nothing.** It comes from Speech Dispatcher, which has to be installed.
 
 **Too much is spoken.** See [With a screen reader](screen-readers).
 
