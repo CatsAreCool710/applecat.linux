@@ -477,4 +477,25 @@ public sealed class OpenWindowTests : IDisposable
         Assert.StartsWith("It can't be installed: ", text, StringComparison.Ordinal);
         Assert.Contains("Author: Ann", text, StringComparison.Ordinal);
     });
+
+    [Fact]
+    public void Every_license_that_is_named_is_there() => OneThread.Run(async () =>
+    {
+        await using var app = new TestApp();
+        var dialogs = new Answers();
+        About.Open(dialogs, app.App, _folder);
+        var pages = Assert.Single(dialogs.Opened);
+        var fields = pages.All.Single().Tabs.Single().Fields;
+        var list = fields.OfType<ListField>().Single();
+        for (var i = 0; i < list.Rows.Count; i++)
+        {
+            list.Selected = i;
+            await list.Chosen!();
+            Assert.Empty(dialogs.Asked);
+            Assert.Equal(i + 2, dialogs.Opened.Count);
+        }
+
+        await fields.OfType<ButtonsField>().Single().Buttons.Single(b => b.Label == "C_opy version").Run();
+        Assert.StartsWith("AppleCat ", dialogs.Copied[^1], StringComparison.Ordinal);
+    });
 }

@@ -93,6 +93,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - In the desktop version, the window of a picture can copy it, and show it in its full size, to go around in with the arrow keys.
 - Scripts and plugins has an editor for your scripts, with Edit and New script. Ctrl+S saves, F5 saves and loads, Ctrl+G goes to a line, and Ctrl+F and F3 find a text. A mistake is told with its line, and the cursor goes there. What you haven't saved is kept, also when AppleCat closes, and it asks before replacing what another program changed.
 - The tabs of Scripts and plugins say how many updates there are.
+- About AppleCat shows the license of everything that it is made with, copies the version, and opens the debug report and the folder with your data.
 
 ### Changed
 
@@ -177,3 +178,4 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - A new answer of the bouncer no longer takes you away from the one you are reading.
 - Show in folder, for a file that was sent, selects the file where your file manager can do that.
 - Restoring a backup says when it has no saved passwords, and Back up says that its password is needed to restore them.
+- The text of a license that Acornima needs comes with AppleCat, and About names three libraries that were missing there.
