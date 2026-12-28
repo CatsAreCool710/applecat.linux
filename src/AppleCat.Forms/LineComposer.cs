@@ -85,7 +85,7 @@ public sealed class LineComposer(Preferences preferences, bool hasColors, Rgb ba
     {
         var color = ChatColors.All.First(c => c.Name == name);
         var usual = ChatColors.All[0];
-        return !hasColors || (color.Light == usual.Light && color.Dark == usual.Dark && !preferences.Colors.ContainsKey(name)) ? null
+        return !hasColors || (color.Light == usual.Light && color.Dark == usual.Dark && ChatColors.OwnOf(preferences, name) is null) ? null
             : ChatColors.Of(preferences, color, _isDark, background);
     }
 
@@ -255,7 +255,8 @@ public sealed class LineComposer(Preferences preferences, bool hasColors, Rgb ba
         var links = Links.Find(FormattedText.Strip(line.VisibleText), rules, preferences.LinksMail);
         var at = 0;
         var link = 0;
-        foreach (var span in FormattedText.Parse(line.VisibleText))
+        var spans = FormattedText.Parse(line.VisibleText);
+        foreach (var span in preferences.ShowsTypedStyles ? TypedStyles.Apply(spans) : spans)
         {
             var text = span.Text;
             while (text.Length > 0)
@@ -301,17 +302,17 @@ public sealed class LineComposer(Preferences preferences, bool hasColors, Rgb ba
 
         if (back is { } b)
         {
-            var behind = ReadableColors.From(b);
+            var behind = ChatColors.Of(preferences, b);
 
             // Text in the color of its background is hidden on purpose.
             return look with
             {
                 Back = behind,
-                Front = front is not { } f ? ReadableColors.On(behind, _isDark ? Rgb.White : Rgb.Black, Contrast) : f == b ? behind : ReadableColors.On(behind, ReadableColors.From(f), Contrast),
+                Front = front is not { } f ? ReadableColors.On(behind, _isDark ? Rgb.White : Rgb.Black, Contrast) : f == b ? behind : ReadableColors.On(behind, ChatColors.Of(preferences, f), Contrast),
             };
         }
 
-        return front is { } own ? look with { Front = ReadableColors.On(background, ReadableColors.From(own), Contrast) } : look;
+        return front is { } own ? look with { Front = ReadableColors.On(background, ChatColors.Of(preferences, own), Contrast) } : look;
     }
 
     /// <summary>In the order that the user's own formats give.</summary>
