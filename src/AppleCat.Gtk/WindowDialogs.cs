@@ -30,6 +30,8 @@ internal class WindowDialogs(Func<Gtk.Window> owner, Action<string> say) : IDial
     /// <summary>Such a window came up while there was none, or the last one went.</summary>
     public static event Action<bool>? Asking;
 
+    public static bool IsAsking => _questions > 0;
+
     public Task<bool> ShowAsync(Func<IDialogs, Pages> make) => AskAsync(() => new DialogWindow(owner(), say, make, isModal: true).ShowAsync());
 
     public Task<bool> ShowApartAsync(Func<IDialogs, Pages> make) => new DialogWindow(owner(), say, make, isModal: false).ShowAsync();

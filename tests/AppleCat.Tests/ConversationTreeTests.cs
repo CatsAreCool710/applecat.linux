@@ -47,4 +47,19 @@ public sealed class ConversationTreeTests
         tree.Open(app.Network, true);
         Assert.Equal(3, tree.Rows(app.App.Conversations).Count);
     });
+
+    [Fact]
+    public void Private_messages_and_mentions_wait() => OneThread.Run(async () =>
+    {
+        await using var app = new TestApp();
+        var chat = app.Network.OpenChat("ann");
+        Assert.Equal(0, MorePages.WaitingIn(app.App.Conversations));
+        chat.Unread = 2;
+        app.Network.Server.Unread = 5;
+        Assert.Equal(2, MorePages.WaitingIn(app.App.Conversations));
+        app.Network.Server.Mentions = 1;
+        Assert.Equal(3, MorePages.WaitingIn(app.App.Conversations));
+        chat.IsMuted = true;
+        Assert.Equal(1, MorePages.WaitingIn(app.App.Conversations));
+    });
 }

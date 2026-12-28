@@ -70,21 +70,6 @@ public sealed class TrayTests
     }
 
     [Fact]
-    public void Private_messages_and_mentions_wait() => OneThread.Run(async () =>
-    {
-        await using var app = new TestApp();
-        var chat = app.Network.OpenChat("ann");
-        Assert.Equal(0, MainWindow.WaitingIn(app.App.Conversations));
-        chat.Unread = 2;
-        app.Network.Server.Unread = 5;
-        Assert.Equal(2, MainWindow.WaitingIn(app.App.Conversations));
-        app.Network.Server.Mentions = 1;
-        Assert.Equal(3, MainWindow.WaitingIn(app.App.Conversations));
-        chat.IsMuted = true;
-        Assert.Equal(1, MainWindow.WaitingIn(app.App.Conversations));
-    });
-
-    [Fact]
     public void Starting_with_the_session_is_quiet()
     {
         Assert.False(Start.Read([]).IsQuiet);

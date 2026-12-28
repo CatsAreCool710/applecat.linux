@@ -18,6 +18,7 @@
 
 using System.Runtime.InteropServices;
 using AppleCat.Core;
+using AppleCat.Forms;
 using AppleCat.Linux;
 
 namespace AppleCat.Desktop;
@@ -90,13 +91,10 @@ internal sealed partial class MainWindow
         }
 
         var p = _app.Preferences;
-        _ = _icon!.ShowAsync(p.ShowsWaitingOnTaskbar ? WaitingIn(_app.Conversations) : 0, _isWanted);
+        _ = _icon!.ShowAsync(p.ShowsWaitingOnTaskbar ? MorePages.WaitingIn(_app.Conversations) : 0, _isWanted);
         _tray!.IsWanted = p.KeepsRunning;
         _tray.Alert(_isWanted);
     }
-
-    /// <summary>How many messages wait: those that are for the user, and all in private chats.</summary>
-    internal static int WaitingIn(IEnumerable<Conversation> conversations) => conversations.Where(c => !c.IsMuted).Sum(c => c.IsPrivate ? c.Unread : c.Mentions);
 
     private void Want(bool isOn)
     {

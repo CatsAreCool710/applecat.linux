@@ -50,6 +50,9 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
 
     private readonly Gtk.Box _whole = Widgets.Column(0);
     private readonly ConversationTree _tree = new();
+
+    /// <summary>Links and packages from outside that wait until no question is open.</summary>
+    private readonly Queue<string> _toOpen = [];
     private readonly RowsView<Conversation> _conversations;
     private readonly Gtk.Box _conversationBox;
 
@@ -278,7 +281,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
 
         if (link is not null)
         {
-            await _actions.OpenLinkAsync(link);
+            await OpenLinkAsync(link);
         }
         else if (!_app.Settings.IsSetUp && _app.Networks.All(n => n.Config.Nick.Length == 0))
         {
@@ -302,8 +305,29 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
             ComeForward(token);
             if (text.Length > 0)
             {
-                _ = RunAsync(_actions.OpenLinkAsync(text));
+                _ = RunAsync(OpenLinkAsync(text));
             }
+        }
+    }
+
+    /// <summary>Opens a link or a package that came from outside. While a question is open, it waits for the answer.</summary>
+    private async Task OpenLinkAsync(string text)
+    {
+        if (!IsAsking)
+        {
+            await _actions.OpenLinkAsync(text);
+        }
+        else if (!_toOpen.Contains(text) && _toOpen.Count < 20)
+        {
+            _toOpen.Enqueue(text);
+        }
+    }
+
+    private async Task OpenWaitingAsync()
+    {
+        while (!IsAsking && _toOpen.TryDequeue(out var text))
+        {
+            await _actions.OpenLinkAsync(text);
         }
     }
 
@@ -528,7 +552,14 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
         };
 
         // What is said in a dialog answers no command, so it isn't a line in the messages.
-        Asking += isAsking => _app.HasDialog = isAsking;
+        Asking += isAsking =>
+        {
+            _app.HasDialog = isAsking;
+            if (!isAsking && _toOpen.Count > 0)
+            {
+                Widgets.Later(() => _ = RunAsync(OpenWaitingAsync()));
+            }
+        };
         _app.Announcer.Answered += text => Widgets.Later(() => Front.ShowAnswer(text));
         _app.WhoisArrived += (network, whois) => ShowText(whois.User.Nick, string.Join('\n', network.DescribeWhois(whois)));
         _app.WindowAsked += OnWindowAsked;

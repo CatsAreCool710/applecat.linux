@@ -140,6 +140,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Fixed
 
+- In the desktop version, links that are opened while AppleCat asks you something wait until you have answered.
 - The desktop version comes back in full screen when you left it so, as do windows of conversations.
 - When you log out, the desktop asks the system to wait until your messages and settings are saved. What was said is saved after a crash too, and why the desktop version can't start is shown in a window.
 - Errors in the background that AppleCat gets over are told, and written to `errors.log`.

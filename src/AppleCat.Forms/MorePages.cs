@@ -53,6 +53,9 @@ public static partial class MorePages
         return conversation.Unread == 0 ? "" : conversation.Mentions > 0 ? $"{conversation.Unread} @" : $"{conversation.Unread}";
     }
 
+    /// <summary>How many messages wait: those that are for the user, and all in private chats.</summary>
+    public static int WaitingIn(IEnumerable<Conversation> conversations) => conversations.Where(c => !c.IsMuted).Sum(c => c.IsPrivate ? c.Unread : c.Mentions);
+
     /// <summary>The icons of someone's roles for the nick list, and the color of each. None when the user wants signs, words or nothing.</summary>
     public static IReadOnlyList<(string Icon, string Color)> RoleIconsOf(Person person, Preferences preferences)
     {
