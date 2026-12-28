@@ -91,6 +91,8 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - The windows for formats explain the names in curly brackets, and the formats of a network can go by the settings again with one choice.
 - The first start asks whether to look for updates of scripts and plugins.
 - In the desktop version, the window of a picture can copy it, and show it in its full size, to go around in with the arrow keys.
+- Scripts and plugins has an editor for your scripts, with Edit and New script. Ctrl+S saves, F5 saves and loads, Ctrl+G goes to a line, and Ctrl+F and F3 find a text. A mistake is told with its line, and the cursor goes there. What you haven't saved is kept, also when AppleCat closes, and it asks before replacing what another program changed.
+- The tabs of Scripts and plugins say how many updates there are.
 
 ### Changed
 
@@ -110,6 +112,8 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - Down goes from a field to search in to what was found.
 - The channel list has all the channels, and no longer only the first 500. How many there are is shown below it, and said once you pause typing.
 - Searching history shows below the list what came of it, and leaves you where you are when you went on to something else meanwhile.
+- Get scripts and plugins has a tab for plugins and one for scripts, with how many were found on each, and goes to the one that has what you look for.
+- A script or plugin that can't be installed shows its details with the reason.
 
 ### Removed
 

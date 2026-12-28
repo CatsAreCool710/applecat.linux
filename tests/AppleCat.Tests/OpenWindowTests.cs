@@ -15,9 +15,13 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+using System.Net;
+using System.Security.Cryptography;
+using System.Text;
 using AppleCat.Core;
 using AppleCat.Core.Extensions;
 using AppleCat.Core.Tests;
+using AppleCat.Desktop;
 using AppleCat.Forms;
 using AppleCat.Irc.Session;
 
@@ -226,4 +230,251 @@ public sealed class OpenWindowTests : IDisposable
         Assert.Equal("Nothing found", list.Empty);
         pages.OnClosed();
     }
+
+    // ---- The editor.
+
+    private TestApp WithScript(string text)
+    {
+        var app = new TestApp(folder: _folder);
+        Directory.CreateDirectory(app.App.Extensions.ScriptFolder);
+        File.WriteAllText(app.App.Extensions.ScriptPath("own"), text);
+        return app;
+    }
+
+    [Fact]
+    public void A_script_is_edited_checked_and_loaded() => OneThread.Run(async () =>
+    {
+        await using var app = WithScript("applecat.print(\"one\");\r\napplecat.print(\"two\");\r\n");
+        app.App.Current = app.Network.Server;
+        var path = app.App.Extensions.ScriptPath("own");
+        var dialogs = new Answers();
+        ScriptEditor.Open(dialogs, app.App, "own");
+        var rises = 0;
+        var pages = Assert.Single(dialogs.Opened);
+        pages.Rising += () => rises++;
+        ScriptEditor.Open(dialogs, app.App, "OWN");
+        Assert.Equal((1, 1), (rises, dialogs.Opened.Count));
+        var fields = pages.All.Single().Tabs.Single().Fields;
+        var (text, place, state) = (fields.OfType<CodeField>().Single(), fields.OfType<NoteField>().Single(), fields.OfType<TextField>().Single());
+        Assert.Equal("applecat.print(\"one\");\napplecat.print(\"two\");\n", text.Value);
+        void Press(string key, KeyModifiers held = KeyModifiers.None) => Assert.True(pages.Pressed!(new(key, held)));
+
+        // A mistake is saved all the same, and the cursor goes to it.
+        text.Value += "const = 1;\n";
+        Press("S", KeyModifiers.Ctrl);
+        Assert.StartsWith("Saved. Line 3, column 7: ", dialogs.Said[^1], StringComparison.Ordinal);
+        Assert.StartsWith("Line 3, column 7: ", state.Value, StringComparison.Ordinal);
+        Assert.Equal((3, 7), text.Place);
+        Assert.Equal("Line 3, column 7", place.Text);
+        Assert.EndsWith("\r\nconst = 1;\r\n", await File.ReadAllTextAsync(path, TestContext.Current.CancellationToken), StringComparison.Ordinal);
+
+        text.Value = text.Value.Replace("const = 1;", "const a = 1;", StringComparison.Ordinal);
+        Press("S", KeyModifiers.Ctrl);
+        Assert.Equal(("Saved", "None"), (dialogs.Said[^1], state.Value));
+        Press("F5");
+        Assert.NotNull(app.App.Extensions.Find("own"));
+        Assert.Equal(app.App.Extensions.Greeting("own"), dialogs.Said[^1]);
+
+        // Another program changed it, and it isn't replaced without a yes.
+        await File.WriteAllTextAsync(path, "// other", TestContext.Current.CancellationToken);
+        File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddMinutes(1));
+        dialogs.Agrees.Enqueue(false);
+        text.Value += "// mine";
+        Press("S", KeyModifiers.Ctrl);
+        Assert.Equal("Another program changed own since you opened it. Replace it with what you have here?", dialogs.Asked[^1]);
+        Assert.Equal("// other", await File.ReadAllTextAsync(path, TestContext.Current.CancellationToken));
+        dialogs.Agrees.Enqueue(true);
+        Press("S", KeyModifiers.Ctrl);
+        Assert.EndsWith("// mine", await File.ReadAllTextAsync(path, TestContext.Current.CancellationToken), StringComparison.Ordinal);
+        Assert.True(await pages.MayClose!());
+        pages.OnClosed();
+    });
+
+    [Fact]
+    public void Places_in_a_script_are_found() => OneThread.Run(async () =>
+    {
+        await using var app = WithScript("// One cat\n  let cat = 1;\n// done\n");
+        var dialogs = new Answers();
+        ScriptEditor.Open(dialogs, app.App, "own");
+        var pages = dialogs.Opened[0];
+        var text = pages.All.Single().Tabs.Single().Fields.OfType<CodeField>().Single();
+        void Press(string key, KeyModifiers held = KeyModifiers.None) => Assert.True(pages.Pressed!(new(key, held)));
+        void Type(string typed) => dialogs.Next.Enqueue(asked =>
+        {
+            asked.All.Single().Tabs.Single().Fields.OfType<TextField>().Single().Value = typed;
+            return asked.Check() is null;
+        });
+        Type("CAT");
+        Press("F", KeyModifiers.Ctrl);
+        Assert.Equal((7, 3, "Line 1: // One cat"), (text.Start, text.Length, dialogs.Said[^1]));
+        Press("F3");
+        Assert.Equal("Line 2: let cat = 1;", dialogs.Said[^1]);
+        Press("F3");
+        Assert.Equal((1, 8), text.Place);
+        Press("F3", KeyModifiers.Shift);
+        Assert.Equal((2, 7), text.Place);
+        Type("fish");
+        Press("F", KeyModifiers.Ctrl);
+        Assert.Equal("fish not found", dialogs.Said[^1]);
+        Type("99");
+        Press("G", KeyModifiers.Ctrl);
+        Assert.Equal((4, 1), text.Place);
+        Type("no");
+        Press("G", KeyModifiers.Ctrl);
+        Assert.Equal((4, 1), text.Place);
+
+        // A new line begins as far in as the one before.
+        text.GoTo(2, 99);
+        Assert.Equal((2, 15), text.Place);
+        Assert.Equal("\n  ", text.NewLine);
+        text.GoTo(2, 2);
+        Assert.Equal("\n ", text.NewLine);
+        text.GoTo(1);
+        Assert.Equal("\n", text.NewLine);
+        Assert.False(pages.Pressed!(new("Tab", KeyModifiers.None)));
+        pages.OnClosed();
+    });
+
+    [Fact]
+    public void Changes_that_were_not_saved_are_asked_about_and_kept() => OneThread.Run(async () =>
+    {
+        await using var app = WithScript("// one\n");
+        var path = app.App.Extensions.ScriptPath("own");
+        var dialogs = new Answers();
+        (Pages Pages, CodeField Text, string State) Open()
+        {
+            ScriptEditor.Open(dialogs, app.App, "own");
+            var fields = dialogs.Opened[^1].All.Single().Tabs.Single().Fields;
+            return (dialogs.Opened[^1], fields.OfType<CodeField>().Single(), fields.OfType<TextField>().Single().Value);
+        }
+
+        // Back to it, then not saved.
+        var (pages, text, _) = Open();
+        text.Value = "// two\n";
+        Assert.False(await pages.MayClose!());
+        Assert.Equal("Save the changes to own?", dialogs.Asked[^1]);
+        dialogs.Saves = false;
+        Assert.True(await pages.MayClose!());
+        pages.OnClosed();
+        Assert.Equal("// one\n", await File.ReadAllTextAsync(path, TestContext.Current.CancellationToken));
+        Assert.False(File.Exists(path + ".unsaved"));
+
+        // Saved, also with a mistake in it.
+        (pages, text, _) = Open();
+        text.Value = "const = 2;\n";
+        dialogs.Saves = true;
+        Assert.True(await pages.MayClose!());
+        pages.OnClosed();
+        Assert.Equal("const = 2;\n", await File.ReadAllTextAsync(path, TestContext.Current.CancellationToken));
+
+        // AppleCat ends, or something ends it.
+        (pages, text, _) = Open();
+        text.Value = "// three\n";
+        await app.Until(() => File.Exists(path + ".unsaved"), "it is kept after a while");
+        text.Value = "// four\n";
+        ScriptEditor.KeepAll();
+        pages.OnClosed();
+        (pages, text, var state) = Open();
+        Assert.Equal(("// four\n", "This has the changes from last time, which weren't saved"), (text.Value, state));
+        Assert.True(pages.Pressed!(new("S", KeyModifiers.Ctrl)));
+        Assert.False(File.Exists(path + ".unsaved"));
+        Assert.True(await pages.MayClose!());
+        pages.OnClosed();
+    });
+
+    [Fact]
+    public void Places_are_counted_as_the_view_counts_them()
+    {
+        const string Text = "a😺b\n😺";
+        foreach (var (inText, inView) in new[] { (0, 0), (1, 1), (3, 2), (4, 3), (5, 4), (7, 5) })
+        {
+            Assert.Equal((inText, inView), (FormView.InText(Text, inView), FormView.InView(Text, inText)));
+        }
+    }
+
+    // ---- Scripts and plugins.
+
+    /// <summary>AppleCat's site, without a web server.</summary>
+    private sealed class Site : HttpMessageHandler
+    {
+        public Dictionary<string, byte[]> Files { get; } = new() { ["plugins/index.json"] = """{ "items": [] }"""u8.ToArray() };
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(Files.TryGetValue(Catalog.Site.MakeRelativeUri(request.RequestUri!).ToString(), out var file)
+                ? new HttpResponseMessage { Content = new ByteArrayContent(file) } : new HttpResponseMessage(HttpStatusCode.NotFound));
+    }
+
+    [Fact]
+    public void The_tabs_say_how_many_updates_and_finds_there_are() => OneThread.Run(async () =>
+    {
+        using var site = new Site();
+        List<CatalogItem> items = [];
+        foreach (var name in new[] { "purr", "meow" })
+        {
+            var file = Path.Combine(_folder, name + ".js");
+            await File.WriteAllTextAsync(file, $"// Says {name}.\n// @version 2.0.0\n", TestContext.Current.CancellationToken);
+            var package = ExtensionPackage.OfScript(file);
+            package.Save(file + ".zip");
+            var bytes = await File.ReadAllBytesAsync(file + ".zip", TestContext.Current.CancellationToken);
+            items.Add(new(package.Info, [.. package.Uses], bytes.Length, Convert.ToHexString(SHA256.HashData(bytes))));
+        }
+
+        site.Files["scripts/index.json"] = Encoding.UTF8.GetBytes(new CatalogIndex([.. items]).Write());
+        await using var app = new TestApp(folder: Path.Combine(_folder, "data"), web: site);
+        Directory.CreateDirectory(app.App.Extensions.ScriptFolder);
+        await File.WriteAllTextAsync(app.App.Extensions.ScriptPath("purr"), "// Says purr.\n// @version 1.0.0\n", TestContext.Current.CancellationToken);
+
+        var held = new Held();
+        _ = CatalogPages.ShowAsync(held, app.App);
+        var (plugins, scripts) = (held.Pages.All[0].Tabs[0], held.Pages.All[0].Tabs[1]);
+        await app.Until(() => held.Said.Count > 0, "they are there");
+        Assert.Equal("2 scripts and plugins, 1 update", held.Said[^1]);
+        Assert.Equal(("Plugins", "Scripts (1 update)"), (plugins.Title, scripts.Title));
+        var search = held.Find<TextField>("Find");
+        search.Value = "meow";
+        Assert.Equal(("Plugins (0 found)", "Scripts (1 found)"), (plugins.Title, scripts.Title));
+
+        // What was looked for is on the other tab, and Down goes there.
+        Assert.Same(scripts, held.Pages.OpenForm);
+        Assert.Same(held.Find<ListField>("Scripts"), search.Finds);
+        Assert.Contains("Says meow", held.Find<TextField>("Details").Value, StringComparison.Ordinal);
+        await app.Until(() => held.Said.Count > 1, "the count is said");
+        Assert.Equal("1 script", held.Said[^1]);
+        held.End(false);
+
+        // The own ones say it too, and a new script goes to the editor.
+        var dialogs = new Answers();
+        ExtensionPages.Open(dialogs, app.App);
+        var own = dialogs.Opened[0].All[0].Tabs[1];
+        Assert.Equal("Scripts (1 update)", own.Title);
+        dialogs.Next.Enqueue(asked =>
+        {
+            var name = asked.All.Single().Tabs.Single().Fields.OfType<TextField>().Single();
+            name.Value = "not good";
+            Assert.Equal("Use letters, digits, - and _", asked.Check()?.Text);
+            name.Value = "fresh";
+            return asked.Check() is null;
+        });
+        await own.Fields.OfType<ButtonsField>().Single().Buttons.Single(b => b.Label == "Ne_w script…").Run();
+        Assert.Equal("Edit fresh", dialogs.Opened[1].Title);
+        var list = own.Fields.OfType<ListField>().Single();
+        Assert.StartsWith("fresh", list.Rows[list.Selected], StringComparison.Ordinal);
+        Assert.Contains(list.Menu!(), m => m.Title == "_Edit…");
+        Assert.DoesNotContain(dialogs.Opened[0].All[0].Tabs[0].Fields.OfType<ButtonsField>().Single().Buttons, b => b.Label.Contains("Edit", StringComparison.Ordinal));
+        dialogs.Opened.ForEach(p => p.OnClosed());
+    });
+
+    [Fact]
+    public void A_package_that_does_not_fit_shows_its_details_and_why() => OneThread.Run(async () =>
+    {
+        var file = Path.Combine(_folder, "later.js");
+        await File.WriteAllTextAsync(file, "// Says later.\n// @version 1.0.0\n// @author Ann\n// @needs 99.0\n", TestContext.Current.CancellationToken);
+        ExtensionPackage.OfScript(file).Save(file + ".zip");
+        await using var app = new TestApp(folder: Path.Combine(_folder, "data"));
+        var dialogs = new Answers();
+        await ExtensionPages.InstallAsync(dialogs, app.App, file + ".zip");
+        var text = Assert.Single(dialogs.Opened).All.Single().Tabs.Single().Fields.OfType<TextField>().Single().Value;
+        Assert.StartsWith("It can't be installed: ", text, StringComparison.Ordinal);
+        Assert.Contains("Author: Ann", text, StringComparison.Ordinal);
+    });
 }
