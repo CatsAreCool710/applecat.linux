@@ -6,6 +6,8 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Added
 
+- Alt+Shift+Up and Alt+Shift+Down go through the messages that mention you, in the terminal too. On the desktop, Ctrl+Shift+H lists all mentions, Ctrl+Shift+R marks everything as read, Ctrl+Shift+Q goes to the last viewed conversation, and F2 changes the topic.
+- Text can be struck through, with Ctrl+Shift+X, in letters of equal width, or with reversed colors, and Ctrl+O goes back to plain text. All of it is under Format in the Edit menu.
 - Settings has a Connection page: prefer IPv4 or IPv6, how long to wait and how often to try again, which channels to join then, and one proxy for all networks and the web. Each network can have its own, and `/set` changes all of it.
 - Plugins can put something in the status bar, such as what is playing or how busy the computer is, in a format of your own. Status bar in the Extras menu turns each on, and Say status reads it. In the terminal it is in the title too.
 - `/exec` runs a program and shows what it writes, or sends it to a conversation or a person. The General page of Settings has a tab for it.
@@ -56,6 +58,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Changed
 
+- Keyboard shortcuts in Settings lists only what has one. Add takes an action or a command, typed or chosen from a list of everything, and a shortcut, typed or pressed. `/bind`, and `/shortcuts` in the terminal, list only those too, and `/bind -list` has every action.
 - What a command answers is a line in the messages too, and no longer only spoken.
 - The time of a new message is spoken before it, unless you turn that off. It was off at first.
 - Sounds are played through ALSA itself where neither PipeWire nor PulseAudio runs, such as on a console. It needs no other program. When one of them is installed and doesn't run, the next is used.

@@ -245,6 +245,8 @@ internal sealed partial class TerminalApp : IClientActions
         Add("message_down", "Next message", "Alt+Down", () => Read(1), () => _shown is not null);
         Add("message_first", "First message", "Alt+Home", () => Read(-1_000_000), () => _shown is not null);
         Add("message_last", "Last message", "Alt+End", () => Read(1_000_000), () => _shown is not null);
+        Add("mention_up", "Previous mention", "Alt+Shift+Up", () => ReadMention(isBack: true), () => _shown is not null);
+        Add("mention_down", "Next mention", "Alt+Shift+Down", () => ReadMention(isBack: false), () => _shown is not null);
         Add("answer", "Reply to the message last read", "Alt+R", () =>
         {
             var line = _reading is { } read && _shown!.Lines.Contains(read) ? read : _shown!.Lines.LastOrDefault(l => l is { IsChat: true, IsOwn: false });
@@ -285,6 +287,9 @@ internal sealed partial class TerminalApp : IClientActions
         Add("bold", "Bold", "", () => Format('\u0002'));
         Add("italic", "Italic", "", () => Format('\u001d'));
         Add("underline", "Underline", "", () => Format('\u001f'));
+        Add("strikethrough", "Strikethrough", "", () => Format('\u001e'));
+        Add("monospace", "Monospace", "", () => Format('\u0011'));
+        Add("reverse", "Reverse colors", "", () => Format('\u0016'));
         Add("color", "Color, with its number after it", "", () => Format('\u0003'));
         Add("plain", "Plain text", "", () => Format('\u000f'));
         Add("redraw", "Empty the screen", "Ctrl+L", _display.Wipe);
@@ -376,8 +381,26 @@ internal sealed partial class TerminalApp : IClientActions
         }
 
         var at = _reading is null ? -1 : lines.IndexOf(_reading);
-        var wanted = at < 0 ? (step is -1 or 1 ? lines.Count - 1 : step < 0 ? 0 : lines.Count - 1) : Math.Clamp(at + step, 0, lines.Count - 1);
-        _reading = lines[wanted];
+        Read(lines[at < 0 ? (step is -1 or 1 ? lines.Count - 1 : step < 0 ? 0 : lines.Count - 1) : Math.Clamp(at + step, 0, lines.Count - 1)]);
+    }
+
+    private void ReadMention(bool isBack)
+    {
+        var lines = _shown!.Lines;
+        var at = _reading is null ? -1 : lines.IndexOf(_reading);
+        if (ChatActions.MentionFrom(lines, at < 0 ? lines.Count : at, isBack) is >= 0 and var found)
+        {
+            Read(lines[found]);
+        }
+        else
+        {
+            Tell(ChatActions.NoMention(isBack));
+        }
+    }
+
+    private void Read(ChatLine line)
+    {
+        _reading = line;
 
         // Whoever goes to a long one wants to read it.
         _reading.Unfold();
@@ -405,11 +428,10 @@ internal sealed partial class TerminalApp : IClientActions
     {
         var lines = _actions.Where(a => !a.Id.StartsWith("conversation_", StringComparison.Ordinal)).Select(a => (a.About, Key: KeyOf(a)?.Name + (a.Also.Length > 0 && !_app.Preferences.Keys.ContainsKey(OwnKeys + a.Id) ? " or " + a.Also : ""))).Where(a => a.Key.Length > 0).Select(a => $"{a.Key}: {a.About}").ToList();
         lines.Insert(0, "Alt+1 to Alt+0: The first ten windows. The first is the status window");
-        lines.AddRange(_app.Preferences.CommandKeys.Where(k => TerminalKey.ParseAll(k.Key) is not null).Select(k => $"{k.Key}: {k.Value}"));
+        lines.AddRange(_app.Preferences.CommandKeys.Where(k => TerminalKey.ParseAll(k.Key) is not null).Select(k => $"{k.Key}: {(Commands.HasSecret(k.Value) ? "A command with a password in it" : k.Value)}"));
         lines.Add("Tab: Complete a nick, channel, command or what comes after one. In an empty line, write to whoever you wrote with last");
         lines.Add("Up and Down: What you sent before");
-        lines.Add("To change one, type /bind");
-        lines.AddRange(Commands.WorthKeys(_app).Where(c => !_app.Preferences.CommandKeys.ContainsValue(c.Command)).Select(c => $"No key yet: {c.Command}, {c.About}"));
+        lines.Add("Type /bind and a key with what it is for to change one, and /bind -list for everything that can have one");
         Tell(string.Join('\n', lines));
     }
 

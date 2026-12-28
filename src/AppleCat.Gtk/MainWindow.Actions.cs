@@ -27,6 +27,7 @@ internal sealed partial class MainWindow
 {
     public SettingsHost Host => new(_app, _actions.All)
     {
+        Menus = _actions.Menus,
         Play = (sound, files, volume) => _outside.Player.Play(sound, files, volume),
         WhyNotSound = file => File.Exists(file) ? _outside.Player.Problem : "There is no such file",
         Devices = _outside.Player.Devices(),
@@ -208,6 +209,8 @@ internal sealed partial class MainWindow
     }
 
     public ChatLine? MoveMessage(int by) => _messages.Move(by);
+
+    public ChatLine? MoveToMention(bool isBack) => _messages.MoveToMention(isBack);
 
     public void MoveArea(int by)
     {

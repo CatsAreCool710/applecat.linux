@@ -69,7 +69,7 @@ Your screen reader reads what is on the screen by itself. While AppleCat isn't o
 - `/nick` changes your nick, also before you connect. It starts as your name on the computer.
 - `/help` lists the commands, and `/help join` says how to use one.
 - `/set` lists the settings, and `/set NAME VALUE` changes one.
-- `/shortcuts` lists the keys, and `/bind` changes them. Alt+1 to Alt+0 go to the first ten windows, Alt+A to the next unread one, and Alt+Left and Alt+Right, or Ctrl+P and Ctrl+N, to those beside. `/window` lists them, and `/window 12` goes to one.
+- `/shortcuts` lists the keys, `/bind` changes them, and `/bind -list` has everything that can have one. Alt+1 to Alt+0 go to the first ten windows, Alt+A to the next unread one, and Alt+Left and Alt+Right, or Ctrl+P and Ctrl+N, to those beside. `/window` lists them, and `/window 12` goes to one.
 - Alt+Up and Alt+Down read message by message, and Alt+J goes to the first unread one. Alt+R replies to the one last read.
 - Tab completes nicks, channels, commands, and what comes after a command: networks, settings and their values, files. In an empty line it goes through the people you wrote with last. Up and Down go through what you sent, and Ctrl+R searches it.
 - Tab after `/topic` fills in the topic, so that you can change it. After the only choice, another Tab goes on with what comes next.

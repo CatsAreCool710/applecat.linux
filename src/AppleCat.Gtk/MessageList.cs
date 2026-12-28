@@ -17,6 +17,7 @@
 
 using System.Collections.Specialized;
 using AppleCat.Core;
+using AppleCat.Forms;
 
 namespace AppleCat.Desktop;
 
@@ -234,6 +235,21 @@ internal sealed class MessageList
 
         var isNowhere = !_isReading || _rows.Index < 0;
         var at = isNowhere && Math.Abs(by) == 1 ? count - 1 : Math.Clamp((isNowhere ? count - 1 : _rows.Index) + by, 0, count - 1);
+        GoTo(_rows.Items[at]);
+        _isFollowing = at == count - 1;
+        return _rows.Items[at];
+    }
+
+    /// <summary>Goes to the nearest message that mentions the user, from where they are reading. Null when there is none that way.</summary>
+    public ChatLine? MoveToMention(bool isBack)
+    {
+        var count = _rows.Items.Count;
+        var at = ChatActions.MentionFrom(_rows.Items, _isReading && _rows.Index >= 0 ? _rows.Index : count, isBack);
+        if (at < 0)
+        {
+            return null;
+        }
+
         GoTo(_rows.Items[at]);
         _isFollowing = at == count - 1;
         return _rows.Items[at];
