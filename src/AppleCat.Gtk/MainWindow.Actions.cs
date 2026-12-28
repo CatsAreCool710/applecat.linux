@@ -25,6 +25,9 @@ namespace AppleCat.Desktop;
 /// <summary>What the user does in the window.</summary>
 internal sealed partial class MainWindow
 {
+    public WindowTraits Traits => WindowTraits.ThickFocus | WindowTraits.LargeTargets | WindowTraits.Frame | WindowTraits.Card
+        | (Theme.HasTitleBar(Main._window) ? WindowTraits.TitleBar : 0) | (_window.GetDisplay().IsComposited() ? WindowTraits.SeeThrough : 0);
+
     public SettingsHost Host => new(_app, _actions.All)
     {
         Menus = _actions.Menus,
@@ -38,8 +41,7 @@ internal sealed partial class MainWindow
         Tray = Main._tray!.IsThere ? "system tray" : "background",
         Attention = "Have the icon in the _dock or panel ask for attention",
         Waiting = "Show how many wait _on the icon in the dock or panel",
-        Traits = WindowTraits.ThickFocus | WindowTraits.LargeTargets | WindowTraits.Frame | WindowTraits.Card
-            | (Theme.HasTitleBar(Main._window) ? WindowTraits.TitleBar : 0) | (_window.GetDisplay().IsComposited() ? WindowTraits.SeeThrough : 0),
+        Traits = Traits,
         Voice = _speaker.Voices,
         SpeechFields =
         [

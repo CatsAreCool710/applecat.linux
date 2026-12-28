@@ -148,8 +148,9 @@ internal sealed partial class SplitArea
         Widget.QueueResize();
     }
 
-    private (bool IsBelow, bool IsAlone) Fit() => SplitLook.Fit(_panes.Count, _app.Splits.IsBelow, _room.Width, _room.Height,
-        _app.Preferences.TextScale * (_app.Preferences.HasLargeTargets ? Larger : 1));
+    private (bool IsBelow, bool IsAlone) Fit() => SplitLook.Fit(_panes.Count, _app.Splits.IsBelow, _room.Width, _room.Height, Scale);
+
+    private double Scale => _app.Preferences.TextScale * (_app.Preferences.HasLargeTargets ? Larger : 1);
 
     /// <summary>Their size is in the name for whoever comes to them. While one has the keyboard, only what changes is said.</summary>
     private void NameSizers()
@@ -175,11 +176,9 @@ internal sealed partial class SplitArea
 
         var sizes = _panes.Select(p => (double)(_isBelow ? p.Widget.GetHeight() : p.Widget.GetWidth())).ToArray();
         var (first, second) = (sizes[at], sizes[at + 1]);
-        var half = (first + second) / 2;
 
         // No further than they can go, so that the size that is kept and told is the one that is seen.
-        var (least, leastNext) = (Math.Min(NeededBy(_panes[at]), half), Math.Min(NeededBy(_panes[at + 1]), half));
-        sizes[at] = Math.Clamp(first + (_isBelow ? by.Y : by.X), least, first + second - leastNext);
+        sizes[at] = SplitLook.Dragged((first, second), first + (_isBelow ? by.Y : by.X), (NeededBy(_panes[at]), NeededBy(_panes[at + 1])), _isBelow, Scale);
         sizes[at + 1] = first + second - sizes[at];
         _dragged = sizes;
         Widget.QueueResize();
