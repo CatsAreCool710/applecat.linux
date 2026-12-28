@@ -34,21 +34,6 @@ public sealed class LinuxNamesTests
             .Concat(TerminalOptions.Parts.Append("time").Select(p => $"/set {TerminalOptions.StatusParts.Name} {p}")));
 
     [Fact]
-    public void No_action_of_the_terminal_goes_away()
-    {
-        var folder = Directory.CreateTempSubdirectory();
-        try
-        {
-            using var app = new TerminalApp(new Loop(), folder.FullName);
-            SavedNames.Check(SavedNamesTests.List, "terminal/", ((IClientActions)app).Actions.Select(a => "terminal/" + a.Name));
-        }
-        finally
-        {
-            folder.Delete(recursive: true);
-        }
-    }
-
-    [Fact]
     public void Nothing_goes_away_from_the_files_of_the_terminal() =>
         SavedNames.Check(SavedNamesTests.List, "terminal.json ", new[] { typeof(TerminalSettings), typeof(SavedSplit) }
             .SelectMany(t => t.GetProperties().Select(p => $"terminal.json {t.Name}.{p.Name}")));
@@ -103,5 +88,28 @@ public sealed class LinuxNamesTests
         public string? Keep(byte[] key) => "here";
 
         public byte[]? Find(string where) => null;
+    }
+}
+
+/// <summary>Starting the terminal version sets what the terminal can do for the whole program, and other tests go by that. So this runs alone.</summary>
+[CollectionDefinition(nameof(TerminalNamesTests), DisableParallelization = true)]
+[Collection(nameof(TerminalNamesTests))]
+public sealed class TerminalNamesTests
+{
+    [Fact]
+    public void No_action_of_the_terminal_goes_away()
+    {
+        var (abilities, charset, hasWideSigns) = (Abilities.Now, Charset.Now, Letters.HasWideSigns);
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            using var app = new TerminalApp(new Loop(), folder.FullName);
+            SavedNames.Check(SavedNamesTests.List, "terminal/", ((IClientActions)app).Actions.Select(a => "terminal/" + a.Name));
+        }
+        finally
+        {
+            (Abilities.Now, Charset.Now, Letters.HasWideSigns) = (abilities, charset, hasWideSigns);
+            folder.Delete(recursive: true);
+        }
     }
 }
