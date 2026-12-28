@@ -232,6 +232,9 @@ public sealed class SoundPlayer : IDisposable
         {
             using var process = Process.Start(new ProcessStartInfo(player, arguments) { RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true })!;
             var errors = process.StandardError.ReadToEndAsync(CancellationToken.None);
+
+            // At once, as AppleCat may be about to end, and nothing would stop it after that.
+            using var stopping = stop.Register(() => Stop(process));
             try
             {
                 await process.WaitForExitAsync(stop).ConfigureAwait(false);
@@ -239,7 +242,6 @@ public sealed class SoundPlayer : IDisposable
             }
             catch (OperationCanceledException)
             {
-                Stop(process);
                 return null;
             }
         }
