@@ -62,6 +62,7 @@ A change that people would notice also gets a line in `CHANGELOG.md`, in the sam
 - New messages never move the keyboard. Only the user does.
 - What others write goes through `Markup`, so that it can't change how the window looks.
 - What can be tested without GTK belongs in `AppleCat.Forms`.
+- What people have saved goes on working. A setting, choice, action or name in a file stays, or what was saved is changed to the new one, with a test. `tests/AppleCat.Tests/saved-names.txt` has the names that are not from the core, and a test fails when one goes away. `APPLECAT_WRITE_NAMES=1` with the tests puts new ones in.
 
 ## Releases
 

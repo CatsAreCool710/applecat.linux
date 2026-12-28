@@ -93,6 +93,12 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         _app.Kind = ClientKind.Cli;
         _app.SystemSettings = _app.SystemSettings.AddRange(TerminalOptions.All);
         _own = TerminalSettings.Load(folder);
+        if (_own.MoveTo(_app.Preferences))
+        {
+            _app.SaveNow();
+            _own.Save();
+        }
+
         _splits = Splits.Load(_own.Splits);
         _status = new(_app);
         _layout = NewLayout();

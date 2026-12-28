@@ -29,6 +29,10 @@ internal sealed partial class TerminalSettings
     /// <summary>How the screen was split.</summary>
     public SavedSplit? Splits { get; set; }
 
+    /// <summary>From before the status bar was one of the settings: what the user chose. It goes there at the next start.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? ShowsStatusBar { get; set; }
+
     /// <summary>The user was asked whether they use a screen reader, whatever they said.</summary>
     public bool WasAskedForReader { get; set; }
 
@@ -48,6 +52,19 @@ internal sealed partial class TerminalSettings
         found ??= new();
         found._path = path;
         return found;
+    }
+
+    /// <summary>Puts what an earlier version kept here where it is now. Says whether there was any.</summary>
+    public bool MoveTo(Preferences preferences)
+    {
+        if (ShowsStatusBar is not { } shows)
+        {
+            return false;
+        }
+
+        _ = TerminalOptions.StatusBar.Write(preferences, shows ? "on" : "off");
+        ShowsStatusBar = null;
+        return true;
     }
 
     public void Save()

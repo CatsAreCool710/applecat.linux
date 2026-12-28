@@ -1,0 +1,107 @@
+// AppleCat, an accessible IRC client for Linux
+// Copyright (C) 2026 Jeremiah Ticket
+//
+// This program is free software: you can redistribute it and/or modify it under
+// the terms of the GNU General Public License as published by the Free Software
+// Foundation, either version 3 of the License, or (at your option) any later
+// version.
+//
+// This program is distributed in the hope that it will be useful, but WITHOUT ANY
+// WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+// PARTICULAR PURPOSE. See the GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License along with
+// this program. If not, see <https://www.gnu.org/licenses/>.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+using System.Collections.Immutable;
+using System.Text.Json;
+using AppleCat.Core;
+using AppleCat.Core.Tests;
+using AppleCat.Linux;
+using AppleCat.Terminal;
+
+namespace AppleCat.Tests;
+
+/// <summary>The names that only the Linux versions save.</summary>
+public sealed class LinuxNamesTests
+{
+    [Fact]
+    public void No_setting_or_choice_goes_away() =>
+        SavedNames.Check(SavedNamesTests.List, "/set ", LinuxSettings.All.AddRange(TerminalOptions.All)
+            .SelectMany(s => s.Choices.Select(c => $"/set {s.Name} {c}").Prepend("/set " + s.Name))
+            .Concat(TerminalOptions.Parts.Append("time").Select(p => $"/set {TerminalOptions.StatusParts.Name} {p}")));
+
+    [Fact]
+    public void No_action_of_the_terminal_goes_away()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            using var app = new TerminalApp(new Loop(), folder.FullName);
+            SavedNames.Check(SavedNamesTests.List, "terminal/", ((IClientActions)app).Actions.Select(a => "terminal/" + a.Name));
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Nothing_goes_away_from_the_files_of_the_terminal() =>
+        SavedNames.Check(SavedNamesTests.List, "terminal.json ", new[] { typeof(TerminalSettings), typeof(SavedSplit) }
+            .SelectMany(t => t.GetProperties().Select(p => $"terminal.json {t.Name}.{p.Name}")));
+
+    /// <summary>Without these, saved passwords can't be read any more.</summary>
+    [Fact]
+    public void The_key_of_the_passwords_is_found_again()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            _ = LinuxSecrets.Open(folder.FullName, [new Drawer()]);
+            using var note = JsonDocument.Parse(File.ReadAllText(Path.Combine(folder.FullName, "secrets.key")));
+            IKeyPlace[] places = [new Keyring(), new SystemCredential()];
+            SavedNames.Check(SavedNamesTests.List, "secrets.key ", note.RootElement.EnumerateObject().Select(p => "secrets.key " + p.Name)
+                .Concat(places.Select(p => "secrets.key Place " + p.Name)));
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData("true", "on")]
+    [InlineData("false", "off")]
+    public void The_status_bar_stays_as_it_was_before_it_was_a_setting(string saved, string expected)
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            File.WriteAllText(Path.Combine(folder.FullName, "terminal.json"), $$"""{ "ShowsStatusBar": {{saved}} }""");
+            var preferences = new Preferences();
+            var own = TerminalSettings.Load(folder.FullName);
+            Assert.True(own.MoveTo(preferences));
+            Assert.Equal(expected, TerminalOptions.StatusBar.Read(preferences));
+
+            // Once is enough. What the user chooses after that stays.
+            own.Save();
+            Assert.False(TerminalSettings.Load(folder.FullName).MoveTo(preferences));
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    private sealed class Drawer : IKeyPlace
+    {
+        public string Name => "drawer";
+
+        public string? Keep(byte[] key) => "here";
+
+        public byte[]? Find(string where) => null;
+    }
+}
