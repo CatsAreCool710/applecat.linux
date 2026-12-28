@@ -144,6 +144,13 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 - `install.sh` copies a new version completely before it takes the place of the one that is there. When that fails, such as on a full disk, the earlier one stays. It replaces and takes away only the program's own files, so a data folder in there keeps its files and their permissions. It says when AppleCat is running.
 - After `install.sh`, AppleCat starts from the menu of the desktop also when that doesn't look for programs in `~/.local/bin`. Uninstalling also takes away what starts it at login and opens links in it.
+- In the desktop version, the time is shown after the message when you choose that. It always came first.
+- In the desktop version, Show sound names in the status bar can be changed on the Hearing tab of Accessibility too. The Sounds page put it back.
+- In the desktop version, the raw log keeps to its last 5,000 lines after a burst of them.
+- In the desktop version, a network can't have the same server twice, which lost its password. Channels in its list compare as the network does, so #a[ and #a{ are the same, and one that is only kept open keeps its key and commands when you add it. When a name is refused, Cancel goes to the one in the list.
+- In the desktop version, saving a layout, or ignoring someone, asks before it replaces what is there.
+- In the desktop version, a network's name keeps its underscores when AppleCat asks whether to remove it and its history.
+- In the desktop version, a pasted command is asked about wherever it was pasted, also in front of, inside or after what you typed. It stays a pasted one when you type on, undo, or go to another conversation and back, which could make it run without the question.
 - In the desktop version, the back button of the mouse goes back once. It could end where it started.
 - In the desktop version, a window with who someone is no longer takes the keyboard from another program when the answer comes late.
 - In the desktop version, links that are opened while AppleCat asks you something wait until you have answered.
