@@ -15,24 +15,41 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+using System.Text.RegularExpressions;
 using AppleCat.Core;
 using AppleCat.Forms;
 using AppleCat.Irc.Protocol;
+using AppleCat.Irc.Text;
 
 namespace AppleCat.Terminal;
 
 /// <summary>What a line of a conversation looks like in the terminal, by the same settings as in a window.</summary>
 /// <param name="background">The background of the terminal, on which colors have to be readable.</param>
-internal sealed class LineLayout(Preferences preferences, Paint paint, Rgb background)
+internal sealed partial class LineLayout
 {
+    /// <summary>More than these who are away are only counted.</summary>
+    private const int MostAway = 20;
+
     /// <summary>About as wide as most nicks. The setting for it counts the points of a window.</summary>
     private const int PointsPerCell = 8;
 
-    private readonly LineComposer _composer = new(preferences, paint.HasColors, background);
+    private readonly Preferences _preferences;
+    private readonly Paint _paint;
+    private readonly LineComposer _composer;
+
+    public LineLayout(Preferences preferences, Paint paint, Rgb background)
+    {
+        (_preferences, _paint) = (preferences, paint);
+        _composer = new(preferences, paint.HasColors, background);
+
+        // It checks once more whether text can be read, in the colors that the terminal really has.
+        (paint.Background, paint.Enough) = (background, preferences.HasHighContrast ? ReadableColors.Strong : ReadableColors.Enough);
+    }
 
     /// <summary>The rows of a line.</summary>
     /// <param name="origin">The network it is from, where lines of several are together.</param>
-    public List<string> Rows(ChatLine line, ServerRules rules, int width, string origin = "")
+    /// <param name="network">The network it is about, which knows who is away.</param>
+    public List<string> Rows(ChatLine line, ServerRules rules, int width, string origin = "", ChatNetwork? network = null)
     {
         var body = new List<Piece>();
         if (origin.Length > 0 && !line.IsSeparator)
@@ -41,38 +58,45 @@ internal sealed class LineLayout(Preferences preferences, Paint paint, Rgb backg
         }
 
         var time = _composer.Time(line);
-        if (preferences.Layout == MessageLayout.Custom && !line.IsSeparator)
+        if (_preferences.Layout == MessageLayout.Custom && !line.IsSeparator)
         {
             _composer.AddCustom(body, line, rules);
             AddBehind(body, line);
-            return paint.Rows(body, width);
+            return _paint.Rows(body, width);
         }
 
         if (!line.IsChat)
         {
             _composer.AddFrom(body, line);
-            body.Add(new(line.LaidText ?? line.PlainText, _composer.LookOf(line)));
+            AddTold(body, line, network);
             AddBehind(body, line);
             return Timed(time, body, width);
         }
 
         _composer.AddFrom(body, line);
         var head = new List<Piece>();
-        var isApart = preferences.Layout is MessageLayout.Columns or MessageLayout.Grouped;
+        var isApart = _preferences.Layout is MessageLayout.Columns or MessageLayout.Grouped;
         _composer.AddHead(isApart ? head : body, line, isApart);
+        EndDirection(isApart ? head : body, line.Sender);
         var text = new List<Piece>();
         _composer.AddAnswered(text, line);
         _composer.AddMessage(text, line, rules);
+        var end = text.Count;
         AddBehind(text, line);
         _composer.AddState(text, line);
-        switch (preferences.Layout)
+        if ((text.Count > end || (time.Length > 0 && _preferences.ShownTime == TimePlace.After)) && Letters.HasRightToLeft(line.ShownPlainText))
+        {
+            text.Insert(end, new(Letters.LeftToRight));
+        }
+
+        switch (_preferences.Layout)
         {
             case MessageLayout.Grouped when line.IsContinued:
-                return paint.Rows(text, width);
+                return _paint.Rows(text, width);
             case MessageLayout.Grouped:
-                return [.. Timed(time, [.. body, .. head], width), .. paint.Rows(text, width)];
+                return [.. Timed(time, [.. body, .. head], width), .. _paint.Rows(text, width)];
             case MessageLayout.Columns:
-                var column = Math.Clamp(preferences.NickColumnWidth / PointsPerCell, 4, width / 2);
+                var column = Math.Clamp(_preferences.NickColumnWidth / PointsPerCell, 4, width / 2);
                 var free = column - head.Sum(p => Cells(p.Text));
                 return Timed(time, [.. body, new(new string(' ', Math.Max(0, free))), .. head, new(" "), .. text], width, column + 1);
             default:
@@ -92,31 +116,122 @@ internal sealed class LineLayout(Preferences preferences, Paint paint, Rgb backg
     }
 
     /// <summary>Something that isn't a line of a conversation, such as an answer to a command.</summary>
-    public List<string> Rows(string text, int width) => paint.Rows([new(text, new(_composer.Chat("event")))], width);
+    public List<string> Rows(string text, int width) => _paint.Rows([new(text, new(_composer.Chat("event")))], width);
 
-    public List<string> Heading(string text, int width) => paint.Rows([new(text, new(IsBold: true))], width);
+    public List<string> Heading(string text, int width) => _paint.Rows([new(text, new(IsBold: true))], width);
 
-    private static int Cells(string text)
+    private static int Cells(string text) => Letters.WidthOf(Letters.Plain(text));
+
+    /// <summary>
+    /// A nick from right to left would take the brackets after it, and what is said, along to its side in terminals
+    /// that turn such text around.
+    /// </summary>
+    private static void EndDirection(List<Piece> head, string nick)
     {
-        var letters = System.Globalization.StringInfo.GetTextElementEnumerator(text);
-        var cells = 0;
-        while (letters.MoveNext())
+        if (Letters.HasRightToLeft(nick) && head.FindIndex(p => p.Text.EndsWith(nick, StringComparison.Ordinal)) is >= 0 and var at)
         {
-            cells += Paint.Width(letters.GetTextElement());
+            head.Insert(at + 1, new(Letters.LeftToRight));
+        }
+    }
+
+    // ---- What isn't from a person.
+
+    private void AddTold(List<Piece> to, ChatLine line, ChatNetwork? network)
+    {
+        if (network is not null && _preferences.DimsAway && line is { Kind: LineKind.Info } && AddNames(to, line, network))
+        {
+            return;
         }
 
-        return cells;
+        // In the list of colors, each is there as it is too. As text it may have to be lighter or darker.
+        if (_paint.HasColors && Sample().Match(line.Text) is { Success: true } sample && int.Parse(sample.Groups[1].ValueSpan, System.Globalization.CultureInfo.InvariantCulture) is < 99 and var number
+            && sample.Groups[2].Value == ColorNames.All[number])
+        {
+            to.Add(new($"{number}: ", _composer.LookOf(line)));
+            to.Add(new("    ", new(Back: ChatColors.Of(_preferences, TextColor.Numbered(number)))));
+            to.Add(new(" " + sample.Groups[2].Value, _composer.LookOf(line)));
+            return;
+        }
+
+        _composer.AddTold(to, line);
     }
+
+    [GeneratedRegex("^([0-9]{1,2}): \u0003[0-9]{2}([^\u0003]+)\u0003$", RegexOptions.CultureInvariant)]
+    private static partial Regex Sample();
+
+    /// <summary>
+    /// The nicks of a channel, with those who are away fainter. The line after them, which counts them, says who
+    /// that is. False when the line is another one.
+    /// </summary>
+    private bool AddNames(List<Piece> to, ChatLine line, ChatNetwork network)
+    {
+        var faint = new Look(_composer.Chat("event"));
+        var usual = new Look(_composer.Chat("text"));
+        bool IsAway(string nick) => network.Conversations.Any(c => c.FindPerson(nick)?.IsAway == true);
+        void AddNick(string sign, string nick)
+        {
+            to.Add(new(sign, _preferences.ColorsRoles && RoleOf(sign) is { } role ? new(_composer.Chat(role)) : faint));
+            to.Add(new(nick, IsAway(nick) ? faint : usual));
+        }
+
+        if (line.LaidText is { } laid)
+        {
+            foreach (Match one in Column().Matches(laid))
+            {
+                to.Add(new((one.Index == 0 ? "" : " ") + "[", faint));
+                AddNick(one.Groups[1].Value, one.Groups[2].Value);
+                to.Add(new(one.Groups[3].Value + "]", faint));
+            }
+
+            return true;
+        }
+
+        if (Total().Match(line.PlainText) is { Success: true } total && network.Find(total.Groups[1].Value) is { } where)
+        {
+            _composer.AddTold(to, line);
+            var away = where.People.Where(p => p.IsAway).Select(p => p.Nick).ToList();
+            if (away.Count > 0)
+            {
+                to.Add(new($". Away: {(away.Count > MostAway ? away.Count.ToString(System.Globalization.CultureInfo.CurrentCulture) : string.Join(", ", away))}", faint));
+            }
+
+            return true;
+        }
+
+        // Without columns they are one after the other.
+        if (!_preferences.ListsNicksInColumns && line.PlainText.Split(", ") is var all && network.Conversations.Any(c => all.All(n => c.FindPerson(Bare(n)) is not null)))
+        {
+            for (var i = 0; i < all.Length; i++)
+            {
+                to.Add(new(i == 0 ? "" : ", ", faint));
+                AddNick(all[i][..^Bare(all[i]).Length], Bare(all[i]));
+            }
+
+            return true;
+        }
+
+        return false;
+    }
+
+    private static string Bare(string nick) => nick.TrimStart('~', '&', '@', '%', '+', '!');
+
+    private static string? RoleOf(string sign) => sign switch { "~" or "!" => "owner", "&" => "admin", "@" => "op", "%" => "halfop", "+" => "voice", _ => null };
+
+    [GeneratedRegex(@"\[(.)(\S+?)( *)\](?= |$)", RegexOptions.CultureInvariant)]
+    private static partial Regex Column();
+
+    [GeneratedRegex(@"^(\S+): Total of [0-9]", RegexOptions.CultureInvariant)]
+    private static partial Regex Total();
 
     private List<string> Timed(string time, List<Piece> body, int width, int indent = 0)
     {
         if (time.Length == 0)
         {
-            return paint.Rows(body, width, indent);
+            return _paint.Rows(body, width, indent);
         }
 
         var piece = new Piece(time, new(_composer.Chat("time")));
-        return preferences.ShownTime == TimePlace.After ? paint.Rows([.. body, new(" "), piece], width, indent)
-            : paint.Rows([piece, new(" "), .. body], width, indent == 0 ? 0 : indent + time.Length + 1);
+        return _preferences.ShownTime == TimePlace.After ? _paint.Rows([.. body, new(" "), piece], width, indent)
+            : _paint.Rows([piece, new(" "), .. body], width, indent == 0 ? 0 : indent + time.Length + 1);
     }
 }

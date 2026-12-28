@@ -273,6 +273,7 @@ internal sealed partial class TerminalApp : IClientActions
         AddCommand("say_lag", "Lag", "", "/lag");
         Add("status", "Status", "Alt+S", () => Tell(WhereText()));
         Add("status_bar", "Status bar on or off", "", () => ShowStatusBar(!_own.ShowsStatusBar));
+        AddLooks();
         Add("repeat", "Repeat last speech", "F12", _app.Announcer.Repeat);
         Add("do_not_disturb", "Do not disturb", "", () =>
         {

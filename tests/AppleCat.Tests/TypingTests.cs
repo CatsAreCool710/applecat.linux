@@ -46,7 +46,41 @@ public sealed class TypingTests
 
     [Fact]
     public void Letters_and_keys_are_told_apart() =>
-        Assert.Equal(["Typing a", "Enter  ", "Enter \r", "Other ^[A", "Other ^[1;3C", "Other ^OP", "Other ^[[A", "Other ^a", "Other \u007f"], Read(false, "a \r\e[A\e[1;3C\eOP\e[[A\ea\u007f"));
+        Assert.Equal(["Typing a", "Enter  ", "Enter \r", "Other ^[A", "Other ^[1;3C", "Other ^OP", "Other ^OP", "Other ^a", "Other \u007f"], Read(false, "a \r\e[A\e[1;3C\eOP\e[[A\ea\u007f"));
+
+    /// <summary>Older terminals, tmux, GNU Screen and consoles have forms of their own for the same keys.</summary>
+    [Theory]
+    [InlineData("^[1;5C", "\eOc", "\e[5C", "\eO5C", "\eO1;5C", "\e[1;5C")]
+    [InlineData("^[1;2D", "\e[d", "\e[2D", "\e[1;2D")]
+    [InlineData("^[1;3A", "\e\e[A", "\e\eOA", "\e[3A")]
+    [InlineData("^[1;7B", "\e\eOb")]
+    [InlineData("^[H", "\e[1~", "\e[7~", "\e[H")]
+    [InlineData("^[F", "\e[4~", "\e[8~", "\e[F")]
+    [InlineData("^[H", "\eOH")]
+    [InlineData("^[1;5H", "\e[7^", "\e[1;5~", "\e[1;5H")]
+    [InlineData("^[5;5~", "\e[5^", "\e[5;5~")]
+    [InlineData("^[5;2~", "\e[5$")]
+    [InlineData("^[5;6~", "\e[5@")]
+    [InlineData("^[1;2P", "\e[25~", "\e[1;2P", "\eO2P", "\e[11;2~")]
+    [InlineData("^[15;2~", "\e[31~", "\e[15;2~")]
+    [InlineData("^OQ", "\e[[B", "\e[12~", "\eOQ")]
+    [InlineData("^[15~", "\e[[E", "\e[15~")]
+    [InlineData("^[24~", "\e[24~")]
+    [InlineData("5", "\eOu")]
+    [InlineData("\r", "\eOM", "\e[13u")]
+    [InlineData("^\r", "\e[13;2u", "\e[27;2;13~", "\e\r")]
+    [InlineData("\u0001", "\e[97;5u", "\u0001")]
+    [InlineData("^a", "\e[97;3u", "\ea")]
+    [InlineData("^[Z", "\e[9;2u", "\e[Z")]
+    [InlineData("^[<0;1;2M", "\e[<0;1;2M")]
+    public void Every_form_of_a_key_is_the_same_key(string expected, params string[] sent)
+    {
+        foreach (var one in sent)
+        {
+            var keys = Read(false, one);
+            Assert.Equal(expected, Assert.Single(keys).Split(' ', 2)[1]);
+        }
+    }
 
     [Fact]
     public void A_key_can_come_in_parts()

@@ -22,37 +22,76 @@ using AppleCat.Forms;
 
 namespace AppleCat.Terminal;
 
-/// <summary>How many colors the terminal has.</summary>
-internal enum ColorDepth
-{
-    None,
-    Sixteen,
-    Many,
-    All,
-}
-
 /// <summary>Turns text with colors into rows for the terminal.</summary>
-/// <param name="hasLinks">The terminal knows links that say where they go. One that doesn't would show them wrong.</param>
-internal sealed class Paint(ColorDepth depth, bool hasLinks)
+internal sealed class Paint
 {
-    /// <summary>The usual values of the sixteen colors that every terminal has.</summary>
-    private static readonly Rgb[] _sixteen = [.. new[]
-    {
-        0x000000, 0xCD0000, 0x00CD00, 0xCDCD00, 0x0000EE, 0xCD00CD, 0x00CDCD, 0xE5E5E5,
-        0x7F7F7F, 0xFF0000, 0x00FF00, 0xFFFF00, 0x5C5CFF, 0xFF00FF, 0x00FFFF, 0xFFFFFF,
-    }.Select(Rgb.From)];
+    private readonly Abilities _usual;
+    private readonly Rgb?[] _told = new Rgb?[16];
+    private Palette _palette;
 
-    public bool HasColors => depth != ColorDepth.None;
+    public Paint(Abilities can)
+    {
+        (_usual, Can) = (can, can);
+        _palette = NewPalette();
+    }
+
+    /// <param name="hasLinks">The terminal knows links that say where they go. One that doesn't would show them wrong.</param>
+    public Paint(ColorDepth depth, bool hasLinks)
+        : this(new Abilities { Depth = depth, HasLinks = hasLinks })
+    {
+    }
+
+    /// <summary>What the terminal can do, with what the user chose instead.</summary>
+    public Abilities Can { get; private set; }
+
+    public bool HasColors => Can.Depth != ColorDepth.None;
+
+    /// <summary>What is behind text that has no background of its own.</summary>
+    public Rgb Background { get; set; } = Rgb.Black;
+
+    /// <summary>The contrast that text needs.</summary>
+    public double Enough { get; set; } = ReadableColors.Enough;
 
     /// <summary>What the terminal can do, from what it tells programs that start in it.</summary>
-    public static Paint For(Func<string, string?> variable)
+    public static Paint For(Func<string, string?> variable) => new(Abilities.Of(variable, Terminfo.Read(variable("TERM") ?? "")));
+
+    /// <summary>Uses as many colors as the user wants, or with null as many as there are.</summary>
+    public void Use(ColorDepth? depth)
     {
-        var term = variable("TERM") ?? "";
-        var depth = variable("NO_COLOR") is { Length: > 0 } || term is "" or "dumb" || term.EndsWith("-m", StringComparison.Ordinal) || term.EndsWith("-mono", StringComparison.Ordinal) ? ColorDepth.None
-            : variable("COLORTERM") is "truecolor" or "24bit" || term.EndsWith("-direct", StringComparison.Ordinal) ? ColorDepth.All
-            : term.Contains("256color", StringComparison.Ordinal) ? ColorDepth.Many
-            : ColorDepth.Sixteen;
-        return new(depth, term is not ("" or "dumb" or "linux" or "vt100" or "vt220"));
+        if ((depth ?? _usual.Depth) != Can.Depth)
+        {
+            Can = Can with { Depth = depth ?? _usual.Depth };
+            _palette = NewPalette();
+        }
+    }
+
+    /// <summary>Takes what the terminal says about one of its first sixteen colors, such as 4;1;rgb:cdcd/0000/0000. False when it is about something else.</summary>
+    public bool Learn(string answer)
+    {
+        if (answer.Split(';') is not ["4", var number, var color] || !int.TryParse(number, NumberStyles.None, CultureInfo.InvariantCulture, out var which) || which > 15 || ReadColor(color) is not { } its)
+        {
+            return false;
+        }
+
+        _told[which] = its;
+        _palette = NewPalette();
+        return true;
+    }
+
+    /// <summary>Reads a color as terminals say it, such as rgb:1e1e/1e1e/1e1e. Null for anything else.</summary>
+    public static Rgb? ReadColor(string text)
+    {
+        static byte? Part(string part) => part.Length is >= 1 and <= 4 && int.TryParse(part, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var value)
+            ? (byte)Math.Round(value * 255.0 / ((1 << (4 * part.Length)) - 1)) : null;
+        var at = text.IndexOf(':', StringComparison.Ordinal);
+        return at > 0 && text[..at] is "rgb" or "rgba" && text[(at + 1)..].Split('/') is [var r, var g, var b, ..] && Part(r) is { } red && Part(g) is { } green && Part(b) is { } blue
+            ? new(red, green, blue) : null;
+    }
+
+    private Palette NewPalette()
+    {
+        var usual = Can.BoldIsBright ? Palette.OfConsole : Palette.Usual;
+        return new(Can.Depth, [.. usual.Select((c, i) => _told[i] ?? c)], Can.BoldIsBright);
     }
 
     /// <summary>
@@ -91,14 +130,14 @@ internal sealed class Paint(ColorDepth depth, bool hasLinks)
         var gap = new List<(string Letter, Look Look)>();
         foreach (var word in Words(pieces))
         {
-            if (word[0].Letter == " ")
+            if (Letters.IsSpace(word[0].Letter))
             {
                 gap = word;
                 continue;
             }
 
-            var length = word.Sum(l => Width(l.Letter));
-            if (used > indent && used + gap.Count + length > width)
+            var length = gap.Concat(word).Sum(l => Letters.Room(l.Letter));
+            if (used > indent && used + length > width)
             {
                 gap = [];
                 Break();
@@ -106,15 +145,20 @@ internal sealed class Paint(ColorDepth depth, bool hasLinks)
 
             foreach (var (letter, its) in gap.Concat(word))
             {
+                if (letter == Letters.MayBreak)
+                {
+                    continue;
+                }
+
                 // A word that is longer than a row, such as an address.
-                if (used + Width(letter) > width)
+                if (used + Letters.Room(letter) > width && used > indent)
                 {
                     Break();
                 }
 
                 Change(its);
                 row.Append(letter);
-                used += Width(letter);
+                used += Letters.Room(letter);
             }
 
             gap = [];
@@ -125,32 +169,18 @@ internal sealed class Paint(ColorDepth depth, bool hasLinks)
         return rows;
     }
 
-    /// <summary>How many cells a letter takes: as many as the C library says, which Readline goes by too.</summary>
-    internal static int Width(string letter)
-    {
-        if (letter.Length == 1 && letter[0] is >= ' ' and < '\x7F')
-        {
-            return 1;
-        }
+    /// <summary>How many cells a letter takes.</summary>
+    internal static int Width(string letter) => Letters.Width(letter);
 
-        // What follows a wide one in the same letter, such as a skin tone, is drawn on top of it. After
-        // others it can have a place of its own, as vowels of Hindi and Thai and the second half of a flag do.
-        var width = Native.wcwidth(letter.EnumerateRunes().First().Value);
-        return width < 0 ? 1 : width == 2 ? 2
-            : width == 1 && letter.Contains('\uFE0F', StringComparison.Ordinal) ? 2
-            : width + letter.EnumerateRunes().Skip(1).Sum(r => Math.Max(0, Native.wcwidth(r.Value)));
-    }
-
+    /// <summary>What stays together in a row, and the spaces between.</summary>
     private static IEnumerable<List<(string Letter, Look Look)>> Words(IReadOnlyList<Piece> pieces)
     {
         var word = new List<(string Letter, Look Look)>();
         foreach (var piece in pieces)
         {
-            var letters = StringInfo.GetTextElementEnumerator(Screen.Plain(piece.Text));
-            while (letters.MoveNext())
+            foreach (var letter in Letters.Of(Letters.Plain(piece.Text, keepsBreaks: true)))
             {
-                var letter = letters.GetTextElement();
-                if (word.Count > 0 && word[0].Letter == " " != (letter == " "))
+                if (word.Count > 0 && (Letters.IsSpace(word[0].Letter) != Letters.IsSpace(letter) || (!Letters.IsSpace(letter) && Letters.CanPart(word[^1].Letter, letter))))
                 {
                     yield return word;
                     word = [];
@@ -166,61 +196,52 @@ internal sealed class Paint(ColorDepth depth, bool hasLinks)
         }
     }
 
-    private string Code(Look old, Look to)
+    /// <summary>What to send before text that looks like this, whatever was before it.</summary>
+    public string Code(Look look)
     {
-        var code = new StringBuilder();
-        if (old.Link != to.Link && hasLinks)
-        {
-            code.Append(CultureInfo.InvariantCulture, $"\e]8;;{Address(to.Link ?? "")}\e\\");
-        }
-
-        if ((old with { Link = null }) == (to with { Link = null }))
-        {
-            return code.ToString();
-        }
-
-        code.Append("\e[0");
+        var code = new StringBuilder("\e[0");
         void Add(bool isOn, string number)
         {
-            if (isOn)
+            if (isOn && number.Length > 0)
             {
                 code.Append(';').Append(number);
             }
         }
 
-        Add(to.IsBold, "1");
-        Add(to.IsItalic, "3");
-        Add(to.IsUnderlined, "4");
-        Add(to.IsReversed, "7");
-        Add(to.IsStruck, "9");
-        Add(to.Front is not null && HasColors, Color(to.Front ?? default, isBack: false));
-        Add(to.Back is not null && HasColors, Color(to.Back ?? default, isBack: true));
+        var (front, back) = HasColors ? Colors(look) : ("", "");
+        Add(look.IsBold && !front.StartsWith("1;", StringComparison.Ordinal), "1");
+        Add(look.IsItalic && Can.HasItalic, "3");
+
+        // Text in italics is underlined where there are none, as on a typewriter.
+        Add((look.IsUnderlined || (look.IsItalic && !Can.HasItalic)) && Can.HasUnderline && !(Can.UnderlinesByColor && front.Length > 0), "4");
+        Add(look.IsReversed, "7");
+        Add(look.IsStruck && Can.HasStrike, "9");
+        Add(true, front);
+        Add(true, back);
         return code.Append('m').ToString();
+    }
+
+    private string Code(Look old, Look to)
+    {
+        var link = old.Link != to.Link && Can.HasLinks ? $"\e]8;;{Address(to.Link ?? "")}\e\\" : "";
+        return (old with { Link = null }) == (to with { Link = null }) ? link : link + Code(to);
+    }
+
+    /// <summary>The colors of the terminal for those of the text. They were made readable before, but the closest ones that there are may not be.</summary>
+    private (string Front, string Back) Colors(Look look)
+    {
+        var back = look.Back is { } behind ? _palette.Back(behind) : "";
+        if (look.Front is not { } front)
+        {
+            return ("", back);
+        }
+
+        // Text in the color of its background is hidden on purpose.
+        return (look.Back is not { } its ? _palette.Front(front, Background, Enough, look.IsBold)
+            : front == its ? _palette.Front(_palette.Shown(its), null, Enough, look.IsBold)
+            : _palette.Front(front, _palette.Shown(its), Enough, look.IsBold, needsOne: true), back);
     }
 
     /// <summary>Only what may be in an address. The rest is written as numbers.</summary>
     private static string Address(string link) => string.Concat(Encoding.UTF8.GetBytes(link).Select(b => b is > 0x20 and < 0x7F ? ((char)b).ToString() : $"%{b:X2}"));
-
-    private string Color(Rgb color, bool isBack)
-    {
-        switch (depth)
-        {
-            case ColorDepth.All:
-                return $"{(isBack ? 48 : 38)};2;{color.R};{color.G};{color.B}";
-            case ColorDepth.Many:
-                // A cube of 6 by 6 by 6 colors, and 24 grays.
-                static int Step(byte part) => part < 48 ? 0 : part < 115 ? 1 : (part - 35) / 40;
-                static byte Level(int step) => (byte)(step == 0 ? 0 : 55 + (40 * step));
-                var (r, g, b) = (Step(color.R), Step(color.G), Step(color.B));
-                var gray = Math.Clamp((((color.R + color.G + color.B) / 3) - 3) / 10, 0, 23);
-                var shade = (byte)(8 + (gray * 10));
-                var isGray = Distance(color, new(shade, shade, shade)) < Distance(color, new(Level(r), Level(g), Level(b)));
-                return $"{(isBack ? 48 : 38)};5;{(isGray ? 232 + gray : 16 + (36 * r) + (6 * g) + b)}";
-            default:
-                var nearest = Enumerable.Range(0, 16).MinBy(i => Distance(color, _sixteen[i]));
-                return ((nearest < 8 ? 30 : 82) + nearest + (isBack ? 10 : 0)).ToString(CultureInfo.InvariantCulture);
-        }
-    }
-
-    private static int Distance(Rgb a, Rgb b) => ((a.R - b.R) * (a.R - b.R)) + ((a.G - b.G) * (a.G - b.G)) + ((a.B - b.B) * (a.B - b.B));
 }

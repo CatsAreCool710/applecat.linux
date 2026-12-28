@@ -81,7 +81,16 @@ Your screen reader reads what is on the screen by itself. While AppleCat isn't o
 
 The line you type in is GNU Readline's, so it has the keys of your shell and those in your `~/.inputrc`. Alt+Enter starts a new line in a message, and pasted lines are sent only when you press Enter.
 
-Colors follow your settings and are made readable on your terminal's background. `NO_COLOR` turns them off. Over SSH it works the same, and copying goes to the computer you sit at if its terminal allows that.
+Colors follow your settings and color theme, and are made readable on your terminal's background. AppleCat finds out what your terminal can do: 24-bit colors, 256, 88, 16, 8 or none, italics, links and so on, also in tmux and GNU Screen, on the Linux console and on old terminals. What one lacks is shown another way or left out. Where it guesses wrong, these commands set it, and `/set` with the same names does too:
+
+- `/terminal_colors` is `auto`, `all`, `256`, `88`, `16`, `8` or `none`. In tmux and GNU Screen, `all` is for those set to pass 24-bit colors on. `NO_COLOR` turns colors off as well.
+- `/terminal_encoding` is `auto`, `utf-8`, `ascii`, or the name of another encoding such as `ISO-8859-1`. Letters that it doesn't have are written with the closest ones, and emoji by their names. With `auto` it is what `LC_ALL`, `LC_CTYPE` or `LANG` say, and UTF-8 where nothing was chosen. `LC_ALL=C` means plain letters.
+- `/terminal_background` is `own`, or `theme` for the background of your color theme while AppleCat runs. This doesn't work in GNU Screen or on the Linux console.
+- `/terminal_wide_signs` is `on` for terminals that show signs such as arrows twice as wide, as some do for Chinese, Japanese and Korean.
+
+Codes for bold, colors and so on are letters in reverse in the line you type in: B for bold, C for a color, I, U, S for strikethrough, M for monospace, V for reversed, and O for plain. While a screen reader runs, they are `^B`, `^C` and so on.
+
+Over SSH all of it works the same, and copying goes to the computer you sit at if its terminal allows that.
 
 ## Tests
 

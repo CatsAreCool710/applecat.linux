@@ -71,20 +71,82 @@ internal static unsafe partial class Native
     [LibraryImport(C)]
     public static partial int wcwidth(int letter);
 
-    /// <summary>Has the C library, and Readline with it, take text as UTF-8.</summary>
-    public static void UseUtf8()
+    [LibraryImport(C, StringMarshalling = StringMarshalling.Utf8)]
+    private static partial int setenv(string name, string value, int replaces);
+
+    [LibraryImport(C, StringMarshalling = StringMarshalling.Utf8)]
+    private static partial int unsetenv(string name);
+
+    [LibraryImport(C)]
+    private static partial int tcgetattr(int file, uint* settings);
+
+    private const int Letters = 0;
+
+    /// <summary>
+    /// Has the C library, and Readline with it, take text as UTF-8, whatever the terminal has. What is
+    /// written and typed is turned into that of the terminal here (see <see cref="Charset"/>).
+    /// </summary>
+    public static void UseUtf8() => _ = NameOfUtf8();
+
+    private static string NameOfUtf8()
     {
-        const int Letters = 0;
-        const int Encoding = 14;
-        if (setlocale(Letters, "") == 0 || Marshal.PtrToStringUTF8(nl_langinfo(Encoding)) != "UTF-8")
+        foreach (var name in new[] { "", "C.UTF-8", "en_US.UTF-8" })
         {
-            // Every terminal of today uses it, whatever the system was told.
-            _ = setlocale(Letters, "C.UTF-8");
+            if (setlocale(Letters, name) != 0 && Codeset() == "UTF-8")
+            {
+                return name;
+            }
+        }
+
+        return "";
+    }
+
+    /// <summary>Does something of a library that sets the locale by itself, from the environment.</summary>
+    public static void InUtf8(Action action)
+    {
+        const string All = "LC_ALL";
+        if (NameOfUtf8() is { Length: > 0 } name)
+        {
+            _ = setenv(All, name, 1);
+            action();
+            _ = Environment.GetEnvironmentVariable(All) is { } usual ? setenv(All, usual, 1) : unsetenv(All);
+        }
+        else
+        {
+            action();
         }
     }
 
+    private static string? Codeset()
+    {
+        const int Encoding = 14;
+        return Marshal.PtrToStringUTF8(nl_langinfo(Encoding));
+    }
+
+    /// <summary>The encoding that the system has for a locale, or null when it isn't installed.</summary>
+    public static string? CodesetOf(string locale)
+    {
+        var name = setlocale(Letters, locale) == 0 ? null : Codeset();
+        UseUtf8();
+        return name;
+    }
+
+    /// <summary>The terminal told the system that what is typed in it is UTF-8. Those on a cable don't, and neither do old ones.</summary>
+    public static bool TerminalSaysUtf8()
+    {
+        const uint IUtf8 = 0x4000;
+        var settings = stackalloc uint[64];
+        return tcgetattr(0, settings) == 0 && (settings[0] & IUtf8) != 0;
+    }
+
     /// <summary>Writes all of a text, however often the terminal takes only a part.</summary>
-    public static void Write(int file, string text) => Write(file, Encoding.UTF8.GetBytes(text));
+    public static void Write(int file, string text)
+    {
+        if (text.Length > 0)
+        {
+            Write(file, Charset.Now.Bytes(text));
+        }
+    }
 
     public static void Write(int file, ReadOnlySpan<byte> bytes)
     {

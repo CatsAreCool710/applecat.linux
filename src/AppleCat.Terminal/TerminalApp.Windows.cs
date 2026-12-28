@@ -233,6 +233,11 @@ internal sealed partial class TerminalApp
         }
 
         static Task<bool> Done(bool isDone = true) => Task.FromResult(isDone);
+        if (DoLook(typed) is { } looked)
+        {
+            return Done(looked);
+        }
+
         switch (typed.Name)
         {
             case "window":
