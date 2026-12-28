@@ -18,6 +18,7 @@
 using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -246,12 +247,31 @@ public sealed partial class SingleInstance : IDisposable
     /// <summary>
     /// Where the socket is, and after that where else one can be: over SSH or after su, a program may not
     /// be told the folder for what lasts as long as the session. Paths of sockets have to be short, so the
-    /// data folder is only in it as a number.
+    /// data folder is only in it as a number. That is made from where the folder really is, as it can be
+    /// reached through a symbolic link too. An older version made it from the path that it was given.
     /// </summary>
     internal static IReadOnlyList<string> SocketsFor(string folder)
     {
-        var name = "applecat-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Path.GetFullPath(folder))), 0, 8);
+        static string NameFor(string path) => "applecat-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(path)), 0, 8);
+
+        string[] names = [NameFor(RealPath(folder)), NameFor(Path.GetFullPath(folder))];
         string?[] places = [Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR"), folder, SessionBus.UsualFolder];
-        return [.. places.Where(Directory.Exists).Select(p => Path.Combine(p!, name)).Distinct()];
+        return [.. names.SelectMany(name => places.Where(Directory.Exists).Select(p => Path.Combine(p!, name))).Distinct()];
     }
+
+    /// <summary>The path without symbolic links in any part of it, or as it was given when that can't be told.</summary>
+    private static string RealPath(string folder)
+    {
+        var found = realpath(folder, 0);
+        var path = Marshal.PtrToStringUTF8(found);
+        unsafe
+        {
+            NativeMemory.Free((void*)found);
+        }
+
+        return path ?? Path.GetFullPath(folder);
+    }
+
+    [LibraryImport("libc", StringMarshalling = StringMarshalling.Utf8)]
+    private static partial nint realpath(string path, nint into);
 }

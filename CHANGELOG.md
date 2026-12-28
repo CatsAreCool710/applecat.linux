@@ -216,3 +216,4 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - Show in folder, for a file that was sent, selects the file where your file manager can do that.
 - Restoring a backup says when it has no saved passwords, and Back up says that its password is needed to restore them.
 - The text of a license that Acornima needs comes with AppleCat, and About names three libraries that were missing there.
+- AppleCat finds the one that is running also when its data folder is reached through a symbolic link.
