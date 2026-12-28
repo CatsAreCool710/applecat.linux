@@ -110,6 +110,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Fixed
 
+- In the desktop version, `/clear` leaves the list empty. When it was longer than the window, older messages came back at once.
 - A command to run after joining keeps a semicolon in it, written as `;;`. It was split in two each time you saved the channel.
 - A password for NickServ, or in a command on connecting, isn't sent to another server of a network that has no encryption when the first one has.
 - When Off-the-Record didn't start because the other person didn't answer, the first message after it is held back.

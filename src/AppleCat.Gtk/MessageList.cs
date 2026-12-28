@@ -94,7 +94,8 @@ internal sealed class MessageList
         };
         _rows.Widget.OnEdgeReached += (_, e) =>
         {
-            if (e.Pos == Gtk.PositionType.Top && !HasFocus)
+            // When everything fits, nobody scrolled: the messages were cleared, and shouldn't come back.
+            if (e.Pos == Gtk.PositionType.Top && !HasFocus && bar.GetUpper() > bar.GetPageSize())
             {
                 OlderWanted?.Invoke(false);
             }
