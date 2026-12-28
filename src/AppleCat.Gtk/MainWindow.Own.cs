@@ -199,7 +199,7 @@ internal sealed partial class MainWindow
         KeepPlace();
         ShowConversation(null, isQuiet: true);
         _app.PreferencesChanged -= UsePreferences;
-        _actions.Changed -= BuildMenus;
+        _actions.Changed -= OnActionsChanged;
         _actions.Dispose();
         _app.TakeOwnWindow(_place);
         if (_app.Client == _actions)

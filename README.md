@@ -60,7 +60,8 @@ Conversations are on the left, messages with the message box below them in the m
 
 - Each message is one item of a list, with one sentence for a screen reader.
 - With Orca 49 or later, or Cthulhu, what is announced is spoken and shown in braille whatever window is in front. On a text console, Fenrir speaks it, in its newer version that is written in Go. Other screen readers get it from the window.
-- It follows the dark or light style of your desktop, unless you choose one in the settings.
+- It follows the dark or light style of your desktop, unless you choose one in the settings. Color themes, an accent color and every single color are on the Colors page there.
+- Below the message box are buttons for formatting, color and emoji, which is one Tab stop with the arrow keys inside. Conversations can be tabs too, and pictures of people can be shown.
 - The settings have a page for accessibility, with zoom, high contrast, bold text, shapes before nicks, larger buttons, a frame around the window for mentions, and the system's own voice.
 
 Not there yet: suggestions while you type, pictures of links inside the list of messages, icons for joins and other events, checking the spelling, selecting several messages, and an icon in the tray. A plugin can also be for some systems only, and AppleCat says so.

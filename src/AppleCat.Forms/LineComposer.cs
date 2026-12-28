@@ -25,7 +25,11 @@ namespace AppleCat.Forms;
 public readonly record struct Look(
     Rgb? Front = null, Rgb? Back = null, bool IsBold = false, bool IsItalic = false, bool IsUnderlined = false, bool IsStruck = false, bool IsReversed = false, string? Link = null);
 
-public readonly record struct Piece(string Text, Look Look = default);
+public readonly record struct Piece(string Text, Look Look = default)
+{
+    /// <summary>It is the nick of whoever wrote the line, which there can be more to know about.</summary>
+    public bool IsNick { get; init; }
+}
 
 /// <summary>
 /// What a line of a conversation is made of and how each part looks, by the settings. Where the
@@ -132,7 +136,8 @@ public sealed class LineComposer(Preferences preferences, bool hasColors, Rgb ba
         var shape = preferences.ShowsNickShapes && line.Sender.Length > 0 ? ReadableColors.ShapeOf(line.Sender) + " " : "";
         return new(shape + line.Sender, new(
             !hasColors ? null : preferences.ColorsNicks && !line.IsOwn ? ReadableColors.ForNick(line.Sender, background, Contrast) : Chat(line.IsOwn ? "own_nick" : "nick"),
-            IsBold: true));
+            IsBold: true))
+        { IsNick = true };
     }
 
     /// <summary>Who wrote it.</summary>
@@ -293,6 +298,35 @@ public sealed class LineComposer(Preferences preferences, bool hasColors, Rgb ba
                 text = text[length..];
             }
         }
+    }
+
+    /// <summary>How a text will look that someone writes, with the codes for bold and the like in it.</summary>
+    public IReadOnlyList<Piece> Written(string text)
+    {
+        var spans = FormattedText.Parse(text);
+        return [.. (preferences.ShowsTypedStyles ? TypedStyles.Apply(spans) : spans).Select(s => new Piece(s.Text, Dress(default, s.Style)))];
+    }
+
+    /// <summary>
+    /// The same for what is in the message box, or nothing while all of it looks like any other text.
+    /// A command isn't seen by anyone, apart from /me.
+    /// </summary>
+    public IReadOnlyList<Piece> Preview(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        const string Action = "/me ";
+        if (text.StartsWith('/') && !text.StartsWith("//", StringComparison.Ordinal))
+        {
+            if (!text.StartsWith(Action, StringComparison.OrdinalIgnoreCase))
+            {
+                return [];
+            }
+
+            text = text[Action.Length..];
+        }
+
+        var pieces = Written(text);
+        return pieces.Any(p => p.Look != default) ? pieces : [];
     }
 
     private Look Dress(Look look, TextStyle style)

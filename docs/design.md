@@ -82,6 +82,8 @@ What trying it with Orca 51.2 and GTK 4.24 on a display without a screen has sho
 - Tab goes to the row that a list last chose for itself, which can be far out of sight, and doesn't select it. So the newest message is made that row while nobody reads the list, and is selected on the way in.
 - A list with nothing in it doesn't take Tab. The scrolling part around it does, without a name, so it hands the keyboard on.
 - The text of a box can't be changed while GTK reports a change. It is done right after.
+- GTK's own window for emoji gives each of them no name but the character itself, so what is said depends on the voice. AppleCat has a list with names, and Find, instead.
+- What has the keyboard is `:focus`. `:focus-visible` alone is also what is around it, up to the window.
 
 What was left out, and why:
 

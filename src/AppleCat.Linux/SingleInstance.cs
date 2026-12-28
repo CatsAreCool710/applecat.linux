@@ -35,6 +35,7 @@ public sealed partial class SingleInstance : IDisposable
     private readonly string _socket;
     private readonly string _id = Guid.NewGuid().ToString("N");
     private readonly CancellationTokenSource _end = new();
+    private readonly Lock _closing = new();
     private Socket? _listener;
     private bool _isDisposed;
 
@@ -103,7 +104,7 @@ public sealed partial class SingleInstance : IDisposable
         {
             // One left by a crash. We have the lock, so it is nobody's.
             File.Delete(_socket);
-            using var listener = _listener = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+            var listener = _listener = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
             listener.Bind(new UnixDomainSocketEndPoint(_socket));
             File.SetUnixFileMode(_socket, UnixFileMode.UserRead | UnixFileMode.UserWrite);
             listener.Listen(4);
@@ -131,6 +132,23 @@ public sealed partial class SingleInstance : IDisposable
         {
             // It runs well without. Only a second start can't ask anything.
             ErrorLog.Write(e);
+        }
+        finally
+        {
+            CloseListener();
+        }
+    }
+
+    /// <summary>
+    /// .NET deletes the file of a socket along with it. That has to be over before the next one can have its
+    /// own there, also when the listening ends on another thread at the same time.
+    /// </summary>
+    private void CloseListener()
+    {
+        lock (_closing)
+        {
+            _listener?.Dispose();
+            _listener = null;
         }
     }
 
@@ -213,8 +231,7 @@ public sealed partial class SingleInstance : IDisposable
         _end.Cancel();
         try
         {
-            // .NET deletes its file along with it. That has to be before the next one can have its own there.
-            _listener?.Dispose();
+            CloseListener();
             File.Delete(_socket);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)

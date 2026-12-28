@@ -70,6 +70,24 @@ internal sealed class WriteBox : ITextBox
             }
         };
 
+        // One for all that a key changes.
+        var isMoving = false;
+        void Move()
+        {
+            if (!isMoving)
+            {
+                isMoving = true;
+                Widgets.Later(() =>
+                {
+                    isMoving = false;
+                    Moved?.Invoke();
+                });
+            }
+        }
+
+        _buffer.OnChanged += (_, _) => Move();
+        _buffer.OnMarkSet += (_, _) => Move();
+
         // While letters are put together, as in Japanese, the keys are for that.
         View.OnPreeditChanged += (_, e) => _isComposing = e.Preedit.Length > 0;
         View.OnKey(keys => !_isComposing && keys.ToString() switch
@@ -111,6 +129,9 @@ internal sealed class WriteBox : ITextBox
             return true;
         }
     }
+
+    /// <summary>The text, the caret or what is selected is new.</summary>
+    public event Action? Moved;
 
     public Gtk.TextView View { get; }
 
@@ -163,6 +184,15 @@ internal sealed class WriteBox : ITextBox
         _buffer.PlaceCursor(at);
         View.ScrollToMark(_buffer.GetInsert(), 0, false, 0, 0);
         _isPutting = false;
+    }
+
+    /// <summary>Selects a part of the text, with the caret at its end.</summary>
+    public void Select(int start, int length)
+    {
+        var text = Text;
+        _buffer.GetIterAtOffset(out var from, ToRunes(text, start));
+        _buffer.GetIterAtOffset(out var to, ToRunes(text, start + length));
+        _buffer.SelectRange(to, from);
     }
 
     /// <summary>Screen readers read the line that the caret is on by themselves, but only that one.</summary>

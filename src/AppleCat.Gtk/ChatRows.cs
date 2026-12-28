@@ -1,0 +1,104 @@
+// AppleCat, an accessible IRC client for Linux
+// Copyright (C) 2026 Jeremiah Ticket
+//
+// This program is free software: you can redistribute it and/or modify it under
+// the terms of the GNU General Public License as published by the Free Software
+// Foundation, either version 3 of the License, or (at your option) any later
+// version.
+//
+// This program is distributed in the hope that it will be useful, but WITHOUT ANY
+// WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+// PARTICULAR PURPOSE. See the GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License along with
+// this program. If not, see <https://www.gnu.org/licenses/>.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+using AppleCat.Core;
+using AppleCat.Forms;
+
+namespace AppleCat.Desktop;
+
+/// <summary>A conversation, in the list at the left below its network, or as a tab.</summary>
+internal sealed class ConversationRow : IRow<Conversation>
+{
+    private readonly Gtk.Label _count = Widgets.Text("", wraps: false).Styled("unread-count");
+    private readonly Gtk.Label _name = Widgets.Text("", wraps: false);
+    private readonly Avatar _icon = new();
+    private readonly Gtk.Box _row;
+    private readonly Func<Conversation?>? _open;
+
+    /// <param name="open">For a tab, the conversation that is in the window.</param>
+    public ConversationRow(Func<Conversation?>? open = null)
+    {
+        _open = open;
+        _name.Ellipsize = Pango.EllipsizeMode.End;
+        _name.Hexpand = true;
+        if (open is not null)
+        {
+            (_name.WidthChars, _name.MaxWidthChars) = (4, 24);
+        }
+
+        // The count goes first, so that no name is too long for it.
+        _row = Widgets.Row(6, _icon.Widget, _count, _name).Margin(6, 3);
+        _row.Mark("tab", open is not null);
+    }
+
+    public Gtk.Widget Widget => _row;
+
+    public void Show(Conversation c)
+    {
+        _name.SetText(MorePages.NameOf(c));
+        _count.SetText(MorePages.UnreadOf(c));
+        _count.Visible = c.Unread > 0;
+        _name.Mark("unread-count", c.Unread > 0);
+        _icon.Show(c.Kind == ConversationKind.Server ? c.Network.App.Avatars.OfNetwork(c.Network) : default);
+        if (_open is null)
+        {
+            _row.MarginStart = c.IsTalk ? 20 : 6;
+        }
+        else
+        {
+            // The one that is open stays marked while the user looks at others.
+            _row.Mark("open", c == _open());
+        }
+    }
+}
+
+/// <summary>Someone in the nick list.</summary>
+internal sealed class PersonRow : IRow<Person>
+{
+    private readonly Gtk.Label _text = Widgets.Text("");
+    private readonly Avatar _avatar = new();
+    private readonly Gtk.Box _row;
+    private readonly Func<Conversation?> _where;
+    private Person? _person;
+
+    /// <param name="where">The conversation whose people the list has.</param>
+    public PersonRow(Func<Conversation?> where)
+    {
+        _where = where;
+        _text.Hexpand = true;
+        _row = Widgets.Row(6, _avatar.Widget, _text).Margin(6, 3);
+        NickCards.AddTo(_row, (_, _) => _person is { } person && where() is { } here ? (here, person.Nick) : null);
+    }
+
+    public Gtk.Widget Widget => _row;
+
+    public void Show(Person person)
+    {
+        _person = person;
+        if (_where() is not { } here)
+        {
+            return;
+        }
+
+        var preferences = here.Network.App.Preferences;
+        _text.SetText(MorePages.TextOf(person, preferences));
+
+        // The words after the nick say it too.
+        _text.Mark("dim", person.IsAway && preferences.DimsAway);
+        _avatar.Show(here.Network.App.Avatars.Of(here.Network, person.Nick));
+    }
+}

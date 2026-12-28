@@ -171,6 +171,37 @@ internal sealed partial class TerminalApp
         }
     }
 
+    /// <summary>What to do with a long text, answered with a word. Null when it isn't to be sent.</summary>
+    private async Task<PasteChoice?> AskHowAsync(Conversation here, string text, int count)
+    {
+        static string WordFor(PasteChoice choice) => choice switch
+        {
+            PasteChoice.Upload => "upload",
+            PasteChoice.InOneLine => "line",
+            PasteChoice.Site => "paste",
+            _ => "send",
+        };
+
+        var choices = PasteGuard.Choices(here, text);
+        if (choices.Count == 1)
+        {
+            return await _questions.AgreesAsync(PasteGuard.Question(here, text, count) + (IsCommand(text) ? ". Run it?" : "?")) ? choices[0].Choice : null;
+        }
+
+        var asked = $"{PasteGuard.Question(here, text, count)}?\n{string.Join('\n', choices.Select(c => $"{WordFor(c.Choice)}: {c.Text}"))}\nno: Don't send it";
+        while (await _questions.AskAsync(asked, "What to do: ") is { } answer && answer.Trim() is { Length: > 0 } word && !"no".StartsWith(word, StringComparison.OrdinalIgnoreCase))
+        {
+            if (choices.Where(c => WordFor(c.Choice).StartsWith(word, StringComparison.OrdinalIgnoreCase)).ToList() is [var one])
+            {
+                return one.Choice;
+            }
+
+            asked = $"Type {string.Join(", ", choices.Select(c => WordFor(c.Choice)))} or no";
+        }
+
+        return null;
+    }
+
     private async Task SendAsync(string text)
     {
         if (_shown is not { } here)
@@ -183,10 +214,24 @@ internal sealed partial class TerminalApp
         var replyTo = here.ReplyingTo;
         Readline.Put("");
         Readline.Draw();
-        if (PasteGuard.Asks(here, text) is { } count && !await _questions.AgreesAsync(PasteGuard.Question(here, text, count) + (IsCommand(text) ? ". Run it?" : "?")))
+        if (PasteGuard.Asks(here, text) is { } count)
         {
-            PutBack();
-            return;
+            switch (PasteGuard.Usual(here, text) ?? await AskHowAsync(here, text, count))
+            {
+                case null:
+                    PutBack();
+                    return;
+                case PasteChoice.InOneLine:
+                    text = Uploads.JoinLines(text);
+                    break;
+                case (PasteChoice.Upload or PasteChoice.Site) and var where:
+                    if (!await (where == PasteChoice.Site ? _app.Uploads.PasteAsync(here, text) : _app.Uploads.SendTextAsync(here, text)))
+                    {
+                        PutBack();
+                    }
+
+                    return;
+            }
         }
 
         var pasted = _pasted;

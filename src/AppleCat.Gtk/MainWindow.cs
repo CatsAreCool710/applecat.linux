@@ -48,6 +48,10 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
     private readonly Gtk.Box _whole = Widgets.Column(0);
     private readonly RowsView<Conversation> _conversations;
     private readonly Gtk.Box _conversationBox;
+
+    /// <summary>The conversations beside each other. Only the main window has them.</summary>
+    private readonly RowsView<Conversation> _tabs;
+    private readonly Gtk.Box _tabBox;
     private readonly Gtk.TextView _topic = Gtk.TextView.New().Named("Topic");
     private readonly Gtk.ScrolledWindow _topicPart;
     private readonly MessageList _messages;
@@ -56,6 +60,10 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
     private readonly Gtk.Label _replyText = Widgets.Text("", wraps: false);
     private readonly Gtk.Box _replyBar;
     private readonly WriteBox _box;
+    private readonly FormatBar _formatBar;
+
+    /// <summary>How what is in the message box will look.</summary>
+    private readonly Gtk.Label _preview = Widgets.Text("").Styled("messages").Styled("sample").Margin(4, 2);
     private readonly RowsView<Person> _people;
     private readonly Gtk.Box _peopleBox;
     private readonly Gtk.Paned _outer = Gtk.Paned.New(Gtk.Orientation.Horizontal);
@@ -80,6 +88,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
     private bool _isLoadingOlder;
     private bool _isAsking;
     private bool _isFillWaiting;
+    private bool _arePicturesNew;
     private Task? _leaving;
     private string _why = "";
     private uint _awake;
@@ -109,10 +118,12 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
 
         _look = NewLook();
         _conversations = new RowsView<Conversation>("Conversations", c => c.Spoken, () => new ConversationRow(), opensOnClick: true);
+        _tabs = new RowsView<Conversation>("Conversation tabs", c => c.Spoken, () => new ConversationRow(() => _shown), opensOnClick: true, isAcross: true);
         _messages = new MessageList(() => _look);
-        _people = new RowsView<Person>("Nick list", p => p.Spoken, () => new TextRow<Person>(p => MorePages.TextOf(p, _app.Preferences)));
+        _people = new RowsView<Person>("Nick list", p => p.Spoken, () => new PersonRow(() => _shown));
         _box = new WriteBox(_app, this, RunAsync, Paste, step => _messages.Page(step, _app.Preferences.ScrollsHalfPages));
         (_conversationBox, _messageBox, _peopleBox) = (Widgets.Column(0, _conversations.Widget).Styled("conversations"), Widgets.Column(0, _messages.Rows.Widget), Widgets.Column(0, _people.Widget).Styled("nicks"));
+        _tabBox = Widgets.Column(0, _tabs.Widget).Styled("conversations").Styled("tabs");
         (_topic.Editable, _topic.WrapMode, _topic.AcceptsTab) = (false, Gtk.WrapMode.WordChar, false);
         _topicPart = Widgets.Scrolled(_topic.Styled("topic"));
         (_topicPart.PropagateNaturalHeight, _topicPart.MaxContentHeight) = (true, 72);
@@ -121,6 +132,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
         _toLatest = Widgets.Button("Jump to latest", GoToLatest);
         _bar = Widgets.Row(8, _status, _caption).Styled("status");
         _actions = new ChatActions(_app, this) { IdleTime = () => _idle.Now };
+        _formatBar = new FormatBar(_box, _actions);
         BuildLayout();
         BuildMenus();
         Listen();
@@ -128,9 +140,6 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
         FillConversations();
         ShowConversation(conversation, isQuiet: main is not null);
     }
-
-    /// <summary>What the messages are on now, which their colors depend on.</summary>
-    public static bool IsDark { get; private set; }
 
     /// <summary>What to start with again after ending, when a backup was restored.</summary>
     public bool StartsAgain { get; private set; }
@@ -316,8 +325,13 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
         (_caption.Ellipsize, _caption.MaxWidthChars) = (Pango.EllipsizeMode.End, 80);
         (_toUnread.Visible, _toLatest.Visible, _conversationBox.Visible) = (false, false, _main is null && _app.Preferences.ShowsConversations);
 
-        // Below the messages, in a line that is always there, so that these don't jump themselves.
-        var middle = Widgets.Column(0, _topicPart, _messageBox, Widgets.Row(8, _typing, _toUnread, _toLatest), _replyBar, _box.Widget);
+        // It is in the message box too, where it can be read.
+        _preview.AccessibleRole = Gtk.AccessibleRole.Presentation;
+        _preview.Visible = false;
+
+        // Below the messages, in a line that is always there, so that these don't jump themselves. The
+        // buttons for formatting come after the box, so that they aren't between it and the messages.
+        var middle = Widgets.Column(0, _topicPart, _messageBox, Widgets.Row(8, _typing, _toUnread, _toLatest), _replyBar, _preview, _box.Widget, _formatBar.Widget);
         middle.Hexpand = true;
         middle.WidthRequest = 200;
         _inner.SetStartChild(middle);
@@ -330,6 +344,8 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
         _peopleBox.WidthRequest = 60;
         _outer.Position = _app.Preferences.TreeWidth;
         _outer.Vexpand = true;
+        _tabBox.Visible = false;
+        _whole.Append(_tabBox);
         _whole.Append(_outer);
         _whole.Append(_bar);
         _window.SetChild(_whole);
@@ -349,7 +365,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
         (_menuBar, _updateMenus) = (bar, update);
     }
 
-    private MessageLook NewLook() => new(_app.Preferences, IsDark, line => _shown is null ? ServerRules.Default : ChatApp.HomeOf(_shown, line).Network.Rules, (target, line) =>
+    private MessageLook NewLook() => new(_app.Preferences, WindowColors.Of(_app.Preferences, _theme.IsSystemDark), line => _shown is null ? null : ChatApp.HomeOf(_shown, line), (target, line) =>
     {
         Widgets.Later(() => _ = RunAsync(_actions.OpenTargetAsync(target, line)));
         return true;
@@ -359,9 +375,9 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
     private void UsePreferences()
     {
         var p = _app.Preferences;
+        _app.IsSystemDark = _theme.IsSystemDark;
         _theme.Use(p);
         _speaker.Use(p);
-        IsDark = _theme.IsDark;
         _look = NewLook();
         _messages.Rows.View.ShowSeparators = p.HasDividers;
         _box.Widget.MaxContentHeight = Math.Max(160, (int)(60 * p.TextScale * p.BoxSize / 100));
@@ -386,11 +402,46 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
             }
         }
 
+        PlaceTabs();
+        _formatBar.Widget.Visible = p.ShowsFormatBar;
+        _formatBar.Update();
+        ShowPreview();
         ShowPeople();
         ShowTopic();
         ShowState();
         _bar.Visible = p.ShowsStatusBar;
         _updateMenus();
+    }
+
+    /// <summary>The tabs above all of the window, or below it.</summary>
+    private void PlaceTabs()
+    {
+        var place = _main is null ? _app.Preferences.ConversationTabs : TabPlace.None;
+        if (place == TabPlace.None)
+        {
+            Hide(_tabBox);
+            return;
+        }
+
+        _whole.ReorderChildAfter(_tabBox, place == TabPlace.Bottom ? _outer : _menuBar);
+        _tabBox.Visible = true;
+        _tabs.Refresh();
+        SelectTab();
+    }
+
+    /// <summary>
+    /// What is written with formatting is shown as it will look. It never has the keyboard and says
+    /// nothing, since all of it is in the message box.
+    /// </summary>
+    private void ShowPreview()
+    {
+        var pieces = _app.Preferences.ShowsFormatPreview ? _look.Written.Preview(_box.Text) : [];
+        if (pieces.Count > 0)
+        {
+            _preview.SetMarkup(Markup.Of(pieces));
+        }
+
+        _preview.Visible = pieces.Count > 0;
     }
 
     // ---- What happens.
@@ -459,6 +510,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
             }
         };
 
+        _app.Avatars.Came += OnPictureCame;
         _app.Networks.CollectionChanged += OnNetworksChanged;
         _app.Windows.CollectionChanged += OnConversationsChanged;
         _app.Layouts.Starting += OnLayoutStarting;
@@ -482,10 +534,19 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
         }
 
         _app.PreferencesChanged += UsePreferences;
-        _actions.Changed += BuildMenus;
+        _actions.Changed += OnActionsChanged;
         _messages.PlaceChanged += ShowJumps;
         _conversations.Chosen += c => Go(c, focusesBox: true);
         _conversations.MiddleClicked += c => Widgets.Later(() => _actions.MiddleClick(c));
+        _tabs.Chosen += c => Go(c, focusesBox: true);
+        _tabs.MiddleClicked += c => Widgets.Later(() => _actions.MiddleClick(c));
+        _tabs.MenuWanted += (x, y) => Menus.Show(_tabBox, x, y, _actions.ConversationMenu(_tabs.Selected));
+        var tabs = Gtk.EventControllerFocus.New();
+
+        // Moving through them only looks. Whoever leaves finds the open one there the next time.
+        tabs.OnLeave += (_, _) => Widgets.Later(SelectTab);
+        _tabs.View.AddController(tabs);
+        _box.Moved += ShowPreview;
         _people.Chosen += p => _actions.ChooseNick(p.Nick);
         _messages.Chosen += _ => _actions.ChooseMessage();
         _messages.OlderWanted += isAsked => _ = RunAsync(LoadOlderAsync(isAsked));
@@ -678,14 +739,55 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
                 _isFillWaiting = false;
                 FillConversations();
                 _conversations.Refresh();
+                _tabs.Refresh();
                 SettleWindows();
             });
+        }
+    }
+
+    private void OnActionsChanged()
+    {
+        BuildMenus();
+        _formatBar.ShowKeys(_actions);
+        PlaceTabs();
+    }
+
+    /// <summary>A picture of someone or of a network is there now. Many can come at once.</summary>
+    private void OnPictureCame(ChatNetwork network)
+    {
+        if (!_arePicturesNew)
+        {
+            _arePicturesNew = true;
+            Widgets.Later(() =>
+            {
+                _arePicturesNew = false;
+                foreach (var window in All)
+                {
+                    window._conversations.Refresh();
+                    window._tabs.Refresh();
+                    window._people.Refresh();
+                    window._messages.Rows.Refresh();
+                }
+            });
+        }
+    }
+
+    private void SelectTab()
+    {
+        if (!_tabs.HasFocus && _tabBox.Visible)
+        {
+            _tabs.Select(_shown);
         }
     }
 
     private void FillConversations()
     {
         _conversations.Fill([.. _app.Conversations]);
+        if (_main is null)
+        {
+            _tabs.Fill([.. _app.Conversations]);
+            SelectTab();
+        }
 
         // Whoever moves through the list keeps their place in it.
         if (!_conversations.HasFocus && _shown is not null)
@@ -713,6 +815,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
         }
 
         FillConversations();
+        _tabs.Refresh();
         _box.Writing.Show(next);
         _messages.Show(next);
         _people.Replace(0, _people.Items.Count, next is null ? [] : [.. next.People]);
@@ -846,40 +949,5 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, ICalled, 
     {
         _window.Title = MorePages.TitleOf(_shown);
         _status.SetText(MorePages.StatusOf(_app, _shown));
-    }
-
-    /// <summary>A conversation in the list at the left, below its network.</summary>
-    private sealed class ConversationRow : IRow<Conversation>
-    {
-        private readonly Gtk.Label _count = Widgets.Text("", wraps: false).Styled("unread-count");
-        private readonly Gtk.Label _name = Widgets.Text("", wraps: false);
-        private readonly Gtk.Box _row;
-
-        public ConversationRow()
-        {
-            _name.Ellipsize = Pango.EllipsizeMode.End;
-            _name.Hexpand = true;
-
-            // The count goes first, so that no name is too long for it.
-            _row = Widgets.Row(6, _count, _name).Margin(6, 3);
-        }
-
-        public Gtk.Widget Widget => _row;
-
-        public void Show(Conversation c)
-        {
-            _name.SetText(MorePages.NameOf(c));
-            _count.SetText(MorePages.UnreadOf(c));
-            _count.Visible = c.Unread > 0;
-            _row.MarginStart = c.IsTalk ? 20 : 6;
-            if (c.Unread > 0)
-            {
-                _name.AddCssClass("unread-count");
-            }
-            else
-            {
-                _name.RemoveCssClass("unread-count");
-            }
-        }
     }
 }

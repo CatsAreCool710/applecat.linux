@@ -86,6 +86,7 @@ internal sealed class FormView
         ListField list => Make(list),
         PreviewField preview => Preview(preview),
         LiveField live => Live(live),
+        SampleField sample => Sample(sample),
         PictureField picture => Picture(picture),
         _ => throw new NotSupportedException(field.GetType().Name),
     };
@@ -318,7 +319,7 @@ internal sealed class FormView
 
     private Gtk.Box Make(ListField field)
     {
-        var rows = new RowsView<Line>(field.Name, r => r.Text, () => new TextRow<Line>(r => r.Text));
+        var rows = new RowsView<Line>(field.Name, r => r.Text, () => field.Signs is null ? new TextRow<Line>(r => r.Text) : new SignedRow());
         var isFilling = false;
         void Fill(bool focuses)
         {
@@ -326,7 +327,7 @@ internal sealed class FormView
 
             // While it was empty, the list itself had the keyboard.
             var goesIn = rows.Items.Count == 0 && rows.HasFocus;
-            rows.Fill([.. field.Rows.Select(text => new Line(text))]);
+            rows.Fill([.. field.Rows.Select((text, i) => new Line(text, field.Signs?.Invoke(i) ?? []))]);
             rows.Select(field.Selected, focuses || goesIn);
             isFilling = false;
         }
@@ -459,11 +460,13 @@ internal sealed class FormView
     {
         MessageLook? look = null;
         MessageRow[] rows = [.. SampleLines.For(field.Look).Select(_ => new MessageRow(() => look!))];
-        var box = Widgets.Column(0, [.. rows.Select(r => r.Widget)]).Styled("messages");
+        var box = Widgets.Column(0, [.. rows.Select(r => r.Widget)]).Styled(Theme.PreviewClass);
         void Show()
         {
             var preferences = field.Look;
-            look = new(preferences, MainWindow.IsDark, _ => Irc.Protocol.ServerRules.Default, (_, _) => true);
+            var theme = Theme.Now!;
+            theme.Preview(preferences);
+            look = new(preferences, WindowColors.Of(preferences, theme.IsSystemDark), static _ => null, static (_, _) => true);
             foreach (var (row, line) in rows.Zip(SampleLines.For(preferences)))
             {
                 row.Show(line);
@@ -475,5 +478,62 @@ internal sealed class FormView
         return Widgets.Column(3, Widgets.Text(field.Name).Styled("heading"), box);
     }
 
-    private sealed record Line(string Text);
+    /// <summary>What it shows is said by the fields beside it, so it isn't read once more.</summary>
+    private static Gtk.Label Sample(SampleField field)
+    {
+        var label = Widgets.Text("").Styled("messages").Styled("sample");
+        label.Halign = Gtk.Align.Start;
+        label.AccessibleRole = Gtk.AccessibleRole.Presentation;
+        void Show() => label.SetMarkup(Markup.Of(field.Pieces(new(field.Look, hasColors: true, WindowColors.Of(field.Look, Theme.Now!.IsSystemDark).Back))));
+        field.Changed += Show;
+        Show();
+        return label;
+    }
+
+    private sealed class Line(string text, IReadOnlyList<RowSign> signs) : IEquatable<Line>
+    {
+        public string Text => text;
+
+        public IReadOnlyList<RowSign> Signs => signs;
+
+        public bool Equals(Line? other) => other is not null && text == other.Text && signs.SequenceEqual(other.Signs);
+
+        public override bool Equals(object? obj) => Equals(obj as Line);
+
+        public override int GetHashCode() => text.GetHashCode(StringComparison.Ordinal);
+    }
+
+    /// <summary>A row with colors or a character before its text.</summary>
+    private sealed class SignedRow : IRow<Line>
+    {
+        private readonly Gtk.Label _sign = Widgets.Text("", wraps: false).Styled("row-sign");
+        private readonly Gtk.Image[] _colors = [.. Enumerable.Range(0, 3).Select(_ => Gtk.Image.New().Styled("swatch"))];
+        private readonly Gtk.Label _text = Widgets.Text("");
+
+        public SignedRow()
+        {
+            _text.Hexpand = true;
+            Array.ForEach(_colors, c => c.Valign = Gtk.Align.Center);
+            Widget = Widgets.Row(6, [_sign, .. _colors, _text]).Margin(6, 3);
+        }
+
+        public Gtk.Widget Widget { get; }
+
+        public void Show(Line line)
+        {
+            _text.SetText(line.Text);
+            var sign = string.Concat(line.Signs.Select(s => s.Text));
+            _sign.SetText(sign);
+            _sign.Visible = sign.Length > 0;
+            var colors = line.Signs.Select(s => s.Color).OfType<Rgb>().ToList();
+            foreach (var (i, image) in _colors.Index())
+            {
+                image.Visible = i < colors.Count;
+                if (i < colors.Count)
+                {
+                    image.SetFromPaintable(Pictures.Of(colors[i]));
+                }
+            }
+        }
+    }
 }
