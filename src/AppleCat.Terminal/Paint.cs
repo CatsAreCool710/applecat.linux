@@ -117,13 +117,12 @@ internal sealed class Paint
 
         void Break()
         {
-            var next = look;
+            // What comes in the next row has its own look with it.
             Change(default);
             rows.Add(row.ToString());
             row.Clear();
             row.Append(' ', indent);
             used = indent;
-            Change(next);
         }
 
         // The spaces before a word are left out where a row begins.
@@ -267,7 +266,9 @@ internal sealed class Paint
     private string Code(Look old, Look to)
     {
         var link = old.Link != to.Link && Can.HasLinks ? $"\e]8;;{Address(to.Link ?? "")}\e\\" : "";
-        return (old with { Link = null }) == (to with { Link = null }) ? link : link + Code(to);
+
+        // Two looks can be the same here, when the terminal lacks what makes them different.
+        return Code(to) is var code && code != Code(old) ? link + code : link;
     }
 
     /// <summary>The colors of the terminal for those of the text. They were made readable before, but the closest ones that there are may not be.</summary>

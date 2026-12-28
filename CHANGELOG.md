@@ -10,6 +10,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - The terminal version takes the whole screen, with the topic, a status bar, and windows that can be split above and beside each other. The nicks at the side, the mouse, and being away while tmux or GNU Screen is detached can be turned on. `/set terminal_layout plain` keeps the plain lines it had before.
 - In the terminal, colors go by what it has: 24-bit, 256, 88, 16, 8 or none, also in tmux and GNU Screen, and stay readable in each. `/terminal_colors` sets it.
 - In the terminal, color themes work, `/terminal_background theme` gives it the background of the theme, and `/colors` shows each color beside its number.
+- In the terminal, the topic has the colors and styles it was written with.
 - In the terminal, `/names` shows people who are away fainter, and says who they are.
 - In the terminal, codes for bold, colors and so on are letters in reverse while you type them, such as B for bold.
 - Terminals and systems without UTF-8 get the closest letters that they have, and emoji by their names. `/terminal_encoding` sets it.

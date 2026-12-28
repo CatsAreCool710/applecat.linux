@@ -479,7 +479,7 @@ internal sealed partial class TerminalApp
         var (top, count) = (place.Y, place.Height);
         if (pane.Shown is { Kind: ConversationKind.Channel, Topic.Length: > 0 } channel && count >= 4 && TerminalOptions.TopicBar.IsOn(_app.Preferences))
         {
-            rows[top++].Add((place.X, _paint.Row([new(channel.Topic, BarColors.Look(_paint, _app.Preferences, BarPart.Plain))], place.Width), place.Width));
+            rows[top++].Add((place.X, _paint.Row(_layout.Topic(channel, BarColors.Look(_paint, _app.Preferences, BarPart.Plain)), place.Width), place.Width));
             count--;
         }
 

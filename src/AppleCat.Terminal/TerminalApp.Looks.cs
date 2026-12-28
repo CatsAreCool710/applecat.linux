@@ -97,6 +97,7 @@ internal sealed partial class TerminalApp
     private string NowOf(NamedSetting<Preferences> setting) => setting.Read(_app.Preferences) is var value && setting == TerminalOptions.Colors && value == TerminalOptions.Auto
         ? $"auto, which is {NameOf(_paint.Can.Depth)}"
         : setting == TerminalOptions.Encoding && value.Length == 0 ? $"auto, which is {_charset.Name.ToLowerInvariant()}"
+        : setting == TerminalOptions.Background && setting.IsOn(_app.Preferences) && Abilities.Now.Worn is null ? $"{value}, but this terminal keeps its own"
         : value.Length == 0 ? "nothing" : value;
 
     /// <summary>Puts the background of the theme in the terminal, or its own back, when that changed.</summary>

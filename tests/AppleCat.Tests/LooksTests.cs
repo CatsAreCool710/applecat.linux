@@ -213,6 +213,8 @@ public sealed class LooksTests
         Assert.Equal("ab", Letters.Plain("\u2067a\u202Eb"));
         Assert.Equal("a b", Letters.Plain("a\u2028b\uFEFF\u00AD\u200B"));
         Assert.Equal("a\u200Bb", Letters.Plain("a\u200Bb", keepsBreaks: true));
+        Assert.Equal("\uFFFDb", Letters.Plain("\uD83Db"));
+        Assert.Equal("é", Letters.Plain("e\u0301"));
         Assert.True(Letters.Plain("a" + new string('\u0301', 50)).Length < 12);
 
         // But these mean something.
@@ -295,6 +297,47 @@ public sealed class LooksTests
         p.DimsAway = false;
         Assert.DoesNotContain(Rows(ColorDepth.None), r => r.Contains("Away", StringComparison.Ordinal));
     });
+
+    [Fact]
+    public void The_topic_has_its_colors_on_the_bar() => OneThread.Run(async () =>
+    {
+        using var server = new ScriptedServer();
+        await using var app = new TestApp(server.Config("#cats")) { Server = server };
+        _ = app.Network.ConnectAsync();
+        await server.Accept();
+        await server.Send(":me!m@host JOIN #cats", ":server 332 me #cats :\u0002Cats\u0002 \u000302navy \u000301,08sun\u0003 \u0016back", ":server 366 me #cats :End");
+        await app.Until(() => app.Network.Find("#cats")?.Topic.Length > 0, "the topic");
+        string Row(ColorDepth depth, out Look bar)
+        {
+            var paint = new Paint(depth, hasLinks: false);
+            bar = BarColors.Look(paint, app.App.Preferences, BarPart.Plain);
+            var pieces = new LineLayout(app.App.Preferences, paint, Rgb.Black).Topic(app.Conversation("#cats"), bar);
+            Assert.All(pieces.Where(p => p.Look is { Front: not null, Back: not null }), p => Assert.True(ReadableColors.Contrast(p.Look.Front!.Value, p.Look.Back!.Value) >= ReadableColors.Enough));
+            return paint.Row(pieces, 20);
+        }
+
+        var row = Row(ColorDepth.All, out var look);
+        Assert.Equal("Cats navy sun back  ", Frame.Bare(row));
+
+        // The rest of the row is as the bar is, whatever the topic ends with.
+        Assert.EndsWith(new Paint(ColorDepth.All, hasLinks: false).Code(look) + "  \e[0m", row, StringComparison.Ordinal);
+        Assert.Equal("\e[0;1;7mCats\e[0;7m navy sun \e[0mback\e[0;7m  \e[0m", Row(ColorDepth.None, out _));
+    });
+
+    [Fact]
+    public void Rows_beside_each_other_stay_apart()
+    {
+        Native.UseUtf8();
+
+        // A mark that isn't seen ends the text from right to left, and what is next goes to its own column.
+        Assert.Equal("שלום \u200E \e[7G│b", Frame.Beside([("שלום", 6), ("│", 1), ("b", 5)]).Replace("\e[8G", "", StringComparison.Ordinal));
+
+        // One letter that turns out wider than it should be changes no other row.
+        var frame = new Frame();
+        Assert.Contains("\e[?7l", frame.Draw(["日本", "a"], []), StringComparison.Ordinal);
+        Assert.EndsWith("\e[?7h\e8", frame.Draw(["é", "a"], []), StringComparison.Ordinal);
+        Assert.DoesNotContain("\e[?7", frame.Draw(["é", "b"], []), StringComparison.Ordinal);
+    }
 
     [Fact]
     public void The_list_of_colors_shows_them() => OneThread.Run(async () =>
