@@ -336,7 +336,7 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
     private string Rest(string text)
     {
         var lines = _justWritten.Where(l => !l.Line.IsChat).Select(l => l.Line).ToList();
-        var written = lines.Where(l => l.LaidText is null).Select(l => (Text: l.ShownPlainText, Time: _app.Wording.Time(l))).ToList();
+        var written = lines.Where(l => l.LaidText is null).Select(l => (Text: l.ShownPlainText + LineLayout.Behind(l), Time: _app.Wording.Time(l))).ToList();
         var rest = Unwritten(Untimed(text, written), written.Select(l => l.Text));
         return lines.Find(l => l.LaidText is not null) is { } laid && IsInColumns(rest, _app.Wording.Time(laid), lines.Where(l => l.LaidText is not null).Select(l => l.PlainText)) ? "" : rest;
     }

@@ -44,6 +44,7 @@ internal sealed class LineLayout(Preferences preferences, Paint paint, Rgb backg
         if (preferences.Layout == MessageLayout.Custom && !line.IsSeparator)
         {
             _composer.AddCustom(body, line, rules);
+            AddBehind(body, line);
             return paint.Rows(body, width);
         }
 
@@ -51,6 +52,7 @@ internal sealed class LineLayout(Preferences preferences, Paint paint, Rgb backg
         {
             _composer.AddFrom(body, line);
             body.Add(new(line.LaidText ?? line.PlainText, _composer.LookOf(line)));
+            AddBehind(body, line);
             return Timed(time, body, width);
         }
 
@@ -61,6 +63,7 @@ internal sealed class LineLayout(Preferences preferences, Paint paint, Rgb backg
         var text = new List<Piece>();
         _composer.AddAnswered(text, line);
         _composer.AddMessage(text, line, rules);
+        AddBehind(text, line);
         _composer.AddState(text, line);
         switch (preferences.Layout)
         {
@@ -74,6 +77,17 @@ internal sealed class LineLayout(Preferences preferences, Paint paint, Rgb backg
                 return Timed(time, [.. body, new(new string(' ', Math.Max(0, free))), .. head, new(" "), .. text], width, column + 1);
             default:
                 return Timed(time, [.. body, .. text], width);
+        }
+    }
+
+    /// <summary>What is said after a line about its link or picture, such as ", picture: Queen of hearts".</summary>
+    public static string Behind(ChatLine line) => line is { IsDeleted: false, Preview.Spoken: { Length: > 0 } behind } ? ", " + behind : "";
+
+    private void AddBehind(List<Piece> to, ChatLine line)
+    {
+        if (Behind(line) is { Length: > 0 } behind)
+        {
+            to.Add(new(behind, new(_composer.Chat("event"))));
         }
     }
 

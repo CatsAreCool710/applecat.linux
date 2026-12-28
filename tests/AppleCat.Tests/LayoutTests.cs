@@ -69,6 +69,17 @@ public sealed class LayoutTests
     public void In_one_line() => With(_ => { }, (rows, _) => Assert.Equal(["@ann: Hello you there", "* @ann purrs", "bob: see https://example.org/a."], rows()));
 
     [Fact]
+    public void What_is_in_a_picture_is_in_its_line() => With(_ => { }, (_, cats) =>
+    {
+        var line = cats.Network.Print(cats, LineKind.Info, Levels.ClientCrap, "Your card", new("", "", PictureText: "Queen of hearts"));
+        var layout = new LineLayout(cats.Network.App.Preferences, new Paint(ColorDepth.None, hasLinks: false), Rgb.Black);
+        Assert.Equal(["Your card, picture: Queen of hearts"], layout.Rows(line, cats.Network.Rules, 60).Select(Bare));
+
+        // It is said like that, so nothing is left to write.
+        Assert.Equal("", TerminalApp.Unwritten("Your card, picture: Queen of hearts", [line.ShownPlainText + LineLayout.Behind(line)]));
+    });
+
+    [Fact]
     public void With_other_marks_and_words() => With(
         p => (p.NickMarks, p.MessageRoles) = (NickMarks.Angle, RoleStyle.Words),
         (rows, _) => Assert.Equal(["<op ann> Hello you there", "* op ann purrs", "<bob> see https://example.org/a."], rows()));
