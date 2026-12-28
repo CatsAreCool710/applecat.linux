@@ -81,7 +81,7 @@ Some terminals and desktops use a few of these keys themselves, and then they do
 
 ## Lists and questions
 
-A search, the channel list or a list from a script is written as numbered lines. Type a number to choose one, or press Enter to close the list. A command closes it too.
+A search, the channel list or a list from a script is written as numbered lines. Type a number to choose one, or press Enter to close the list. A command closes it too. If you pasted the command, AppleCat asks before it runs.
 
 When a text would make many messages, AppleCat asks what to do with it, and you answer with a word, such as `send`, `line`, `paste` or `no`. Questions where a mistake would matter need the whole word `yes`.
 

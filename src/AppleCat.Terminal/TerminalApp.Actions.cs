@@ -36,7 +36,9 @@ internal sealed partial class TerminalApp : IClientActions
 
     private readonly List<Doing> _actions = [];
     private readonly List<string> _bound = [];
-    private TaskCompletionSource<ChatNetwork>? _listed;
+
+    /// <summary>What each key is for, as the keys are bound now.</summary>
+    private WorkingKeys _keys = new();
     private bool _isBinding;
 
     /// <summary>Something that can be done.</summary>
@@ -83,8 +85,7 @@ internal sealed partial class TerminalApp : IClientActions
             return;
         }
 
-        Readline.Insert(text);
-        Readline.Draw();
+        Type(text);
     }
 
     string? IClientActions.Bind(string action, string? keys)
@@ -287,8 +288,7 @@ internal sealed partial class TerminalApp : IClientActions
         });
         Add("new_line", "Start a new line in the message", "Alt+Enter", () =>
         {
-            Readline.Insert("\n");
-            Readline.Draw();
+            Type("\n");
         }, () => !_questions.IsAsking);
         Add("bold", "Bold", "", () => Format('\u0002'));
         Add("italic", "Italic", "", () => Format('\u001d'));
@@ -330,8 +330,10 @@ internal sealed partial class TerminalApp : IClientActions
         }
 
         _bound.Clear();
-        void Bind(TerminalKey? key, Action run)
+        _keys = new();
+        void Bind(TerminalKey? key, string id, string about, Action run)
         {
+            _keys.Add(key, id, about);
             foreach (var sequence in key?.Sequences ?? [])
             {
                 Readline.Bind(sequence, run);
@@ -341,19 +343,21 @@ internal sealed partial class TerminalApp : IClientActions
 
         foreach (var action in _actions)
         {
-            Bind(KeyOf(action), () => action.Run());
+            Bind(KeyOf(action), action.Id, action.About, () => action.Run());
             if (action.Also.Length > 0 && !_app.Preferences.Keys.ContainsKey(OwnKeys + action.Id)
                 && TerminalKey.Parse(action.Also) is { } also && !_app.Preferences.CommandKeys.ContainsKey(also.Name) && !_actions.Exists(a => KeyOf(a)?.Name == also.Name))
             {
-                Bind(also, () => action.Run());
+                Bind(also, action.Id, action.About, () => action.Run());
             }
         }
 
         foreach (var (keys, command) in _app.Preferences.CommandKeys)
         {
-            Bind(TerminalKey.ParseAll(keys), () => _ = DoAsync(command, isKey: true));
+            Bind(TerminalKey.ParseAll(keys), "", Commands.HasSecret(command) ? "A command with a password in it" : command, () => _ = DoAsync(command, isKey: true));
         }
 
+        // These are always what they are.
+        _keys.Take("\r", "\n", "\t", "\e[Z");
         Readline.Bind("\r", Accept);
         Readline.Bind("\n", Accept);
         Readline.Bind("\t", () => Complete(1));
@@ -361,9 +365,13 @@ internal sealed partial class TerminalApp : IClientActions
         _isBinding = false;
     }
 
-    private static void Format(char code)
+    private void Format(char code) => Type(code.ToString());
+
+    /// <summary>Puts something where the cursor is, as if it was typed.</summary>
+    private void Type(string text)
     {
-        Readline.Insert(code.ToString());
+        Readline.Insert(text);
+        _questions.Follow();
         Readline.Draw();
     }
 
@@ -443,10 +451,12 @@ internal sealed partial class TerminalApp : IClientActions
 
     private void TellKeys()
     {
-        var lines = _actions.Where(a => !a.Id.StartsWith("conversation_", StringComparison.Ordinal)).Select(a => (a.About, Key: KeyOf(a)?.Name + (a.Also.Length > 0 && !_app.Preferences.Keys.ContainsKey(OwnKeys + a.Id) ? " or " + a.Also : ""))).Where(a => a.Key.Length > 0).Select(a => $"{a.Key}: {a.About}").ToList();
-        lines.Insert(0, "Alt+1 to Alt+0: The first ten windows. The first is the status window");
-        lines.AddRange(_app.Preferences.CommandKeys.Where(k => TerminalKey.ParseAll(k.Key) is not null).Select(k => $"{k.Key}: {(Commands.HasSecret(k.Value) ? "A command with a password in it" : k.Value)}"));
-        lines.Add("Tab: Complete a nick, channel, command or what comes after one. In an empty line, write to whoever you wrote with last");
+        var lines = _keys.Lines().ToList();
+        if (_app.Preferences.TabCompletes)
+        {
+            lines.Add("Tab: Complete a nick, channel, command or what comes after one. In an empty line, write to whoever you wrote with last");
+        }
+
         lines.Add("Up and Down: What you sent before");
         lines.Add("Type /bind and a key with what it is for to change one, and /bind -list for everything that can have one");
         Tell(string.Join('\n', lines));
@@ -498,32 +508,35 @@ internal sealed partial class TerminalApp : IClientActions
     private async Task ListChannelsAsync(ChatNetwork network, string text)
     {
         Tell("Loading channels");
-        var listed = _listed = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        if (!await network.ListChannelsAsync())
+        (var state, text) = await _channelLists.AskAsync(network, text);
+        switch (state)
         {
-            Tell("Not connected");
-            return;
-        }
-
-        while (await listed.Task != network)
-        {
-            // Another network's list came first.
-            listed = _listed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            case ChannelListState.NotConnected:
+                Tell("Not connected");
+                return;
+            case ChannelListState.Lost:
+                Tell($"{network.Title} disconnected before its channels were all here");
+                return;
+            case ChannelListState.AskedBefore:
+                return;
         }
 
         const int Most = 50;
+        var where = _app.Networks.Count > 1 ? " on " + network.Title : "";
         while (true)
         {
             var all = network.FindChannels(text, isByName: false);
-            for (var i = Math.Min(all.Count, Most); i > 0; i--)
-            {
-                var one = all[i - 1];
-                Write($"{i}. {one.Channel}, {Wording.Count(one.Users, "user", "users")}{(one.Topic.Length > 0 ? ": " + one.Topic : "")}");
-            }
-
             var answer = (await _questions.AskAsync(
-                $"{Wording.Count(all.Count, "channel", "channels")}{(all.Count > Most ? $", the largest {Most} listed" : "")}. Type the number of one to join it, words to look for, or press Enter to close the list.",
-                "Channel: "))?.Trim() ?? "";
+                $"{Wording.Count(all.Count, "channel", "channels")}{where}{(all.Count > Most ? $", the largest {Most} listed" : "")}. Type the number of one to join it, words to look for, or press Enter to close the list.",
+                "Channel: ", shows: () =>
+                {
+                    // Not before, or the numbers of another list would be above this question.
+                    for (var i = Math.Min(all.Count, Most); i > 0; i--)
+                    {
+                        var one = all[i - 1];
+                        Write($"{i}. {one.Channel}, {Wording.Count(one.Users, "user", "users")}{(one.Topic.Length > 0 ? ": " + one.Topic : "")}");
+                    }
+                }))?.Trim() ?? "";
             if (answer.Length == 0)
             {
                 return;
@@ -551,12 +564,12 @@ internal sealed partial class TerminalApp : IClientActions
     /// <param name="isWhole">Not only what nobody has been asked yet.</param>
     private async Task SetUpAsync(bool isWhole = true)
     {
-        var command = "";
+        WrittenText? command = null;
         async Task<string?> AskAsync(string question, string label, string usual = "")
         {
-            var answer = (await _questions.AskAsync(question, label, usual))?.Trim();
-            command = answer is not null && IsCommand(answer) ? answer : "";
-            return command.Length > 0 ? null : answer;
+            var answer = (await _questions.AnswerAsync(question, label, usual))?.Trimmed();
+            command = answer is not null && IsCommand(answer.Text) ? answer : null;
+            return command is null ? answer?.Text : null;
         }
 
         var nick = isWhole ? await AskAsync("Which nick do you want to use?", "Nick: ", UsualNick) : "";
@@ -583,7 +596,7 @@ internal sealed partial class TerminalApp : IClientActions
             }
         }
 
-        if (command.Length == 0)
+        if (command is null)
         {
             _own.WasAskedForReader = true;
             _own.Save();
@@ -595,7 +608,7 @@ internal sealed partial class TerminalApp : IClientActions
         }
 
         _app.ApplyPreferences();
-        if (command.Length > 0)
+        if (command is not null)
         {
             await DoAfterAsync(command);
         }

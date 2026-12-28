@@ -668,36 +668,4 @@ internal sealed partial class TerminalApp
 
         return pieces;
     }
-
-    // ---- Away while nobody is attached.
-
-    private bool _wasAttached = true;
-    private readonly List<ChatNetwork> _setAway = [];
-
-    private void LookForDetaching()
-    {
-        if (!TerminalOptions.DetachedAway.IsOn(_app.Preferences) || _sight.IsAttached == _wasAttached)
-        {
-            return;
-        }
-
-        _wasAttached = _sight.IsAttached;
-        if (_wasAttached)
-        {
-            foreach (var network in _setAway.Where(n => n is { IsConnected: true, IsAway: true }))
-            {
-                _ = network.ComeBackAsync();
-            }
-
-            _setAway.Clear();
-            return;
-        }
-
-        // Others who use the same bouncer from elsewhere aren't away.
-        foreach (var network in _app.Networks.Where(n => n is { IsConnected: true, IsAway: false } && (n.Config.Bouncer == BouncerKind.None || _app.Preferences.AutoAwayOnBouncers)))
-        {
-            _setAway.Add(network);
-            _ = network.GoAwayAsync(_app.Preferences.AutoAwayMessage);
-        }
-    }
 }
