@@ -246,7 +246,12 @@ internal class WindowDialogs(Func<Gtk.Window> owner, Action<string> say) : IDial
         var end = text.IndexOf("\n\n", StringComparison.Ordinal);
         using var dialog = Gtk.AlertDialog.NewWithProperties([]);
         dialog.Message = end < 0 ? text : text[..end];
-        dialog.Detail = end < 0 ? "" : text[(end + 2)..];
+        if (end >= 0)
+        {
+            // Given an empty one, GTK makes an empty label, and screen readers find it.
+            dialog.Detail = text[(end + 2)..];
+        }
+
         dialog.Buttons = buttons;
         (dialog.CancelButton, dialog.DefaultButton, dialog.Modal) = (0, usual, true);
         try
