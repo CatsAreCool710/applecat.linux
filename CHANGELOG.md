@@ -106,6 +106,14 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Fixed
 
+- A command to run after joining keeps a semicolon in it, written as `;;`. It was split in two each time you saved the channel.
+- A password for NickServ, or in a command on connecting, isn't sent to another server of a network that has no encryption when the first one has.
+- When Off-the-Record didn't start because the other person didn't answer, the first message after it is held back.
+- Deleting history says that bookmarks aren't deleted either, and removing a script or plugin says that its keys and passwords are kept.
+- `/network set` says why it refuses something, as the network's window does.
+- Times are right again soon after the computer's time zone changes.
+- Your own colors behind messages give way when nobody could read the text on them.
+- AppleCat starts faster with a long history.
 - When the system refuses to start AppleCat at login or to open links in it, you are told after the settings have closed. The message closed together with them.
 - A message with a certain broken character in it no longer keeps the terminal version from drawing the screen.
 - Stop in the Timers window stops the timer that is shown there, also when another one has ended since the window was opened.
