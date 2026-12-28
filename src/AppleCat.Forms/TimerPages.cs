@@ -36,22 +36,45 @@ public static class TimerPages
     private static Pages Make(IDialogs dialogs, ChatApp app, Conversation where)
     {
         var list = new ListField("_Timers");
-        var pages = Pages.Reading("Timers", f => Fill(f, list, dialogs, app, where));
+        Action look = () => { };
+        var pages = Pages.Reading("Timers", f => look = Fill(f, list, dialogs, app, where));
         pages.StartField = list;
+
+        // Those that have ended go away.
+        var second = new Pause(TimeSpan.FromSeconds(1));
+        void Look()
+        {
+            look();
+            second.Start(Look);
+        }
+
+        second.Start(Look);
+        pages.Closed += second.Stop;
         return pages;
     }
 
-    private static void Fill(Form f, ListField list, IDialogs dialogs, ChatApp app, Conversation where)
+    /// <summary>Gives what looks at the timers again.</summary>
+    private static Action Fill(Form f, ListField list, IDialogs dialogs, ChatApp app, Conversation where)
     {
         f.Note("A timer runs a command after a time, once or again and again. They end when AppleCat is closed.");
         f.Add(list);
         ButtonsField? buttons = null;
         List<CommandTimer> shown = [];
+        static string Row(CommandTimer timer) => $"{timer.Spoken}, in {timer.Where.Title}";
         void Show(int selected, bool focuses)
         {
             shown = [.. app.Timers];
-            list.Fill(shown.Select(t => $"{t.Spoken}, in {t.Where.Title}"), selected, focuses);
+            list.Fill(shown.Select(Row), selected, focuses);
             buttons?.Refresh();
+        }
+
+        void Look()
+        {
+            var its = shown.ElementAtOrDefault(list.Selected);
+            if (!app.Timers.Select(Row).SequenceEqual(list.Rows))
+            {
+                Show(its is not null && app.Timers.IndexOf(its) is >= 0 and var at ? at : Math.Max(0, list.Selected), focuses: false);
+            }
         }
 
         void Stop()
@@ -75,6 +98,7 @@ public static class TimerPages
             }),
             new ButtonAction("_Stop", Stop) { CanRun = () => shown.Count > 0 });
         Show(0, focuses: false);
+        return Look;
     }
 
     private static async Task<bool> AddAsync(IDialogs dialogs, ChatApp app, Conversation where)

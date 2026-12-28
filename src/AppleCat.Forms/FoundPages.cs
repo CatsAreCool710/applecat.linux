@@ -50,7 +50,7 @@ public sealed class FoundPages
             _where.Changed += async () =>
             {
                 await LoadAsync();
-                _dialogs.Say(Wording.Count(_rows.Count, "link", "links"));
+                _dialogs.Say(Count);
             };
         }
 
@@ -61,13 +61,18 @@ public sealed class FoundPages
             return Task.CompletedTask;
         };
         _list.Menu = () => [.. Actions().Select(b => new MenuEntry(b.Label, () => _ = b.Run()))];
+        _filter.Finds = _list;
         _filter.Changed += () => Refresh();
+        var pause = Pause.Saying(_filter, dialogs, () => Count);
         f.Buttons([.. Actions()]);
         Pages = new(isLinks ? "Links" : "Mentions of you") { IsReading = true, StartField = _list };
         Pages.Add("", f);
+        Pages.Closed += pause.Stop;
     }
 
     private Pages Pages { get; }
+
+    private string Count => _isLinks ? Wording.Count(_rows.Count, "link", "links") : Wording.Count(_rows.Count, "mention", "mentions");
 
     /// <summary>Shows them, or says that there are none.</summary>
     /// <param name="open">Goes to a message.</param>

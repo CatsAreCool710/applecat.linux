@@ -108,6 +108,8 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - In the terminal, questions about something risky, such as trusting a certificate or restoring a backup, take the whole word yes. A letter typed by mistake doesn't do it any more.
 - In windows with categories, such as Settings, Ctrl+Page down and Ctrl+Page up go to the next and previous category, past its other tabs. Ctrl+Tab still goes through all the tabs.
 - Down goes from a field to search in to what was found.
+- The channel list has all the channels, and no longer only the first 500. How many there are is shown below it, and said once you pause typing.
+- Searching history shows below the list what came of it, and leaves you where you are when you went on to something else meanwhile.
 
 ### Removed
 
@@ -164,3 +166,10 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - Reset to default, for a shortcut, says so when a shortcut of two keys begins with the usual one. It was set and did nothing.
 - In the desktop version, the settings and questions of scripts and plugins have letters to go to them with Alt, and adding or removing a color theme says that it is done.
 - In the desktop version, a list of a script can be opened again after it was closed. Nothing came up, and the message box lost the keyboard.
+- An older search that took longer no longer replaces what a newer one found.
+- Typing in the filter of links, mentions, bookmarks or a list of a script says how many are left, once you pause.
+- Several rows can be selected in lists of scripts and plugins that are made for it, and an empty list says why it is empty.
+- In the Timers window, timers that have ended go away by themselves.
+- A new answer of the bouncer no longer takes you away from the one you are reading.
+- Show in folder, for a file that was sent, selects the file where your file manager can do that.
+- Restoring a backup says when it has no saved passwords, and Back up says that its password is needed to restore them.
