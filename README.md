@@ -45,7 +45,7 @@ Passwords are encrypted in a file. The key is in your keyring, or is protected b
 Conversations are on the left, messages with the message box below them in the middle, and the nick list on the right. F6 goes from one to the next. F1 lists every command.
 
 - Each message is one item of a list, with one sentence for a screen reader.
-- With Orca 49 or later, or Cthulhu, what is announced is spoken and shown in braille whatever window is in front. On a text console, Fenrir speaks it. Other screen readers get it from the window.
+- With Orca 49 or later, or Cthulhu, what is announced is spoken and shown in braille whatever window is in front. On a text console, Fenrir speaks it, in its newer version that is written in Go. Other screen readers get it from the window.
 - It follows the dark or light style of your desktop, unless you choose one in the settings.
 - The settings have a page for accessibility, with zoom, high contrast, bold text, shapes before nicks, larger buttons, a frame around the window for mentions, and the system's own voice.
 

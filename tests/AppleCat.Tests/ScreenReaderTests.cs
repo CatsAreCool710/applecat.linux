@@ -33,43 +33,57 @@ public sealed class ScreenReaderTests : IDisposable
     public void Dispose() => Directory.Delete(_folder, recursive: true);
 
     [Fact]
-    public void Fenrir_gets_one_command_for_each_connection()
+    public async Task Fenrir_gets_one_command_for_each_connection()
     {
-        using var stand = new StandIn(Path.Combine(_folder, "socket"));
-        using var fenrir = new Fenrir([stand.Path], _clock);
-        Assert.True(fenrir.IsThere);
+        using var stand = new StandIn(_folder);
+        using var fenrir = new Fenrir(_folder, "", _clock);
+        Assert.False(fenrir.Say("too early", interrupts: false));
+        await fenrir.TickAsync();
         Assert.True(fenrir.Say("ann: hello\nand é", interrupts: false));
+        Assert.True(fenrir.Say("bob: hi!", interrupts: false));
         Assert.Equal("command say ann: hello. and é\n", stand.Next());
-    }
-
-    [Fact]
-    public void What_comes_while_Fenrir_speaks_waits_and_is_put_together()
-    {
-        using var stand = new StandIn(Path.Combine(_folder, "socket"));
-        using var fenrir = new Fenrir([stand.Path], _clock);
-        fenrir.Say("one", interrupts: false);
-        fenrir.Say("two", interrupts: false);
-        fenrir.Say("three!", interrupts: false);
-        fenrir.Say("four", interrupts: false);
-        Assert.Equal("command say one\n", stand.Next());
-        Assert.Null(stand.Next(isWaiting: false));
-        _clock.Advance(TimeSpan.FromSeconds(1));
-        Assert.Equal("command say two. three! four\n", stand.Next());
+        Assert.Equal("command say bob: hi!\n", stand.Next());
 
         // An answer to what the user does is heard at once.
-        fenrir.Say("five", interrupts: false);
         fenrir.Say("now", interrupts: true);
         Assert.Equal("command interrupt\n", stand.Next());
         Assert.Equal("command say now\n", stand.Next());
-        _clock.Advance(TimeSpan.FromSeconds(10));
-        Assert.Null(stand.Next(isWaiting: false));
-        fenrir.Say("six", interrupts: false);
-        fenrir.Say("seven", interrupts: false);
         fenrir.Silence();
-        _clock.Advance(TimeSpan.FromSeconds(10));
-        Assert.Equal("command say six\n", stand.Next());
         Assert.Equal("command interrupt\n", stand.Next());
         Assert.Null(stand.Next(isWaiting: false));
+    }
+
+    [Fact]
+    public async Task Fenrir_can_refuse_for_a_while()
+    {
+        using var stand = new StandIn(_folder);
+        using var fenrir = new Fenrir(_folder, "", _clock);
+        await fenrir.TickAsync();
+        stand.Answer = "Remote control is not permitted for this session\n";
+        fenrir.Say("one", interrupts: false);
+        Assert.NotNull(stand.Next());
+        Assert.True(SpinWait.SpinUntil(() => !fenrir.IsThere, 5000));
+        Assert.False(fenrir.Say("two", interrupts: false));
+        stand.Answer = "";
+        _clock.Advance(TimeSpan.FromSeconds(11));
+        Assert.True(fenrir.Say("three", interrupts: false));
+        Assert.Equal("command say three\n", stand.Next());
+    }
+
+    [Theory]
+    [InlineData("", "/tmp/fenrirscreenreader-12.sock")]
+    [InlineData("77", "/tmp/fenrirscreenreader-34.sock")]
+    [InlineData("78", "/tmp/fenrirscreenreader-12.sock")]
+    public void The_reader_of_this_window_or_of_the_console_is_chosen(string window, string socket) => Assert.Equal(socket, Fenrir.Choose(
+        "pid=34 ppid=1 screen=ptyDriver keyboard=x11Driver main_socket=no x11_window_id=77 sockets=/tmp/fenrirscreenreader-34.sock\n"
+        + "pid=12 ppid=1 screen=vcsaDriver keyboard=evdevDriver main_socket=yes x11_window_id= sockets=/tmp/fenrirscreenreader-daemon.sock, /tmp/fenrirscreenreader-12.sock", window));
+
+    [Fact]
+    public void Other_answers_choose_nothing()
+    {
+        Assert.Null(Fenrir.Choose("", ""));
+        Assert.Null(Fenrir.Choose("Unknown command", ""));
+        Assert.Null(Fenrir.Choose("pid=34 ppid=1 screen=ptyDriver keyboard=x main_socket=no x11_window_id=77 sockets=/tmp/fenrirscreenreader-34.sock", "78"));
     }
 
     [Fact]
@@ -78,31 +92,39 @@ public sealed class ScreenReaderTests : IDisposable
         var text = string.Join(' ', Enumerable.Range(0, 3000).Select(n => $"wörd{n}"));
         var parts = Fenrir.Parts(text).ToList();
         Assert.True(parts.Count > 1);
-        Assert.All(parts, p => Assert.True(Encoding.UTF8.GetByteCount(p) <= 4000));
+        Assert.All(parts, p => Assert.True(Encoding.UTF8.GetByteCount(p) <= 8000));
         Assert.Equal(text, string.Join(' ', parts));
         Assert.Equal(new string('x', 9000), string.Concat(Fenrir.Parts(new string('x', 9000))));
         Assert.Empty(Fenrir.Parts(" \n\e "));
     }
 
     [Fact]
-    public void A_socket_that_was_left_behind_takes_nothing()
+    public async Task A_socket_that_was_left_behind_takes_nothing()
     {
-        var path = Path.Combine(_folder, "socket");
-        File.WriteAllText(path, "");
-        using var fenrir = new Fenrir([Path.Combine(_folder, "none"), path], _clock);
-        Assert.False(fenrir.Say("hello", interrupts: false));
-        fenrir.Place = Path.Combine(_folder, "own");
+        File.WriteAllText(Path.Combine(_folder, "fenrirscreenreader-daemon.sock"), "");
+        using var fenrir = new Fenrir(_folder, "", _clock);
+        await fenrir.TickAsync();
         Assert.False(fenrir.IsThere);
-        using var stand = new StandIn(fenrir.Place);
-        Assert.True(fenrir.Say("hello", interrupts: false));
-        Assert.Equal("command say hello\n", stand.Next());
+
+        fenrir.Place = Path.Combine(_folder, "own.sock");
+        using (var stand = new StandIn(_folder, "own.sock"))
+        {
+            await fenrir.TickAsync();
+            Assert.True(fenrir.Say("hello", interrupts: false));
+            Assert.Equal("command say hello\n", stand.Next());
+        }
+
+        // It ended.
+        fenrir.Say("anyone", interrupts: false);
+        Assert.True(SpinWait.SpinUntil(() => !fenrir.IsThere, 5000));
     }
 
     [Fact]
-    public void The_user_chooses_what_speaks()
+    public async Task The_user_chooses_what_speaks()
     {
-        using var stand = new StandIn(Path.Combine(_folder, "socket"));
-        using var readers = new ScreenReaders(true, new Orca("unix:path=/nonexistent"), new Fenrir([stand.Path], _clock), new Seat(Path.Combine(_folder, "active"), "unix:path=/nonexistent"));
+        using var stand = new StandIn(_folder);
+        using var readers = new ScreenReaders(true, new Orca("unix:path=/nonexistent"), new Fenrir(_folder, "", _clock), new Seat(Path.Combine(_folder, "active"), "unix:path=/nonexistent"));
+        await readers.TickAsync();
         Assert.True(readers.IsThere);
         Assert.False(readers.IsOfDesktop);
         Assert.True(readers.Say("one", interrupts: false));
@@ -155,21 +177,22 @@ public sealed class ScreenReaderTests : IDisposable
     public void What_GNU_Screen_says_is_read(string answer, string window, bool isAttached, bool isShown) =>
         Assert.Equal(isShown, Sight.ReadScreen(answer, window, isAttached).Is);
 
-    /// <summary>Takes what is sent to a socket, as Fenrir does.</summary>
+    /// <summary>Takes and answers what is sent to a socket, as Fenrir does.</summary>
     private sealed class StandIn : IDisposable
     {
         private readonly Socket _socket = new(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
         private readonly BlockingCollection<string> _got = [];
+        private readonly string _path;
 
-        public StandIn(string path)
+        public StandIn(string folder, string name = "fenrirscreenreader-12.sock")
         {
-            Path = path;
-            _socket.Bind(new UnixDomainSocketEndPoint(path));
+            _path = Path.Combine(folder, name);
+            _socket.Bind(new UnixDomainSocketEndPoint(_path));
             _socket.Listen();
             _ = ListenAsync();
         }
 
-        public string Path { get; }
+        public volatile string Answer = "";
 
         public string? Next(bool isWaiting = true) => _got.TryTake(out var text, isWaiting ? 5000 : 100) ? text : null;
 
@@ -183,7 +206,19 @@ public sealed class ScreenReaderTests : IDisposable
                 {
                     using var one = await _socket.AcceptAsync();
                     var buffer = new byte[8129];
-                    _got.Add(Encoding.UTF8.GetString(buffer, 0, await one.ReceiveAsync(buffer)));
+                    var text = Encoding.UTF8.GetString(buffer, 0, await one.ReceiveAsync(buffer));
+                    if (text == "ls\n")
+                    {
+                        await one.SendAsync(Encoding.UTF8.GetBytes($"pid=12 ppid=1 screen=vcsaDriver keyboard=evdevDriver main_socket=no x11_window_id= sockets={_path}\n"));
+                        continue;
+                    }
+
+                    if (Answer.Length > 0)
+                    {
+                        await one.SendAsync(Encoding.UTF8.GetBytes(Answer));
+                    }
+
+                    _got.Add(text);
                 }
             }
             catch (Exception e) when (e is SocketException or ObjectDisposedException)

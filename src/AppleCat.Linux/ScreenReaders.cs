@@ -47,7 +47,7 @@ public sealed class ScreenReaders : IDisposable
 
     public SpeechThrough Through { get; set; }
 
-    /// <summary>Where Fenrir has its socket, or nothing for the usual place.</summary>
+    /// <summary>Where Fenrir has its socket, or nothing to look for it.</summary>
     public string FenrirPlace
     {
         get => _fenrir.Place;
@@ -64,7 +64,7 @@ public sealed class ScreenReaders : IDisposable
     public Task WatchAsync() => _desktop.WatchAsync();
 
     /// <summary>Call this now and then.</summary>
-    public Task TickAsync() => _seat.TickAsync();
+    public Task TickAsync() => Task.WhenAll(_seat.TickAsync(), _fenrir.TickAsync());
 
     /// <summary>Speaks, or returns false when none of them takes it.</summary>
     public bool Say(string text, bool interrupts) => Chosen().Any(r => r == SpeechThrough.Fenrir ? _fenrir.Say(text, interrupts) : _desktop.Say(text, r));

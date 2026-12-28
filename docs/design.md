@@ -32,7 +32,11 @@ Fenrir reads what changes on the console in front, and nothing of the others. So
 - tmux and GNU Screen are asked every two seconds whether someone looks at the window, and tmux also on which terminals.
 - A terminal of a desktop tells by itself whether it is in front.
 
-The socket is `/tmp/fenrirscreenreader-daemon.sock`, or `-deamon` in some versions, and takes one command for each connection. Some versions stop what they speak for each new text and none says when it is done, so what comes meanwhile waits for about as long as speaking takes, and is put together. A socket there that belongs neither to root nor to the user gets nothing, since anyone can put one in `/tmp`.
+This is for the version of Fenrir that is written in Go, the only one that is developed now. Its older versions in Python aren't supported. What matters about its socket:
+
+- It takes one command for each connection, speaks one text after the other, and answers only when it refuses. While the console in front belongs to another user it refuses, so AppleCat tries again a little later.
+- The usual socket, `/tmp/fenrirscreenreader-daemon.sock`, only takes programs whose console it can tell, and so none in tmux or on the desktop. AppleCat asks with `ls` which readers run, and uses the own socket of the one that reads its window, or else of the one that reads the console.
+- Anyone can put a socket in `/tmp`, so one that belongs neither to root nor to the user gets nothing.
 
 A library for full-screen terminal programs would have brought windows and lists that are drawn, which is what this avoids.
 

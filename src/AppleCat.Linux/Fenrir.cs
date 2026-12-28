@@ -18,118 +18,106 @@
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.RegularExpressions;
 using AppleCat.Core;
 
 namespace AppleCat.Linux;
 
 /// <summary>
 /// Speaks through Fenrir, the screen reader of the console, over its socket. Fenrir reads what is on
-/// the console in front by itself, so this is for what isn't there.
+/// the console in front by itself, so this is for what isn't there. It is for the version of Fenrir
+/// that is written in Go, which speaks one text after the other and answers when it refuses one.
 /// </summary>
-public sealed class Fenrir : IDisposable
+public sealed partial class Fenrir : IDisposable
 {
-    /// <summary>Fenrir takes 8129 bytes at once, with the command. Cut text can be lost as a whole.</summary>
-    private const int MostBytes = 4000;
+    /// <summary>Fenrir takes 8129 bytes at once, with the command, and nothing of what is longer.</summary>
+    private const int MostBytes = 8000;
 
-    /// <summary>
-    /// How long speaking takes about. Some versions stop what they speak for each new text, and none
-    /// says when it is done. So the next one waits this long, and what comes meanwhile is put together.
-    /// </summary>
-    private static readonly TimeSpan _perLetter = TimeSpan.FromMilliseconds(50);
-    private static readonly TimeSpan _before = TimeSpan.FromMilliseconds(300);
+    private static readonly TimeSpan _patience = TimeSpan.FromSeconds(2);
 
-    /// <summary>It is spelled in both ways, depending on the version.</summary>
-    private static readonly string[] _usual = ["/tmp/fenrirscreenreader-daemon.sock", "/tmp/fenrirscreenreader-deamon.sock"];
+    /// <summary>It refuses while the console in front belongs to someone else, and that passes.</summary>
+    private static readonly TimeSpan _afterRefusal = TimeSpan.FromSeconds(10);
 
     private readonly TimeProvider _clock;
-    private readonly IReadOnlyList<string> _places;
+    private readonly string _folder;
+    private readonly string _window;
     private readonly Lock _lock = new();
     private readonly Queue<string> _waiting = [];
-    private readonly ITimer _timer;
-    private long _spokeAt;
-    private TimeSpan _busyFor;
-    private bool _isEnded;
+    private readonly CancellationTokenSource _end = new();
+    private volatile string? _socket;
+    private string _seen = "";
+    private long? _refusedAt;
+    private bool _isLooking;
+    private bool _isSending;
 
-    /// <param name="places">Where its socket can be, for tests.</param>
-    public Fenrir(IReadOnlyList<string>? places = null, TimeProvider? clock = null)
-    {
-        (_places, _clock) = (places ?? _usual, clock ?? TimeProvider.System);
-        _timer = _clock.CreateTimer(_ => Next(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
-    }
+    /// <param name="folder">Where its sockets are, for tests.</param>
+    /// <param name="window">The window of the desktop that this runs in, as the terminal there says it.</param>
+    public Fenrir(string folder = "/tmp", string? window = null, TimeProvider? clock = null) =>
+        (_folder, _window, _clock) = (folder, window ?? Environment.GetEnvironmentVariable("WINDOWID") ?? "", clock ?? TimeProvider.System);
 
-    /// <summary>Where the user has its socket, or nothing for the usual place.</summary>
+    /// <summary>Where the user has its socket, or nothing to look for it.</summary>
     public string Place { get; set; } = "";
 
-    /// <summary>It runs, as far as can be seen without asking it.</summary>
-    public bool IsThere => Places.Any(File.Exists);
+    /// <summary>It runs, and takes what is spoken.</summary>
+    public bool IsThere => _socket is not null && !(_refusedAt is { } at && _clock.GetElapsedTime(at) < _afterRefusal);
 
-    private IEnumerable<string> Places => Place.Length > 0 ? [Place] : _places;
+    /// <summary>Looks for it. Call this now and then, as it can come and go.</summary>
+    public async Task TickAsync()
+    {
+        if (_isLooking)
+        {
+            return;
+        }
 
-    /// <summary>Speaks, after what is spoken already or instead of it. Returns false when Fenrir doesn't take it.</summary>
+        _isLooking = true;
+        try
+        {
+            var sockets = Place.Length > 0 ? (File.Exists(Place) ? [Place] : []) : Sockets();
+            var seen = string.Join('\n', sockets.Select(s => $"{s} {File.GetLastWriteTimeUtc(s).Ticks}"));
+            if (seen != _seen || (_socket is null && sockets.Length > 0))
+            {
+                _socket = await FindAsync(sockets);
+                _seen = seen;
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            _socket = null;
+        }
+        finally
+        {
+            _isLooking = false;
+        }
+    }
+
+    /// <summary>Speaks, after what is spoken already or instead of it. Returns false when it isn't there.</summary>
     public bool Say(string text, bool interrupts)
     {
         ArgumentNullException.ThrowIfNull(text);
-        lock (_lock)
+        if (!IsThere)
         {
-            if (_isEnded)
-            {
-                return false;
-            }
-
-            var isBusy = _clock.GetElapsedTime(_spokeAt) < _busyFor;
-            if (interrupts)
-            {
-                _waiting.Clear();
-                if (isBusy && !Send("interrupt"))
-                {
-                    return false;
-                }
-
-                isBusy = false;
-            }
-
-            foreach (var part in Parts(text))
-            {
-                if (isBusy)
-                {
-                    _waiting.Enqueue(part);
-                }
-                else if (!Speak(part))
-                {
-                    return false;
-                }
-
-                isBusy = true;
-            }
-
-            return true;
+            return false;
         }
+
+        Send([.. interrupts ? ["interrupt"] : Array.Empty<string>(), .. Parts(text).Select(p => "say " + p)], isInstead: interrupts);
+        return true;
     }
 
     public void Silence()
     {
-        lock (_lock)
+        if (IsThere)
         {
-            _waiting.Clear();
-            if (_busyFor > TimeSpan.Zero)
-            {
-                _busyFor = TimeSpan.Zero;
-                Send("interrupt");
-            }
+            Send(["interrupt"], isInstead: true);
         }
     }
 
     public void Dispose()
     {
-        lock (_lock)
-        {
-            _isEnded = true;
-            _waiting.Clear();
-            _timer.Dispose();
-        }
+        _end.Cancel();
+        _end.Dispose();
     }
 
-    /// <summary>The text in one line, as a new line ends a command, and in parts that Fenrir takes whole.</summary>
+    /// <summary>The text in one line, as a new line ends a command, and in parts that Fenrir takes.</summary>
     internal static IEnumerable<string> Parts(string text)
     {
         var line = new StringBuilder(text.Length);
@@ -145,12 +133,13 @@ public sealed class Fenrir : IDisposable
             }
         }
 
+        const int Most = MostBytes / 3;
         var rest = line.ToString().Trim();
         while (Encoding.UTF8.GetByteCount(rest) > MostBytes)
         {
-            // A letter has three bytes at most in UTF-8, or four for two of them.
-            var end = rest.LastIndexOf(' ', MostBytes / 3);
-            end = end > 0 ? end : char.IsHighSurrogate(rest[(MostBytes / 3) - 1]) ? (MostBytes / 3) - 1 : MostBytes / 3;
+            // Each char has three bytes at most in UTF-8.
+            var end = rest.LastIndexOf(' ', Most);
+            end = end > 0 ? end : char.IsHighSurrogate(rest[Most - 1]) ? Most - 1 : Most;
             yield return rest[..end];
             rest = rest[end..].TrimStart();
         }
@@ -161,68 +150,122 @@ public sealed class Fenrir : IDisposable
         }
     }
 
-    private void Next()
+    /// <summary>
+    /// The socket of the one that reads this window of the desktop, or else the console. The usual socket
+    /// only takes programs that it can tell the console of, and not those in tmux or on the desktop.
+    /// </summary>
+    internal static string? Choose(string readers, string window)
+    {
+        var all = Reader().Matches(readers).ToList();
+        var chosen = all.Find(r => window.Length > 0 && r.Groups["window"].Value == window) ?? all.Find(r => r.Groups["screen"].Value.StartsWith("vcsa", StringComparison.OrdinalIgnoreCase));
+        var sockets = chosen?.Groups["sockets"].Value.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries) ?? [];
+        return Array.Find(sockets, s => !s.EndsWith(Main, StringComparison.Ordinal)) ?? sockets.FirstOrDefault();
+    }
+
+    private const string Main = "fenrirscreenreader-daemon.sock";
+
+    [GeneratedRegex(@"^pid=\d+ .*?\bscreen=(?<screen>\S*) .*?\bx11_window_id=(?<window>\S*) sockets=(?<sockets>.*)$", RegexOptions.Multiline)]
+    private static partial Regex Reader();
+
+    [DllImport("libc")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
+    private static extern uint geteuid();
+
+    /// <summary>The usual one first. Each of them knows all that run.</summary>
+    private string[] Sockets() => [.. Directory.GetFiles(_folder, "fenrirscreenreader-*.sock").OrderBy(f => !f.EndsWith(Main, StringComparison.Ordinal)).ThenBy(f => f, StringComparer.Ordinal)];
+
+    private async Task<string?> FindAsync(string[] sockets)
+    {
+        foreach (var socket in sockets)
+        {
+            if (await AskAsync(socket, "ls") is { } answer)
+            {
+                return Place.Length > 0 ? socket : Choose(answer, _window);
+            }
+        }
+
+        return null;
+    }
+
+    private void Send(string[] commands, bool isInstead)
     {
         lock (_lock)
         {
-            if (_isEnded || _waiting.Count == 0)
+            if (isInstead)
+            {
+                _waiting.Clear();
+            }
+
+            Array.ForEach(commands, _waiting.Enqueue);
+            if (_isSending)
             {
                 return;
             }
 
-            // Those that came meanwhile, as many as fit.
-            var text = new StringBuilder(_waiting.Dequeue());
-            while (_waiting.TryPeek(out var next) && Encoding.UTF8.GetByteCount(text + ". " + next) <= MostBytes)
-            {
-                text.Append(char.IsPunctuation(text[^1]) ? " " : ". ").Append(_waiting.Dequeue());
-            }
-
-            if (!Speak(text.ToString()))
-            {
-                _waiting.Clear();
-            }
-        }
-    }
-
-    private bool Speak(string text)
-    {
-        if (!Send("say " + text))
-        {
-            return false;
+            _isSending = true;
         }
 
-        (_spokeAt, _busyFor) = (_clock.GetTimestamp(), _before + (_perLetter * text.Length));
-        _timer.Change(_busyFor, Timeout.InfiniteTimeSpan);
-        return true;
+        _ = Task.Run(SendWaitingAsync);
     }
 
-    /// <summary>One command for each connection, in one piece, as it only reads once.</summary>
-    private bool Send(string command)
+    /// <summary>One after the other, as they are to be spoken in this order.</summary>
+    private async Task SendWaitingAsync()
     {
-        foreach (var place in Places.Where(File.Exists))
+        while (true)
         {
-            try
+            string command;
+            lock (_lock)
             {
-                using var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified) { SendTimeout = 500 };
-                socket.Connect(new UnixDomainSocketEndPoint(place));
-
-                // Anyone can put a socket there, and what others write to the user is private.
-                if (OwnerOf(socket) is not { } owner || (owner != 0 && owner != geteuid()))
+                if (_socket is null || _end.IsCancellationRequested || !_waiting.TryDequeue(out command!))
                 {
-                    ErrorLog.Write($"{place} belongs to another user, so nothing is spoken through it");
-                    continue;
+                    _waiting.Clear();
+                    _isSending = false;
+                    return;
                 }
-
-                socket.Send(Encoding.UTF8.GetBytes($"command {command}\n"));
-                return true;
             }
-            catch (Exception e) when (e is SocketException or IOException or ArgumentException)
+
+            var answer = _socket is { } socket ? await AskAsync(socket, "command " + command) : null;
+            if (answer is null)
             {
-                // It was left there by one that has ended.
+                // It has ended, or was started again with another socket.
+                _socket = null;
+            }
+            else if (answer.Length > 0)
+            {
+                _refusedAt = _clock.GetTimestamp();
+                ErrorLog.Write("Fenrir doesn't speak what AppleCat says: " + answer);
+            }
+            else
+            {
+                _refusedAt = null;
             }
         }
+    }
 
-        return false;
+    /// <summary>What it answers, which is nothing when all is well, or null when it isn't there.</summary>
+    private async Task<string?> AskAsync(string place, string request)
+    {
+        try
+        {
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(_end.Token);
+            limit.CancelAfter(_patience);
+            using var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+            await socket.ConnectAsync(new UnixDomainSocketEndPoint(place), limit.Token);
+
+            // Anyone can put a socket there, and what others write to the user is private.
+            if (OwnerOf(socket) is not { } owner || (owner != 0 && owner != geteuid()))
+            {
+                return null;
+            }
+
+            await socket.SendAsync(Encoding.UTF8.GetBytes(request + "\n"), limit.Token);
+            using var reader = new StreamReader(new NetworkStream(socket));
+            return (await reader.ReadToEndAsync(limit.Token)).Trim();
+        }
+        catch (Exception e) when (e is SocketException or IOException or ArgumentException or OperationCanceledException or ObjectDisposedException)
+        {
+            return null;
+        }
     }
 
     /// <summary>The user that the program at the other end runs as.</summary>
@@ -233,8 +276,4 @@ public sealed class Fenrir : IDisposable
         Span<byte> found = stackalloc byte[12];
         return socket.GetRawSocketOption(Level, PeerCredentials, found) == found.Length ? MemoryMarshal.Read<uint>(found[4..]) : null;
     }
-
-    [DllImport("libc")]
-    [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
-    private static extern uint geteuid();
 }
