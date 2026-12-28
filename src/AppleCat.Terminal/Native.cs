@@ -51,6 +51,12 @@ internal static unsafe partial class Native
     public static partial int isatty(int file);
 
     [LibraryImport(C)]
+    private static partial nint ttyname(int file);
+
+    /// <summary>The terminal this runs in, such as /dev/tty3 for a console or /dev/pts/0.</summary>
+    public static string NameOfTerminal() => Marshal.PtrToStringUTF8(ttyname(0)) ?? "";
+
+    [LibraryImport(C)]
     public static partial int pipe(int* files);
 
     [LibraryImport(C)]

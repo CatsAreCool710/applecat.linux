@@ -45,7 +45,7 @@ Passwords are encrypted in a file. The key is in your keyring, or is protected b
 Conversations are on the left, messages with the message box below them in the middle, and the nick list on the right. F6 goes from one to the next. F1 lists every command.
 
 - Each message is one item of a list, with one sentence for a screen reader.
-- With Orca 49 or later, or Cthulhu, what is announced is spoken and shown in braille whatever window is in front. Other screen readers get it from the window.
+- With Orca 49 or later, or Cthulhu, what is announced is spoken and shown in braille whatever window is in front. On a text console, Fenrir speaks it. Other screen readers get it from the window.
 - It follows the dark or light style of your desktop, unless you choose one in the settings.
 - The settings have a page for accessibility, with zoom, high contrast, bold text, shapes before nicks, larger buttons, a frame around the window for mentions, and the system's own voice.
 
@@ -62,6 +62,8 @@ It starts in the status window, which is there before any network is, and asks n
     [#cats] Hello!
 
 You see the open window, and what is said about the others: mentions, private messages, and whatever else you choose in the speech settings. Going to another one shows what you haven't seen there.
+
+Your screen reader reads what is on the screen by itself. While AppleCat isn't on it, on another console or in another window of tmux or GNU Screen, it hands what is said to Fenrir, Orca or Cthulhu directly.
 
 - `/connect` takes the name of a network, or an address. `/network` lists those you have, `/network add NAME ADDRESS` adds one, and `/network set` changes the one that is open.
 - `/nick` changes your nick, also before you connect. It starts as your name on the computer.

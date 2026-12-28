@@ -47,7 +47,8 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
     private readonly Input _input = new();
     private readonly Display _display = new();
     private readonly Paint _paint = Paint.For(Environment.GetEnvironmentVariable);
-    private readonly Orca _orca = new();
+    private readonly Sight _sight;
+    private readonly ScreenReaders _readers;
     private readonly SystemVoice _voice = new();
     private readonly Questions _questions;
     private readonly string _folder;
@@ -82,6 +83,9 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
     public TerminalApp(Loop loop, string folder)
     {
         _loop = loop;
+        var seat = new Seat();
+        _sight = new(seat);
+        _readers = new(_sight.IsOnConsole, seat: seat);
         _folder = folder;
         _questions = new(_display, text => Tell(text), Prompt);
         _opened = Start.Open(folder, this, loop.YieldAsync);
@@ -134,11 +138,8 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
         _input.Pasted += OnPasted;
         _input.Focused += isActive =>
         {
-            _app.IsActive = isActive;
-            if (isActive)
-            {
-                _ = AskAboutCertificatesAsync();
-            }
+            _hasFocus = isActive;
+            LookAround();
         };
         _input.Answered += OnAnswered;
         Readline.Failed += OnFailed;
@@ -152,8 +153,8 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
     /// <summary>What to start with again after ending, when a backup was restored.</summary>
     public bool StartsAgain { get; private set; }
 
-    /// <summary>Somebody hears what is said. Only Orca can be asked whether it is there.</summary>
-    public bool IsHeard => _orca.IsThere;
+    /// <summary>Somebody hears what is said, as far as that can be asked.</summary>
+    public bool IsHeard => _readers.IsThere;
 
     public async void Begin(string? link)
     {
@@ -168,7 +169,7 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
             Display.Send(Screen.AskBackground);
         }
 
-        _ = _orca.WatchAsync();
+        _ = _readers.WatchAsync();
         if (_opened.Problem is { } problem)
         {
             Tell(problem.Replace("\n\n", ". ", StringComparison.Ordinal));
@@ -269,7 +270,8 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
         _watch.Dispose();
         _awake.Dispose();
         _outside.Dispose();
-        _orca.Dispose();
+        _readers.Dispose();
+        _sight.Dispose();
         _voice.Dispose();
         _questions.Dispose();
     }
@@ -368,11 +370,7 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
     public void Silence()
     {
         _voice.Silence();
-        if (_orca.IsThere)
-        {
-            // It has no way to stop, but something new takes the place of what it says.
-            _orca.Say("");
-        }
+        _readers.Silence();
     }
 
     /// <summary>Something to know at once, whatever is on or off.</summary>
@@ -391,17 +389,18 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
     }
 
     /// <summary>
-    /// A screen reader reads new rows by itself, but some only while the user types. After an arrow or
-    /// Backspace, Orca takes them for something else, so then it is told.
+    /// A screen reader reads new rows by itself, as long as it can see them. On another console, or in
+    /// another window of a multiplexer, it can't, so there it is told. Orca reads some only while the
+    /// user types. After an arrow or Backspace it takes them for something else, so then it is told too.
     /// </summary>
     private void Speak(string text, bool interrupts)
     {
-        if (_app is { IsActive: true } && _lastKey == KeyKind.Other && _orca.Say(text))
+        if ((!IsRead || (_lastKey == KeyKind.Other && _readers.IsOfDesktop)) && _readers.Say(text, interrupts))
         {
             return;
         }
 
-        if (_app is { Preferences.UsesWindowsVoice: true } && !_orca.IsThere)
+        if (_app is { Preferences.UsesWindowsVoice: true } && !_readers.IsThere)
         {
             SpeakAloud(text, interrupts);
         }
@@ -410,7 +409,12 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
     /// <summary>Something about what is being typed, which is on the screen already.</summary>
     private void SpeakOnly(string text)
     {
-        if (!_orca.Say(text) && _app.Preferences.UsesWindowsVoice)
+        if (!_readers.IsOfDesktop && _readers.IsThere)
+        {
+            return;
+        }
+
+        if (!_readers.Say(text, interrupts: true) && _app.Preferences.UsesWindowsVoice)
         {
             SpeakAloud(text, interrupts: true);
         }
@@ -769,6 +773,28 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
         _display.Flush();
     }
 
+    /// <summary>The window of the desktop that this is in is in front, as far as it says so.</summary>
+    private bool _hasFocus = true;
+
+    /// <summary>What is written here is on the screen that the user has in front. A console has no other windows beside it.</summary>
+    private bool IsRead => _sight.IsShown && (_hasFocus || _sight.IsOnConsole);
+
+    /// <summary>Tells the core whether the user is here.</summary>
+    private void LookAround()
+    {
+        var isActive = _hasFocus && _sight.IsShown;
+        if (_app.IsActive == isActive)
+        {
+            return;
+        }
+
+        _app.IsActive = isActive;
+        if (isActive)
+        {
+            _ = AskAboutCertificatesAsync();
+        }
+    }
+
     private void OnTick()
     {
         if (_isLeaving)
@@ -786,6 +812,9 @@ internal sealed partial class TerminalApp : ISpeaker, IDisposable
         _app.Tick();
         _watch.Tick();
         _awake.Tick();
+        _ = _readers.TickAsync();
+        _ = _sight.TickAsync();
+        LookAround();
         _outside.Clean();
         if (_typing == TypingState.Active && Stopwatch.GetElapsedTime(_lastKeyAt) > TimeSpan.FromSeconds(5))
         {

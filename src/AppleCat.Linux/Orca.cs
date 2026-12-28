@@ -15,6 +15,7 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+using System.Collections.Immutable;
 using AppleCat.Core;
 using Tmds.DBus.Protocol;
 
@@ -35,13 +36,18 @@ public sealed class Orca : IDisposable
     private readonly string? _address;
     private readonly Lock _lock = new();
     private DBusConnection? _bus;
-    private volatile string? _name;
+    private ImmutableHashSet<string> _there = [];
 
     /// <param name="address">The bus to use instead of the session's, for tests.</param>
     public Orca(string? address = null) => _address = address ?? SessionBus.Address;
 
     /// <summary>One of them is running, and takes text.</summary>
-    public bool IsThere => _name is not null;
+    public bool IsThere => !_there.IsEmpty;
+
+    /// <summary>The one that is running, or none. Both at once would talk over each other, so nobody has that.</summary>
+    public SpeechThrough Which => Has(SpeechThrough.Orca) ? SpeechThrough.Orca : Has(SpeechThrough.Cthulhu) ? SpeechThrough.Cthulhu : SpeechThrough.None;
+
+    public bool Has(SpeechThrough reader) => NameOf(reader) is not null;
 
     /// <summary>Starts to look out for them, as they can come and go.</summary>
     public async Task WatchAsync()
@@ -68,12 +74,12 @@ public sealed class Orca : IDisposable
                 {
                     if (n.HasValue && _names.Contains(n.Value.Name))
                     {
-                        _name = n.Value.Owner.Length > 0 ? n.Value.Name : _name == n.Value.Name ? null : _name;
+                        ImmutableInterlocked.Update(ref _there, (all, one) => one.Owner.Length > 0 ? all.Add(one.Name) : all.Remove(one.Name), n.Value);
                     }
                 }),
                 ObserverFlags.None, false, null).ConfigureAwait(false);
             var there = await bus.ListServicesAsync().ConfigureAwait(false);
-            _name ??= Array.Find(_names, n => there.Contains(n));
+            ImmutableInterlocked.Update(ref _there, (all, found) => all.Union(found), _names.Where(there.Contains));
             _bus = bus;
         }
         catch (Exception e) when (e is DBusExceptionBase or InvalidOperationException or IOException)
@@ -85,21 +91,71 @@ public sealed class Orca : IDisposable
     }
 
     /// <summary>Speaks, or returns false when none is there.</summary>
-    public bool Say(string text)
+    public bool Say(string text, SpeechThrough reader = SpeechThrough.Auto) =>
+        NameOf(reader == SpeechThrough.Auto ? Which : reader) is { } name && Call(name, PathOf(name), name, "PresentMessage", "s", (ref MessageWriter w) => w.WriteString(text));
+
+    /// <summary>Stops what they say.</summary>
+    public void Silence()
     {
-        if (_bus is not { } bus || _name is not { } name)
+        foreach (var name in _there)
+        {
+            if (name.EndsWith("Orca1.Service", StringComparison.Ordinal))
+            {
+                Call(name, PathOf(name) + "/SpeechManager", "org.gnome.Orca1.SpeechManager", "InterruptSpeech", "b", (ref MessageWriter w) => w.WriteBool(false));
+                continue;
+            }
+
+            if (name.EndsWith("Cthulhu1.Service", StringComparison.Ordinal))
+            {
+                Call(name, PathOf(name), name, "CancelSpeech", null, null);
+                continue;
+            }
+
+            // It had another name in the first version with this. What isn't there is ignored.
+            foreach (var part in new[] { "/SpeechManager", "/SpeechAndVerbosityManager" })
+            {
+                Call(name, PathOf(name) + part, name.Replace(".Service", ".Module", StringComparison.Ordinal), "ExecuteCommand", "sb", (ref MessageWriter w) =>
+                {
+                    w.WriteString("InterruptSpeech");
+                    w.WriteBool(false);
+                });
+            }
+        }
+    }
+
+    public void Dispose() => _bus?.Dispose();
+
+    private delegate void Fill(ref MessageWriter writer);
+
+    private static string PathOf(string name) => "/" + name.Replace('.', '/');
+
+    private string? NameOf(SpeechThrough reader) => reader switch
+    {
+        SpeechThrough.Orca => Array.Find(_names, n => n.Contains("Orca", StringComparison.Ordinal) && _there.Contains(n)),
+        SpeechThrough.Cthulhu => Array.Find(_names, n => n.Contains("Cthulhu", StringComparison.Ordinal) && _there.Contains(n)),
+        _ => null,
+    };
+
+    private bool Call(string name, string path, string type, string method, string? takes, Fill? fill)
+    {
+        if (_bus is not { } bus)
         {
             return false;
         }
 
         lock (_lock)
         {
-            using var writer = bus.GetMessageWriter();
-            writer.WriteMethodCallHeader(name, "/" + name.Replace('.', '/'), name, "PresentMessage", "s", MessageFlags.NoReplyExpected);
-            writer.WriteString(text);
-            return bus.TrySendMessage(writer.CreateMessage());
+            var writer = bus.GetMessageWriter();
+            try
+            {
+                writer.WriteMethodCallHeader(name, path, type, method, takes, MessageFlags.NoReplyExpected);
+                fill?.Invoke(ref writer);
+                return bus.TrySendMessage(writer.CreateMessage());
+            }
+            finally
+            {
+                writer.Dispose();
+            }
         }
     }
-
-    public void Dispose() => _bus?.Dispose();
 }

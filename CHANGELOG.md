@@ -6,6 +6,8 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Added
 
+- What isn't on the screen is spoken through Fenrir too, besides Orca and Cthulhu. When a desktop and a text console both have a screen reader, the one in front speaks.
+- In the terminal, what happens while you are on another console, or in another window of tmux or GNU Screen, is spoken as the speech settings say for the background.
 - Bookmarks keep a message for later, with a note. They are in the Go menu, and `/bookmark` adds one.
 - Conversations move up and down with Ctrl+Shift+Page up and Page down, and a layout saves the whole order, with pins and windows, to go back to it. In the terminal, `/window move` and `/layout` do that.
 - The settings of a conversation have what is spoken there, whether that is everything, only mentions or nothing, your own messages, and whether many at once are summarized. What Settings hides everywhere can still be shown there.

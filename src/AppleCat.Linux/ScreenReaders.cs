@@ -1,0 +1,105 @@
+// AppleCat, an accessible IRC client for Linux
+// Copyright (C) 2026 Jeremiah Ticket
+//
+// This program is free software: you can redistribute it and/or modify it under
+// the terms of the GNU General Public License as published by the Free Software
+// Foundation, either version 3 of the License, or (at your option) any later
+// version.
+//
+// This program is distributed in the hope that it will be useful, but WITHOUT ANY
+// WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+// PARTICULAR PURPOSE. See the GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License along with
+// this program. If not, see <https://www.gnu.org/licenses/>.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+namespace AppleCat.Linux;
+
+/// <summary>What speaks what the screen reader doesn't read by itself.</summary>
+public enum SpeechThrough
+{
+    /// <summary>The screen reader that the user hears right now.</summary>
+    Auto,
+    Orca,
+    Cthulhu,
+    Fenrir,
+
+    /// <summary>No screen reader is spoken to.</summary>
+    None,
+}
+
+/// <summary>
+/// The screen readers that take text from a program: Orca and Cthulhu on the desktop, and Fenrir on the
+/// console. More than one can run, and then the console in front decides.
+/// </summary>
+public sealed class ScreenReaders : IDisposable
+{
+    private readonly Orca _desktop;
+    private readonly Fenrir _fenrir;
+    private readonly Seat _seat;
+    private readonly bool _isOnConsole;
+
+    /// <param name="isOnConsole">AppleCat runs on a console itself. This counts when the system doesn't say what is in front.</param>
+    public ScreenReaders(bool isOnConsole = false, Orca? desktop = null, Fenrir? fenrir = null, Seat? seat = null) =>
+        (_isOnConsole, _desktop, _fenrir, _seat) = (isOnConsole, desktop ?? new Orca(), fenrir ?? new Fenrir(), seat ?? new Seat());
+
+    public SpeechThrough Through { get; set; }
+
+    /// <summary>Where Fenrir has its socket, or nothing for the usual place.</summary>
+    public string FenrirPlace
+    {
+        get => _fenrir.Place;
+        set => _fenrir.Place = value;
+    }
+
+    /// <summary>One of them is there, and takes text.</summary>
+    public bool IsThere => Chosen().Any();
+
+    /// <summary>It is one of the desktop, which can miss what changes in a terminal.</summary>
+    public bool IsOfDesktop => Chosen().FirstOrDefault() is SpeechThrough.Orca or SpeechThrough.Cthulhu;
+
+    /// <summary>Starts to look out for them, as they can come and go.</summary>
+    public Task WatchAsync() => _desktop.WatchAsync();
+
+    /// <summary>Call this now and then.</summary>
+    public Task TickAsync() => _seat.TickAsync();
+
+    /// <summary>Speaks, or returns false when none of them takes it.</summary>
+    public bool Say(string text, bool interrupts) => Chosen().Any(r => r == SpeechThrough.Fenrir ? _fenrir.Say(text, interrupts) : _desktop.Say(text, r));
+
+    public void Silence()
+    {
+        foreach (var reader in Chosen().ToList())
+        {
+            if (reader == SpeechThrough.Fenrir)
+            {
+                _fenrir.Silence();
+            }
+            else
+            {
+                _desktop.Silence();
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        _desktop.Dispose();
+        _fenrir.Dispose();
+        _seat.Dispose();
+    }
+
+    /// <summary>Those that are there, the one that the user hears first.</summary>
+    private IEnumerable<SpeechThrough> Chosen() => Through switch
+    {
+        SpeechThrough.Auto when _seat.IsText ?? _isOnConsole => There(SpeechThrough.Fenrir, _desktop.Which),
+        SpeechThrough.Auto => There(_desktop.Which, SpeechThrough.Fenrir),
+        SpeechThrough.None => [],
+        var one => There(one),
+    };
+
+    private IEnumerable<SpeechThrough> There(params SpeechThrough[] all) =>
+        all.Where(r => r != SpeechThrough.None && (r == SpeechThrough.Fenrir ? _fenrir.IsThere : _desktop.Has(r)));
+}

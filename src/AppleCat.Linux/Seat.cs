@@ -1,0 +1,113 @@
+// AppleCat, an accessible IRC client for Linux
+// Copyright (C) 2026 Jeremiah Ticket
+//
+// This program is free software: you can redistribute it and/or modify it under
+// the terms of the GNU General Public License as published by the Free Software
+// Foundation, either version 3 of the License, or (at your option) any later
+// version.
+//
+// This program is distributed in the hope that it will be useful, but WITHOUT ANY
+// WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+// PARTICULAR PURPOSE. See the GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License along with
+// this program. If not, see <https://www.gnu.org/licenses/>.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+using System.Globalization;
+using Tmds.DBus.Protocol;
+
+namespace AppleCat.Linux;
+
+/// <summary>
+/// Which console of the computer is in front, those that Ctrl+Alt+F1 and so on go to, and whether it
+/// is a desktop or text. It decides which screen reader the user hears right now.
+/// </summary>
+public sealed class Seat : IDisposable
+{
+    private const string Login = "org.freedesktop.login1";
+    private readonly string _active;
+    private readonly string? _address;
+    private DBusConnection? _bus;
+    private bool _hasFailed;
+    private int _askedFor;
+
+    /// <param name="active">The file that names the console in front, for tests.</param>
+    /// <param name="address">The bus to use instead of the system's, for tests.</param>
+    public Seat(string active = "/sys/class/tty/tty0/active", string? address = null) =>
+        (_active, _address) = (active, address ?? DBusAddress.System ?? "unix:path=/run/dbus/system_bus_socket");
+
+    /// <summary>The number of the console in front, or 0 when there are none, such as over SSH or in a container.</summary>
+    public int Front
+    {
+        get
+        {
+            try
+            {
+                return NumberOf(File.ReadAllText(_active).Trim());
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                return 0;
+            }
+        }
+    }
+
+    /// <summary>The one in front shows text and no desktop. Null when that isn't known.</summary>
+    public bool? IsText { get; private set; }
+
+    /// <summary>The number in a name such as tty3 or /dev/tty3, or 0 for any other terminal.</summary>
+    public static int NumberOf(string? terminal)
+    {
+        var name = Path.GetFileName(terminal ?? "");
+        return name.StartsWith("tty", StringComparison.Ordinal) && int.TryParse(name.AsSpan(3), NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? number : 0;
+    }
+
+    /// <summary>Asks what the console in front shows, when it is another one than before.</summary>
+    public async Task TickAsync()
+    {
+        var front = Front;
+        if (front == 0 || front == _askedFor || _hasFailed)
+        {
+            return;
+        }
+
+        _askedFor = front;
+        try
+        {
+            if (_bus is null)
+            {
+                var bus = new DBusConnection(_address!);
+                await bus.ConnectAsync();
+                _bus = bus;
+            }
+
+            var session = await _bus.CallMethodAsync(Ask(_bus, "/org/freedesktop/login1/seat/seat0", "Seat", "ActiveSession"), static (Message m, object? _) =>
+            {
+                var reader = m.GetBodyReader();
+                return reader.ReadVariantValue().GetItem(1).GetObjectPathAsString();
+            });
+
+            // Without anyone logged in there, it asks for a name.
+            IsText = session == "/" || await _bus.CallMethodAsync(Ask(_bus, session, "Session", "Type"),
+                static (Message m, object? _) => m.GetBodyReader().ReadVariantValue().GetString()) is not ("x11" or "wayland" or "mir");
+        }
+        catch (Exception e) when (e is DBusExceptionBase or InvalidOperationException or IOException)
+        {
+            // Another system than systemd. It isn't asked again.
+            (_hasFailed, IsText) = (true, null);
+        }
+    }
+
+    public void Dispose() => _bus?.Dispose();
+
+    private static MessageBuffer Ask(DBusConnection bus, string path, string type, string property)
+    {
+        using var writer = bus.GetMessageWriter();
+        writer.WriteMethodCallHeader(Login, path, "org.freedesktop.DBus.Properties", "Get", "ss", MessageFlags.None);
+        writer.WriteString($"{Login}.{type}");
+        writer.WriteString(property);
+        return writer.CreateMessage();
+    }
+}

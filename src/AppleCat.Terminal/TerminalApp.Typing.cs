@@ -280,7 +280,7 @@ internal sealed partial class TerminalApp
     {
         SpeakOnly(spoken);
         _choice = (text, caret);
-        if (!_orca.IsThere)
+        if (!_readers.IsOfDesktop)
         {
             var end = text.AsSpan(0, caret).TrimEnd().Length;
             Readline.Put(text[..(text.AsSpan(0, end).LastIndexOf(' ') + 1)]);

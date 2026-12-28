@@ -22,15 +22,15 @@ using AppleCat.Linux;
 namespace AppleCat.Desktop;
 
 /// <summary>
-/// Speaks through Orca, whatever window is in front. Any other screen reader gets it from the
-/// window. The system's voice only speaks when the user wants it and Orca isn't running.
+/// Speaks through Orca, Cthulhu or Fenrir, whatever window is in front. Any other screen reader gets it from the
+/// window. The system's voice only speaks when the user wants it and none of them is running.
 /// </summary>
 internal sealed class Speaker : ISpeaker, IDisposable
 {
-    private readonly Orca _orca = new();
+    private readonly ScreenReaders _readers = new();
     private readonly SystemVoice _voice = new();
 
-    /// <summary>What announces things to a screen reader that isn't Orca.</summary>
+    /// <summary>What announces things to a screen reader that takes no text by itself.</summary>
     public Gtk.Widget? Window { get; set; }
 
     public Func<Preferences?> Preferences { get; set; } = static () => null;
@@ -42,13 +42,16 @@ internal sealed class Speaker : ISpeaker, IDisposable
         _voice.Say(VoiceChoice.Example, interrupts: true);
     });
 
-    public bool IsHeard => _orca.IsThere;
+    public bool IsHeard => _readers.IsThere;
 
-    public Task WatchAsync() => _orca.WatchAsync();
+    public Task WatchAsync() => _readers.WatchAsync();
+
+    /// <summary>Call this now and then.</summary>
+    public Task TickAsync() => _readers.TickAsync();
 
     public void Say(string text, bool interrupts)
     {
-        if (text.Length == 0 || _orca.Say(text))
+        if (text.Length == 0 || _readers.Say(text, interrupts))
         {
             return;
         }
@@ -64,14 +67,12 @@ internal sealed class Speaker : ISpeaker, IDisposable
     public void Silence()
     {
         _voice.Silence();
-
-        // It has no way to stop, but something new takes the place of what it says.
-        _orca.Say("");
+        _readers.Silence();
     }
 
     public void Dispose()
     {
-        _orca.Dispose();
+        _readers.Dispose();
         _voice.Dispose();
     }
 }

@@ -543,6 +543,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IDisposab
         _app.Tick();
         _watch.Tick();
         _ = _idle.TickAsync();
+        _ = _speaker.TickAsync();
         _outside.Clean();
         StayAwake(Awake.IsWanted(_app));
         foreach (var window in All)

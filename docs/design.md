@@ -26,6 +26,14 @@ Bugs and versions named here were looked up on 26 December 2026.
 
 Orca 51 reads new text of a terminal by itself after a letter, Enter, Tab or the space bar. After other keys, such as an arrow, it only does so when the text ends at the cursor, which ours doesn't. In that case AppleCat hands the line to Orca directly, over D-Bus. This comes from reading Orca's source.
 
+Fenrir reads what changes on the console in front, and nothing of the others. So AppleCat only speaks through Fenrir's socket while its own lines can't be seen:
+
+- On a console, `/sys/class/tty/tty0/active` says which one is in front.
+- tmux and GNU Screen are asked every two seconds whether someone looks at the window, and tmux also on which terminals.
+- A terminal of a desktop tells by itself whether it is in front.
+
+The socket is `/tmp/fenrirscreenreader-daemon.sock`, or `-deamon` in some versions, and takes one command for each connection. Some versions stop what they speak for each new text and none says when it is done, so what comes meanwhile waits for about as long as speaking takes, and is put together. A socket there that belongs neither to root nor to the user gets nothing, since anyone can put one in `/tmp`.
+
 A library for full-screen terminal programs would have brought windows and lists that are drawn, which is what this avoids.
 
 - **Windows of scripts are lines too.** A list is written with numbers, the first one last, so that it is nearest to the prompt. A window that changes writes only the part that changed.
@@ -53,7 +61,7 @@ How it is used here:
 - **What is in a window is written once,** in `AppleCat.Forms`, which knows no toolkit: fields, pages, menus and shortcuts. GTK only shows it, and the Mac version shows the same with its own controls.
 - **Lists are GTK's list views,** which only have the rows that are in sight, so thousands of messages stay quick.
 - **Tabs are a row of buttons** above the page. Tab stops at the open one, Left and Right go along them, and Ctrl+Tab says the name of the tab it goes to.
-- **Orca is spoken to directly** over D-Bus, where version 49 or later runs, and so is Cthulhu, which comes from Orca, because an announcement from a window is dropped by some versions while another window is in front. Otherwise GTK announces.
+- **Orca is spoken to directly** over D-Bus, where version 49 or later runs, and so is Cthulhu, which comes from Orca, because an announcement from a window is dropped by some versions while another window is in front. When a text console is in front, Fenrir is spoken to instead, if it runs. Which session is in front comes from systemd-logind. Otherwise GTK announces.
 - **A conversation can have a window of its own.** The window in front decides which conversation is the open one, and windows that were open are opened again behind the main one at the next start.
 - **Files and pictures from the clipboard** are read with GTK's own functions, as Gir.Core has none for them yet.
 - **Shortcuts are looked at by the window itself,** because the user can change them. The menus only show them.
