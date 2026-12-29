@@ -288,6 +288,16 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
         }
     }
 
+    /// <summary>The user chose Do not disturb in the menu that the desktop has for AppleCat, which doesn't show whether it is on.</summary>
+    public void SwitchQuiet()
+    {
+        if (_leaving is null)
+        {
+            _app.Quiet.Toggle();
+            _outside.Tell(_app.Quiet.Text, "");
+        }
+    }
+
     /// <summary>Opens a link or a package that came from outside. While a question is open, it waits for the answer.</summary>
     private async Task OpenLinkAsync(string text)
     {

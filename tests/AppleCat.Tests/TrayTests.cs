@@ -25,32 +25,58 @@ namespace AppleCat.Tests;
 public sealed class TrayTests
 {
     [Fact]
-    public void The_menu_of_the_tray_does_what_is_chosen()
+    public void The_menu_of_an_icon_does_what_is_chosen()
     {
-        var item = new TrayItem("AppleCat", "icon", null, ["_Open", "E_xit"]);
-        var chosen = new List<int>();
-        item.Chosen += chosen.Add;
-        Assert.Equal("submenu", item.Menu.Entry(0)!["children-display"].GetString());
-        Assert.Equal("E_xit", item.Menu.Entry(2)!["label"].GetString());
-        Assert.Null(item.Menu.Entry(3));
-        Assert.True(item.Menu.Happened(0, "opened"));
-        Assert.True(item.Menu.Happened(2, "hovered"));
+        var menu = new IconMenu();
+        var chosen = new List<string>();
+        menu.Chosen += e => chosen.Add(e.Title);
+        IconEntry open = new("open", "_Open"), line = new("line", ""), quiet = new("quiet", "Quiet", IsOn: true), exit = new("exit", "E_xit");
+        Assert.True(menu.Show([open, line, quiet, exit]));
+        Assert.False(menu.Show([open, line, quiet, exit]));
+        Assert.Equal("submenu", menu.Entry(0)!["children-display"].GetString());
+        var ids = menu.Ids;
+        Assert.Equal(4, ids.Distinct().Count());
+        Assert.Equal("separator", menu.Entry(ids[1])!["type"].GetString());
+        Assert.Equal(("checkmark", 1), (menu.Entry(ids[2])!["toggle-type"].GetString(), menu.Entry(ids[2])!["toggle-state"].GetInt32()));
+        Assert.Equal("E_xit", menu.Entry(ids[3])!["label"].GetString());
+        Assert.False(menu.Entry(ids[3])!.ContainsKey("toggle-type"));
+        Assert.Null(menu.Entry(99));
+        Assert.True(menu.Happened(0, "opened"));
+        Assert.True(menu.Happened(ids[3], "hovered"));
         Assert.Empty(chosen);
-        Assert.True(item.Menu.Happened(2, "clicked"));
-        Assert.False(item.Menu.Happened(3, "clicked"));
-        Assert.False(item.Menu.Happened(-1, "clicked"));
-        Assert.Equal([1], chosen);
+        Assert.True(menu.Happened(ids[3], "clicked"));
+        Assert.False(menu.Happened(99, "clicked"));
+        Assert.False(menu.Happened(-1, "clicked"));
+        Assert.Equal(["E_xit"], chosen);
+    }
+
+    [Fact]
+    public void A_click_never_does_what_took_the_place_of_another_entry()
+    {
+        var menu = new IconMenu();
+        var chosen = new List<string>();
+        menu.Chosen += e => chosen.Add(e.Title);
+        menu.Show([new("cats", "#cats"), new("dogs", "#dogs")]);
+        var (cats, dogs) = (menu.Ids[0], menu.Ids[1]);
+
+        // One is closed, and the other has something new, while the menu is open.
+        Assert.True(menu.Show([new("dogs", "#dogs, 1 unread"), new("ann", "ann")]));
+        Assert.False(menu.Happened(cats, "clicked"));
+        Assert.True(menu.Happened(dogs, "clicked"));
+        Assert.Equal(["#dogs, 1 unread"], chosen);
+        menu.Show([new("cats", "#cats")]);
+        Assert.DoesNotContain(menu.Ids[0], new[] { cats, dogs });
     }
 
     [Fact]
     public void The_tray_icon_has_a_name_or_a_picture()
     {
-        var named = new TrayItem("AppleCat", "icon", null, []).Properties();
+        var named = new TrayItem("AppleCat", "icon", null).Properties();
         Assert.Equal("icon", named["IconName"].GetString());
         Assert.Equal(0, named["IconPixmap"].Count);
         Assert.Equal("AppleCat", named["Title"].GetString());
 
-        var item = new TrayItem("AppleCat", "", new(1, 2, [255, 1, 2, 3, 255, 4, 5, 6]), []);
+        var item = new TrayItem("AppleCat", "", new(1, 2, [255, 1, 2, 3, 255, 4, 5, 6]));
         var picture = item.Properties()["IconPixmap"].GetItem(0);
         Assert.Equal((1, 2, 8), (picture.GetItem(0).GetInt32(), picture.GetItem(1).GetInt32(), picture.GetItem(2).Count));
         Assert.Equal("Active", item.Properties()["Status"].GetString());
@@ -75,6 +101,8 @@ public sealed class TrayTests
         Assert.False(Start.Read([]).IsQuiet);
         var start = Start.Read(["--quiet", "--data", Path.GetTempPath()]);
         Assert.True(start.IsQuiet);
+        Assert.False(start.SwitchesQuiet);
+        Assert.True(Start.Read(["--do-not-disturb"]).SwitchesQuiet);
         Assert.Equal(Path.GetFullPath(Path.GetTempPath()), start.Folder);
 
         var entry = Registration.AutostartEntry("/home/a");

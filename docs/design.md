@@ -108,7 +108,7 @@ Without either, they are kept in memory only, and the user is told. A key beside
 
 Both versions share a data folder, and only one of them can have it open, because each keeps the settings and history in memory. The lock is on a file, so it goes away with the program however that ends.
 
-A second one asks the first over a Unix socket that only the user can open. It can ask three things: who are you, open this, and close for me.
+A second one asks the first over a Unix socket that only the user can open. It can ask four things: who are you, open this, turn Do not disturb on or off, and close for me.
 
 - **Only the user closes it,** by saying yes in the second one or with `--take-over`. The first one says which one it is, by a number that is new at each start. Only a call with that number closes it, so an answer never reaches another one that was started in the meantime.
 - **The answer goes first.** Then whoever asked says once more that it goes on. A program that was suspended finds old calls when it goes on, and nothing may come of those.

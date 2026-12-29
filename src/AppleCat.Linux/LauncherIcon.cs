@@ -21,8 +21,9 @@ using Tmds.DBus.Protocol;
 namespace AppleCat.Linux;
 
 /// <summary>
-/// The program's icon in a dock or panel: a number on it, and whether it asks to be looked at. Those that
-/// know it, such as Plasma's and Ubuntu's, listen for this signal. For the others, nothing happens.
+/// The program's icon in a dock or panel: a number on it, whether it asks to be looked at, and what is in
+/// its menu besides the usual. Those that know it listen for this signal: Plasma's and Ubuntu's for the
+/// number, and Ubuntu's for the menu. For the others, nothing happens.
 /// </summary>
 public sealed class LauncherIcon : IDisposable
 {
@@ -31,13 +32,39 @@ public sealed class LauncherIcon : IDisposable
 
     private readonly string? _address;
     private Task<DBusConnection?>? _bus;
-    private (int Count, bool IsAlert) _told;
+    private readonly IconMenu _menu = new();
+    private readonly SynchronizationContext? _context = SynchronizationContext.Current;
+    private (int Count, bool IsAlert)? _told;
     private (int Count, bool IsAlert) _wanted;
     private bool _isTelling;
     private bool _isDisposed;
 
     /// <param name="address">The bus to use instead of the session's, for tests.</param>
-    public LauncherIcon(string? address = null) => _address = address ?? SessionBus.Address;
+    public LauncherIcon(string? address = null)
+    {
+        _address = address ?? SessionBus.Address;
+        _menu.Chosen += entry =>
+        {
+            if (_context is null)
+            {
+                entry.Run?.Invoke();
+            }
+            else
+            {
+                _context.Post(_ => entry.Run?.Invoke(), null);
+            }
+        };
+    }
+
+    /// <summary>What is in the menu of the icon, for a dock that shows it.</summary>
+    public void Show(IReadOnlyList<IconEntry> entries)
+    {
+        ArgumentNullException.ThrowIfNull(entries);
+        if (_menu.Show(entries) && _bus is { IsCompletedSuccessfully: true, Result: { } bus })
+        {
+            bus.TrySendMessage(_menu.News(bus));
+        }
+    }
 
     /// <summary>Shows that so many wait, or no number for none. Only what is new is told.</summary>
     public async Task ShowAsync(int count, bool isAlert)
@@ -62,7 +89,7 @@ public sealed class LauncherIcon : IDisposable
                 using var writer = bus.GetMessageWriter();
                 writer.WriteSignalHeader(null, Path, Interface, "Update", "sa{sv}");
                 writer.WriteString($"application://{Registration.Id}.desktop");
-                writer.WriteDictionary(Values(_told.Count, _told.IsAlert));
+                writer.WriteDictionary(Values(_wanted.Count, _wanted.IsAlert));
                 bus.TrySendMessage(writer.CreateMessage());
             }
         }
@@ -77,6 +104,7 @@ public sealed class LauncherIcon : IDisposable
         ["count"] = (long)count,
         ["count-visible"] = count > 0,
         ["urgent"] = isAlert,
+        ["quicklist"] = IconMenu.MenuPath,
     };
 
     public void Dispose()
@@ -100,6 +128,7 @@ public sealed class LauncherIcon : IDisposable
         try
         {
             await bus.ConnectAsync();
+            bus.AddMethodHandler(_menu);
             return bus;
         }
         catch (Exception e) when (e is DBusExceptionBase or InvalidOperationException or IOException)

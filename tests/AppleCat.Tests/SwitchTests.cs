@@ -240,6 +240,18 @@ public sealed class SwitchTests : IDisposable
     }
 
     [Fact]
+    public async Task Do_not_disturb_can_be_switched_from_outside()
+    {
+        using var first = SingleInstance.Start(_folder, out _)!;
+        var called = new Called(first);
+        _ = first.ListenAsync(AppKind.Terminal, called);
+        var other = await FindAsync();
+        Assert.True(await Task.Run(other.SwitchQuiet, Cancel));
+        await called.WaitAsync("quiet");
+        Assert.Equal(["quiet"], called.All);
+    }
+
+    [Fact]
     public async Task A_folder_can_be_reached_through_a_link()
     {
         using var first = SingleInstance.Start(_folder, out _)!;
@@ -358,6 +370,8 @@ public sealed class SwitchTests : IDisposable
         }
 
         void ICalled.Called(string text, string? token) => Add(token is null ? text : $"{text} with {token}");
+
+        public void SwitchQuiet() => Add("quiet");
 
         public void GoOnIn(AppKind program)
         {

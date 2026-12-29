@@ -41,7 +41,19 @@ internal sealed partial class MainWindow
 
     private Tray MakeTray() => new(
         "AppleCat", Gtk.IconTheme.GetForDisplay(_window.GetDisplay()).HasIcon(Registration.Id), Icon(),
-        [("_Open AppleCat", () => ComeForward(_tray?.TakeToken())), ("E_xit", () => _ = RunAsync(ExitAsync()))]);
+        () => ComeForward(_tray?.TakeToken()));
+
+    /// <summary>Has the menus of the icons as things are now.</summary>
+    private void ShowIconMenus()
+    {
+        IconEntry[] own = [.. _actions.IconMenu(() => ComeForward(_tray?.TakeToken())).Select(e => new IconEntry(e.Key, e.Entry.Title, e.Entry.Run, e.Entry.IsOn))];
+        _icon!.Show(own);
+        _tray!.Show(
+        [
+            new("open", "_Open AppleCat", () => ComeForward(_tray?.TakeToken())), new("line", ""), .. own,
+            new("exit", "E_xit", () => _ = RunAsync(ExitAsync())),
+        ]);
+    }
 
     /// <summary>The picture of AppleCat, for desktops where it isn't installed.</summary>
     private static TrayPicture? Icon()
@@ -94,6 +106,7 @@ internal sealed partial class MainWindow
         _ = _icon!.ShowAsync(p.ShowsWaitingOnTaskbar ? MorePages.WaitingIn(_app.AllConversations) : 0, _isWanted);
         _tray!.IsWanted = p.KeepsRunning;
         _tray.Alert(_isWanted);
+        ShowIconMenus();
     }
 
     private void Want(bool isOn)

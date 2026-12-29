@@ -46,6 +46,9 @@ public interface ICalled
 
     /// <summary>The user wants to go on in another one, so this one says why and closes without asking.</summary>
     void GoOnIn(AppKind program);
+
+    /// <summary>The user turned Do not disturb on or off from the desktop.</summary>
+    void SwitchQuiet();
 }
 
 /// <summary>What is asked. The user can start any version beside any other, so whatever isn't known is ignored.</summary>
@@ -74,6 +77,7 @@ internal static partial class Calls
     public const string Who = "who";
     public const string Open = "open";
     public const string Close = "close";
+    public const string Quiet = "quiet";
 
     public static string NameOf(AppKind program) => program switch { AppKind.Desktop => "desktop", AppKind.Terminal => "terminal", _ => "" };
 

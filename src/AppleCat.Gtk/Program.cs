@@ -24,13 +24,17 @@ namespace AppleCat.Desktop;
 internal static class Program
 {
     private const string Usage = """
-        Usage: applecat [--data FOLDER] [--take-over] [--quiet] [irc: LINK or PACKAGE]
+        Usage: applecat [--data FOLDER] [--take-over] [--quiet] [--do-not-disturb]
+                        [irc: LINK or PACKAGE]
 
           --data FOLDER  keeps settings, history and passwords in that folder
           --take-over    closes an AppleCat that is running with that folder, in a
                          window or a terminal, without asking, and goes on here
           --quiet        starts minimized, or without a window if AppleCat keeps
                          running when it is closed
+          --do-not-disturb
+                         turns Do not disturb on or off in the AppleCat that is
+                         running, or starts it and does that there
           --version      says which version this is
           --help         says this
 
@@ -72,6 +76,11 @@ internal static class Program
             if (other is not null && start is { IsQuiet: true, Link: null, TakesOver: false })
             {
                 // It runs, and nobody asked for its window.
+                return 0;
+            }
+
+            if (other is not null && start is { SwitchesQuiet: true, TakesOver: false } && other.SwitchQuiet())
+            {
                 return 0;
             }
 
@@ -157,6 +166,11 @@ internal static class Program
 
             Registration.RenewStart(Start.Unusual(start.Folder));
             _ = window.BeginAsync(start.Link, instance!.Networks, start.IsQuiet);
+            if (start.SwitchesQuiet)
+            {
+                window.SwitchQuiet();
+            }
+
             _ = instance.ListenAsync(AppKind.Desktop, window);
         }
 

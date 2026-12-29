@@ -7,6 +7,8 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 ### Added
 
 - **Changes of modes are shown with their letters,** such as Modes: +nt by irc.example.org. `/set show_modes_in_words on` tells them in words. After you join, the modes of a channel are told once.
+- Desktop: **The menu of AppleCat's icon** can turn Do not disturb on or off. In the tray and in Ubuntu's dock, it also has the buffers you used last.
+- `applecat --do-not-disturb` turns Do not disturb on or off in the AppleCat that is running, for a shortcut of your desktop.
 - Terminal: **A list of your buffers at the left side,** with their numbers and how much is unread, with `/buffer buffers`. It is off at first.
 - Terminal: `/buffer nicks` and `/buffer buffers` show or hide the lists at the sides. With `wider`, `narrower` or a number of letters after that, they resize them.
 - Terminal: With `/set mouse on`, a click opens the buffer or nick you click in a list, and you can drag the lines beside the lists and between splits.

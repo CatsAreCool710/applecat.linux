@@ -36,6 +36,7 @@ public sealed class Tray : IDisposable
     private const string WatcherPath = "/StatusNotifierWatcher";
 
     private readonly TrayItem _item;
+    private readonly IconMenu _menu = new();
     private readonly string? _address;
     private readonly SynchronizationContext? _context = SynchronizationContext.Current;
 
@@ -48,14 +49,14 @@ public sealed class Tray : IDisposable
     private bool _isDisposed;
 
     /// <param name="hasIcon">The desktop knows the icon by the program's id.</param>
-    /// <param name="menu">What the menu has. A click on the icon does the first.</param>
+    /// <param name="open">What a click on the icon does.</param>
     /// <param name="address">The bus to use instead of the session's, for tests.</param>
-    public Tray(string name, bool hasIcon, TrayPicture? picture, IReadOnlyList<(string Title, Action Run)> menu, string? address = null)
+    public Tray(string name, bool hasIcon, TrayPicture? picture, Action open, string? address = null)
     {
-        ArgumentNullException.ThrowIfNull(menu);
         _address = address ?? SessionBus.Address;
-        _item = new(name, hasIcon ? Registration.Id : "", picture, [.. menu.Select(m => m.Title)]);
-        _item.Chosen += at => Here(() => menu[at].Run());
+        _item = new(name, hasIcon ? Registration.Id : "", picture);
+        _item.Clicked += () => Here(open);
+        _menu.Chosen += entry => Here(() => entry.Run?.Invoke());
     }
 
     /// <summary>The desktop has a tray that shows icons.</summary>
@@ -75,6 +76,16 @@ public sealed class Tray : IDisposable
                 _isWanted = value;
                 _ = SettleAsync();
             }
+        }
+    }
+
+    /// <summary>What is in the menu of the icon.</summary>
+    public void Show(IReadOnlyList<IconEntry> entries)
+    {
+        ArgumentNullException.ThrowIfNull(entries);
+        if (_menu.Show(entries) && _shown is { } bus)
+        {
+            bus.TrySendMessage(_menu.News(bus));
         }
     }
 
@@ -225,7 +236,7 @@ public sealed class Tray : IDisposable
         try
         {
             await bus.ConnectAsync();
-            bus.AddMethodHandlers([_item, _item.Menu]);
+            bus.AddMethodHandlers([_item, _menu]);
             var name = string.Create(CultureInfo.InvariantCulture, $"org.kde.StatusNotifierItem-{Environment.ProcessId}-1");
             await bus.RequestNameAsync(name, RequestNameOptions.None);
             await bus.CallMethodAsync(Register(bus, name));

@@ -25,10 +25,11 @@ namespace AppleCat.Linux;
 /// <summary>What AppleCat was started with: where its data is, and a link or a package to open.</summary>
 /// <param name="TakesOver">Another one that is running with that folder closes, without a question.</param>
 /// <param name="IsQuiet">The desktop started it with the session, so it stays out of the way.</param>
-public sealed record Start(string Folder, string? Link, bool TakesOver = false, bool IsQuiet = false)
+/// <param name="SwitchesQuiet">Do not disturb is turned on or off, here or in the one that is running.</param>
+public sealed record Start(string Folder, string? Link, bool TakesOver = false, bool IsQuiet = false, bool SwitchesQuiet = false)
 {
     /// <summary>
-    /// Reads <c>--data FOLDER</c>, <c>--take-over</c>, <c>--quiet</c> and an irc: link or a package. Without a folder, it is
+    /// Reads <c>--data FOLDER</c>, <c>--take-over</c>, <c>--quiet</c>, <c>--do-not-disturb</c> and an irc: link or a package. Without a folder, it is
     /// the usual place for the user's data.
     /// </summary>
     public static Start Read(IReadOnlyList<string> args)
@@ -36,7 +37,7 @@ public sealed record Start(string Folder, string? Link, bool TakesOver = false, 
         ArgumentNullException.ThrowIfNull(args);
         string? folder = null;
         string? link = null;
-        var (takesOver, isQuiet) = (false, false);
+        var (takesOver, isQuiet, switchesQuiet) = (false, false, false);
         for (var i = 0; i < args.Count && link is null; i++)
         {
             if (args[i] == "--data" && i + 1 < args.Count)
@@ -50,6 +51,10 @@ public sealed record Start(string Folder, string? Link, bool TakesOver = false, 
             else if (args[i] == Registration.Quietly)
             {
                 isQuiet = true;
+            }
+            else if (args[i] == Registration.Quiet)
+            {
+                switchesQuiet = true;
             }
             else if (args[i].EndsWith(ExtensionPackage.Ending, StringComparison.OrdinalIgnoreCase) && File.Exists(args[i]))
             {
@@ -67,7 +72,7 @@ public sealed record Start(string Folder, string? Link, bool TakesOver = false, 
             }
         }
 
-        return new(folder ?? UsualFolder(), link, takesOver, isQuiet);
+        return new(folder ?? UsualFolder(), link, takesOver, isQuiet, switchesQuiet);
     }
 
     /// <summary>The folder, or null when it is the one that AppleCat takes by itself.</summary>

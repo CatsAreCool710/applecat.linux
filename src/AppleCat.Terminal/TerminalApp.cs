@@ -244,6 +244,15 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         _ => "Going on in another AppleCat",
     });
 
+    public void SwitchQuiet()
+    {
+        if (!_isLeaving)
+        {
+            _app.Quiet.Toggle();
+            Tell(_app.Quiet.Text);
+        }
+    }
+
     public void Resized() => _display.Resized();
 
     /// <summary>Leaves the terminal as the shell needs it, if that isn't done yet.</summary>

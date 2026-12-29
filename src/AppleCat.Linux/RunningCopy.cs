@@ -68,6 +68,9 @@ public sealed class RunningCopy
         return text.Length == 0 || AskOlder(text);
     }
 
+    /// <summary>Has it turn Do not disturb on or off. False when it doesn't answer, or is too old for that.</summary>
+    public bool SwitchQuiet() => !IsOlder && Ask(_folder, new(Calls.Quiet)).Answer is { IsDone: true };
+
     /// <summary>Has it save, disconnect and close, and takes its place. Only for when the user wants that.</summary>
     /// <param name="program">Which one goes on.</param>
     /// <param name="patience">How long it may take to answer, and then once more to close.</param>

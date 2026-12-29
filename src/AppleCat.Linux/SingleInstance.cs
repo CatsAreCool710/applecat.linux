@@ -203,6 +203,10 @@ public sealed partial class SingleInstance : IDisposable
                 await Answer(true);
                 called.Called(text, token);
                 break;
+            case { Ask: Calls.Quiet }:
+                await Answer(true);
+                called.SwitchQuiet();
+                break;
             case { Ask: Calls.Close, Id: { } id } when id == _id:
                 await Answer(true, called.Networks);
 

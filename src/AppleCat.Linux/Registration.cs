@@ -29,6 +29,9 @@ public static class Registration
     /// <summary>Tells AppleCat that the desktop started it with the session, and nobody asked for its window.</summary>
     public const string Quietly = "--quiet";
 
+    /// <summary>Turns Do not disturb on or off in the AppleCat that is running, for the menu that a desktop has for a program.</summary>
+    public const string Quiet = "--do-not-disturb";
+
     private static readonly string[] _kinds = ["x-scheme-handler/irc", "x-scheme-handler/ircs"];
 
     private static string Home => Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);

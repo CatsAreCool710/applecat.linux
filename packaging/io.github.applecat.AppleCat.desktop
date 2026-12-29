@@ -11,3 +11,8 @@ Categories=Network;Chat;IRCClient;GTK;
 Keywords=IRC;chat;screen reader;accessibility;
 MimeType=x-scheme-handler/irc;x-scheme-handler/ircs;application/x-applecat-package;
 StartupNotify=true
+Actions=do-not-disturb;
+
+[Desktop Action do-not-disturb]
+Name=Turn Do not disturb on or off
+Exec=applecat --do-not-disturb
