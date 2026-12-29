@@ -225,7 +225,17 @@ internal sealed partial class TerminalApp
 
     private bool GoToNumber(int number) => Go(_status.Numbered.ElementAtOrDefault(number - 1), $"There is no buffer {number}");
 
-    private bool GoToLast() => Go(_status.Numbered.Contains(_before) ? _before : null, "No other buffer was open");
+    private bool GoToLast()
+    {
+        var last = _status.Numbered.Contains(_before) ? _before : null;
+        if (last is not null && _app.Previous is { } previous && _status.ViewOf(previous) == last)
+        {
+            // It has a sound of its own.
+            _app.GoingBack();
+        }
+
+        return Go(last, "No other buffer was open");
+    }
 
     /// <summary>In a buffer with several channels, what is typed goes to the next one from now on, and the core says which. False when there is no other.</summary>
     private bool TypeToNext()

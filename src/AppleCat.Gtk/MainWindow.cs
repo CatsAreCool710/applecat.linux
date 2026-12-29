@@ -693,7 +693,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
             _isByMouse = true;
             if (click.GetCurrentButton() == BackButton && _main is null)
             {
-                Go(_app.Previous);
+                Go(_app.GoingBack());
             }
         };
         _window.AddController(click);
