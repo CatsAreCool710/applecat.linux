@@ -6,6 +6,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Added
 
+- Terminal: `/guide`, or F1, opens a guide of its own, which has everything as a command or a key. `/guide networks` opens one chapter, and other words look for what has them.
 - More sounds for what you do yourself: opening and closing a buffer, joining and leaving a channel, a command that didn't work, and an upload that is done. Off at first, and in Settings under Sounds: going to another buffer, copying, the first or last message, and a reminder that isn't the sound of a mention.
 - Who goes away in channels, and why, can be shown and spoken. `/set show_away on` turns it on, and `/chanset show_away on` for one channel. `speech_away` and `speech_away_background` say whether it is spoken. There was only a sound before. Your own `/away lunch` repeats your message too.
 - Desktop: Hide picture, in the menu of a message, puts a picture away again.
@@ -210,6 +211,8 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Fixed
 
+- Desktop: The Networks window says why a network can't be reached, and not only that it is disconnected.
+- When systemd keeps the key of your passwords and doesn't give it, AppleCat says so, and no longer blames the keyring.
 - An imported server without encryption is tried without it, also when the other servers of its network have it. It never answered.
 - Desktop: A box to choose from says its value in Cthulhu too, and each choice in its list says what it is instead of only "selected". Alt+Down and Alt+Up open and close the list.
 - Terminal: What Tab finds is spoken once. Orca and Cthulhu said it a second time, or the end of it, such as "/search" and then "arch". On a console, Fenrir only reads what Tab added.

@@ -1,0 +1,43 @@
+# Sessions
+
+## Starting it
+
+`applecat-cli` takes these after its name, and `applecat-cli --help` lists them:
+
+- `--data FOLDER` keeps settings, history and passwords in that folder.
+- `--take-over` closes an AppleCat that is running with the same folder, and goes on here.
+- `--version` says which version this is.
+- An `irc:` link opens that server or channel, as in `applecat-cli ircs://irc.example.org/cats`.
+- The path of an `.applecat` package installs that script or plugin, after a question.
+
+Ctrl+Z puts AppleCat in the background of your shell, and `fg` brings it back. It isn't connected for long there, as it stands still. GNU Screen or tmux keeps it going.
+
+## In GNU Screen or tmux
+
+AppleCat goes on there when you detach, and is as you left it when you come back. The title of the window says where you are and what is unread.
+
+- `/set away_when_detached on` marks you away while it is detached, and back when you return. Behind a bouncer it doesn't, as you may be there from another program.
+- When AppleCat is in a window that you don't see, it speaks through your screen reader. [With a screen reader](screen-readers) has more.
+- For 24-bit colors, GNU Screen or tmux has to pass them on. If yours does, type `/terminal_colors all`.
+
+## Over SSH
+
+All of it works the same. What you copy goes to the computer that you sit at, if its terminal allows that. Sounds and speech are those of the computer that AppleCat runs on. If the connection is lost, AppleCat closes, unless it runs in GNU Screen or tmux.
+
+## Together with the desktop version
+
+Both versions share your settings, history and passwords, and one of them runs at a time. To go from one to the other, start the other one:
+
+- **`applecat`** opens a window that offers to close AppleCat in the terminal and go on there.
+- **`applecat-cli`** asks the same in the terminal. Enter alone means no.
+- **`--take-over`** with either version does it without asking, such as over SSH.
+
+The one that was running keeps what you were writing, disconnects and closes. The new one connects to the same networks and opens the same buffer. You are no longer away then, file transfers stop, and Off-the-Record chats have to be started again. If the other one doesn't answer or doesn't close, the new one says so and doesn't start.
+
+With an `irc:` link or a package, you can also have the running one open it.
+
+## Two at once
+
+Start one of them with `--data FOLDER`. It then has settings, history, passwords and connections of its own:
+
+    applecat-cli --data ~/applecat-work

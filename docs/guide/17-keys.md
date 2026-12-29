@@ -1,6 +1,6 @@
 # Keyboard shortcuts
 
-Most of these can be changed on the Keyboard shortcuts page of Settings, which can also give a key to a command. Ctrl+Slash shows the keys as they are now. The terminal has [keys of its own](terminal).
+Most of these can be changed on the Keyboard shortcuts page of Settings, which can also give a key to a command. Ctrl+Slash shows the keys as they are now.
 
 ## Message box
 
@@ -91,8 +91,8 @@ Most of these can be changed on the Keyboard shortcuts page of Settings, which c
 - **Ctrl+Page down**: Next server
 - **Ctrl+Page up**: Previous server
 - **Ctrl+Shift+Q**: Last viewed buffer
-- **Ctrl+Shift+K**: Type to next channel
 - **Ctrl+D**: Last private chat
+- **Ctrl+Shift+K**: Type to next channel
 - **Ctrl+Shift+A**: Next unread
 - **Ctrl+Shift+E**: Previous unread
 - **Ctrl+Shift+N**: First unread message

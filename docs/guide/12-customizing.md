@@ -50,11 +50,11 @@ A variable is a name with a `$` in front that AppleCat fills in, such as `$N` fo
 
 ## Finding a setting
 
-Ctrl+F in Settings finds a setting by any words in its name or the name of its page, and goes to it.
+Ctrl+F in Settings finds a setting by any words in its name or the name of its page, and goes to it. Ctrl+Tab and Ctrl+Shift+Tab go through the tabs of the open page, and Ctrl+Page down and Ctrl+Page up to the next page or the one before.
 
 ## Settings by typing
 
-Everything in Settings has a name for `/set`. `/set` alone lists them all, `/set NAME` says what one is, and `/set NAME VALUE` changes it. Only what your desktop itself keeps has commands instead: `/start_at_login` starts AppleCat when you log in, or no longer when you type it again, and `/open_irc_links` has `irc:` links open in AppleCat. `/set -default NAME` puts one back as it was at first. For a setting that is a list, `/set -add spelling_words purr` adds one word, and `-remove` takes one out.
+Everything in Settings has a name for `/set`. `/set` alone lists them all, `/set NAME` says what one is, and `/set NAME VALUE` changes it. Only what your desktop itself keeps has commands instead: `/start_at_login` starts AppleCat when you log in, or no longer when you type it again, and `/open_irc_links` has `irc:` links open in AppleCat. `/set -default NAME` puts one back as it was at first. `/set -section` lists the sections of settings, and `/set -default -section speech` puts back all of one, as Reset settings in the window does. For a setting that is a list, `/set -add spelling_words purr` adds one word, and `-remove` takes one out.
 
 ## Scripts and plugins
 
@@ -70,10 +70,9 @@ Scripts are written in JavaScript. `/help script` has the commands for making on
 
 If you use another editor, `/script watch hello` loads the script again each time that you save it. `/script check hello` says what to mend before you give it to others. Both are in the menu on Shift+F10 too. For plugins, `/plugin new Hello` begins one.
 
-New script and Edit, on the Scripts tab, open an editor. So do `/script new hello` and `/script edit hello`.
+New script and Edit, on the Scripts tab, open an editor. So do `/script new hello` and `/script edit hello`. What you change there is kept whenever you stop typing for two seconds. If AppleCat or the computer stops before you save, it is there the next time that you open the script.
 
 - Ctrl+S saves. F5 saves the script and loads it again, so that you can try it at once.
 - If something is wrong with it, AppleCat says what and in which line, and puts the caret there. Problems keeps the message.
 - Ctrl+G goes to a line, Ctrl+F finds a text, and F3 and Shift+F3 go to the next and previous place with it.
 - A new line begins as far in as the one before. Tab goes to the buttons.
-- If AppleCat closes before you have saved, your changes are there again when you open the script.

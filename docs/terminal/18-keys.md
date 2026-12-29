@@ -1,0 +1,70 @@
+# Keyboard shortcuts
+
+These are the usual ones. `/shortcuts` lists those that you have, and `/bind` changes them. [Making it your own](customizing) has how.
+
+Some terminals, desktops and screen readers use a few of these keys themselves, and then they don't reach AppleCat. The commands for the same things always work.
+
+## Buffers
+
+- Alt+1 to Alt+0: The first ten buffers, of which 1 is the status buffer
+- Alt+Right: Next buffer
+- Ctrl+N: Next buffer
+- Alt+Left: Previous buffer
+- Ctrl+P: Previous buffer
+- Alt+A: Next unread
+- Alt+Z: Last viewed buffer
+- Alt+Q: Last private chat
+- Alt+W: List buffers
+- Ctrl+X: The next channel to type to, in a buffer that has several. Elsewhere the next network
+- F6: Next part of a split screen
+- Shift+F6: Previous part of a split screen
+
+## Messages
+
+- Page up: The page of messages before
+- Page down: The page of messages after
+- Ctrl+End: Go to the newest message
+- Alt+Up: Previous message
+- Alt+Down: Next message
+- Alt+Home: First message
+- Alt+End: Last message
+- Alt+Shift+Up: Previous mention
+- Alt+Shift+Down: Next mention
+- Alt+R: Reply to the message last read
+- Alt+J: First unread message
+- Alt+O: Older messages
+
+## What there is to know
+
+- Alt+S: Status, which is where you are, how you are connected and what is unread
+- Alt+T: Topic
+- Alt+N: Nick list
+- Alt+Page up: Page up in the nicks at the side
+- Alt+Page down: Page down in the nicks at the side
+- F12: Repeat last speech
+- F1: This guide
+- Alt+K: List keyboard shortcuts
+
+## The line you type in
+
+- Enter: Send
+- Alt+Enter: Start a new line in the message
+- Tab: Finish a nick, a channel, a command or what comes after it
+- Shift+Tab: Go back to the one before
+- Up and Down: What you sent before
+- Ctrl+R: Search what you sent
+- Ctrl+C: Empty the line, or leave a question
+- Escape: Leave a question
+- Ctrl+A and Ctrl+E: The beginning and end of the line
+- Alt+B and Alt+F: A word back and forth
+- Ctrl+W: Remove the word before the cursor
+- Ctrl+U and Ctrl+K: Remove everything before the cursor, or after it
+
+The last few are those of your shell. What you have in `~/.inputrc` counts here too.
+
+## The screen
+
+- Ctrl+L: Draw the screen again. With the plain layout, empty it
+- Ctrl+Z: Put AppleCat in the background of your shell. `fg` brings it back
+
+These have no keys at first, and you can give them some with `/bind`: bold, italic and the other styles, the raw log, Do not disturb, the status bar, backing up and more. `/bind -list` has all of them.

@@ -2,20 +2,20 @@
 
 ## Installing
 
-AppleCat needs 64-bit Linux, on an x86-64 or ARM processor. There are two programs: `applecat` is for the desktop, and `applecat-cli` for the terminal. You can have either or both.
+AppleCat needs 64-bit Linux, on an x86-64 or ARM processor. This guide is about `applecat`, which is for the desktop. `applecat-cli` is AppleCat for the terminal, and has [a guide of its own](https://dev.terrible.fail/applecat/). You can have either or both.
 
 - **On Arch Linux,** build a package from [applecat-pkgbuilds](https://github.com/CatsAreCool710/applecat-pkgbuilds): the desktop version, the terminal version, or both.
-- **Elsewhere,** download the one you want from the [development builds](https://github.com/CatsAreCool710/applecat.linux/releases), unpack it, and start `usr/bin/applecat` or `usr/bin/applecat-cli` in its folder. There is no package for other systems yet, but you can [ask for one](https://github.com/CatsAreCool710/applecat.linux/issues).
+- **Elsewhere,** download `applecat` from the [development builds](https://github.com/CatsAreCool710/applecat.linux/releases), unpack it, and start `usr/bin/applecat` in its folder. If you would like a package for your system, [ask for one](https://github.com/CatsAreCool710/applecat.linux/issues).
 
-The desktop version needs GTK 4.14 or later, and the terminal version needs GNU Readline. Some more is used when your system has it: a keyring or systemd for passwords, PipeWire, PulseAudio or ALSA for sounds, Speech Dispatcher for the system's own voice, WebKitGTK for this guide and other pages, libotr for Off-the-Record, and hunspell dictionaries for spelling.
+AppleCat needs GTK 4.14 or later, and the libraries ICU and OpenSSL, which nearly every system has. Some more is used when your system has it: a keyring or systemd for passwords, PipeWire, PulseAudio or ALSA for sounds, Speech Dispatcher for the fallback voice, WebKitGTK for this guide and other pages, libotr for Off-the-Record, and hunspell dictionaries for spelling.
 
-This guide is about the desktop version, and most of it is true in the terminal too. [In the terminal](terminal) has what is different there.
+Both versions share settings, history and passwords, and one of them runs at a time. When you start `applecat` while `applecat-cli` runs, it asks whether to close that one and go on here.
 
 If IRC itself is new to you, [IRC basics](irc-basics) explains the words and the few commands that everybody uses.
 
 ## The first start
 
-Setup asks for your nick, how AppleCat looks, and what it speaks and plays. Nothing in it is final: Setup in the Help menu opens it again, and Settings (Ctrl+Comma) has much more.
+Setup asks for your nick, how AppleCat looks, and what it speaks and plays. It also asks whether to keep your messages on this computer, start AppleCat when you log in, and open `irc:` links in it. Nothing in it is final: Setup in the Help menu opens it again, and Settings (Ctrl+Comma) has much more.
 
 ## Joining a network
 

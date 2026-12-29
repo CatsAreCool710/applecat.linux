@@ -321,6 +321,9 @@ internal sealed partial class TerminalApp
                 return Done();
             case "help" when typed.Rest.TrimStart('/').ToLowerInvariant() is "buffer" or "window":
                 return HelpWithWindowsAsync();
+            case "guide":
+                _ = ReadGuideAsync(typed.Rest);
+                return Done();
             case "nick" when typed.Rest.Length == 0:
                 Tell("Your nick is " + (NetworkHere is { IsConnected: true } there ? there.Nick : UsualNick));
                 return Done();

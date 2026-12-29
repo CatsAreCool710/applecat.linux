@@ -1,0 +1,37 @@
+# Encryption and files
+
+## Off-the-Record
+
+For private chats with someone whose program has it too. `/otr init` starts it, and needs libotr on your system. Only the two of you can read what is said then, not the server or a bouncer.
+
+To be sure who is there, compare a secret that only you both know:
+
+    /otr authq Where did we meet? Paris
+
+- **It is between two programs.** Your other devices on the same bouncer, and theirs, can't read what is said. They show only the encrypted text, or nothing.
+- **Another key than before** is told to you. The other person may have a new computer, or it is someone else. Compare a secret again before you say anything important.
+- **When someone changes their nick,** the encryption goes along. It ends if the new nick was somebody else's a moment ago. Nothing that you type is sent then until you choose what to do.
+- **When it ends,** also because they closed their program, nothing is sent either until you type `/otr finish` to go on without it, or `/otr init` to start again. So nothing goes out unencrypted by accident.
+
+## FiSH
+
+One key for everyone in a channel or private chat. `/setkey KEY` sets it for the open buffer, `/delkey` stops encrypting and forgets the key, and `/keys` lists the encrypted buffers. Tell others the key some other way than IRC. It is older and weaker than Off-the-Record: whoever gets the key can read everything, also what was said before.
+
+## What AppleCat does with it
+
+What is said there stays out of the history, logs, notifications and scripts. `/set keep_encrypted on`, `notify_encrypted` and `scripts_read_encrypted` change that.
+
+## Sending files
+
+- **To the server:** `/upload ~/Pictures/cat.jpg` uploads a file and gives you its link, with a server or bouncer that takes files. `/upload` alone says how far it is.
+- **To a person (DCC):** `/dcc send ann ~/Pictures/cat.jpg` offers ann a file, which goes straight to them. Each of you learns the other's address, and one of you must be able to accept connections. It isn't encrypted, unless you type `/set file_encryption on` and their client can do that too.
+
+`/dcc get ann` takes the file that ann offers, and `/dcc` lists the transfers. Files go to your folder for downloads, or to what `/set file_folder` says.
+
+AppleCat asks before it takes a file, except from accounts that you trust. `/dcc trust ann` takes files of up to 1 GB from ann's account without asking, and `/dcc trust -remove ann` asks again.
+
+## Direct chats
+
+`/dcc chat ann` asks ann for a chat that goes straight to them and not through the server, or accepts the one that ann asks for. It goes on when the network is lost. You see each other's address.
+
+`/dcc chat -secure ann` encrypts it. Both of you are shown a fingerprint. If it is the same, nobody is in between. `/dcc close chat ann` ends it.

@@ -1,0 +1,65 @@
+# With a screen reader
+
+This page is about what AppleCat does with your screen reader.
+
+## What it leaves out
+
+`/set screen_reader on` leaves out what would be read each time it changes: the status bar, the topic above the messages, and the nicks at the side. The first start asks for this, and `/setup` asks again. Commands and keys say the same things when you want them:
+
+- **Alt+S,** or `/status`, says where you are, how you are connected and what is unread.
+- **Alt+T** says the topic, and `/topic` who set it too.
+- **Alt+N,** or `/names`, says who is in the channel.
+
+Each of the three can be turned on again by itself: `/set status_bar on`, `/set topic_bar on` and `/set nick_list_bar on`.
+
+Who is typing comes at the beginning of the line you type in. While you write something, that line stays as it is.
+
+## Who says what
+
+- **What comes on the screen** is read by your screen reader, on a text console and in a terminal window. AppleCat leaves that to it, so nothing is said twice.
+- **While AppleCat isn't on the screen,** it hands your screen reader what there is to say. That is so on another console, on the desktop while AppleCat runs on a console, and in another window of tmux or GNU Screen.
+
+What you hear in the second case is up to the settings for the background, such as only mentions and private messages. [Speech, sounds and notifications](speech-sounds) has them.
+
+## Which screen readers
+
+- **Fenrir,** in its newer version that is written in Go
+- **Orca,** version 49 or later
+- **Cthulhu**
+
+If more than one is running, the one that you hear right now speaks: Fenrir on a text console, and on the desktop that of the desktop. `/set speech_through` chooses one of them, with `auto`, `orca`, `cthulhu`, `fenrir` or `none`. If AppleCat doesn't find Fenrir, `/set fenrir_socket` takes the path of its socket.
+
+What Orca and Cthulhu get this way goes to the braille display too.
+
+If something reads badly with yours, that is a bug. [Troubleshooting](troubleshooting) says how to report it.
+
+## The fallback voice
+
+With no screen reader running, AppleCat is silent. `/set speech_fallback_voice on` turns on a voice for that, which also speaks what is on the screen. It comes from Speech Dispatcher, and is off at first. It speaks whenever AppleCat reaches neither Fenrir, Orca nor Cthulhu directly, so leave it off with another screen reader or an older Orca, or both speak. `voice`, `voice_speed`, `voice_pitch` and `voice_volume` say how it sounds.
+
+## Reading messages
+
+- **Alt+Up and Alt+Down** read message by message, and Alt+Home and Alt+End the first and last one.
+- **Alt+Shift+Up and Alt+Shift+Down** read the mentions of you.
+- **Alt+R** replies to the message that was read last.
+- **Alt+J** goes to the first message you haven't read.
+- **F12** says the last thing again, and `/again 3` what was said three back.
+- **`/last 3`** reads the third newest message, and `/spell` spells the nick of whoever spoke last.
+
+How a message reads there has settings of its own. `/format reading` with a preset changes it, and `/format list` lists the presets.
+
+With `/set terminal_layout plain`, new messages are only written above the line you type in, and nothing on the screen changes afterwards.
+
+## Too much, or too little
+
+- `/ftts` turns all speech on or off, `/ftts here` this buffer, and `/ftts background` what is spoken while AppleCat isn't on the screen.
+- `/speech #cats on` speaks #cats also while it isn't open, and `/speech off` stops this one. Mentions are still spoken.
+- `/set speech_summary on` counts the messages of a busy channel after the first few.
+- `/speechfilter` and a text leaves out messages with it, such as the lines of a file server. `/speechignore bot` leaves out all that bot says.
+- `/set speech_nick_once on` says a nick only once for several messages in a row, and `speech_links` and `speech_emoji` make links and emoji shorter.
+
+These are about what AppleCat itself says. What is on the screen is read by your screen reader in its own way.
+
+## Keys that clash
+
+If a key does something in your screen reader, your terminal or your desktop, it may not reach AppleCat. The commands for the same things always work, and `/bind` changes every key. [Keyboard shortcuts](keys) has more.

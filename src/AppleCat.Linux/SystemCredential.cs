@@ -29,7 +29,9 @@ internal sealed class SystemCredential : IKeyPlace
 {
     private const string Id = "applecat-key";
 
-    public string Name => "systemd";
+    public const string Place = "systemd";
+
+    public string Name => Place;
 
     public string? Keep(byte[] key) =>
         Run("encrypt", Convert.ToBase64String(key)) is { Length: > 0 } made && Find(made) is { } kept && kept.AsSpan().SequenceEqual(key) ? made : null;

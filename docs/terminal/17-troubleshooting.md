@@ -1,0 +1,100 @@
+# Troubleshooting
+
+## The terminal
+
+**A key does nothing, or something else.** Your terminal, your desktop or your screen reader may use it. The commands for the same things always work, `/shortcuts` lists the keys that AppleCat has, and `/bind` changes them.
+
+**Colors or signs are wrong.** AppleCat finds out what your terminal can do. [How it looks](look) has the settings for when it is wrong, such as `/terminal_colors 16` and `/terminal_encoding ascii`.
+
+**The screen is a mess.** Something else wrote on it. Ctrl+L draws it again.
+
+**It says that AppleCat is already running.** One AppleCat runs with a data folder at a time, on the desktop or in a terminal. Type yes to go on here. [Sessions](sessions) has how to run two.
+
+## Connecting
+
+**It can't connect.** The server's own buffer or the status buffer says why. Check the address and the port with `/server list`: 6697 is usual with TLS, and 6667 without. If other networks work, this one may be down.
+
+**The certificate can't be trusted.** AppleCat says what is wrong with it. If it has expired or the server signed it itself, ask the people who run the network for its fingerprint. When it is the one that AppleCat shows, you can trust that certificate and no other. If you can't ask anyone, don't. Also check the date on your computer: with a wrong one, every certificate looks expired.
+
+**It says that you connect too often, or are throttled.** AppleCat waits longer then. Each new try by hand makes it worse.
+
+**You are banned.** AppleCat stops trying. The message usually says whom to write to. Behind a bouncer, AppleCat stays connected to the bouncer.
+
+**The connection is lost again and again.** AppleCat comes back by itself, more slowly each time. `/lag` shows whether the connection is slow.
+
+**It breaks every few minutes, always after the same time.** That is often IPv6: some routers give out addresses that run out too soon. AppleCat goes over to IPv4 by itself after the first time. To begin with IPv4, type `/set ip_version prefer_ipv4`. If the server has only IPv6, look for a newer version of your router's software.
+
+**A quiet connection is cut off.** Some routers forget connections that say nothing. A lower number, such as `/set ping_seconds 30`, keeps it going.
+
+## Nick and login
+
+**Your nick is taken.** AppleCat takes one of your alternate nicks, or yours with a number, and goes back to yours when it is free. If it is you from a connection that broke, `/ns ghost NICK PASSWORD` or `/ns regain NICK PASSWORD` frees it, depending on the network.
+
+**The login fails.** Check the account name: it can differ from your nick. If the network has no SASL, use NickServ, as [Networks](networks) says. Some want you to confirm your email address first.
+
+**You can't join a channel.** [IRC basics](irc-basics) has what each reason means. If you have to be logged in, put the login into the network's settings and don't type it each time. With a password (SASL), you are logged in before AppleCat joins anything.
+
+## Messages
+
+**A message wasn't sent.** AppleCat says why. The text is in the line again, or Up brings it back.
+
+**The times are wrong.** AppleCat shows the server's time, in your time zone. If a server's clock is wrong, type `/set timestamp_own_clock on`.
+
+**Old messages are missing.** What your bouncer or server no longer has can't be brought back. `/set keep_history` says whether the history on this computer is on, and `/set history_days` how long it is kept.
+
+**You don't see someone's messages.** `/ignore` lists everyone you ignore, `/filter` the texts that hide messages, and `/requests` who is waiting to be accepted.
+
+**Joins and quits are missing.** They can be hidden, grouped, or left out for people who haven't said anything lately. `/buffer hidelevel` says what is hidden here, and `/set hide_levels`, `group_traffic` and `smart_filter` are for everywhere.
+
+## Speech, sounds and notifications
+
+**AppleCat isn't heard from another console or window.** Check these in turn:
+
+1. Is speech on? `/ftts` turns it on or off and says which, and `/ftts background` that for the background.
+2. Is it on here? `/ftts here` does the same for the open buffer.
+3. Is Do not disturb on? `/dnd` turns it on or off.
+4. Is `/set speech_through` on `auto`, or on the screen reader in use? AppleCat speaks to Orca directly from version 49 on, to Cthulhu, and to Fenrir in its newer version that is written in Go.
+
+Without a screen reader, nothing is spoken unless you type `/set speech_fallback_voice on`. That voice comes from Speech Dispatcher, which has to be installed.
+
+**Too much is spoken.** See [With a screen reader](screen-readers).
+
+**There are no sounds.** `/set sounds`, `/set sound_volume` and `/soundprofile` say what is on. Many sounds in a short time are held back. `/set sound_system` has PipeWire, PulseAudio and ALSA to choose from. A sound of your own plays for 15 seconds at most.
+
+**There are no notifications.** They need a desktop that is running for the same user. They come only while AppleCat isn't in front, unless you type `/set notify_in_front on`. Your desktop may have a Do not disturb of its own.
+
+## Passwords
+
+**AppleCat forgets passwords.** It keeps the key to them in the keyring of your desktop, or has systemd protect it. When it finds neither, it says so, and forgets passwords when it closes. [Updates and privacy](updates-privacy) has more.
+
+**Your saved passwords can't be reached.** The keyring that has their key is locked or isn't running. Unlock it, and start AppleCat again. Until then, new passwords are forgotten when AppleCat closes, and the saved ones stay as they are.
+
+## Files
+
+**A file offered to you, or by you, doesn't start.** It goes straight from one computer to the other, so one of the two has to accept connections. `/set file_connection` can have the other side do that. If you are behind a router, choose a few ports with `/set file_ports` and open them in the router. When the server or your bouncer takes files, uploading is much easier.
+
+## Scripts and plugins
+
+If something odd started after you added one, turn it off and try again. `/debug errors` lists their mistakes. One that needs a newer AppleCat says so.
+
+## Off-the-Record
+
+**It isn't there.** It needs libotr, which most distributions have as a package.
+
+## Finding out more
+
+- **`/rawlog open`** writes each line to and from the servers to a file, and `/rawlog close` ends it. Passwords are hidden in it. Messages aren't, so look through it before you show it to anyone. `/raw_log` shows the lines here.
+- **`/debug sounds`** shows each sound, and why it didn't play.
+- **`/debug line`** tells all about the newest line, such as its levels and hidden characters.
+- **`/cap`** lists what a server can do and what of that is used.
+- **`/debugreport`** has versions, the settings that you changed and the latest errors. It leaves out nicks, channels, networks, addresses, messages and passwords.
+
+## Reporting a problem
+
+Open an issue in [AppleCat for Linux](https://github.com/CatsAreCool710/applecat.linux) on GitHub. Issues are public. Say:
+
+- what you did, what you expected, and what happened
+- the version, from `/about`
+- your distribution, and your terminal
+- your screen reader and its version, if it is about reading
+- the debug report, after you have read it

@@ -1,0 +1,58 @@
+# How it looks
+
+## The whole screen, or line by line
+
+`/set terminal_layout` has two:
+
+- **`windows`** takes the whole screen, with the topic, the messages, the status bar and the line you type in. It can be split to show [several buffers](buffers).
+- **`plain`** only writes new messages above the line you type in. Nothing changes afterwards, and your terminal's own scrollback and search have the messages. The pages of Page up are written below what is there.
+
+## The status bar
+
+It has where you are, your nick, the modes, how slow the connection is, who is typing, and which buffers have something new. A `!` after a buffer there means that someone wants you. The title of the terminal says where you are and what is unread too.
+
+`/status_bar` turns it on and off. `/set status_bar_parts` says what is in it and in which order, from window, network, nick, modes, lag, typing, activity, scripts, more and time:
+
+    /set status_bar_parts time window nick activity
+
+`more` says how much is below when you went back in the messages. `/set -default status_bar_parts` goes back to the usual ones.
+
+## Who is typing
+
+It comes at the beginning of the line you type in, as in `[#cats] [ann is typing...]`, and goes away when they stop. From three on, it says how many there are, and `/set typing_names` changes that number. `/set typing_place messages` puts it between the messages instead, and `/set show_typing off` shows it nowhere.
+
+## The topic and the nicks
+
+`/set topic_bar off` takes away the topic above the messages. `/set nick_list_bar on` shows the nicks beside a channel, which Alt+Page up and Alt+Page down go through. `/set nick_list_bar_width 24` makes that wider.
+
+## Messages
+
+- `/format list` lists presets, and `/format messages 2` takes one. `/set message_layout` has nicks in columns, for example.
+- `/set timestamp_screen after` puts the time at the end of a message, and `none` leaves it out. `timestamp_format` says how it is written, `timestamp_seconds` adds seconds, and `timestamp_once` shows it only when it changes.
+- `/set nick_brackets` says what is around a nick.
+- `/set group_traffic on` puts joins, parts and quits in a row in one line, and `/set fold_messages 500` shows only the start of longer messages. `/unfold` writes all of the newest one.
+
+## Colors
+
+Colors follow your settings and your color theme, and are made readable on the background of your terminal.
+
+- `/colortheme` lists the themes, and `/colortheme Midnight` uses one. `/colortheme show Twilight` shows a few messages in its colors. `/colortheme default` goes back to the usual ones.
+- `/set color.link orange` changes one color, and `/set color` lists all of them. `/colors -reset -yes` puts all back.
+- `/nick_color ann purple` gives ann a color of your own.
+- `/set bold_text on` makes messages bold, and `/set show_colors off` leaves out the colors that others put in theirs.
+- `/colortheme save My colors` keeps the colors you have now as a theme, and `/colortheme export My colors` makes a file of it for others.
+
+## What your terminal can do
+
+AppleCat finds this out by itself, on the Linux console and in GNU Screen and tmux too. If it is wrong, these set it:
+
+- `/terminal_colors` is `auto`, `all`, `256`, `88`, `16`, `8` or `none`. `NO_COLOR` turns colors off as well.
+- `/terminal_encoding` is `auto`, `utf-8`, `ascii`, or another encoding such as `ISO-8859-1`. Letters that it doesn't have are written with the closest ones, and emoji by their names. With `auto`, it is what `LC_ALL`, `LC_CTYPE` or `LANG` say.
+- `/terminal_background` is `own`, or `theme` for the background of your color theme while AppleCat runs. That doesn't work in GNU Screen or on the Linux console.
+- `/terminal_wide_signs on` is for terminals that show signs such as arrows twice as wide, as some do for Chinese, Japanese and Korean.
+
+Ctrl+L draws the screen again.
+
+## The mouse
+
+`/set mouse on` lets you click on a part of the screen and use the wheel. It is off at first, so that your terminal can select text as usual. With it on, selecting takes Shift in most terminals.

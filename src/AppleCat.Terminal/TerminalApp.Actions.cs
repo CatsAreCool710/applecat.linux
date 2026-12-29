@@ -324,6 +324,7 @@ internal sealed partial class TerminalApp : IClientActions
         Add("setup", "Setup", "", () => _ = SetUpAsync());
         Add("backup", "Back up", "", () => _ = BackUpAsync());
         Add("restore", "Restore a backup", "", () => _ = RestoreAsync());
+        Add("guide", "Guide", "F1", () => _ = ReadGuideAsync(""));
         Add("whats_new", "What's new in each version", "", () => Write(MorePages.TextOf(MorePages.WhatIsNew(_app))));
         Add("about", "About AppleCat", "", () => Tell($"AppleCat {ChatApp.Version} for Linux, in the terminal. Free software under the GNU General Public License, version 3 or later. Your data is in {_folder}"));
         Add("exit", "Exit", "", () => _ = QuitAsync(""));
@@ -461,7 +462,7 @@ internal sealed partial class TerminalApp : IClientActions
     private void TellCommands() => Tell(
         $"Commands: {string.Join(", ", Commands.Offered(_app).Select(c => c.Name).Order(StringComparer.Ordinal))}\n"
         + $"In the terminal: {string.Join(", ", _actions.Where(a => !a.Id.StartsWith("conversation_", StringComparison.Ordinal)).Select(a => a.Id).Order(StringComparer.Ordinal))}\n"
-        + "Type /help and a command to see how to use it, /shortcuts for the keys, and /set for the settings");
+        + "Type /help and a command to see how to use it, /shortcuts for the keys, /set for the settings, and /guide for the guide");
 
     private void TellKeys()
     {

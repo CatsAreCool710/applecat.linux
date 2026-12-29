@@ -10,17 +10,17 @@
 
 **You are banned.** AppleCat stops trying. The message usually says whom to write to. Behind a bouncer, AppleCat stays connected to the bouncer.
 
-**The connection is lost again and again.** AppleCat comes back by itself, more slowly each time. The lag in the status bar (Ctrl+Shift+G says it) shows whether the connection is slow.
+**The connection is lost again and again.** AppleCat comes back by itself, more slowly each time. Ctrl+Shift+G says the lag, which shows whether the connection is slow. The status bar has it when it is more than a second.
 
-**It breaks every few minutes, always after the same time.** That is often IPv6: some routers give out addresses that run out too soon. AppleCat goes over to IPv4 by itself after the first time. To begin with IPv4, choose to prefer IPv4 under Connection in Settings, or type `/set ip_version prefer_ipv4`. If the server has only IPv6, look for a newer version of your router's software.
+**It breaks every few minutes, always after the same time.** That is often IPv6: some routers give out addresses that run out too soon. AppleCat goes over to IPv4 by itself after the first time. To begin with IPv4, choose Prefer IPv4 under Connection in Settings, or type `/set ip_version prefer_ipv4`. If the server has only IPv6, look for a newer version of your router's software.
 
 **A quiet connection is cut off.** Some routers forget connections that say nothing. A lower number of seconds between two checks, under Connection, Reconnecting, keeps it going.
 
 ## Nick and login
 
-**Your nick is taken.** AppleCat takes one of your alternate nicks, or yours with a number, and goes back to yours when it is free. If it is you from a connection that broke, `/ns ghost NICK PASSWORD` or `/ns regain NICK PASSWORD` frees it, depending on the network.
+**Your nick is taken.** AppleCat takes one of your alternate nicks, or yours with a number, and goes back to yours when it is free. The alternate nicks are on the General page of Settings, under Program (`/set alternate_nick ann_`), or in the settings of the network. If it is you from a connection that broke, `/ns ghost NICK PASSWORD` or `/ns regain NICK PASSWORD` frees it, depending on the network.
 
-**The login fails.** Check the account name: it can differ from your nick. If the network has no SASL, choose NickServ as the login method. Some want you to confirm your email address first.
+**The login fails.** Check the account name: it can differ from your nick. If the network has no SASL, choose NickServ password as the login method. Some want you to confirm your email address first.
 
 **You can't join a channel.** [IRC basics](irc-basics) has what each reason means. If you have to be logged in, put the login into the network's settings and don't type it each time. With a password (SASL), you are logged in before AppleCat joins anything.
 
@@ -34,7 +34,7 @@
 
 **You don't see someone's messages.** Look at Ignored, friends, relay bots and nick colors in the Tools menu, which has everyone you ignore, and at the filters under Messages in Settings. Someone new may wait under message requests in the Tools menu.
 
-**Joins and quits are missing.** They can be hidden, grouped, or left out for people who haven't said anything lately. The tab Joins, parts and quits in the channel's settings has what is shown there.
+**Joins and quits are missing.** They can be hidden, grouped, or left out for people who haven't said anything lately. The page Joins, quits and away in the channel's settings (Alt+Enter) has what is shown there.
 
 ## Speech, sounds and notifications
 
@@ -59,6 +59,8 @@ With one, look at Speak through under Speech, How it is spoken. It should be the
 
 **This guide is plain text, with its links in a list below it.** Pages like this one are web pages when WebKitGTK for GTK 4 is installed. The package is webkitgtk-6.0 on Arch Linux, libwebkitgtk-6.0-4 on Debian and Ubuntu, and webkitgtk6.0 on Fedora. Start AppleCat again after you install it.
 
+**The window stays empty or black, or flickers.** Turn off "Draw with the graphics card" under Appearance, Window in Settings, or type `/set graphics_acceleration off`. It counts from the next start.
+
 **There are no notifications.** They come only while AppleCat isn't in front, unless you change that. Your desktop may have a switch for AppleCat as well, and a Do not disturb of its own.
 
 **The window is gone, but AppleCat still runs.** It keeps running when you close it, if you turned that on under General. Start AppleCat again to bring the window back, or use its icon in the tray where your desktop has one.
@@ -67,13 +69,15 @@ With one, look at Speak through under Speech, How it is spoken. It should be the
 
 **AppleCat forgets passwords.** It keeps the key to them in the keyring of your desktop, or has systemd protect it. When it finds neither, it says so, and forgets passwords when it closes. [Updates and privacy](updates-privacy) has more.
 
+**Your saved passwords can't be reached.** The keyring that has their key is locked or isn't running. Unlock it, and start AppleCat again. Until then, new passwords are forgotten when AppleCat closes, and the saved ones stay as they are.
+
 ## Files
 
 **A file offered to you, or by you, doesn't start.** It goes straight from one computer to the other, so one of the two has to accept connections. Under File transfers in Settings, change the DCC send mode so that the other side does that. If you are behind a router, choose a few ports there and open them in the router. When the server or your bouncer takes files, uploading is much easier.
 
 ## Scripts and plugins
 
-If something odd started after you added one, turn it off in Scripts and plugins and try again. One that needs a newer AppleCat says so.
+If something odd started after you added one, unload it in Scripts and plugins and try again. One that needs a newer AppleCat says so.
 
 ## Off-the-Record
 
@@ -94,7 +98,7 @@ If something odd started after you added one, turn it off in Scripts and plugins
 Open an issue in [AppleCat for Linux](https://github.com/CatsAreCool710/applecat.linux) on GitHub. Issues are public. Say:
 
 - what you did, what you expected, and what happened
-- the version, from About AppleCat, or from `/about` in the terminal
-- your distribution, and your desktop or terminal
+- the version, from About AppleCat
+- your distribution, and your desktop
 - your screen reader and its version, if it is about reading
 - the debug report, after you have read it

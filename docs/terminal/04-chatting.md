@@ -1,0 +1,111 @@
+# Chatting
+
+## Writing
+
+Enter sends, and Alt+Enter starts a new line in the message. Text that starts with a / is a command, and all of them are on the [commands](commands) page. Start with // to send a / as text. A command leaves the line when you press Enter, also when it can't be done. Up brings it back to change it. What you typed and didn't send is kept when AppleCat closes.
+
+The line works like that of your shell, and also uses what you have in `~/.inputrc`.
+
+Tab finishes what you began: a nick, a channel, a command and what comes after it, a setting, a file, or an emoji's name such as `:cat`. Press it again for the next one, and Shift+Tab for the one before. In an empty line, Tab goes through the people you wrote with last. After `/topic `, it puts in the topic there is, so that you can change a part of it.
+
+Up and Down go through what you sent before, and Ctrl+R searches it. Ctrl+C empties the line.
+
+### Bold and colors
+
+`/bold`, `/italic`, `/underline`, `/strikethrough`, `/monospace`, `/reverse`, `/color` and `/plain` put the code for that style in the line. They have no keys at first, and you can give them some:
+
+    /bind F2 bold
+
+A color takes its number after it, such as 4 for red. `/colors` shows the 16 usual ones with their numbers. The codes are letters in reverse in the line you type in: B for bold, C for a color, I, U, S for strikethrough, M for monospace, V for reverse, and O for plain text. While a screen reader runs, they are `^B`, `^C` and so on.
+
+## Answering
+
+`/reply Yes, I am` answers the last message that mentions you, and `/reply -3 That works` the third newest. After you read a message with Alt+Up, Alt+R replies to that one. `/react :thumbsup:` reacts to the last message. Which of these there are depends on the server.
+
+Older programs don't show which message a reply is for. AppleCat can quote it for them, with `/set reply_quote on`.
+
+## Mentions
+
+A message mentions you when your nick is in it as a word of its own. If your nick is a common word, `/set nick_at_start_only on` counts it only at the start of a message.
+
+`/hilight kittens` makes kittens count as a mention too, `/hilight -channel dinner*` only in this channel, where a `*` stands for any letters, and `/dehilight kittens` ends it.
+
+Alt+Shift+Up and Alt+Shift+Down read the mentions of you in the open buffer. `/mentions` lists the latest ones from every buffer with numbers, and `/mentions goto 2` goes to the second newest.
+
+## Copying
+
+`/copy` copies the last message, and `/copy 3` the third last. `-words` copies only what was said, `-time` puts the time before it, and `/copy -last 5` copies the last five. Over SSH, it goes to the computer you sit at, if its terminal allows that.
+
+## Links
+
+`/url` opens the newest link in your browser, and `/url 2` the second newest. `/urls` lists the links here with their numbers, `/url copy 1` copies one, and `/url goto 1` goes to its message. `/title` says what the page of the last link is called.
+
+`/set link_titles on` looks up the title of every new link. That is off at first, because the sites see your address, or that of your proxy.
+
+Some links pretend to go to another site, with a letter of another alphabet that looks like an ordinary one, or with a well-known name in front of an @. AppleCat says where such a link really goes, and asks before it opens it. `/set link_guard off` turns that off. `link_trusted` and `link_unwanted` are lists of sites that it never or always asks about:
+
+    /set -add link_trusted example.org
+
+## Bookmarks
+
+`/bookmark 3 the recipe` keeps the third newest message for later, with a note. `/bookmarks` lists them with numbers, `/bookmarks goto 2` goes to one, and `/bookmarks remove 2` removes it.
+
+`/resend` sends a message once more that didn't go out.
+
+## What you missed
+
+`/missed` says what came here while you were away: how many messages, who wrote, and how many mention you. With `/set speech_missed 10`, AppleCat says it by itself when you come back after ten minutes or more.
+
+## Lists and questions
+
+A search, the channel list or a list from a script is written as numbered lines. Type the number of one to choose it, words to look for, or press Enter to close the list. A command closes it too.
+
+Questions where a mistake would matter need the whole word `yes`. If you pasted a command, AppleCat asks before it runs. `/set paste_commands off` turns that off.
+
+## Long texts
+
+Pasted lines go into the line you type in, and are only sent when you press Enter. When a text would make five messages or more, AppleCat asks what to do. Answer with a word, or its first letter:
+
+- **`upload`** puts it on the server as a file and sends the link, when the server takes files.
+- **`line`** joins it into one line.
+- **`paste`** puts it on a paste site and sends the link. Anyone who has the link can read it.
+- **`send`** sends it as it is.
+- **`no`** leaves it in the line.
+
+Which of these there are depends on the text and on where you are. In an encrypted chat, there is no upload and no paste site.
+
+`/cancel` stops a long text that is still being sent. `/set paste_` lists the settings for all this, such as `paste_verify_lines` for how many messages it takes to be asked, and `paste_site`. `/paste ~/notes.txt` puts a text file on the paste site and gives you the link. `/help paste` has the sites.
+
+## Private chats
+
+`/query ann` opens one, and Alt+Q goes to the last one.
+
+**Message requests:** with `/set hold_strangers on`, private messages from strangers wait until you accept them. You hear once that someone wrote. `/requests` lists who is waiting, and `/requests accept bob`, `refuse` or `ignore` decides. Friends, people you wrote to and people in your channels aren't strangers.
+
+**Spam:** `/spam on` turns the protection on. A message that comes again and again, or that names many people at once, isn't spoken then and makes no sound. `/spam` lists what was caught. People you know are never taken for spam.
+
+**Floods:** `/set autoignore_level MSGS NOTICES CTCPS INVITES` ignores who sends you too much of these in a few seconds. `/help flooding` has the numbers for it.
+
+**Scams:** AppleCat warns you when a stranger's nick passes for NickServ or a friend of yours, and when someone wants you to type a command that could give them your account.
+
+**Read receipts** are off at first, and work both ways: `/set read_receipts on`.
+
+**Your profile,** on networks that keep them: `/profile` asks for all of yours at once, and `/profile ann` says what ann says about themselves.
+
+## People
+
+`/whois ann` tells who ann is. `/friend ann` tells you when ann comes online or leaves, and `/friend` lists your friends. `/ignore ann` hides what ann writes, `/ignore -time 30m ann` for half an hour, and `/ignore` lists who is ignored.
+
+`/names` or Alt+N lists who is in the channel.
+
+## Being away
+
+`/away Lunch` tells others that you are away, and `/back` that you are here. `/away -time 30m Lunch` is for half an hour. `/awaylist` lists who is away here and why.
+
+- `/set auto_away 15` marks you away after 15 minutes without a key.
+- `/set back_on_message on` marks you back when you send a message.
+- `/set away_answer on` answers private messages while you are away, once for each person.
+- `/awaytell` has this channel told when you go and when you are back. Many channels don't welcome that, so none is told until you turn it on there.
+- `/set away_when_detached on` is for GNU Screen and tmux. See [Sessions](sessions).
+
+You are told when a friend goes away or comes back, or someone you have a private chat with. For everyone else, `/set show_away on`.

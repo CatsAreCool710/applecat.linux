@@ -13,6 +13,8 @@
     <AssemblyAttribute Include="System.Runtime.Versioning.SupportedOSPlatformAttribute">
       <_Parameter1>linux</_Parameter1>
     </AssemblyAttribute>
+    <!-- The guide of this version, for /guide. -->
+    <EmbeddedResource Include="../../docs/terminal/*.md" LogicalName="Guide/%(Filename)" />
     <None Include="../../LICENSE" CopyToOutputDirectory="PreserveNewest" Link="Licenses/GPL-3.0.txt" />
     <ProjectReference Include="../AppleCat.Forms/AppleCat.Forms.csproj" />
     <ProjectReference Include="../AppleCat.Linux/AppleCat.Linux.csproj" />

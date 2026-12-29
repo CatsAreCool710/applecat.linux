@@ -58,10 +58,11 @@ public sealed class LinuxSecrets : SecretFile
         {
             if (File.Exists(file))
             {
-                return JsonSerializer.Deserialize<KeyNote>(File.ReadAllText(file)) is { } note
-                    && places.FirstOrDefault(p => p.Name == note.Place)?.Find(note.Where) is { Length: 32 } known
+                var note = JsonSerializer.Deserialize<KeyNote>(File.ReadAllText(file));
+                return places.FirstOrDefault(p => p.Name == note?.Place)?.Find(note!.Where) is { Length: 32 } known
                     ? new LinuxSecrets(folder, known)
-                    : new ForgetfulSecrets("Your saved passwords can't be reached, because the keyring that has their key is locked or isn't running. Until it is, new ones are forgotten when AppleCat closes");
+                    : new ForgetfulSecrets($"Your saved passwords can't be reached, because {(note?.Place == SystemCredential.Place
+                        ? "systemd didn't give the key to them" : "the keyring that has their key is locked or isn't running")}. Until it is there, new ones are forgotten when AppleCat closes");
             }
 
             var key = RandomNumberGenerator.GetBytes(32);

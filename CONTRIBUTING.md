@@ -20,7 +20,7 @@ Three repositories, each with the next as a submodule:
   - `src/AppleCat.Linux`: what both versions share, such as passwords, notifications and sounds.
   - `src/AppleCat.Forms`: what the windows of every system have in common, without any toolkit: forms and pages for the settings and dialogs, menus, shortcuts, how a message is put together, and how the message box behaves. The Mac version has a copy.
   - `src/AppleCat.Gtk`: the version for the desktop. It only shows what the others decide. Building it needs nothing else, but the guide and other pages to read are only web pages where WebKitGTK is installed: webkitgtk-6.0 on Arch Linux, libwebkitgtk-6.0-4 on Debian and Ubuntu, webkitgtk6.0 on Fedora.
-  - `src/AppleCat.Terminal`: the version for the terminal.
+  - `src/AppleCat.Terminal`: the version for the terminal. Its guide is in `docs/terminal`, and that of the desktop in `docs/guide`.
 - **`applecat.core`**: everything AppleCat does apart from its windows: conversations, settings, history, commands, sounds, what is spoken and in what words. No interface code and no code for only one system. The Windows version uses it too.
 - **`applecat.irc`**: IRC itself. It knows nothing about AppleCat.
 

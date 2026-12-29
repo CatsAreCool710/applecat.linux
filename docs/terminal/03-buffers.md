@@ -1,0 +1,60 @@
+# Buffers
+
+Everything that you have open is a buffer: the status buffer, each channel and each private chat. `/window` and `/w` work as well as `/buffer`, and `/wc` closes one.
+
+The status buffer is always number 1. What servers say comes there, and commands that you type there go to the network you used last. Ctrl+X goes to the next network.
+
+You see the open buffer, and what is said about the others: mentions, private messages, and whatever else you choose with the [speech settings](speech-sounds). When you go to another buffer, it shows what you haven't seen there.
+
+## Going from one to the next
+
+- **Alt+1 to Alt+0** open the first ten buffers, and `/buffer 12` or `/12` any of them.
+- **Alt+Left and Alt+Right,** or Ctrl+P and Ctrl+N, go to the previous and next one.
+- **Alt+A** goes to the next one with something unread, mentions and private messages first.
+- **Alt+Z** goes back to the one you were in before, and Alt+Q to the last private chat.
+- **Alt+W** lists all buffers with their numbers, as `/buffer` does.
+- **`/goto cats`** opens the one with cats in its name.
+
+## Reading back
+
+Page up and Page down go back and forth in the messages, and load older ones at the beginning. Ctrl+End goes to the newest. Alt+J goes to the first message you haven't read. `/set scroll_half_pages on` makes a page half as long.
+
+To go message by message, use Alt+Up and Alt+Down, and Alt+Home and Alt+End for the first and last one. [History and logs](history) has searching.
+
+`/unread` says which buffers have something new, `/catchup` reads what you haven't read here, and `/markread` marks it as read. `/markread -all` does so everywhere.
+
+## Closing
+
+`/close` closes the open buffer and leaves the channel. You are back in the one you used last. `/set buffer_after_close neighbor` goes to the next one instead. `/part -keep` leaves the channel, and its messages stay open to read.
+
+## Their order and numbers
+
+`/buffer move up` moves the open buffer one number up, and `/buffer move 5` to the fifth place. `/pin` keeps it above the others. `/layout save` has every buffer keep its number, also after a restart, and `/layout save evening` and `/layout load evening` keep several such orders.
+
+## Settings of one buffer
+
+`/chanset` lists what can be different in the open buffer, and `/chanset muted on` changes one. `/chanset -default muted` puts it back.
+
+## Several channels in one buffer
+
+`/buffer new pets #cats #dogs` makes a buffer that shows both, and each message says where it is from. What you type goes to one of them, which the start of the line names.
+
+- Ctrl+X goes to the next one to type to, and `/buffer talk #dogs` to one of your choice.
+- `/buffer add #birds` and `/buffer remove #birds` change what is in it.
+- `/buffer name animals` gives it another name.
+- `/buffer close` closes it. Its channels stay joined, and have places of their own again.
+
+A buffer can also take lines of some kinds from everywhere. `/buffer new notices NOTICES` makes one that has all notices. `/help own_buffers` and `/help levels` have more.
+
+## Splits
+
+You can see several buffers at once, below or beside each other.
+
+- `/buffer split` shows another buffer below this one, and `/buffer split right` one beside it. A number after it says which, as in `/buffer split right 3`.
+- F6 and Shift+F6 go from one to the next. So do `/buffer up`, `down`, `left` and `right`.
+- `/buffer grow` and `shrink` change the height, and `wider` and `narrower` the width. A number after them says by how much. `/buffer balance` makes all the same size.
+- `/buffer zoom` shows only this one, until you type it again.
+- `/buffer stick` keeps a buffer in its place while you open others.
+- `/buffer unsplit` takes this one away, and `/buffer unsplit all` all the others.
+
+The next start has them again. Splits are for the layout that takes the whole screen, so `/buffer split` turns that on when you use the plain one.

@@ -244,6 +244,7 @@ terminal/conversations
 terminal/do_not_disturb
 terminal/exit
 terminal/first_unread
+terminal/guide
 terminal/italic
 terminal/last_query
 terminal/last_window

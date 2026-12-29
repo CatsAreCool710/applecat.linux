@@ -1,0 +1,70 @@
+# Getting started
+
+`applecat-cli` is AppleCat for the terminal, on a text console, in a terminal window or over SSH. Everything in it is done with commands and keys.
+
+## Installing
+
+On Arch Linux, there are packages for the terminal version alone, for the desktop version, and for both together. They are in [applecat-pkgbuilds](https://github.com/CatsAreCool710/applecat-pkgbuilds). For other systems, the [releases](https://github.com/CatsAreCool710/applecat.linux/releases) have an archive to unpack.
+
+If IRC itself is new to you, [IRC basics](irc-basics) explains the words and the few commands that everybody uses.
+
+## The first start
+
+Type `applecat-cli`. AppleCat asks two things:
+
+1. **Your nick.** It suggests your name on this computer. Press Enter to keep it, or type another one.
+2. **Whether you use a screen reader.** With yes, it leaves out the status bar and the topic above the messages, as they would be read each time they change. Alt+S and Alt+T say what is in them.
+
+Escape leaves a question, and a command does too. `/setup` asks both again, `/nick ann` changes your nick, and `/set screen_reader on` or `off` changes the second answer.
+
+## What is on the screen
+
+AppleCat takes the whole screen. From top to bottom, there are:
+
+- the topic of the channel
+- the messages of the open buffer
+- the status bar
+- the line you type in, which begins with where you are
+
+When you leave, what was there before comes back. If you would rather have new messages only written above the line you type in, type `/set terminal_layout plain`. [How it looks](look) has more about both.
+
+## Joining a network
+
+`/network list` lists the networks that AppleCat knows. `/connect` and a name connects to one, and `/join` joins a channel:
+
+    [(status)] /connect Libera.Chat
+    [(status)] /join #cats
+    [#cats] Hello!
+
+`/connect irc.example.org` works for a server that isn't in the list, and adds it. `/list cats` shows the channels with cats in their name or topic, with numbers. Type the number of one to join it.
+
+To connect to a network whenever AppleCat starts, type `/network modify -auto Libera.Chat`. [Networks](networks) has the rest.
+
+## Finding your way
+
+You start in the status buffer, which is always number 1. Each channel and private chat gets a buffer of its own. Alt+1 opens the first, Alt+2 the second and so on, and Alt+A goes to the next one with something unread. [Buffers](buffers) has more.
+
+- `/help` lists the commands, and `/help join` explains one.
+- `/set` lists the settings, `/set speech` those with speech in their name, and `/set NAME VALUE` changes one. AppleCat saves by itself.
+- `/shortcuts`, or Alt+K, lists the [keys](keys).
+- `/guide` opens this guide, and `/guide networks` one chapter of it.
+
+## Your account
+
+Most networks let you register your nick, so that nobody else can use it. On the network, type this with your own email address and password:
+
+    /network register -email ann@example.org -password PASSWORD
+
+AppleCat logs in by itself from then on. If the network sends you a code, `/network verify CODE` finishes it. If you have an account already, this tells AppleCat about it:
+
+    /network modify -sasl_username ann -sasl_password PASSWORD Libera.Chat
+
+What you type after such a command isn't kept in what Up brings back.
+
+## Leaving
+
+`/quit` disconnects from every network and leaves AppleCat. `/disconnect` leaves only the network you are in.
+
+## If something doesn't work
+
+[Troubleshooting](troubleshooting) has the usual reasons, and how to report a problem. [With a screen reader](screen-readers) says what AppleCat does with yours.

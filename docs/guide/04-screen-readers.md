@@ -5,10 +5,10 @@ This page is about what AppleCat does with your screen reader.
 ## Which screen readers
 
 - **Orca,** version 49 or later, and **Cthulhu:** AppleCat hands them what it has to say directly. They speak it whatever window is in front.
-- **Fenrir,** in its newer version that is written in Go, does the same on a text console. [In the terminal](terminal) has more about it.
+- **Fenrir,** in its newer version that is written in Go, gets it directly too, for while you are on a text console.
 - **Others,** and older versions of Orca, get what AppleCat says from its window.
 
-If more than one is running, the one that you hear right now speaks: on the desktop that of the desktop, and on a text console Fenrir. Speak through, under Speech, How it is spoken in Settings, chooses one of them, or none. So does `/set speech_through`, with `auto`, `orca`, `cthulhu`, `fenrir` or `none`.
+If more than one is running, the one that you hear right now speaks: Orca or Cthulhu on the desktop, and Fenrir on a text console. Speak through, under Speech, How it is spoken in Settings, chooses one of them, or none. So does `/set speech_through`, with `auto`, `orca`, `cthulhu`, `fenrir` or `none`. AppleCat finds Fenrir's socket by itself. If yours is in another place, type its path under Fenrir's socket on the same tab, or with `/set fenrir_socket`.
 
 If something reads badly with yours, that is a bug. [Troubleshooting](troubleshooting) says how to report it.
 
@@ -21,23 +21,24 @@ Two voices take turns, though they sound the same:
 
 So what is spoken as it comes, and how a message reads in the list, are two things with settings of their own. Both are on the Speech page of Settings: Messages are read as, under How it is spoken, and Messages in the list are read as, under Lists. Each has presets, and a button to write your own. You can have the nick first in one and the time first in the other.
 
-With no screen reader running, AppleCat is silent. The fallback voice, which comes from Speech Dispatcher, can speak then, if you turn it on under Accessibility, Fallback voice, or with `/set speech_fallback_voice on`.
+With no screen reader running, AppleCat is silent. The fallback voice, which comes from Speech Dispatcher, can speak then, if you turn it on under Accessibility, Fallback voice, or with `/set speech_fallback_voice on`. It speaks whenever AppleCat reaches neither Orca, Cthulhu nor Fenrir directly. So leave it off with another screen reader or an older Orca, or both speak.
 
 ## The message list
 
 Each message is one item, read in one go: who, what, and whatever else you chose. Reactions and what it replies to can be part of it.
 
 - Typing goes on in the message box, so you can start to answer from the list.
-- Enter opens a link in the message, or lets you choose when there are several.
+- Enter opens a link in the message, or lets you choose when there are several. On a message without one, it opens the menu.
 - When new messages come while you read older ones, you stay where you are.
-- F4 opens the message as text, to go through by word and letter.
+- F4 opens the message as text, to go through by word and letter. Ctrl+Shift+T opens all messages of the buffer that way.
 
 ## Without leaving the message box
 
 - **Ctrl+1 to Ctrl+0** read the last ten messages, the newest first. Press twice to copy one, and three times to copy its link.
+- **Alt+Up and Alt+Down** go through the messages one by one and read them.
 - **F12** says the last thing again.
 - **Ctrl+I** says where you are, how you are connected and what is unread.
-- **Alt+1 to Alt+0** open the first ten buffers.
+- **Alt+1 to Alt+0** open the first ten buffers. Alt+Q to Alt+P open the next ten, and the row of letters below that the ten after those.
 
 ## Braille
 
