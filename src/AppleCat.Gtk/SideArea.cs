@@ -135,9 +135,7 @@ internal sealed class SideArea : OwnLayout
             if (list.Box.Visible)
             {
                 Put(list.Box, x, size);
-
-                // Tab goes by where the middle of each is, from the top. A little lower than the others makes these the last ones.
-                Place(list.Sizer.Widget, edge, 0, SplitLook.Between, height + 2);
+                Put(list.Sizer.Widget, edge, SplitLook.Between);
             }
         }
 
@@ -167,10 +165,10 @@ internal sealed class SideArea : OwnLayout
         _say(Told(list));
     }
 
-    /// <summary>The width is in the name for whoever comes to them. While one has the keyboard, only what changes is said.</summary>
+    /// <summary>The width is in the name.</summary>
     private void NameSizers()
     {
-        foreach (var list in new[] { _tree, _people }.Where(l => !l.Sizer.Widget.HasFocus))
+        foreach (var list in new[] { _tree, _people })
         {
             Widgets.SetName(list.Sizer.Widget, $"{Sides.NameOf(list.IsTree)}, {Told(list)}");
         }
@@ -187,9 +185,7 @@ internal sealed class SideArea : OwnLayout
             Box.WidthRequest = isTree ? Sides.LeastTree : Sides.LeastPeople;
             Box.Visible = Sizer.Widget.Visible = false;
             Sizer.Turn(isBelow: false);
-            Sizer.Stepped += by => owner.Resize(this, Sides.Step(Given, by, Side));
             Sizer.Entered += () => owner.Resize(this, owner.WidestOf(this));
-            Sizer.Left += owner.NameSizers;
             Sizer.Dragged += by =>
             {
                 // It can be moved as far as the messages have what they need.

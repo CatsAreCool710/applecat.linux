@@ -6,6 +6,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Added
 
+- **Changes of modes are shown with their letters,** such as Modes: +nt by irc.example.org. `/set show_modes_in_words on` tells them in words. After you join, the modes of a channel are told once.
 - Terminal: **A list of your buffers at the left side,** with their numbers and how much is unread, with `/buffer buffers`. It is off at first.
 - Terminal: `/buffer nicks` and `/buffer buffers` show or hide the lists at the sides. With `wider`, `narrower` or a number of letters after that, they resize them.
 - Terminal: With `/set mouse on`, a click opens the buffer or nick you click in a list, and you can drag the lines beside the lists and between splits.
@@ -16,7 +17,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - **`/notifications status`** says what you are notified of and where that goes, and **`/notifications test`** sends one after five seconds. On the desktop, the Notifications page of Settings has a button for that.
 - **Order of the nick list:** by role, by name, or who spoke last first, with `/set nicklist_order` or, on the desktop, in Settings, Appearance, Nick list.
 - Desktop: **Arranging the window,** in Settings, Appearance, Arrangement: the buffer list and the nick list at either side, only unread buffers in the list, how many lines the topic and the message box have, and dialogs that keep the size you give them.
-- Desktop: **Widths of the lists by keyboard:** the edges of the lists are the last Tab stops in the window. Left and Right move one, and Enter or a double click fits the list to its longest name. Fit lists to their names in the View menu does both.
+- Desktop: **Widths of the lists by keyboard:** as numbers in Settings, Appearance, Arrangement. Fit lists to their names in the View menu, or a double click on the edge of a list, makes them as wide as their longest name.
 - Desktop: **Narrow windows and large text:** when there is no room, the nick list goes away first and then the buffer list, so that the messages stay readable. F6 still goes to them.
 - Desktop: The nick list can have the name of each role above its people, and says above the list how many people and ops there are.
 - Desktop: **Three or four buffers in two rows,** under Splits in the View menu, or `/buffer grid`.
@@ -266,6 +267,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Fixed
 
+- Lines from the history are no longer shown twice when the clock of this computer and that of the server differ.
 - Terminal: The mouse works in GNU Screen 5. Clicks wrote numbers into the line you type in.
 - With `/set speech_background_personal on`, connecting, losing the connection and friends who come and go are not spoken in the background any more.
 - A sound could play twice, when the program that played it reported a problem only afterward. AppleCat plays them itself now.

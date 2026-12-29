@@ -128,7 +128,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
         _people = new RowsView<Person>("Nick list", p => p.Spoken, () => new PersonRow(() => _shown), takesSeveral: true) { NameOf = p => p.Nick };
         _speller = main?._speller ?? new Speller();
         _panes = [_active = NewPane()];
-        _area = new SplitArea(_app, Say);
+        _area = new SplitArea(_app);
         (_conversationBox, _peopleBox) = (Widgets.Column(0, _conversations.Widget).Styled("conversations"), Widgets.Column(0, _count, _people.Widget).Styled("nicks"));
         _sides = new SideArea(_app, Say, _area.Widget, (_conversationBox, _conversations.WidestRow), (_peopleBox, _people.WidestRow));
         _tabBox = Widgets.Column(0, _tabs.Widget).Styled("conversations").Styled("tabs");

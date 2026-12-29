@@ -22,7 +22,7 @@ namespace AppleCat.Desktop;
 
 /// <summary>
 /// The panes of a window, beside each other or below each other, with something between them to move
-/// with the mouse or the arrow keys. Where the window is too narrow for them, as with large text, they
+/// with the mouse. Where the window is too narrow for them, as with large text, they
 /// are below each other after all, and where it is too low too, only the one that the user is at is seen.
 /// Three or four can be in two rows, with one thing to move between the columns and one between the rows.
 /// </summary>
@@ -32,7 +32,6 @@ internal sealed class SplitArea : OwnLayout
     private const double Larger = 1.25;
 
     private readonly ChatApp _app;
-    private readonly Action<string> _say;
     private readonly List<SplitSizer> _sizers = [];
     private IReadOnlyList<ChatPane> _panes = [];
     private ChatPane? _here;
@@ -47,9 +46,9 @@ internal sealed class SplitArea : OwnLayout
     /// <summary>The same in two rows: what the columns on the left have, and the first row, in percent.</summary>
     private double[]? _draggedGrid;
 
-    public SplitArea(ChatApp app, Action<string> say)
+    public SplitArea(ChatApp app)
     {
-        (_app, _say) = (app, say);
+        _app = app;
         Widget.WidthRequest = 200;
     }
 
@@ -79,15 +78,9 @@ internal sealed class SplitArea : OwnLayout
         {
             var at = _sizers.Count;
             var sizer = new SplitSizer();
-            sizer.Stepped += by =>
-            {
-                _say(SplitLook.Step(_app.Splits, at, by, _isGrid));
-                Widget.QueueResize();
-            };
             sizer.DragBegan += () => (_dragged, _draggedGrid) = (_isGrid ? null : [.. _app.Splits.All.Select(s => s.Share)], _isGrid ? GridNow() : null);
             sizer.Dragged += by => Drag(at, by);
             sizer.DragEnded += () => Keep(at);
-            sizer.Left += NameSizers;
             _sizers.Add(sizer);
             Widget.Append(sizer.Widget);
         }
@@ -136,15 +129,12 @@ internal sealed class SplitArea : OwnLayout
 
     public static double ScaleOf(Preferences preferences) => preferences.TextScale * (preferences.HasLargeTargets ? Larger : 1);
 
-    /// <summary>Their size is in the name for whoever comes to them. While one has the keyboard, only what changes is said.</summary>
+    /// <summary>Their size is in the name.</summary>
     private void NameSizers()
     {
         foreach (var (index, sizer) in _sizers.Index())
         {
-            if (!sizer.Widget.HasFocus)
-            {
-                Widgets.SetName(sizer.Widget, SplitLook.SizeOf(_app.Splits, index, _isGrid));
-            }
+            Widgets.SetName(sizer.Widget, SplitLook.SizeOf(_app.Splits, index, _isGrid));
         }
     }
 
@@ -322,7 +312,7 @@ internal sealed class SplitArea : OwnLayout
     }
 }
 
-/// <summary>What is between two panes. Up and Left make the first one smaller, and Down and Right make it larger.</summary>
+/// <summary>What is between two panes, to drag with the mouse. The keyboard never goes there.</summary>
 internal sealed class SplitSizer
 {
     public SplitSizer()
@@ -330,26 +320,9 @@ internal sealed class SplitSizer
         // What it is can only be said while it is made. A box would give the keyboard to what is in it.
         Widget = Gtk.DrawingArea.NewWithProperties([new("accessible-role", new GObject.Value(Gtk.AccessibleRole.Separator))]);
         Widget.Styled("split-sizer");
-        Widget.Focusable = true;
-        Widget.OnKey(keys =>
-        {
-            var by = keys.ToString() switch { "Left" or "Up" => -1, "Right" or "Down" => 1, _ => 0 };
-            if (by != 0)
-            {
-                Stepped?.Invoke(by);
-            }
 
-            if (Entered is not null && keys.ToString() == "Enter")
-            {
-                Entered();
-                return true;
-            }
-
-            return by != 0;
-        });
-        var focus = Gtk.EventControllerFocus.New();
-        focus.OnLeave += (_, _) => Widgets.Later(() => Left?.Invoke());
-        Widget.AddController(focus);
+        // Only for the mouse. With the keyboard, Settings and commands do the same, and Tab passes by.
+        Widget.Focusable = false;
         var drag = Gtk.GestureDrag.New();
         drag.OnDragBegin += (_, _) => DragBegan?.Invoke();
         drag.OnDragUpdate += (_, e) => Dragged?.Invoke((e.OffsetX, e.OffsetY));
@@ -369,14 +342,8 @@ internal sealed class SplitSizer
 
     public Gtk.DrawingArea Widget { get; }
 
-    /// <summary>The arrow keys want it so many steps on.</summary>
-    public event Action<int>? Stepped;
-
-    /// <summary>Enter, or a double click.</summary>
+    /// <summary>A double click.</summary>
     public event Action? Entered;
-
-    /// <summary>The keyboard went on.</summary>
-    public event Action? Left;
 
     public event Action? DragBegan;
 
