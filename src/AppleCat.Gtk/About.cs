@@ -28,7 +28,6 @@ internal static class About
         new("Gir.Core", "Copyright © Marcel Tiede and contributors", "MIT"),
         new("GTK", "Copyright © the GTK Team", "LGPL-2.1", IsOfSystem: true),
         new("libotr", "Copyright © Ian Goldberg, David Goulet, Rob Smits, Chris Alexander, Willy Lew, Lisa Du and Nikita Borisov", "LGPL-2.1", IsOfSystem: true),
-        new("NAudio", "Copyright © Mark Heath", "MIT"),
         new("Tmds.DBus.Protocol", "Copyright © Tom Deseyn", "MIT"),
         new("WeCantSpell.Hunspell", "Copyright © Aaron Dandy, László Németh, Kevin Hendricks and others", "MPL-1.1-or-GPL-2.0-or-LGPL-2.1"),
     ];

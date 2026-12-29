@@ -16,26 +16,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 using System.Runtime.InteropServices;
-using AppleCat.Core;
-using NAudio.Wave;
-using NAudio.Wave.SampleProviders;
 
 namespace AppleCat.Linux;
 
-/// <summary>
-/// Plays sounds with ALSA itself, through its own library. It is on every Linux with sound, also where
-/// no sound server runs, such as on a console. No other program is needed for it.
-/// </summary>
+/// <summary>What there is to play sounds on, where no sound server runs, such as on a console.</summary>
 public static partial class Alsa
 {
     private const string Library = "libasound.so.2";
-    private const string Usual = "default";
-    private const int Playback = 0;
-    private const int SignedSixteenBit = 2;
-    private const int Interleaved = 3;
-
-    /// <summary>How much is given to it at once, in microseconds. More only makes stopping later.</summary>
-    private const uint Latency = 100_000;
 
     static unsafe Alsa()
     {
@@ -46,40 +33,14 @@ public static partial class Alsa
         }
         catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException)
         {
-            // Playing says so.
+            // There is no ALSA.
         }
     }
 
-    /// <summary>
-    /// Plays a WAV or AIFF file and waits until it has ended. Gives what went wrong, or null.
-    /// </summary>
-    /// <param name="device">The name of a device as ALSA has it, or nothing for the usual one.</param>
-    public static string? Play(string file, float strength, string device, CancellationToken stop)
+    /// <summary>Keeps it from writing on the terminal, for whoever plays something through it.</summary>
+    public static void BeQuiet()
     {
-        try
-        {
-            using WaveStream wave = Path.GetExtension(file).ToUpperInvariant() is ".AIF" or ".AIFF" ? new AiffFileReader(file) : new WaveFileReader(file);
-            var sound = new SampleToWaveProvider16(new VolumeSampleProvider(wave.ToSampleProvider()) { Volume = strength });
-            var opened = snd_pcm_open(out var pcm, device.Length > 0 ? device : Usual, Playback, 0);
-            if (opened < 0)
-            {
-                return Said(opened);
-            }
-
-            try
-            {
-                return Write(pcm, sound, stop) is < 0 and var problem ? Said(problem) : null;
-            }
-            finally
-            {
-                _ = snd_pcm_close(pcm);
-            }
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or FormatException or NotSupportedException or ArgumentException or InvalidOperationException
-            or DllNotFoundException or EntryPointNotFoundException)
-        {
-            return e.Message;
-        }
+        // It was done before this.
     }
 
     /// <summary>What there is to play sounds on: what each is called, and what ALSA knows it as. Empty when it can't say.</summary>
@@ -119,39 +80,6 @@ public static partial class Alsa
     {
     }
 
-    private static int Write(nint pcm, SampleToWaveProvider16 sound, CancellationToken stop)
-    {
-        var format = sound.WaveFormat;
-        var problem = snd_pcm_set_params(pcm, SignedSixteenBit, Interleaved, (uint)format.Channels, (uint)format.SampleRate, 1, Latency);
-        var buffer = new byte[format.BlockAlign * 2048];
-        while (problem >= 0 && !stop.IsCancellationRequested && Read(sound, buffer) is > 0 and var count)
-        {
-            for (var at = 0; at < count && problem >= 0 && !stop.IsCancellationRequested;)
-            {
-                var written = snd_pcm_writei(pcm, buffer.AsSpan(at, count - at), (nuint)((count - at) / format.BlockAlign));
-
-                // It ran dry, or the computer slept. That can be put right, and it goes on.
-                problem = written < 0 ? snd_pcm_recover(pcm, (int)written, 1) : 0;
-                at += (int)Math.Max(0, written) * format.BlockAlign;
-            }
-        }
-
-        if (problem >= 0)
-        {
-            _ = stop.IsCancellationRequested ? snd_pcm_drop(pcm) : snd_pcm_drain(pcm);
-        }
-
-        return problem;
-    }
-
-    private static int Read(SampleToWaveProvider16 sound, byte[] buffer)
-    {
-        var count = sound.Read(buffer);
-        return count - (count % sound.WaveFormat.BlockAlign);
-    }
-
-    private static string Said(int problem) => Marshal.PtrToStringUTF8(snd_strerror(problem)) ?? $"ALSA error {-problem}";
-
     private static string? Take(nint hint, string what)
     {
         var text = snd_device_name_get_hint(hint, what);
@@ -164,30 +92,6 @@ public static partial class Alsa
             free(text);
         }
     }
-
-    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
-    private static partial int snd_pcm_open(out nint pcm, string name, int stream, int mode);
-
-    [LibraryImport(Library)]
-    private static partial int snd_pcm_set_params(nint pcm, int format, int access, uint channels, uint rate, int resamples, uint latency);
-
-    [LibraryImport(Library)]
-    private static partial nint snd_pcm_writei(nint pcm, ReadOnlySpan<byte> buffer, nuint frames);
-
-    [LibraryImport(Library)]
-    private static partial int snd_pcm_recover(nint pcm, int error, int isSilent);
-
-    [LibraryImport(Library)]
-    private static partial int snd_pcm_drain(nint pcm);
-
-    [LibraryImport(Library)]
-    private static partial int snd_pcm_drop(nint pcm);
-
-    [LibraryImport(Library)]
-    private static partial int snd_pcm_close(nint pcm);
-
-    [LibraryImport(Library)]
-    private static partial nint snd_strerror(int error);
 
     [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
     private static partial int snd_device_name_hint(int card, string what, out nint hints);

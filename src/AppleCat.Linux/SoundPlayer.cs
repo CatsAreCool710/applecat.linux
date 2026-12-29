@@ -33,8 +33,8 @@ public enum SoundSystem
 }
 
 /// <summary>
-/// Plays sounds with pw-play of PipeWire, paplay of PulseAudio, or ALSA's own library, which needs no
-/// sound server. They can overlap, and nothing waits for them.
+/// Plays sounds with libsox, through the sound server that runs, or ALSA where there is none. They can
+/// overlap, and nothing waits for them.
 /// </summary>
 public sealed class SoundPlayer : IDisposable
 {
@@ -47,7 +47,7 @@ public sealed class SoundPlayer : IDisposable
     /// <summary>How long the last sounds may go on when AppleCat closes.</summary>
     private static readonly TimeSpan Ending = TimeSpan.FromSeconds(2);
 
-    private static readonly SoundSystem[] _all = [SoundSystem.PipeWire, SoundSystem.PulseAudio, SoundSystem.Alsa];
+    private static readonly SoundSystem[] _all = [SoundSystem.PulseAudio, SoundSystem.PipeWire, SoundSystem.Alsa];
     private readonly HashSet<CancellationTokenSource> _playing = [];
     private readonly Lock _lock = new();
     private volatile Known? _devices;
@@ -94,12 +94,7 @@ public sealed class SoundPlayer : IDisposable
     public static string FileOf(SoundEvent sound) => Path.Combine(AppContext.BaseDirectory, "Sounds", Sounds.Of(sound).File + ".wav");
 
     /// <summary>What to tell someone who hears nothing, or null.</summary>
-    public string? Problem => Through switch
-    {
-        SoundSystem.PipeWire when Programs.Find("pw-play") is null => "Sounds over PipeWire need pw-play, which comes with PipeWire",
-        SoundSystem.PulseAudio when Programs.Find("paplay") is null => "Sounds over PulseAudio need paplay, which comes with PulseAudio",
-        _ => _failure is { } failure ? "The last sound couldn't be played: " + failure : null,
-    };
+    public string? Problem => Sox.Problem is not null ? "Sounds need libsox, which comes with SoX" : _failure is { } failure ? "The last sound couldn't be played: " + failure : null;
 
     /// <summary>Plays the user's file for something if there is one, and AppleCat's if not.</summary>
     public void Play(SoundEvent sound, IReadOnlyDictionary<SoundEvent, string> files, int volume)
@@ -131,11 +126,12 @@ public sealed class SoundPlayer : IDisposable
             _playing.Add(stop);
         }
 
-        _ = Task.Run(async () =>
+        // It takes a thread as long as it plays.
+        _ = Task.Run(() =>
         {
             try
             {
-                await PlayAsync(file, strength, stop.Token).ConfigureAwait(false);
+                Play(file, strength, stop.Token);
             }
             finally
             {
@@ -183,25 +179,30 @@ public sealed class SoundPlayer : IDisposable
     /// <summary>What to try, one after the other.</summary>
     private IEnumerable<SoundSystem> Ways() => Through != SoundSystem.Auto ? [Through] : _works == SoundSystem.Auto ? _all : _all.OrderBy(s => s != _works);
 
-    /// <summary>Plays it with the first that can. A sound server can be installed and not run, so having its player isn't enough.</summary>
-    private async Task PlayAsync(string file, double strength, CancellationToken stop)
+    /// <summary>Plays it through the first that can.</summary>
+    private void Play(string file, double strength, CancellationToken stop)
     {
+        Alsa.BeQuiet();
         var problems = new List<string>();
         foreach (var system in Ways())
         {
             var device = Device.Length == 0 ? "" : Array.Find(DevicesOf(system), d => d.Name.Equals(Device, StringComparison.OrdinalIgnoreCase)).Id ?? "";
-            var problem = system == SoundSystem.Alsa ? Alsa.Play(file, (float)strength, device, stop) : await PlayWithAsync(system, file, strength, device, stop).ConfigureAwait(false);
-            if (problem is null || stop.IsCancellationRequested)
+            string? problem = null;
+            foreach (var (driver, at) in DriversOf(system, device))
             {
-                (_works, _failure) = (system, null);
-                return;
+                problem = Sox.Play(file, strength, driver, at, stop);
+                if (problem is null || stop.IsCancellationRequested)
+                {
+                    (_works, _failure) = (system, null);
+                    return;
+                }
             }
 
             problems.Add($"{system}: {problem}");
         }
 
         // Without any of them it would be the same for every sound.
-        var all = string.Join(". ", problems);
+        var all = Sox.Problem ?? string.Join(". ", problems);
         if (_failure is null)
         {
             ErrorLog.Write($"{file} couldn't be played. {all}");
@@ -210,46 +211,13 @@ public sealed class SoundPlayer : IDisposable
         _failure = all;
     }
 
-    /// <summary>Plays it with the program of a sound server. Gives what went wrong, or null.</summary>
-    private static async Task<string?> PlayWithAsync(SoundSystem system, string file, double strength, string device, CancellationToken stop)
+    /// <summary>What of libsox to use. PipeWire answers for PulseAudio, and where it doesn't, ALSA can reach it.</summary>
+    private static (string Driver, string Device)[] DriversOf(SoundSystem system, string device) => system switch
     {
-        var isPulse = system == SoundSystem.PulseAudio;
-        var name = isPulse ? "paplay" : "pw-play";
-        if (Programs.Find(name) is not { } player)
-        {
-            return name + " isn't installed";
-        }
-
-        // PulseAudio cubes what it is given, and the others take the strength itself.
-        List<string> arguments = [isPulse ? $"--volume={(int)(Math.Cbrt(strength) * 65536)}" : FormattableString.Invariant($"--volume={strength:0.###}")];
-        if (device.Length > 0)
-        {
-            arguments.Add((isPulse ? "--device=" : "--target=") + device);
-        }
-
-        arguments.Add(file);
-        try
-        {
-            using var process = Process.Start(new ProcessStartInfo(player, arguments) { RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true })!;
-            var errors = process.StandardError.ReadToEndAsync(CancellationToken.None);
-
-            // At once, as AppleCat may be about to end, and nothing would stop it after that.
-            using var stopping = stop.Register(() => Stop(process));
-            try
-            {
-                await process.WaitForExitAsync(stop).ConfigureAwait(false);
-                return process.ExitCode == 0 ? null : (await errors.ConfigureAwait(false)).Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries) is [var said, ..] ? said : $"{name} ended with {process.ExitCode}";
-            }
-            catch (OperationCanceledException)
-            {
-                return null;
-            }
-        }
-        catch (Exception e) when (e is Win32Exception or IOException or InvalidOperationException)
-        {
-            return e.Message;
-        }
-    }
+        SoundSystem.Alsa => [("alsa", device)],
+        SoundSystem.PipeWire => [("pulseaudio", device), ("alsa", "pipewire")],
+        _ => [("pulseaudio", device)],
+    };
 
     private (string Name, string Id)[] DevicesOf(SoundSystem system)
     {

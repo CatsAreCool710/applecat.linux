@@ -235,7 +235,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - Terminal: `/shortcuts` lists only what has a shortcut.
 - What a command answers is a line in the messages too, and no longer only spoken.
 - The time of a new message is spoken before it, unless you turn that off. It was off at first.
-- Sounds are played through ALSA itself where neither PipeWire nor PulseAudio runs, such as on a console. It needs no other program. When one of them is installed and doesn't run, the next is used.
+- Sounds are played with libsox, which comes with SoX, through PulseAudio, PipeWire or ALSA, whichever runs. Without a sound server, as on a console, AppleCat plays OGG, MP3 and FLAC files too.
 - Removing a network asks about its history only when there is some. For one that never connected it is just yes or no.
 - AppleCat also asks about one very long line that makes many messages, and about commands such as `/me` with many lines.
 - Desktop: The question about many lines says how long sending takes and where an upload goes, and doesn't offer to upload what you write in an encrypted chat.
@@ -258,6 +258,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Fixed
 
+- A sound could play twice, when the program that played it reported a problem only afterward. AppleCat plays them itself now.
 - `/set fenrir_notifications always` puts every mention and private message in Fenrir's list of notifications, but for those in the open buffer. With `speech_background` off, or with Orca or Cthulhu on the desktop and Fenrir on a text console, none got there.
 - About one Off-the-Record key in 200 was saved wrongly, and nobody could start an encrypted chat with whoever had it. A damaged one is replaced with a new one, and AppleCat tells you. Others have to verify you again then.
 - With `autofocus_query` on, AppleCat also goes to a private chat that opens a moment after you typed `/msg`.

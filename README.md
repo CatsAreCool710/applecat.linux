@@ -40,7 +40,7 @@ The first is `applecat`, for the desktop, and the second `applecat-cli`, for the
 
 ## What it uses
 
-The desktop version needs GTK 4.14 or later, and the terminal version GNU Readline, which is on nearly every system. What else is used when it is there: the keyring of your desktop, or systemd, for passwords; PipeWire, PulseAudio or ALSA for sounds; Speech Dispatcher for the fallback voice; WebKitGTK for the guide and other pages to read; and libotr for Off-the-Record.
+The desktop version needs GTK 4.14 or later, and the terminal version GNU Readline, which is on nearly every system. What else is used when it is there: the keyring of your desktop, or systemd, for passwords; libsox, which comes with SoX, for sounds through PipeWire, PulseAudio or ALSA; Speech Dispatcher for the fallback voice; WebKitGTK for the guide and other pages to read; and libotr for Off-the-Record.
 
 Settings, history and errors are kept in `~/.local/share/applecat`, or in `$XDG_DATA_HOME/applecat`. To keep them elsewhere, add `-- --data FOLDER`. [Both versions share it](#using-both-versions).
 
@@ -89,11 +89,10 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for how it is put together, [docs/design.
 ## Other people's work in it
 
 - [Gir.Core](https://github.com/gircore/gir.core) by Marcel Tiede and contributors, for using GTK and WebKitGTK from .NET: MIT.
-- [NAudio](https://github.com/naudio/NAudio) by Mark Heath, for reading sound files: MIT.
 - [WeCantSpell.Hunspell](https://github.com/aarondandy/WeCantSpell.Hunspell) by Aaron Dandy, from Hunspell by László Németh, Kevin Hendricks and others, for checking spelling: GPL-2.0 or later.
 - [Tmds.DBus.Protocol](https://github.com/tmds/Tmds.DBus) by Tom Deseyn, for talking to the desktop and to Orca: MIT.
 
-These are used when they are on the system, and don't come with it: GTK 4 (LGPL 2.1 or later), WebKitGTK (LGPL 2.1 or later, and BSD), GNU Readline (GPL 3 or later), libsecret (LGPL 2.1 or later), ALSA's library (LGPL 2.1 or later) and Speech Dispatcher's library (LGPL 2.1 or later).
+These are used when they are on the system, and don't come with it: GTK 4 (LGPL 2.1 or later), WebKitGTK (LGPL 2.1 or later, and BSD), GNU Readline (GPL 3 or later), libsecret (LGPL 2.1 or later), libsox of [SoX](https://codeberg.org/sox_ng/sox_ng) (LGPL 2.1 or later), ALSA's library (LGPL 2.1 or later) and Speech Dispatcher's library (LGPL 2.1 or later).
 
 What is in AppleCat.Core is listed [there](applecat.core/README.md).
 

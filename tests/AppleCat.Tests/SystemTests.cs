@@ -261,31 +261,35 @@ public sealed class SystemTests : IDisposable
     }
 
     [Fact]
-    public void ALSA_plays_a_sound_as_loud_as_asked()
+    public void A_sound_is_played_as_loud_as_asked()
     {
-        Assert.SkipUnless(System.Runtime.InteropServices.NativeLibrary.TryLoad("libasound.so.2", out _) && File.Exists("/usr/share/alsa/alsa.conf"), "ALSA isn't here");
-        short[] Played(float strength)
+        Assert.SkipUnless(Sox.Problem is null && File.Exists("/usr/share/alsa/alsa.conf"), "libsox or ALSA isn't here");
+        short[] Played(double strength, bool isStopped = false)
         {
             var into = Path.Combine(_folder, "played.raw");
             File.Delete(into);
-            Assert.Null(Alsa.Play(SoundPlayer.FileOf(SoundEvent.Message), strength, $"file:'{into}',raw", TestContext.Current.CancellationToken));
+            Assert.Null(Sox.Play(SoundPlayer.FileOf(SoundEvent.Mention), strength, "alsa", $"file:'{into}',raw", new(isStopped)));
             return System.Runtime.InteropServices.MemoryMarshal.Cast<byte, short>(File.ReadAllBytes(into)).ToArray();
         }
 
-        var (loud, soft) = (Played(1), Played(0.25f));
-        using var wave = new NAudio.Wave.WaveFileReader(SoundPlayer.FileOf(SoundEvent.Message));
-        Assert.True(loud.Length >= wave.SampleCount * wave.WaveFormat.Channels, $"{loud.Length} of {wave.SampleCount}");
+        // What the file has after its header is one channel of 16 bits.
+        var samples = (new FileInfo(SoundPlayer.FileOf(SoundEvent.Mention)).Length - 44) / 2;
+        var (loud, soft) = (Played(1), Played(0.25));
+        Assert.True(loud.Length >= samples, $"{loud.Length} of {samples}");
         Assert.InRange(soft.Max(s => (double)Math.Abs((int)s)) / loud.Max(s => (double)Math.Abs((int)s)), 0.24, 0.26);
+        Assert.True(Played(1, isStopped: true).Length < samples);
     }
 
     [Fact]
-    public void What_ALSA_cant_play_is_told()
+    public void What_cant_be_played_is_told()
     {
-        Assert.SkipUnless(System.Runtime.InteropServices.NativeLibrary.TryLoad("libasound.so.2", out _), "ALSA isn't here");
-        Assert.NotNull(Alsa.Play(SoundPlayer.FileOf(SoundEvent.Message), 1, "no_such_device", TestContext.Current.CancellationToken));
+        Assert.SkipUnless(Sox.Problem is null, "libsox isn't here");
+        Alsa.BeQuiet();
+        Assert.Contains("no_such_device", Sox.Play(SoundPlayer.FileOf(SoundEvent.Message), 1, "alsa", "no_such_device", TestContext.Current.CancellationToken), StringComparison.Ordinal);
+        Assert.NotNull(Sox.Play(SoundPlayer.FileOf(SoundEvent.Message), 1, "no_such_driver", "", TestContext.Current.CancellationToken));
         var file = Path.Combine(_folder, "text.wav");
         File.WriteAllText(file, "not a sound");
-        Assert.NotNull(Alsa.Play(file, 1, "null", TestContext.Current.CancellationToken));
+        Assert.NotNull(Sox.Play(file, 1, "alsa", "null", TestContext.Current.CancellationToken));
     }
 
     [Fact]
