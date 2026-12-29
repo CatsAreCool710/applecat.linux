@@ -49,6 +49,7 @@ internal sealed partial class Theme
 
         // Beside others, all buttons for formatting have to fit into the least that a pane gets.
         rule(".split .format-bar button", "min-width: 14px; padding-left: 8px; padding-right: 8px;");
+        rule(".role-heading, .people-count", $"color: {dim}; font-weight: bold;");
         rule(".split-sizer", $"background-color: {line};");
         rule(".split-sizer:focus", $"background-color: {(Follows(p) ? Hex(colors.Text) : "currentColor")};");
         foreach (var (list, before, after) in new[] { ("listview", "0 3px", "0 -3px"), (".tabs listview", "3px 0", "-3px 0") })

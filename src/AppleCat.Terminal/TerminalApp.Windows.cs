@@ -331,6 +331,9 @@ internal sealed partial class TerminalApp
                 return Done();
             case "help" when typed.Rest.TrimStart('/').ToLowerInvariant() is "buffer" or "window":
                 return HelpWithWindowsAsync();
+            case "help" when typed.Rest.TrimStart('/').Equals("splits", StringComparison.OrdinalIgnoreCase):
+                Tell(SplitUsage);
+                return Done();
             case "guide":
                 _ = ReadGuideAsync(typed.Rest);
                 return Done();

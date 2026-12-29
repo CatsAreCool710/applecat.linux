@@ -26,10 +26,15 @@ namespace AppleCat.Terminal;
 /// <summary>The layout with windows: the whole screen, split if the user wants, with bars, and nicks at the side.</summary>
 internal sealed partial class TerminalApp
 {
-    private static readonly string[] SplitWords =
-        ["split", "unsplit", "up", "down", "left", "right", "grow", "shrink", "wider", "narrower", "balance", "zoom", "stick"];
+    /// <summary>What does the same where AppleCat has windows. They are taken for those of the terminal, as far as it has them.</summary>
+    private static readonly string[] ForWindows =
+        ["beside", "below", "next_split", "previous_split", "prev_split", "close_split", "swap_splits", "split_size", "grid", "row_size"];
 
-    private const string SplitUsage = "/buffer split, split right, or either with a number: shows another buffer below this one, or beside it. unsplit takes one away, and unsplit all the others. "
+    private static readonly string[] SplitWords =
+        ["split", "unsplit", "up", "down", "left", "right", "grow", "shrink", "wider", "narrower", "balance", "zoom", "stick",
+            .. ForWindows];
+
+    private const string SplitUsage = "/buffer split, split right, or either with a number or name: shows another buffer below this one, or beside it. unsplit takes one away, and unsplit all the others. "
         + "up, down, left and right go to the one there. grow, shrink and balance change how high they are, and wider and narrower how wide. "
         + "zoom shows only this one until you type it again. stick keeps a buffer where it is, whatever else you open";
 
@@ -165,9 +170,18 @@ internal sealed partial class TerminalApp
             return null;
         }
 
-        if (typed.First == "SPLIT")
+        switch (typed.First)
         {
-            return Split(typed.After);
+            case "SPLIT" or "BELOW":
+                return Split(typed.After);
+            case "BESIDE":
+                return Split("right " + typed.After);
+            case "SWAP_SPLITS" or "SPLIT_SIZE" or "GRID" or "ROW_SIZE":
+                Tell(SplitUsage);
+                return false;
+            case "NEXT_SPLIT" or "PREVIOUS_SPLIT" or "PREV_SPLIT":
+                GoToNextPane(typed.First == "NEXT_SPLIT" ? 1 : -1);
+                return true;
         }
 
         if (!IsFull || _splits.All.Count == 1)
@@ -183,7 +197,7 @@ internal sealed partial class TerminalApp
                 _splits.RemoveOthers();
                 Tell("Only this buffer is shown");
                 return true;
-            case "UNSPLIT":
+            case "UNSPLIT" or "CLOSE_SPLIT":
                 _splits.Remove(_splits.Active);
                 if (_splits.Active.Shown is null)
                 {
@@ -236,7 +250,8 @@ internal sealed partial class TerminalApp
         Conversation? to;
         if (rest.Length > 0)
         {
-            to = int.TryParse(rest[0], NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? _status.Numbered.ElementAtOrDefault(number - 1) : null;
+            to = int.TryParse(rest[0], NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? _status.Numbered.ElementAtOrDefault(number - 1)
+                : _app.Search(rest[0]) is [{ } found, ..] ? found : null;
             if (to is null)
             {
                 Tell($"There is no buffer {rest[0]}");

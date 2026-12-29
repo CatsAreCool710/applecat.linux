@@ -36,6 +36,7 @@ public sealed partial class EverySettingTests
         ["SpeaksServerWindows"] = "Also read messages from, as SpokenPlaces",
         ["UpdateCheck"] = "the system updates AppleCat",
         ["OpensUpdates"] = "the system updates AppleCat",
+        ["ShowsMenuBar"] = "only Windows can do without it",
         ["ExecShell"] = "only Windows has more than one",
     };
 

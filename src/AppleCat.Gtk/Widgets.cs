@@ -182,6 +182,14 @@ internal static partial class Widgets
         return scrolled;
     }
 
+    /// <summary>How high a line is in the font of a widget.</summary>
+    public static int LineOf(Gtk.Widget widget)
+    {
+        using var line = widget.CreatePangoLayout("X");
+        line.GetPixelSize(out _, out var height);
+        return Math.Max(1, height);
+    }
+
     public static Gtk.Label Text(string text, bool wraps = true)
     {
         var label = Gtk.Label.New(text);

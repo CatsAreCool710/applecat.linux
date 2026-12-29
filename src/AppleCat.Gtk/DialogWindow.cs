@@ -51,7 +51,10 @@ internal sealed class DialogWindow
         bool Has(Func<Field, bool> what) => _pages.All.Any(p => p.Tabs.Any(t => t.Fields.Any(what)));
         var isTall = Has(f => f is TextField { Fills: true });
         var needsRoom = isLarge || Has(f => f is CodeField or PictureField or WebField);
-        Window.SetDefaultSize(needsRoom ? 760 : isTall ? 640 : 520, needsRoom ? 600 : isTall ? 480 : -1);
+        var usual = (needsRoom ? 760 : isTall ? 640 : 520, needsRoom ? 600 : isTall ? 480 : -1);
+        var (width, height) = DialogSizes.Of(_pages, usual);
+        Window.SetDefaultSize(width, height);
+        KeepSize(usual);
 
         foreach (var (title, forms) in _pages.All)
         {
@@ -168,6 +171,7 @@ internal sealed class DialogWindow
 
         Window.OnCloseRequest += (_, _) =>
         {
+            KeepSizeNow();
             if (_pages.MayClose is not null && !_answer.Task.IsCompleted)
             {
                 _ = CloseAsync();
@@ -200,6 +204,36 @@ internal sealed class DialogWindow
     }
 
     public Gtk.Window Window { get; }
+
+    /// <summary>The size that it has by itself, and the one that it opened with.</summary>
+    private (int, int) _usual;
+    private (int, int)? _opened;
+
+    /// <summary>Remembers the size that the user gives it, for the next of its kind.</summary>
+    private void KeepSize((int, int) usual)
+    {
+        _usual = usual;
+
+        // By then the desktop has given it the size that it opens with.
+        Window.OnMap += (_, _) => GLib.Functions.TimeoutAdd(GLib.Constants.PRIORITY_DEFAULT, 400, () =>
+        {
+            if (Window.GetWidth() > 0)
+            {
+                _opened ??= (Window.GetWidth(), Window.GetHeight());
+            }
+
+            return false;
+        });
+    }
+
+    /// <summary>To be called while it is still there.</summary>
+    private void KeepSizeNow()
+    {
+        if (_opened is { } opened && !Window.Maximized && !Window.Fullscreened && Window.GetWidth() > 0)
+        {
+            DialogSizes.Keep(_pages, _usual, opened, (Window.GetWidth(), Window.GetHeight()));
+        }
+    }
 
     /// <summary>Shows it until the user agrees or cancels.</summary>
     public Task<bool> ShowAsync()
@@ -437,6 +471,7 @@ internal sealed class DialogWindow
     private void End(bool isAgreed)
     {
         _answer.TrySetResult(isAgreed);
+        KeepSizeNow();
         Window.Destroy();
         _pages.OnClosed();
     }

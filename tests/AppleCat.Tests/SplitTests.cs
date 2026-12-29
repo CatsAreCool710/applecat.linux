@@ -19,6 +19,7 @@ using AppleCat.Core;
 using AppleCat.Core.Tests;
 using AppleCat.Forms;
 using AppleCat.Terminal;
+using Side = AppleCat.Terminal.Side;
 using Splits = AppleCat.Terminal.Splits;
 
 namespace AppleCat.Tests;

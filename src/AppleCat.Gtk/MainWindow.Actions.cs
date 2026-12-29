@@ -321,6 +321,8 @@ internal sealed partial class MainWindow
         }
     }
 
+    public string FitLists() => _sides.FitToNames();
+
     public void FocusBox() => _box.View.GrabFocus();
 
     public void FocusMessages() => _messages.Focus();
@@ -338,9 +340,9 @@ internal sealed partial class MainWindow
     public void MoveArea(int by)
     {
         List<(Gtk.Widget Area, Action Focus)> areas = [];
-        if (_conversationBox.Visible)
+        if (_sides.Wants.Tree)
         {
-            areas.Add((_conversations.View, () => _conversations.Focus()));
+            areas.Add((_conversations.View, () => _sides.BringOut(isTree: true, () => _conversations.Focus())));
         }
 
         if (_tabBox.Visible && _app.Preferences.ConversationTabs == TabPlace.Top)
@@ -359,9 +361,9 @@ internal sealed partial class MainWindow
             areas.Add((pane.Box.View, () => pane.Box.View.GrabFocus()));
         }
 
-        if (_peopleBox.Visible)
+        if (_sides.Wants.People)
         {
-            areas.Add((_people.View, () => _people.Focus()));
+            areas.Add((_people.View, () => _sides.BringOut(isTree: false, () => _people.Focus())));
         }
 
         if (_tabBox.Visible && _app.Preferences.ConversationTabs == TabPlace.Bottom)
@@ -681,18 +683,5 @@ internal sealed partial class MainWindow
 
         await _outside.Player.FinishAsync();
         _program.Quit();
-    }
-
-    private void KeepWidths()
-    {
-        if (_conversationBox.Visible && _outer.GetWidth() > 0)
-        {
-            _app.Preferences.TreeWidth = _outer.Position;
-        }
-
-        if (_peopleBox.Visible && _peopleBox.GetWidth() is > 0 and var width)
-        {
-            _app.Preferences.NickListWidth = width;
-        }
     }
 }

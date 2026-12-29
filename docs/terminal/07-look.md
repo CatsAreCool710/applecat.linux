@@ -33,7 +33,7 @@ The very top line of the screen is about the buffer you are in. It has the topic
 
 ## The nicks
 
-`/set nick_list_bar on` shows the nicks beside a channel, which Alt+Page up and Alt+Page down go through. `/set nick_list_bar_width 24` makes that wider.
+`/set nick_list_bar on` shows the nicks beside a channel, which Alt+Page up and Alt+Page down go through. `/set nick_list_bar_width 24` makes that wider. They are in the order of their roles. `/set nicklist_order name` puts them by name, and `spoke` puts whoever spoke last first.
 
 ## Messages
 

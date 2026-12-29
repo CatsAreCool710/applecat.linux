@@ -6,6 +6,15 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Added
 
+- **Order of the nick list:** by role, by name, or who spoke last first, with `/set nicklist_order` or, on the desktop, in Settings, Appearance, Nick list.
+- Desktop: **Arranging the window,** in Settings, Appearance, Arrangement: the buffer list and the nick list at either side, only unread buffers in the list, how many lines the topic and the message box have, and dialogs that keep the size you give them.
+- Desktop: **Widths of the lists by keyboard:** the edges of the lists are the last Tab stops in the window. Left and Right move one, and Enter or a double click fits the list to its longest name. Fit lists to their names in the View menu does both.
+- Desktop: **Narrow windows and large text:** when there is no room, the nick list goes away first and then the buffer list, so that the messages stay readable. F6 still goes to them.
+- Desktop: The nick list can have the name of each role above its people, and says above the list how many people and ops there are.
+- Desktop: **Three or four buffers in two rows,** under Splits in the View menu, or `/buffer grid`.
+- Desktop: **Your nick beside the message box,** for the mouse: clicking it changes it or sets you as away.
+- Desktop: **Longest line of a message,** in Settings, for wide windows.
+- Desktop: **Pointing at a link** can show the title and picture of its page. It is off at first, as the site sees your address.
 - **Another nick while you are away,** with `/set away_nick $N|away` or, on the desktop, in Settings, Default messages, Away, and in each network's settings: AppleCat takes it when you go away, and your usual one again when you are back. Each network can have its own, with `/network set away_nick`. Your usual nick is still a mention.
 - **Categories for scripts and plugins,** such as Channel games or Notes and reminders. `/script find -category` lists them, and on the desktop, Get more shows one at a time.
 - Scripts can use libraries. AppleCat installs them along with a script, and tells you which.
@@ -15,6 +24,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - **Help for everything that can be set:** `/help` and the name of a setting tells what it can be, what it is now and how to change it, with examples. `/help timestamps`, `/help speech` and other subjects tell how things work and which settings they have.
 - **Help for scripts and plugins:** `/help plugin NowPlaying` tells its commands, settings, texts and variables, with examples, and `/help np` tells about one command. For a script it is `/help script` and its name. `/set -preset NowPlaying.format` lists the texts that it offers and takes one of them, and `/set -add` and `-remove` work for its lists.
 - Desktop: The Commands window has the settings by subject, and How to use it, in the window for scripts and plugins, shows the help of one as a page.
+- Terminal: `/buffer split` takes the name of a buffer too, as in `/buffer split right #dogs`. `/buffer beside` and `/buffer below` do the same.
 - Terminal: Alt+L opens the link in a message in your browser, and Alt+U copies it. When there are several, AppleCat asks which.
 - Terminal: Alt+C copies the message you went to, and Alt+M marks the first of several to copy.
 - You can go to a private chat as soon as it opens, such as when someone writes to you, with `/set autofocus_query on` or, on the desktop, under Messages, Private chats in Settings. It is off at first, and leaves you where you are while there is something in the message box.

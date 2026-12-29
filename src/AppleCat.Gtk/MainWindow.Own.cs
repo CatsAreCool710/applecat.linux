@@ -200,6 +200,7 @@ internal sealed partial class MainWindow
         _actions.Changed -= OnActionsChanged;
         _panes.ForEach(p => p.Dispose());
         _area.Forget();
+        _sides.Forget();
         _actions.Dispose();
         _app.TakeOwnWindow(_place);
         if (_app.Client == _actions)
@@ -232,7 +233,6 @@ internal sealed partial class MainWindow
     private void KeepPlace()
     {
         _panes.ForEach(p => p.Box.Writing.Keep());
-        KeepWidths();
         if (_comes is not null)
         {
             // It was never shown as it was left.

@@ -28,6 +28,7 @@ internal sealed class ChatPane : IDisposable
 {
     private readonly Gtk.Label _title = Widgets.Text("", wraps: false);
     private readonly Gtk.Box _header;
+    private readonly Gtk.Label _nick = Widgets.Text("", wraps: false);
 
     /// <param name="paste">Pastes files or a picture. False when there are none.</param>
     /// <param name="tell">Says something, and waits until it was read.</param>
@@ -38,7 +39,11 @@ internal sealed class ChatPane : IDisposable
         Box = new WriteBox(app, dialogs, run, paste, step => Messages.Page(step, app.Preferences.ScrollsHalfPages), Marks);
         (Topic.Editable, Topic.WrapMode, Topic.AcceptsTab) = (false, Gtk.WrapMode.WordChar, false);
         TopicPart = Widgets.Scrolled(Topic.Styled("topic")).Styled("topic-part");
-        (TopicPart.PropagateNaturalHeight, TopicPart.MaxContentHeight) = (true, 72);
+        TopicPart.PropagateNaturalHeight = true;
+        var reading = Gtk.EventControllerFocus.New();
+        reading.OnEnter += (_, _) => FitTopic(app.Preferences);
+        reading.OnLeave += (_, _) => FitTopic(app.Preferences);
+        Topic.AddController(reading);
         ReplyText.Ellipsize = Pango.EllipsizeMode.End;
         ReplyText.Hexpand = true;
         Typing.Ellipsize = Pango.EllipsizeMode.End;
@@ -52,6 +57,13 @@ internal sealed class ChatPane : IDisposable
         _title.Ellipsize = Pango.EllipsizeMode.End;
         _title.Hexpand = true;
         _title.AccessibleRole = Gtk.AccessibleRole.Presentation;
+        // It has nothing that the menus don't have, so it is only for the mouse.
+        Nick.Focusable = false;
+        Nick.SetChild(_nick);
+        (_nick.Ellipsize, _nick.MaxWidthChars) = (Pango.EllipsizeMode.End, 20);
+        (Nick.Valign, Nick.MarginStart, Nick.Visible) = (Gtk.Align.Center, 4, false);
+        BoxRow = MakeBoxRow(app);
+
         Closer.Named("Close split").TooltipText = "Close split";
         Closer.Focusable = false;
         _header = Widgets.Row(6, _title, Closer).Styled("pane-title");
@@ -90,6 +102,12 @@ internal sealed class ChatPane : IDisposable
 
     public WriteBox Box { get; }
 
+    /// <summary>The message box with the own nick before it.</summary>
+    public Gtk.Box BoxRow { get; }
+
+    /// <summary>The own nick, with what there is to do about it.</summary>
+    public Gtk.Button Nick { get; } = Gtk.Button.New();
+
     public SpellingMarks Marks { get; }
 
     public FormatBar FormatBar { get; set; } = null!;
@@ -113,6 +131,59 @@ internal sealed class ChatPane : IDisposable
     /// <summary>Puts around the messages what is about them.</summary>
     /// <param name="tell">Tells the user what went wrong.</param>
     public void Surround(ChatActions actions, Action<string> tell) => Around = new MessagePane(Messages, () => actions, () => Look, tell);
+
+    /// <summary>Some lines of the topic, and all of it while the user is in it.</summary>
+    public void FitTopic(Preferences preferences)
+    {
+        var lines = Topic.HasFocus ? Math.Max(preferences.TopicLines, 15) : preferences.TopicLines;
+        TopicPart.MaxContentHeight = (lines * Widgets.LineOf(Topic)) + 8;
+    }
+
+    public void ShowNick()
+    {
+        var own = OwnNick.Of(Shown);
+        Nick.Visible = own is not null;
+        if (own is not null)
+        {
+            _nick.SetText(own.Text);
+            Nick.Named(own.Name).TooltipText = own.Tip;
+        }
+    }
+
+    /// <summary>The mouse can take the upper edge of the box to make it higher. The settings have its lines too, so nothing else comes to it.</summary>
+    private Gtk.Box MakeBoxRow(ChatApp app)
+    {
+        var edge = Gtk.DrawingArea.New();
+        (edge.HeightRequest, edge.AccessibleRole) = (5, Gtk.AccessibleRole.Presentation);
+        edge.SetCursorFromName("row-resize");
+        var drag = Gtk.GestureDrag.New();
+        int? lines = null;
+        drag.OnDragUpdate += (_, e) =>
+        {
+            // It moves along with the box, so this is how far it still has to go.
+            var wanted = Box.LinesIn(Box.Widget.GetHeight() - e.OffsetY);
+            if (wanted != (lines ?? app.Preferences.BoxLinesAtLeast))
+            {
+                lines = wanted;
+                Box.UseLines(wanted, app.Preferences.BoxLines);
+            }
+        };
+        drag.OnDragEnd += (_, _) =>
+        {
+            if (lines is { } kept)
+            {
+                app.Preferences.BoxLinesAtLeast = kept;
+                app.Preferences.BoxLines = Math.Max(app.Preferences.BoxLines, kept);
+                app.ApplyPreferences();
+                app.SaveSoon();
+            }
+
+            lines = null;
+        };
+        edge.AddController(drag);
+        Box.Widget.Hexpand = true;
+        return Widgets.Column(0, edge, Widgets.Row(0, Nick, Box.Widget));
+    }
 
     /// <summary>Lets go of everything that it listens to.</summary>
     public void Dispose()

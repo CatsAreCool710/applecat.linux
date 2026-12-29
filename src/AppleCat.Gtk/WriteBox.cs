@@ -149,8 +149,7 @@ internal sealed class WriteBox : ITextBox
         });
         Widget = Widgets.Scrolled(View, hasFrame: true).Margin(4).Styled("box");
         Widget.PropagateNaturalHeight = true;
-        Widget.MinContentHeight = 34;
-        Widget.MaxContentHeight = 160;
+        UseLines(app.Preferences.BoxLinesAtLeast, app.Preferences.BoxLines);
         _ = new SuggestionList(Widget, Writing.Suggestions, index => Writing.TakeSuggestion(index));
         var focus = Gtk.EventControllerFocus.New();
         focus.OnLeave += (_, _) => Writing.Suggestions.Hide();
@@ -285,6 +284,23 @@ internal sealed class WriteBox : ITextBox
             _app.Announcer.Answer(text);
         }
     }
+
+    /// <summary>How many lines it has while it is empty, and how many it grows to.</summary>
+    public void UseLines(int least, int most)
+    {
+        var line = Widgets.LineOf(View);
+
+        // GTK takes no least that is more than the most.
+        Widget.MaxContentHeight = -1;
+        Widget.MinContentHeight = Math.Max(34, (least * line) + Around);
+        Widget.MaxContentHeight = Math.Max(Widget.MinContentHeight, (Math.Max(least, most) * line) + Around);
+    }
+
+    /// <summary>How many lines fit into a height.</summary>
+    public int LinesIn(double height) => Math.Clamp((int)Math.Round((height - Around) / Widgets.LineOf(View)), 1, 30);
+
+    /// <summary>What is above and below the lines.</summary>
+    private const int Around = 10;
 
     /// <summary>GTK counts whole characters, and .NET counts an emoji as two.</summary>
     internal static int ToLetters(string text, int runes)

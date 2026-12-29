@@ -146,6 +146,10 @@ internal sealed class PersonRow : IRow<Person>
     private readonly Avatar _avatar = new();
     private readonly IconRow _roles = new();
     private readonly Gtk.Box _row;
+
+    /// <summary>The name of a role, above the first who has it. It is only seen, as each person is read with their role.</summary>
+    private readonly Gtk.Label _heading = Widgets.Text("", wraps: false).Styled("role-heading").Margin(6, 3);
+    private readonly Gtk.Box _all;
     private readonly Func<Conversation?> _where;
     private Person? _person;
 
@@ -155,14 +159,18 @@ internal sealed class PersonRow : IRow<Person>
         _where = where;
         _text.Hexpand = true;
         _row = Widgets.Row(6, _avatar.Widget, _roles.Widget, _text).Margin(6, 3);
+        (_heading.Visible, _heading.Ellipsize) = (false, Pango.EllipsizeMode.End);
+        _all = Widgets.Column(0, _heading, _row);
         NickCards.AddTo(_row, (_, _) => _person is { } person && where() is { } here ? (here, person.Nick) : null);
     }
 
-    public Gtk.Widget Widget => _row;
+    public Gtk.Widget Widget => _all;
 
     public void Show(Person person)
     {
         _person = person;
+        _heading.SetText(person.Heading);
+        _heading.Visible = person.Heading.Length > 0;
         if (_where() is not { } here)
         {
             return;

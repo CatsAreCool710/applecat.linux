@@ -572,6 +572,31 @@ internal sealed partial class RowsView<T>
     private IEnumerable<(int At, Gtk.Widget Row)> Rows() =>
         _bound.Values.Where(b => b.Item is not null && b.Row.Widget.GetParent() is not null).Select(b => (b.At, b.Row.Widget.GetParent()!));
 
+    /// <summary>
+    /// How wide the list has to be for the longest name in it. GTK only makes the rows near those on the
+    /// screen, so the others are taken to have as much around their names as these.
+    /// </summary>
+    public int WidestRow()
+    {
+        using var layout = View.CreatePangoLayout("");
+        int WidthOf(T item)
+        {
+            layout.SetText(NameOf?.Invoke(item) ?? "", -1);
+            layout.GetPixelSize(out var width, out _);
+            return width;
+        }
+
+        var around = 0;
+        foreach (var (at, row) in Rows().Where(r => r.At < _items.Count))
+        {
+            row.Measure(Gtk.Orientation.Horizontal, -1, out _, out var width, out _, out _);
+            around = Math.Max(around, width - WidthOf(_items[at]));
+        }
+
+        // The last is for the scroll bar.
+        return _items.OrderByDescending(i => NameOf?.Invoke(i).Length).Take(50).Select(WidthOf).DefaultIfEmpty().Max() + around + 18;
+    }
+
     /// <summary>How many rows a distance from the bottom is.</summary>
     public double RowsIn(double distance)
     {

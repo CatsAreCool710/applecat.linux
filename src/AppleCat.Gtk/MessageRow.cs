@@ -97,6 +97,7 @@ internal sealed class MessageRow : IRow<ChatLine>
             // Links open with the mouse. By keyboard, Enter opens those of the message, so that Tab doesn't stop at each.
             label.CanFocus = false;
             label.OnActivateLink += (_, e) => _line is { } line && _look().Open(e.Uri, line);
+            LinkCards.AddTo(label, () => _line is { } line && _look().Home(line) is { } home ? (home, line) : null);
             NickCards.AddTo(label, (x, y) => _line is { } line && IsAtNick(label, x, y) && _look().Home(line) is { } home ? (home, line.Sender) : null);
         }
     }
@@ -132,7 +133,7 @@ internal sealed class MessageRow : IRow<ChatLine>
         _head.SetMarkup(Spaced(Markup.Of(head)));
 
         // Half of what a higher line has more is above its letters.
-        _icons.Widget.MarginTop = _icons.Widget.Visible && p.LineHeight > 100 ? LineOf(_time) * (p.LineHeight - 100) / 200 : 0;
+        _icons.Widget.MarginTop = _icons.Widget.Visible && p.LineHeight > 100 ? Widgets.LineOf(_time) * (p.LineHeight - 100) / 200 : 0;
         _head.Visible = head.Count > 0 || (p.Layout == MessageLayout.Columns && line.IsChat);
         _space.Visible = p.Layout == MessageLayout.Columns && line.IsChat;
 
@@ -144,6 +145,9 @@ internal sealed class MessageRow : IRow<ChatLine>
         var isArt = p.FitsArt && line is { IsChat: true, IsDeleted: false } && TextArt.Is(line.ShownPlainText);
         _text.Wrap = !isArt;
         _text.Ellipsize = isArt ? Pango.EllipsizeMode.End : Pango.EllipsizeMode.None;
+        // In a wide window, long lines are hard to follow.
+        var ends = p.MessageWidth > 0 && !isArt;
+        (_text.Halign, _text.MaxWidthChars) = ends ? (Gtk.Align.Start, p.MessageWidth) : (Gtk.Align.Fill, -1);
         _text.SetMarkup(isArt ? Whole(markup, look.Width() - (isGrouped ? 0 : Beside()) - 24)
             : Spaced(markup));
         PutText(isGrouped);
@@ -151,14 +155,6 @@ internal sealed class MessageRow : IRow<ChatLine>
         // After what is said it is at the edge, as clocks are. After a nick above its text it is beside that.
         _first.ReorderChildAfter(_time, p.ShownTime != TimePlace.After ? null : isGrouped ? _who : _text);
         ShowBelow(line, look);
-    }
-
-    /// <summary>How high a line is in the font of a label.</summary>
-    private static int LineOf(Gtk.Label label)
-    {
-        using var line = label.CreatePangoLayout("X");
-        line.GetPixelSize(out _, out var height);
-        return height;
     }
 
     private void ShowBelow(ChatLine line, MessageLook look)

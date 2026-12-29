@@ -103,11 +103,6 @@
           "SQLitePCLRaw.core": "3.0.5"
         }
       },
-      "System.Numerics.Tensors": {
-        "type": "Transitive",
-        "resolved": "9.0.0",
-        "contentHash": "hyJB4UlpAi19Xr9AXzu2NuagKC4lPfHObNMEAA0HmqFz2rX7wKgzeYzO/jM/eBHDhnUGFFEjk5cOoJaxqg5J4A=="
-      },
       "System.Security.Cryptography.Pkcs": {
         "type": "Transitive",
         "resolved": "11.0.1",
@@ -142,17 +137,7 @@
         "type": "Project",
         "dependencies": {
           "AppleCat.Core": "[0.1.0, )",
-          "NAudio.Core": "[3.4.0, )",
           "Tmds.DBus.Protocol": "[0.95.2, )"
-        }
-      },
-      "NAudio.Core": {
-        "type": "CentralTransitive",
-        "requested": "[3.4.0, )",
-        "resolved": "3.4.0",
-        "contentHash": "O3zk7vTHEqe1escA5HSZKf8AxLVnlJd53MHrfYVsq6ejnveksW7Yg4PJzb4T1tfiNBabAY75Xng1Bfa+XOXdMQ==",
-        "dependencies": {
-          "System.Numerics.Tensors": "9.0.0"
         }
       },
       "Tmds.DBus.Protocol": {

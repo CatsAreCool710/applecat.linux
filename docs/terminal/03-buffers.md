@@ -52,7 +52,7 @@ A buffer can also take lines of some kinds from everywhere. `/buffer new notices
 
 You can see several buffers at once, below or beside each other.
 
-- `/buffer split` shows another buffer below this one, and `/buffer split right` one beside it. A number after it says which, as in `/buffer split right 3`.
+- `/buffer split` shows another buffer below this one, and `/buffer split right` one beside it. A number or name after it says which, as in `/buffer split right 3` or `/buffer split #dogs`.
 - F6 and Shift+F6 go from one to the next. So do `/buffer up`, `down`, `left` and `right`.
 - `/buffer grow` and `shrink` change the height, and `wider` and `narrower` the width. A number after them says by how much. `/buffer balance` makes all the same size.
 - `/buffer zoom` shows only this one, until you type it again.

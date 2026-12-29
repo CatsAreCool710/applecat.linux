@@ -63,8 +63,9 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
     private readonly Speller _speller;
     private readonly RowsView<Person> _people;
     private readonly Gtk.Box _peopleBox;
-    private readonly Gtk.Paned _outer = Gtk.Paned.New(Gtk.Orientation.Horizontal);
-    private readonly Gtk.Paned _inner = Gtk.Paned.New(Gtk.Orientation.Horizontal);
+    private readonly Gtk.Label _count = Widgets.Text("", wraps: false).Styled("people-count").Margin(8, 4);
+    private readonly SideArea _sides;
+    private bool _isCounting;
     private readonly Gtk.Label _status = Widgets.Text("", wraps: false);
     private readonly Gtk.Label _caption = Widgets.Text("", wraps: false);
     private readonly Gtk.Label _sound = Widgets.Text("", wraps: false);
@@ -111,6 +112,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
             (_tray, _icon) = (MakeTray(), new LauncherIcon());
             speaker.Window = window;
             speaker.Preferences = () => _app.Preferences;
+            DialogSizes.App = _app;
 
             // Typing in a dialog is using AppleCat too.
             Widgets.Used += _idle.Used;
@@ -122,7 +124,8 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
         _speller = main?._speller ?? new Speller();
         _panes = [_active = NewPane()];
         _area = new SplitArea(_app, Say);
-        (_conversationBox, _peopleBox) = (Widgets.Column(0, _conversations.Widget).Styled("conversations"), Widgets.Column(0, _people.Widget).Styled("nicks"));
+        (_conversationBox, _peopleBox) = (Widgets.Column(0, _conversations.Widget).Styled("conversations"), Widgets.Column(0, _count, _people.Widget).Styled("nicks"));
+        _sides = new SideArea(_app, Say, _area.Widget, (_conversationBox, _conversations.WidestRow), (_peopleBox, _people.WidestRow));
         _tabBox = Widgets.Column(0, _tabs.Widget).Styled("conversations").Styled("tabs");
         _bar = Widgets.Row(8, _status, _caption, _sound).Styled("status");
         _actions = new ChatActions(_app, this) { IdleTime = () => _idle.Now };
@@ -362,21 +365,11 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
         _status.Ellipsize = Pango.EllipsizeMode.End;
         (_caption.Ellipsize, _caption.MaxWidthChars) = (Pango.EllipsizeMode.End, 80);
         (_sound.Ellipsize, _sound.MaxWidthChars) = (Pango.EllipsizeMode.End, 40);
-        _conversationBox.Visible = _main is null && _app.Preferences.ShowsConversations;
+        _count.Ellipsize = Pango.EllipsizeMode.End;
         _area.Show(_panes, _active);
-        _inner.SetStartChild(_area.Widget);
-        _inner.SetEndChild(_peopleBox);
-        (_inner.ResizeEndChild, _inner.ShrinkEndChild, _inner.ShrinkStartChild) = (false, false, false);
-        _outer.SetStartChild(_conversationBox);
-        _outer.SetEndChild(_inner);
-        (_outer.ResizeStartChild, _outer.ShrinkStartChild, _outer.ShrinkEndChild) = (false, false, false);
-        _conversationBox.WidthRequest = 80;
-        _peopleBox.WidthRequest = 60;
-        _outer.Position = _app.Preferences.TreeWidth;
-        _outer.Vexpand = true;
         _tabBox.Visible = false;
         _whole.Append(_tabBox);
-        _whole.Append(_outer);
+        _whole.Append(_sides.Widget);
         _whole.Append(_bar);
         _window.SetChild(_whole);
         Activity.Watch(_window);
@@ -399,12 +392,13 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
         pane.ToUnread = Widgets.Button("Jump to first unread", () => Use(_actions.GoToFirstUnread)).Shrinking();
         pane.ToLatest = Widgets.Button("Jump to latest", () => Use(GoToLatest)).Shrinking();
         (_toUnread.Visible, _toLatest.Visible) = (false, false);
+        pane.Nick.OnClicked += (_, _) => Use(() => Menus.Show(pane.BoxRow, 4, 0, _actions.OwnNickMenu()));
         _replyBar.Append(_replyText);
         _replyBar.Append(Widgets.Button("Cancel reply", () => Use(_actions.CancelReply)).Shrinking());
 
         // Below the messages, in a line that is always there, so that these don't jump themselves. The
         // buttons for formatting come after the box, so that they aren't between it and the messages.
-        foreach (var part in new Gtk.Widget[] { _topicPart, pane.Around.Widget, Widgets.Row(8, _typing, _toUnread, _toLatest), _replyBar, _preview, _box.Widget, _formatBar.Widget })
+        foreach (var part in new Gtk.Widget[] { _topicPart, pane.Around.Widget, Widgets.Row(8, _typing, _toUnread, _toLatest), _replyBar, _preview, pane.BoxRow, _formatBar.Widget })
         {
             pane.Widget.Append(part);
         }
@@ -449,19 +443,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
         _area.Lay();
         _people.Refresh();
         _conversations.Refresh();
-        if (_main is null && _conversationBox.Visible != p.ShowsConversations)
-        {
-            if (p.ShowsConversations)
-            {
-                _conversationBox.Visible = true;
-            }
-            else
-            {
-                KeepWidths();
-                Hide(_conversationBox);
-            }
-        }
-
+        FillConversations();
         PlaceTabs();
         if (_main is null)
         {
@@ -480,7 +462,14 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
         _pane.Look = NewLook();
         _pane.Around.UsePreferences(p);
         _messages.Rows.View.ShowSeparators = p.HasDividers;
-        _box.Widget.MaxContentHeight = Math.Max(160, (int)(60 * p.TextScale * p.BoxSize / 100));
+
+        // Once GTK has the fonts of these settings.
+        var pane = _pane;
+        Widgets.Later(() =>
+        {
+            pane.FitTopic(p);
+            pane.Box.UseLines(p.BoxLinesAtLeast, p.BoxLines);
+        });
         foreach (var person in _shown?.People ?? [])
         {
             person.Reword();
@@ -512,7 +501,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
             return;
         }
 
-        _whole.ReorderChildAfter(_tabBox, place == TabPlace.Bottom ? _outer : _menuBar);
+        _whole.ReorderChildAfter(_tabBox, place == TabPlace.Bottom ? _sides.Widget : _menuBar);
         _tabBox.Visible = true;
         _tabs.Refresh();
         SelectShown();
@@ -655,6 +644,17 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
         _app.PreferencesChanged += UsePreferences;
         _actions.Changed += OnActionsChanged;
         _conversations.Chosen += c => Go(c, focusesBox: true);
+        var listFocus = Gtk.EventControllerFocus.New();
+
+        // What was read while the user was in the list can go now.
+        listFocus.OnLeave += (_, _) =>
+        {
+            if (_app.Preferences.TreeFilter == TreeFilter.Unread)
+            {
+                FillSoon();
+            }
+        };
+        _conversationBox.AddController(listFocus);
         _conversations.MiddleClicked += c => Widgets.Later(() => _actions.MiddleClick(c));
         _tabs.Chosen += c => Go(c, focusesBox: true);
         _tabs.MiddleClicked += c => Widgets.Later(() => _actions.MiddleClick(c));
@@ -1022,7 +1022,9 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
 
     private void FillConversations()
     {
-        _conversations.Fill(_tree.Rows(_app.Conversations));
+        // Nothing goes from under the user while they are in the list, or in a menu that they opened there.
+        var isIn = _conversations.HasFocus || (_window.GetFocus() is { } focus && IsInPopover(focus));
+        _conversations.Fill(_tree.Rows(_app.Conversations, isIn ? _conversations.Items : null));
         if (_main is null)
         {
             _tabs.Fill([.. _app.Conversations]);
@@ -1121,6 +1123,17 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
             return;
         }
 
+        if (!_isCounting)
+        {
+            // Many come and go at once in a netsplit.
+            _isCounting = true;
+            Widgets.Later(() =>
+            {
+                _isCounting = false;
+                CountPeople();
+            });
+        }
+
         switch (e.Action)
         {
             case NotifyCollectionChangedAction.Add:
@@ -1135,28 +1148,25 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
         }
     }
 
+    /// <summary>The lists that the user wants here. How wide they are, and whether there is room, is for what they are in.</summary>
     private void ShowPeople()
     {
-        var isShown = _app.Preferences.ShowsPeople && _shown?.Kind == ConversationKind.Channel;
-        if (isShown && !_peopleBox.Visible)
+        var wants = (Tree: _main is null && _app.Preferences.ShowsConversations, People: _app.Preferences.ShowsPeople && _active.Shown?.Kind == ConversationKind.Channel);
+        if ((!wants.Tree && _conversationBox.HasFocusWithin()) || (!wants.People && _peopleBox.HasFocusWithin()))
         {
-            _peopleBox.Visible = true;
-            Widgets.Later(PlacePeople);
+            // Before it goes away, or the keyboard would be nowhere.
+            FocusBox();
         }
-        else if (!isShown)
-        {
-            KeepWidths();
-            Hide(_peopleBox);
-        }
+
+        CountPeople();
+        _sides.Wants = wants;
+        _sides.Lay();
     }
 
-    /// <summary>The divider is counted from the left, and the width of the nick list from the right.</summary>
-    private void PlacePeople()
+    private void CountPeople()
     {
-        if (_inner.GetWidth() is > 0 and var width)
-        {
-            _inner.Position = Math.Max(200, width - _app.Preferences.NickListWidth);
-        }
+        _count.Visible = _app.Preferences.CountsPeople;
+        _count.SetText(_active.Shown?.PeopleCount ?? "");
     }
 
     /// <summary>Hides a part. The keyboard in one that goes away moves to the message box, or it would be nowhere.</summary>
@@ -1208,6 +1218,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
     private void ShowState()
     {
         _window.Title = MorePages.TitleOf(_active.Shown);
+        _panes.ForEach(p => p.ShowNick());
         var status = MorePages.StatusOf(_app, _active.Shown);
         _status.SetText(status);
 

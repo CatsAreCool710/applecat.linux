@@ -172,6 +172,7 @@ internal sealed partial class Theme
         Rule(".icon", "-gtk-icon-size: 1em; margin-top: 0.15em;");
         Rule(".avatar", "-gtk-icon-size: 1.4em; border-radius: 9999px;");
         Rule(".card", "padding: 4px;");
+        Rule(".card-title", "font-weight: bold;");
         Rule(".card-name", "font-weight: bold; font-size: 1.15em;");
         Rule(".row-sign", "font-size: 1.4em;");
         Rule(".format-bar button", "min-width: 28px; padding: 2px 6px;");
