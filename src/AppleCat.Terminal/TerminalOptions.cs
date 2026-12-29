@@ -51,6 +51,9 @@ internal static class TerminalOptions
     public static NamedSetting<Preferences> Mouse { get; } = Options.OfSystem(
         Section, "mouse", "With windows, a click goes to a part of the screen and the wheel scrolls. Selecting text then takes Shift in most terminals", "off", "on");
 
+    public static NamedSetting<Preferences> TypingPlace { get; } = Options.OfSystem(
+        Section, "typing_place", "Where it says who is typing, when that is spoken: at the beginning of the line you type in, or as a line between the messages", "line", "messages");
+
     /// <summary>What isn't chosen by the user is found out from the terminal.</summary>
     public const string Auto = "auto";
 
@@ -70,7 +73,7 @@ internal static class TerminalOptions
         Section, "away_when_detached", "Marks you away while GNU Screen or tmux is detached, and back when you attach it again", "off", "on");
 
     public static ImmutableArray<NamedSetting<Preferences>> All { get; } =
-        [ScreenReader, Layout, StatusBar, StatusParts, TopicBar, NickList, NickListWidth, Mouse, DetachedAway, Colors, Encoding, Background, WideSigns];
+        [ScreenReader, Layout, StatusBar, StatusParts, TopicBar, NickList, NickListWidth, Mouse, TypingPlace, DetachedAway, Colors, Encoding, Background, WideSigns];
 
     private static NamedSetting<Preferences> WithEffect(NamedSetting<Preferences> setting) => setting with
     {

@@ -64,6 +64,9 @@
 /set topic_bar
 /set topic_bar off
 /set topic_bar on
+/set typing_place
+/set typing_place line
+/set typing_place messages
 key about
 key activity
 key always_on_top
@@ -292,5 +295,6 @@ terminal/terminal_layout
 terminal/terminal_wide_signs
 terminal/to_end
 terminal/topic_bar
+terminal/typing_place
 terminal/underline
 terminal/whats_new

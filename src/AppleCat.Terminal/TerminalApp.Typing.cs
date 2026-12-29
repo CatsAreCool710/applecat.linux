@@ -16,6 +16,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 using System.Diagnostics;
+using System.Globalization;
 using AppleCat.Core;
 using AppleCat.Irc.Session;
 
@@ -117,6 +118,72 @@ internal sealed partial class TerminalApp
             var text = Readline.Text;
             TellTyping(text.Length == 0 || IsCommand(text) ? TypingState.Done : TypingState.Active);
         }
+    }
+
+    /// <summary>Whom the line has as typing, and where. It was announced, and is there until they stop.</summary>
+    private (Conversation Where, string Text)? _typists;
+
+    /// <summary>
+    /// Puts who is typing in front of the line. False when it isn't about that, or belongs between the
+    /// messages. While the user writes something, the line stays as it is, and it is only spoken: a screen
+    /// reader would read the whole line again.
+    /// </summary>
+    private bool TakesTyping(string text)
+    {
+        if (TerminalOptions.TypingPlace.Read(_app.Preferences) != "line" || !text.EndsWith(TypingEnd, StringComparison.Ordinal)
+            || text[..^TypingEnd.Length].Contains(' ', StringComparison.Ordinal) || Writes is not { TypingText.Length: > 0 } here)
+        {
+            return false;
+        }
+
+        if (HoldsLine || _questions.IsAsking)
+        {
+            SpeakRead(text);
+        }
+        else
+        {
+            Speak(text, interrupts: false);
+        }
+
+        _typists ??= (here, "");
+        return true;
+    }
+
+    private const string TypingEnd = " is typing";
+
+    /// <summary>The user is writing, and a screen reader would read all of that again when the line moves.</summary>
+    private bool HoldsLine => Readline.Text.Length > 0 && (_readers.IsThere || TerminalOptions.ScreenReader.IsOn(_app.Preferences));
+
+    private string TypingPart()
+    {
+        if (_typists is { } known && known.Where != Writes)
+        {
+            _typists = null;
+        }
+        else if (_typists is { } shown && !HoldsLine)
+        {
+            var text = Typists(shown.Where.TypingText);
+            _typists = text.Length == 0 ? null : (shown.Where, text);
+        }
+
+        return _typists is { Text.Length: > 0 } now ? $"[{Wording.Shorten(Screen.Plain(now.Text), 40)}...] " : "";
+    }
+
+    /// <summary>Two are named, and of more it only says how many, since there is one line for it.</summary>
+    /// <param name="text">"a, b and c are typing", or "a, b, c and 2 others are typing".</param>
+    internal static string Typists(string text)
+    {
+        const string End = " are typing";
+        const string And = " and ";
+        var and = text.IndexOf(And, StringComparison.Ordinal);
+        if (and < 0 || !text.EndsWith(End, StringComparison.Ordinal))
+        {
+            return text;
+        }
+
+        var rest = text[(and + And.Length)..^End.Length].Split(' ');
+        var count = text.AsSpan(0, and).Count(", ") + 1 + (rest.Length > 1 && int.TryParse(rest[0], NumberStyles.None, CultureInfo.InvariantCulture, out var others) ? others : 1);
+        return count < 3 ? text : $"{count} people are typing";
     }
 
     private void FinishEmoji()
@@ -341,18 +408,20 @@ internal sealed partial class TerminalApp
     /// <summary>
     /// Puts what Tab found in the line. Some screen readers compare the screen with how it was, and say
     /// only the letters that differ: "trolpanel" when /controlpanel comes after /connect. So the word goes
-    /// away for a moment first, and is new as a whole. Orca is told instead.
+    /// away for a moment first, and is new as a whole. Fenrir reads out what goes away, so on a console a
+    /// word that is only finished stays, and the rest of it is read, as in a shell. Cthulhu does that too
+    /// when the new word takes longer than 50 milliseconds to come.
     /// </summary>
     private async void PutChoice(string text, int caret, string spoken)
     {
-        SpeakOnly(spoken);
+        SpeakWritten(spoken);
         _choice = (text, caret);
-        if (!_readers.IsOfDesktop)
+        if (!IsLeftOut && !((_sight.IsOnConsole || _readers.IsFenrir) && text.StartsWith(Readline.Text, StringComparison.Ordinal)))
         {
             var end = text.AsSpan(0, caret).TrimEnd().Length;
             Readline.Put(text[..(text.AsSpan(0, end).LastIndexOf(' ') + 1)]);
             Readline.Draw();
-            await Task.Delay(TimeSpan.FromMilliseconds(100));
+            await Task.Delay(TimeSpan.FromMilliseconds(_readers.IsOfDesktop ? 30 : 100));
         }
 
         FinishChoice();

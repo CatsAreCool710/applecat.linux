@@ -446,7 +446,7 @@ internal sealed partial class TerminalApp : IClientActions
 
         // It is written again, at the place where the user is, and doesn't count as new.
         _display.Add(RowsOf(_reading));
-        SpeakOnly(_reading.ToString());
+        SpeakWritten(_reading.ToString());
     }
 
     // ---- Lists.

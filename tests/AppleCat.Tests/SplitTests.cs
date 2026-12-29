@@ -26,6 +26,17 @@ namespace AppleCat.Tests;
 /// <summary>The layout of the terminal with windows: where the parts go, and what is sent for them.</summary>
 public sealed class SplitTests
 {
+    [Fact]
+    public void Two_who_type_are_named_and_more_are_counted()
+    {
+        List<string> names = ["ann", "bob", "carl", "dora", "eve", "and"];
+        string[] expected = ["", "ann is typing", "ann and bob are typing", "3 people are typing", "4 people are typing", "5 people are typing", "6 people are typing"];
+        for (var count = 0; count < expected.Length; count++)
+        {
+            Assert.Equal(expected[count], TerminalApp.Typists(count == 0 ? "" : $"{Wording.Names(names[..count])} {(count == 1 ? "is" : "are")} typing"));
+        }
+    }
+
     private static readonly Paint _paint = new(ColorDepth.None, hasLinks: false);
 
     [Fact]

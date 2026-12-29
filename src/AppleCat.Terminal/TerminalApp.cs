@@ -342,6 +342,11 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
             return;
         }
 
+        if (about is null && !interrupts && TakesTyping(text))
+        {
+            return;
+        }
+
         // An answer about a line, such as reading it again, is written again too.
         var rest = about is null ? Rest(text)
             : !interrupts && (_shown?.Lines.Contains(about) == true || _group?.Known.Contains(about) == true) ? "" : text;
@@ -477,12 +482,11 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
 
     /// <summary>
     /// A screen reader reads new rows by itself, as long as it can see them. On another console, or in
-    /// another window of a multiplexer, it can't, so there it is told. Orca reads some only while the
-    /// user types. After an arrow or Backspace it takes them for something else, so then it is told too.
+    /// another window of a multiplexer, it can't, so there it is told. So is Orca where it leaves them out.
     /// </summary>
     private void Speak(string text, bool interrupts)
     {
-        if ((!IsRead || (_lastKey == KeyKind.Other && _readers.IsOfDesktop)) && _readers.Say(text, interrupts))
+        if ((!IsRead || IsLeftOut) && _readers.Say(text, interrupts))
         {
             return;
         }
@@ -493,7 +497,22 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         }
     }
 
-    /// <summary>Something about what is being typed, which is on the screen already.</summary>
+    /// <summary>
+    /// Orca reads new text of a terminal while the user types. After an arrow or Backspace it takes it for
+    /// something else and says nothing. Other screen readers don't ask which key it was.
+    /// </summary>
+    private bool IsLeftOut => _lastKey == KeyKind.Other && _readers.IsOrca;
+
+    /// <summary>What was just written where the user is. A screen reader that reads it by itself would say it twice.</summary>
+    private void SpeakWritten(string text)
+    {
+        if (IsLeftOut || !_readers.IsThere)
+        {
+            SpeakRead(text);
+        }
+    }
+
+    /// <summary>Something about what is being typed, which the screen shows in another way.</summary>
     private void SpeakOnly(string text)
     {
         if (!_readers.IsOfDesktop && _readers.IsThere)
@@ -655,7 +674,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         }
     }
 
-    private string Prompt() => $"[{Wording.Shorten(Screen.Plain(Writes?.Title ?? StatusWindow.Name), 24)}] ";
+    private string Prompt() => $"[{Wording.Shorten(Screen.Plain(Writes?.Title ?? StatusWindow.Name), 24)}] " + TypingPart();
 
     private void KeepDraft()
     {

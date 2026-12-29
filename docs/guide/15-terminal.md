@@ -63,6 +63,8 @@ The next start has them again. Splits are for the usual layout, not the plain on
 
 It has where you are, your nick, how slow the connection is, who is typing, and which buffers have something new. A `!` after a buffer there means that someone wants you. Alt+S says all of it, also without a status bar.
 
+Who is typing also comes at the beginning of the line you type in, as in `[#cats] [ann is typing...]`, and goes away when they stop. From three on, it says how many there are. With a screen reader the line doesn't change while you write something. `/set typing_place messages` puts it between the messages instead, and `/set speech_typing off` leaves it to the status bar.
+
 `/status_bar` turns it on and off, and `/set status_bar_parts` chooses what is in it. `/set topic_bar off` takes the topic away. `/set nick_list_bar on` shows the nicks beside a channel, which Alt+Page up and Alt+Page down go through.
 
 ## Keys

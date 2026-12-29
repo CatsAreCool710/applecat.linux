@@ -141,6 +141,7 @@ public sealed class ScreenReaderTests : IDisposable
         await readers.TickAsync();
         Assert.True(readers.IsThere);
         Assert.False(readers.IsOfDesktop);
+        Assert.False(readers.IsOrca);
         Assert.True(readers.Say("one", interrupts: false));
         Assert.Equal("command say one\n", stand.Next());
         foreach (var other in new[] { SpeechThrough.None, SpeechThrough.Orca, SpeechThrough.Cthulhu })

@@ -155,6 +155,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Changed
 
+- Terminal: Who is typing comes at the beginning of the line you type in, beside the name of the channel, and no longer between the messages. `/set typing_place messages` puts it back there.
 - Desktop: Ctrl+Q exits AppleCat, as in other programs. The last private chat is on Ctrl+D now. Shortcuts of your own stay as they are.
 - Desktop: Keys that begin a longer shortcut, or the other way round, aren't taken from it any more. AppleCat says which shortcut is in the way and how to free it.
 - Desktop: Menus show shortcuts of several keys, such as Ctrl+S, C.
@@ -203,6 +204,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 ### Fixed
 
 - Desktop: A box to choose from says its value in Cthulhu too, and each choice in its list says what it is instead of only "selected". Alt+Down and Alt+Up open and close the list.
+- Terminal: What Tab finds is spoken once. Orca and Cthulhu said it a second time, or the end of it, such as "/search" and then "arch". On a console, Fenrir only reads what Tab added.
 - The sound of disconnecting is heard to its end when you close AppleCat.
 - Desktop: Go to buffer and the channel list stay open when nothing is selected, and say so.
 - Desktop: Lists and pages of scripts leave the keyboard with the program that you are in.

@@ -641,7 +641,7 @@ internal sealed partial class TerminalApp
                     Add("lag " + Wording.Lag(lag));
                     break;
                 case "typing":
-                    Add(talk.TypingText);
+                    Add(Typists(talk.TypingText));
                     break;
                 case "activity":
                     var all = _status.Unread(open).Where(w => !IsFull || _splits.All.All(p => p.Shown != w.Window || p.Place.Width == 0 || p.Top is not null)).ToList();
