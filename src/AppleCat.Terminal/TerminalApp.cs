@@ -1043,6 +1043,17 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
                 continue;
             }
 
+            if (network.Config.AcceptedCertificates.Contains(certificate.Fingerprint))
+            {
+                // Trusted meanwhile, with another network at the same place.
+                if (network.State == ConnectionState.Disconnected)
+                {
+                    await network.ConnectAsync();
+                }
+
+                continue;
+            }
+
             if (await _questions.AgreesAsync(
                 $"The certificate of {network.Title} can't be trusted: {certificate.Problems}\n"
                 + $"Someone could be listening in, or the server made its own certificate. It says it is for {certificate.Subject}.\n"
