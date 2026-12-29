@@ -193,7 +193,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - Shortcuts of your own go before the number keys, so Alt+Q and the like can do something else. Two uses of the number keys can't have the same keys.
 - Variables of scripts and plugins start with the name of what they are from, such as `$nowplaying.title`.
 - Terminal: Questions about something risky, such as trusting a certificate or restoring a backup, take the whole word yes. A letter typed by mistake doesn't do it any more.
-- Desktop: In windows with categories, such as Settings, Ctrl+Page down and Ctrl+Page up go to the next and previous category, past its other tabs. Ctrl+Tab still goes through all the tabs.
+- Desktop: In windows with categories, such as Settings, Ctrl+Page down and Ctrl+Page up go to the next and previous category, past its other tabs.
 - Desktop: Down goes from a field to search in to what was found.
 - Desktop: The channel list has all the channels, and no longer only the first 500. How many there are is shown below it, and said once you pause typing.
 - Desktop: Searching history shows below the list what came of it, and leaves you where you are when you went on to something else meanwhile.
