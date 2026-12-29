@@ -53,7 +53,9 @@ AppleCat keeps copies of the files that you add, so they still play when the fil
 
 ## Notifications
 
-AppleCat sends them to your desktop, for mentions, private messages and more, also when it runs on a text console while your desktop is there. `/set notifications off` turns them off. `/set notify_` lists what each of them is for, such as `notify_kicks` and `notify_friends`.
+They are for mentions, private messages and more. They go to your desktop or to Fenrir, by where you are, and [With a screen reader](screen-readers) says how to choose that. `/set notify_through terminal` leaves them to your terminal, where it can show them, and `/set notify_through bell` only rings its bell.
+
+`/notifications status` says what you are notified of and where that goes, and `/notifications test` sends one after five seconds. `/set notifications off` turns them off. `/set notify_` lists what each of them is for, such as `notify_kicks` and `notify_friends`.
 
 ## Quiet
 

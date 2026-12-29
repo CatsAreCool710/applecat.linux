@@ -28,19 +28,46 @@ public static class LinuxSettings
 
     public static NamedSetting<Preferences> FenrirSocket { get; } = Options.OfSystem("speech", "fenrir_socket", "The path of Fenrir's socket, or nothing to look for it");
 
-    public static NamedSetting<Preferences> Notifies { get; } = Options.OfSystem(
-        "speech", "fenrir_notifications", "Mentions and private messages go in Fenrir's list of notifications: background for those that AppleCat speaks to it in the background, always for all but those in the open buffer, or off. Fenrir speaks what goes there", ChoicesOf<FenrirNotifications>());
+    public static NamedSetting<Preferences> Behind { get; } = Options.OfSystem(
+        "speech", "speech_background_through", "The same while you are somewhere else: same for what speech_through says, or voice for the fallback voice", ChoicesOf<SpeechBehind>());
+
+    public static NamedSetting<Preferences> SpeaksToo { get; } = Options.OfSystem(
+        "speech", "speech_notified", "Also speaks messages that became a notification. This is for a desktop where no screen reader reads notifications", "off", "on");
+
+    public static NamedSetting<Preferences> Fenrir { get; } = Options.OfSystem(
+        "alerts", "fenrir_notifications", "Mentions and private messages go in Fenrir's list of notifications: background for where notify_through says so, always for all but those in the open buffer, or off. Fenrir speaks what goes there", ChoicesOf<NotifyWhen>());
+
+    public static NamedSetting<Preferences> Desktop { get; } = Options.OfSystem(
+        "alerts", "desktop_notifications", "Mentions and private messages are notifications of the desktop: background for where notify_through says so, always for all but those in the open buffer, or off", ChoicesOf<NotifyWhen>());
+
+    /// <summary>What tells of messages in general, and in each place. The desktop version has no terminal, and is never detached.</summary>
+    public static ImmutableArray<(Place? Place, NamedSetting<Preferences> Setting)> Ways { get; } = WaysOf(isTerminal: false);
+
+    public static ImmutableArray<(Place? Place, NamedSetting<Preferences> Setting)> TerminalWays { get; } = WaysOf(isTerminal: true);
 
     public static NamedSetting<Preferences> Sounds { get; } = Options.OfSystem("sounds", "sound_system", "What plays the sounds: auto for the first that works", ChoicesOf<SoundSystem>());
 
-    public static ImmutableArray<NamedSetting<Preferences>> All { get; } = [Speech, FenrirSocket, Notifies, Sounds];
+    public static ImmutableArray<NamedSetting<Preferences>> All { get; } = AllWith(Ways);
+
+    /// <summary>The same for the terminal version, which has more ways and places.</summary>
+    public static ImmutableArray<NamedSetting<Preferences>> OfTerminal { get; } = AllWith(TerminalWays);
 
     /// <summary>Uses what the user has chosen.</summary>
     public static void Use(this ScreenReaders readers, Preferences preferences)
     {
         ArgumentNullException.ThrowIfNull(preferences);
         (readers.Through, readers.FenrirPlace) = (Of<SpeechThrough>(Speech, preferences), FenrirSocket.Read(preferences));
-        (readers.Notifies, readers.KeepsEncrypted) = (Of<FenrirNotifications>(Notifies, preferences), preferences.NotifiesEncrypted);
+        readers.Behind = Of<SpeechBehind>(Behind, preferences);
+    }
+
+    public static void Use(this Delivery delivery, Preferences preferences)
+    {
+        ArgumentNullException.ThrowIfNull(preferences);
+        (delivery.Fenrir, delivery.Desktop) = (Of<NotifyWhen>(Fenrir, preferences), Of<NotifyWhen>(Desktop, preferences));
+        (delivery.HasDesktop, delivery.KeepsEncrypted, delivery.SpeaksToo) = (preferences.ShowsNotifications, preferences.NotifiesEncrypted, SpeaksToo.Read(preferences) == "on");
+        var everywhere = WaysIn(TerminalWays.Single(w => w.Place is null).Setting.Read(preferences));
+        delivery.Chosen = Enum.GetValues<Place>().ToDictionary(p => p, p =>
+            TerminalWays.FirstOrDefault(w => w.Place == p).Setting?.Read(preferences) is { } own and not Same ? WaysIn(own) : everywhere);
     }
 
     public static void Use(this SoundPlayer player, Preferences preferences)
@@ -48,6 +75,54 @@ public static class LinuxSettings
         ArgumentNullException.ThrowIfNull(preferences);
         (player.Through, player.Device) = (Of<SoundSystem>(Sounds, preferences), preferences.SoundDevice);
     }
+
+    private const string Same = "same";
+    private const string Auto = "auto";
+
+    private static ImmutableArray<NamedSetting<Preferences>> AllWith(ImmutableArray<(Place? Place, NamedSetting<Preferences> Setting)> ways) =>
+        [Speech, Behind, SpeaksToo, FenrirSocket, .. ways.Select(w => w.Setting), Fenrir, Desktop, Sounds];
+
+    private static ImmutableArray<(Place? Place, NamedSetting<Preferences> Setting)> WaysOf(bool isTerminal)
+    {
+        string[] ways = [.. Enum.GetValues<NotifyWays>().Where(w => w != NotifyWays.None && (isTerminal || w <= NotifyWays.Desktop)).Select(w => w.ToString().ToLowerInvariant())];
+        var which = $"{string.Join(", ", ways[..^1])} and {ways[^1]}";
+        NamedSetting<Preferences> Way(string name, string about, params string[] first) => Several(name, about, [.. first, Auto, "none"], ways);
+        NamedSetting<Preferences> At(string name, string where) => Way(name, $"The same while {where}. same is what notify_through says", Same);
+        return
+        [
+            (null, Way("notify_through", $"What tells you of messages for you: auto for what suits where you are, none, or one or more of {which}, with commas between them")),
+            .. isTerminal ? [(Place.Window, At("notify_through_window", "you are in another window of GNU Screen or tmux"))] : Array.Empty<(Place?, NamedSetting<Preferences>)>(),
+            (Place.Desktop, At("notify_through_desktop", "you are in another window of the desktop")),
+            (Place.Console, At("notify_through_console", "you are on a console with text")),
+            .. isTerminal ? [(Place.Detached, At("notify_through_detached", "GNU Screen or tmux is detached"))] : Array.Empty<(Place?, NamedSetting<Preferences>)>(),
+        ];
+    }
+
+    /// <summary>One word, or one or more of others.</summary>
+    /// <param name="words">The first is what it is by itself.</param>
+    private static NamedSetting<Preferences> Several(string name, string about, ImmutableArray<string> words, string[] parts)
+    {
+        var setting = Options.OfSystem("alerts", name, about);
+        return setting with
+        {
+            Choices = [.. words, .. parts, .. parts.Length == 2 ? [string.Join(",", parts)] : Array.Empty<string>()],
+            Read = p => setting.Read(p) is { Length: > 0 } saved ? saved : words[0],
+            Write = (p, value) =>
+            {
+                string[] typed = [.. value.ToLowerInvariant().Split([',', ' '], StringSplitOptions.RemoveEmptyEntries).Distinct()];
+                if (typed is [] || (typed is [var word] && words.Contains(word)))
+                {
+                    return setting.Write(p, typed is [] || typed[0] == words[0] ? "" : typed[0]);
+                }
+
+                return typed.All(parts.Contains) ? setting.Write(p, string.Join(",", parts.Where(typed.Contains)))
+                    : $"{name} is {string.Join(", ", words)}, or one or more of {string.Join(", ", parts[..^1])} and {parts[^1]} with commas between them";
+            },
+        };
+    }
+
+    private static NotifyWays? WaysIn(string text) => text == Auto ? null
+        : text.Split(',').Aggregate(NotifyWays.None, (all, one) => all | (Enum.TryParse<NotifyWays>(one, ignoreCase: true, out var way) ? way : 0));
 
     private static ImmutableArray<string> ChoicesOf<T>() where T : struct, Enum => [.. Enum.GetNames<T>().Select(n => n.ToLowerInvariant())];
 

@@ -64,6 +64,8 @@ When a lot happens at once, sounds are held back. The Flood protection tab has t
 
 They are those of your desktop, for mentions, private messages and more, each of which you can turn off. You can mark the buffer as read in the notification itself, or mute it for an hour. Where your desktop has a box to reply in, you can answer there too. What Orca, Cthulhu or Fenrir has read already doesn't come up, unless you turn on "Pop up even if a screen reader has read the message". In GNOME it is still in the list of notifications.
 
+`/notifications status` says what you are notified of and where that goes. `/notifications test`, or the button on the Notifications page, sends one after five seconds.
+
 The icon in the dock or panel shows how many mentions and private messages wait, and asks for attention when one comes, where the dock or panel can do that. Both are on the Notifications page of Settings.
 
 ## Quiet

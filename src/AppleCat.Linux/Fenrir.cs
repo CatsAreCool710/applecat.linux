@@ -15,6 +15,7 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+using System.Globalization;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -60,6 +61,28 @@ public sealed partial class Fenrir : IDisposable
 
     /// <summary>Where the user has its socket, or nothing to look for it.</summary>
     public string Place { get; set; } = "";
+
+    /// <summary>All that run: their process, whether they read a terminal of the desktop, its window, and their socket.</summary>
+    private volatile Reader[] _readers = [];
+    private volatile Reader? _aimed;
+
+    /// <summary>One of them reads the terminal that AppleCat is in, or was started in it.</summary>
+    public bool IsHere { get; private set; }
+
+    /// <summary>What it said when it last refused something, or nothing.</summary>
+    public string Trouble { get; private set; } = "";
+
+    /// <summary>Chooses the one that the user hears: that of a console, or else that of the terminal that AppleCat is in.</summary>
+    /// <param name="programs">What AppleCat's terminal runs in, among them its Fenrir if it has one.</param>
+    public void Aim(bool isOnText, uint window, IReadOnlySet<int> programs)
+    {
+        ArgumentNullException.ThrowIfNull(programs);
+        var here = Array.Find(_readers, r => !r.IsOfConsole && (programs.Contains(r.Process) || (window != 0 && r.Window == window)));
+        IsHere = here is not null;
+        _aimed = Place.Length > 0 ? null : isOnText ? Array.Find(_readers, r => r.IsOfConsole) : here;
+    }
+
+    private sealed record Reader(int Process, bool IsOfConsole, uint Window, string Socket);
 
     /// <summary>It runs, and takes what is spoken.</summary>
     public bool IsThere => _socket is not null && !(_refusedAt is { } at && _clock.GetElapsedTime(at) < _afterRefusal);
@@ -167,16 +190,28 @@ public sealed partial class Fenrir : IDisposable
     /// </summary>
     internal static string? Choose(string readers, string window)
     {
-        var all = Reader().Matches(readers).ToList();
+        var all = Listed().Matches(readers).ToList();
         var chosen = all.Find(r => window.Length > 0 && r.Groups["window"].Value == window) ?? all.Find(r => r.Groups["screen"].Value.StartsWith("vcsa", StringComparison.OrdinalIgnoreCase));
-        var sockets = chosen?.Groups["sockets"].Value.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries) ?? [];
+        return chosen is null ? null : SocketOf(chosen);
+    }
+
+    /// <summary>The one of its own, as the usual one passes on what it gets.</summary>
+    private static string? SocketOf(Match reader)
+    {
+        var sockets = reader.Groups["sockets"].Value.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
         return Array.Find(sockets, s => !s.EndsWith(Main, StringComparison.Ordinal)) ?? sockets.FirstOrDefault();
     }
 
+    private static Reader[] ReadersIn(string answer) => [.. Listed().Matches(answer).Where(m => SocketOf(m) is not null).Select(m => new Reader(
+        int.TryParse(m.Groups["pid"].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var process) ? process : 0,
+        m.Groups["screen"].Value.StartsWith("vcsa", StringComparison.OrdinalIgnoreCase),
+        uint.TryParse(m.Groups["window"].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var window) ? window : 0,
+        SocketOf(m)!))];
+
     private const string Main = "fenrirscreenreader-daemon.sock";
 
-    [GeneratedRegex(@"^pid=\d+ .*?\bscreen=(?<screen>\S*) .*?\bx11_window_id=(?<window>\S*) sockets=(?<sockets>.*)$", RegexOptions.Multiline)]
-    private static partial Regex Reader();
+    [GeneratedRegex(@"^pid=(?<pid>\d+) .*?\bscreen=(?<screen>\S*) .*?\bx11_window_id=(?<window>\S*) sockets=(?<sockets>.*)$", RegexOptions.Multiline)]
+    private static partial Regex Listed();
 
     [DllImport("libc")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
@@ -191,10 +226,12 @@ public sealed partial class Fenrir : IDisposable
         {
             if (await AskAsync(socket, "ls") is { } answer)
             {
+                _readers = ReadersIn(answer);
                 return Place.Length > 0 ? socket : Choose(answer, _window) ?? (_isInScreen && socket.EndsWith(Main, StringComparison.Ordinal) ? socket : null);
             }
         }
 
+        _readers = [];
         return null;
     }
 
@@ -244,11 +281,12 @@ public sealed partial class Fenrir : IDisposable
             else if (answer.Length > 0)
             {
                 _refusedAt = _clock.GetTimestamp();
+                Trouble = answer;
                 ErrorLog.Write("Fenrir doesn't speak what AppleCat says: " + answer);
             }
             else
             {
-                _refusedAt = null;
+                (_refusedAt, Trouble) = (null, "");
             }
         }
     }
@@ -262,6 +300,11 @@ public sealed partial class Fenrir : IDisposable
         if (_socket is not { } socket)
         {
             return null;
+        }
+
+        if (_aimed is { } aimed && await AskAsync(aimed.Socket, request) is { } its)
+        {
+            return its;
         }
 
         var main = Path.Combine(_folder, Main);

@@ -25,13 +25,18 @@ public sealed class Outside : IDisposable
     private readonly ChatApp _app;
     private readonly Action<Conversation?> _open;
     private readonly Notifications _notifications;
+    private readonly Delivery _delivery;
     private IReadOnlyDictionary<SoundEvent, string>? _files;
 
+    /// <param name="delivery">Decides what tells the user of something.</param>
     /// <param name="open">Brings AppleCat to the front, with a conversation if one is given.</param>
-    public Outside(ChatApp app, Action<Conversation?> open, Notifications? notifications = null)
+    public Outside(ChatApp app, Delivery delivery, Action<Conversation?> open, Notifications? notifications = null)
     {
         ArgumentNullException.ThrowIfNull(app);
-        (_app, _open, _notifications) = (app, open, notifications ?? new Notifications());
+        ArgumentNullException.ThrowIfNull(delivery);
+        (_app, _delivery, _open, _notifications) = (app, delivery, open, notifications ?? new Notifications());
+        delivery.Notifier = () => _notifications.Program;
+        _ = _notifications.LookAsync();
         _notifications.Chosen += Chosen;
         app.Alerted += OnAlert;
         app.Sounded += OnSound;
@@ -43,11 +48,11 @@ public sealed class Outside : IDisposable
 
     public SoundPlayer Player { get; } = new();
 
-    /// <summary>What a screen reader has read already, and so doesn't come up, is still put in the desktop's list of notifications.</summary>
-    public bool KeepsSpoken { get; init; }
-
     /// <summary>Something to do besides, when an alert comes that the user hasn't seen.</summary>
     public event Action<Alert>? Alerted;
+
+    /// <summary>Something that goes to the terminal, as a notification or its bell.</summary>
+    public event Action<Alert, NotifyWays>? Rang;
 
     /// <summary>Takes away the notifications about what was read since.</summary>
     public void Clean() => _notifications.Clean(_app.IsActive);
@@ -72,14 +77,27 @@ public sealed class Outside : IDisposable
     private void OnAlert(Alert alert)
     {
         var p = _app.Preferences;
-        if (alert.IsSeen || (_app.IsActive && (!p.NotifiesInFront || _app.IsAt(alert.Conversation))))
+
+        // The user waits for a test, wherever they are.
+        var isTest = alert.Kind == AlertKind.Test;
+        var isOpen = !isTest && _app.IsAt(alert.Conversation);
+        var (ways, isQuiet) = _delivery.Take(alert, isOpen, p.NotifiesInFront, p.PopsUpSpoken || isTest);
+        if (isTest && _delivery.HadNoWay)
         {
-            return;
+            _app.Announcer.Answer("The test notification had nowhere to go. /notifications status says what there is");
         }
 
-        Alerted?.Invoke(alert);
-        var isQuiet = alert.IsSpoken && !p.PopsUpSpoken;
-        if (p.ShowsNotifications && (!isQuiet || KeepsSpoken))
+        if (!alert.IsSeen && !isTest && (!_app.IsActive || (p.NotifiesInFront && !isOpen)))
+        {
+            Alerted?.Invoke(alert);
+        }
+
+        if ((ways & (NotifyWays.Terminal | NotifyWays.Bell)) != NotifyWays.None)
+        {
+            Rang?.Invoke(alert, ways);
+        }
+
+        if (ways.HasFlag(NotifyWays.Desktop))
         {
             _ = _notifications.ShowAsync(alert, _app.Networks.Count(n => n.IsConnected) > 1, isQuiet);
         }

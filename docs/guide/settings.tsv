@@ -1,4 +1,10 @@
 speech	speech_through	Which screen reader AppleCat speaks through: auto for the one of the desktop or console in front, or none	auto, orca, cthulhu, fenrir, none
+speech	speech_background_through	The same while you are somewhere else: same for what speech_through says, or voice for the fallback voice	same, auto, orca, cthulhu, fenrir, voice, none
+speech	speech_notified	Also speaks messages that became a notification. This is for a desktop where no screen reader reads notifications	off, on
 speech	fenrir_socket	The path of Fenrir's socket, or nothing to look for it	
-speech	fenrir_notifications	Mentions and private messages go in Fenrir's list of notifications: background for those that AppleCat speaks to it in the background, always for all but those in the open buffer, or off. Fenrir speaks what goes there	background, always, off
+alerts	notify_through	What tells you of messages for you: auto for what suits where you are, none, or one or more of fenrir and desktop, with commas between them	auto, none, fenrir, desktop, fenrir,desktop
+alerts	notify_through_desktop	The same while you are in another window of the desktop. same is what notify_through says	same, auto, none, fenrir, desktop, fenrir,desktop
+alerts	notify_through_console	The same while you are on a console with text. same is what notify_through says	same, auto, none, fenrir, desktop, fenrir,desktop
+alerts	fenrir_notifications	Mentions and private messages go in Fenrir's list of notifications: background for where notify_through says so, always for all but those in the open buffer, or off. Fenrir speaks what goes there	background, always, off
+alerts	desktop_notifications	Mentions and private messages are notifications of the desktop: background for where notify_through says so, always for all but those in the open buffer, or off	background, always, off
 sounds	sound_system	What plays the sounds: auto for the first that works	auto, pipewire, pulseaudio, alsa

@@ -4,11 +4,24 @@
 /set away_when_detached
 /set away_when_detached off
 /set away_when_detached on
+/set desktop_notifications
+/set desktop_notifications always
+/set desktop_notifications background
+/set desktop_notifications off
+/set detect_front
+/set detect_front auto
+/set detect_front desktop
+/set detect_front off
+/set detect_front terminal
 /set fenrir_notifications
 /set fenrir_notifications always
 /set fenrir_notifications background
 /set fenrir_notifications off
 /set fenrir_socket
+/set hold_lines
+/set hold_lines auto
+/set hold_lines off
+/set hold_lines on
 /set mouse
 /set mouse off
 /set mouse on
@@ -16,6 +29,48 @@
 /set nick_list_bar off
 /set nick_list_bar on
 /set nick_list_bar_width
+/set notify_through
+/set notify_through auto
+/set notify_through bell
+/set notify_through desktop
+/set notify_through fenrir
+/set notify_through fenrir,desktop
+/set notify_through none
+/set notify_through terminal
+/set notify_through_console
+/set notify_through_console auto
+/set notify_through_console bell
+/set notify_through_console desktop
+/set notify_through_console fenrir
+/set notify_through_console fenrir,desktop
+/set notify_through_console none
+/set notify_through_console same
+/set notify_through_console terminal
+/set notify_through_desktop
+/set notify_through_desktop auto
+/set notify_through_desktop bell
+/set notify_through_desktop desktop
+/set notify_through_desktop fenrir
+/set notify_through_desktop fenrir,desktop
+/set notify_through_desktop none
+/set notify_through_desktop same
+/set notify_through_desktop terminal
+/set notify_through_detached
+/set notify_through_detached auto
+/set notify_through_detached bell
+/set notify_through_detached desktop
+/set notify_through_detached fenrir
+/set notify_through_detached none
+/set notify_through_detached same
+/set notify_through_detached terminal
+/set notify_through_window
+/set notify_through_window auto
+/set notify_through_window bell
+/set notify_through_window desktop
+/set notify_through_window fenrir
+/set notify_through_window none
+/set notify_through_window same
+/set notify_through_window terminal
 /set screen_reader
 /set screen_reader off
 /set screen_reader on
@@ -24,9 +79,20 @@
 /set sound_system auto
 /set sound_system pipewire
 /set sound_system pulseaudio
+/set speech_background_through
+/set speech_background_through auto
+/set speech_background_through cthulhu
+/set speech_background_through fenrir
+/set speech_background_through none
+/set speech_background_through orca
+/set speech_background_through same
+/set speech_background_through voice
 /set speech_fallback_voice
 /set speech_fallback_voice off
 /set speech_fallback_voice on
+/set speech_notified
+/set speech_notified off
+/set speech_notified on
 /set speech_through
 /set speech_through auto
 /set speech_through cthulhu
@@ -259,10 +325,12 @@ terminal/copy_from
 terminal/copy_link
 terminal/copy_with_time
 terminal/copy_words
+terminal/detect_front
 terminal/do_not_disturb
 terminal/exit
 terminal/first_unread
 terminal/guide
+terminal/hold_lines
 terminal/italic
 terminal/last_query
 terminal/last_window

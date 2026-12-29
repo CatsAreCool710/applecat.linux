@@ -48,6 +48,7 @@ internal sealed partial class TerminalApp
     private void OnKey(byte[] key, KeyKind kind)
     {
         (_lastKey, _lastKeyAt) = (kind, Stopwatch.GetTimestamp());
+        _ = ComeBackAsync();
         FinishChoice();
         if (_isLeaving)
         {

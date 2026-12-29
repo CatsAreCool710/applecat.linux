@@ -61,7 +61,7 @@ Without a screen reader, nothing is spoken unless you type `/set speech_fallback
 
 **There are no sounds.** `/set sounds`, `/set sound_volume` and `/soundprofile` say what is on. Many sounds in a short time are held back. `/set sound_system` has PipeWire, PulseAudio and ALSA to choose from. A sound of your own plays for 15 seconds at most.
 
-**There are no notifications.** They need a desktop that is running for the same user. They come only while AppleCat isn't in front, unless you type `/set notify_in_front on`. Your desktop may have a Do not disturb of its own.
+**There are no notifications.** `/notifications status` says what holds them back and where they go, and `/notifications test` sends one. Those of the desktop need one that is running for the same user, and come only while AppleCat isn't in front, unless you type `/set notify_in_front on`. Your desktop may have a Do not disturb of its own.
 
 ## Passwords
 

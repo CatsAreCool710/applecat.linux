@@ -97,14 +97,11 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
         (_program, _window, _speaker, _opened, _app, _folder) = (program, window, speaker, opened, opened.App, folder);
         (_main, _place) = (main, place);
         _theme = main?._theme ?? new Theme(window.GetDisplay());
-        _outside = main?._outside ?? new Outside(_app, where =>
+        _outside = main?._outside ?? new Outside(_app, speaker.Delivery, where =>
         {
             Present(Front._window, _outside!.TakeToken());
             Go(where, focusesBox: true);
-        })
-        {
-            KeepsSpoken = true,
-        };
+        });
         _watch = main?._watch ?? new ConnectionWatch(_app);
         _idle = main?._idle ?? new IdleTime(usesX: Widgets.IsX(_window.GetDisplay()));
         if (main is null)
@@ -112,6 +109,14 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
             (_tray, _icon) = (MakeTray(), new LauncherIcon());
             speaker.Window = window;
             speaker.Preferences = () => _app.Preferences;
+            speaker.IsInFront = () => _app.IsActive;
+            _app.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(ChatApp.IsActive))
+                {
+                    speaker.LookAround();
+                }
+            };
             DialogSizes.App = _app;
 
             // Typing in a dialog is using AppleCat too.
@@ -128,7 +133,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
         _sides = new SideArea(_app, Say, _area.Widget, (_conversationBox, _conversations.WidestRow), (_peopleBox, _people.WidestRow));
         _tabBox = Widgets.Column(0, _tabs.Widget).Styled("conversations").Styled("tabs");
         _bar = Widgets.Row(8, _status, _caption, _sound).Styled("status");
-        _actions = new ChatActions(_app, this) { IdleTime = () => _idle.Now };
+        _actions = new ChatActions(_app, this) { IdleTime = () => _idle.Now, Notified = () => _speaker.Delivery.Describe(null, Place.Here, Place.Desktop, Place.Console) };
         BuildPane();
         BuildLayout();
         BuildMenus();
@@ -573,7 +578,6 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
             Widgets.Later(() => _ = AskAboutCertificatesAsync());
         };
         _app.Uploads.Finished += OnUploaded;
-        _app.Alerted += _speaker.Keep;
         _outside.Alerted += _ =>
         {
             if (_app.Preferences.FlashesTaskbar && !_app.IsActive)

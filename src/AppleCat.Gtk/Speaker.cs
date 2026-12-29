@@ -30,7 +30,13 @@ internal sealed class Speaker : ISpeaker, IDisposable
     private readonly ScreenReaders _readers = new();
     private readonly SystemVoice _voice = new();
 
-    public Speaker() => Now = this;
+    public Speaker() => (Now, Delivery) = (this, new(_readers));
+
+    /// <summary>Decides what tells the user of messages that are for them.</summary>
+    public Delivery Delivery { get; }
+
+    /// <summary>One of our windows is in front.</summary>
+    public Func<bool> IsInFront { get; set; } = static () => true;
 
     /// <summary>What announces things to a screen reader that takes no text by itself.</summary>
     public Gtk.Widget? Window { get; set; }
@@ -62,11 +68,23 @@ internal sealed class Speaker : ISpeaker, IDisposable
     }
 
     /// <summary>Uses what the user has chosen to speak through.</summary>
-    public void Use(Preferences preferences) => _readers.Use(preferences);
+    public void Use(Preferences preferences)
+    {
+        _readers.Use(preferences);
+        Delivery.Use(preferences);
+    }
+
+    /// <summary>Finds out where the user is. This is for the speech and notifications that come next.</summary>
+    public void LookAround()
+    {
+        Delivery.Place = IsInFront() ? Place.Here : _readers.IsOnText ? Place.Console : Place.Desktop;
+        _readers.LookFrom(Delivery.Place);
+    }
 
     /// <summary>Call this now and then.</summary>
     public Task TickAsync()
     {
+        LookAround();
         if (_readers.IsAnyRunning != HasReader)
         {
             HasReader = !HasReader;
@@ -76,24 +94,36 @@ internal sealed class Speaker : ISpeaker, IDisposable
         return _readers.TickAsync();
     }
 
-    /// <summary>Has Fenrir remember a message, if the user wants all of them there.</summary>
-    public void Keep(Alert alert) => _readers.Keep(alert);
-
     public void Say(string text, bool interrupts) => Say(text, interrupts, null);
 
     public void Say(string text, bool interrupts, ChatLine? about)
     {
-        if (text.Length == 0 || _readers.Say(text, interrupts, about))
+        LookAround();
+        if (!Delivery.Hold(text, interrupts, about, isTold =>
+        {
+            if (!isTold)
+            {
+                SayNow(text, interrupts);
+            }
+        }))
+        {
+            SayNow(text, interrupts);
+        }
+    }
+
+    private void SayNow(string text, bool interrupts)
+    {
+        if (text.Length == 0 || _readers.Say(text, interrupts))
         {
             return;
         }
 
-        if (_readers.Through != SpeechThrough.None)
+        if (_readers.Through != SpeechThrough.None && !_readers.WantsVoice)
         {
             Window?.Announce(text, interrupts ? Gtk.AccessibleAnnouncementPriority.High : Gtk.AccessibleAnnouncementPriority.Medium);
         }
 
-        if (Preferences() is { UsesWindowsVoice: true } p)
+        if (Preferences() is { } p && (p.UsesWindowsVoice || _readers.WantsVoice))
         {
             _voice.Use(p.Voice, p.VoiceSpeed, p.VoiceVolume, p.VoicePitch);
             _voice.Say(text, interrupts);

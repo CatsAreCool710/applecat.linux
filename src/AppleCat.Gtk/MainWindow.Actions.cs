@@ -47,11 +47,26 @@ internal sealed partial class MainWindow
         [
             new("_Speak through", LinuxSettings.Speech, "The screen reader in use", "Orca", "Cthulhu", "Fenrir", "No screen reader"),
             new("Fen_rir's socket (blank to look for it)", LinuxSettings.FenrirSocket),
-            new("Mentions and private messages in Fenrir's _notifications", LinuxSettings.Notifies, "Those that AppleCat tells it", "Also those that it reads in the terminal by itself", "None"),
+            new("While you are elsewhere, speak throu_gh", LinuxSettings.Behind, "The same", "The screen reader in use", "Orca", "Cthulhu", "Fenrir", "The fallback voice", "Nothing"),
+            new("Also s_peak messages that became a notification", LinuxSettings.SpeaksToo, "No", "Yes"),
+        ],
+        NotifyFields =
+        [
+            .. LinuxSettings.Ways.Select(w => w.Place switch
+            {
+                Place.Desktop => new SystemField("While _you are in another window of the desktop", w.Setting, ["The same", .. _ways]),
+                Place.Console => new SystemField("While you are on a te_xt console", w.Setting, ["The same", .. _ways]),
+                _ => new SystemField("Messages for you go t_hrough", w.Setting, _ways),
+            }),
+            new("Fenrir's list of notifications recei_ves", LinuxSettings.Fenrir, "What is chosen above", "Every message for you", "Nothing"),
+            new("The notifications of the desktop receive", LinuxSettings.Desktop, "What is chosen above", "Every message for you", "Nothing"),
         ],
         SoundFields = [new("Play sounds w_ith", LinuxSettings.Sounds, "Whatever works", "PipeWire", "PulseAudio", "ALSA")],
         Switches = Switches,
     };
+
+    /// <summary>What a message for the user can go through, in the order of the setting.</summary>
+    private static readonly string[] _ways = ["Whatever suits where you are", "Nothing", "Fenrir", "The desktop", "Fenrir and the desktop"];
 
     private SystemSwitch[] _switches = [];
 

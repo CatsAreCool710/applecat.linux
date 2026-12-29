@@ -35,17 +35,34 @@ What Orca and Cthulhu get this way goes to the braille display too.
 
 If something reads badly with yours, that is a bug. [Troubleshooting](troubleshooting) says how to report it.
 
-## What you missed
+## Messages for you
 
-Fenrir remembers the mentions and private messages that AppleCat tells it while it isn't on the screen, such as when you are on another console. **Fenrir+Control+N** lists them, and **Fenrir+N** says the last one again, without going back to AppleCat.
+Mentions, private messages and whatever else you have notifications on for are told by the program that also keeps them, so you hear each one once and can read it again later. Which one that is depends on where you are:
 
-`/set fenrir_notifications always` puts all of them there but those in the open buffer: also while AppleCat is on the screen, with `speech_background` off, and with Orca or Cthulhu running. Fenrir speaks each one that it remembers, so those on the screen are heard twice, and so are those that Orca or Cthulhu speaks. `/set fenrir_notifications off` puts none there. An encrypted message only goes there with `/set notify_encrypted on`.
+- **In AppleCat,** those in the open buffer are on the screen. Those from other buffers go to Fenrir, if it runs in this terminal or on this console.
+- **In another window of tmux or GNU Screen,** they go to Fenrir if it runs in this terminal, and otherwise to the notifications of the desktop.
+- **In another window of the desktop,** they are notifications of the desktop, which Orca and Cthulhu read.
+- **On a text console,** they go to Fenrir.
+- **While tmux or GNU Screen is detached,** they go to whichever of the two is in front, the desktop or a console.
 
-If nothing goes there:
+**Fenrir+Control+N** lists what Fenrir keeps, and **Fenrir+N** says the last one again. An encrypted message only goes to Fenrir with `/set notify_encrypted on`.
 
-- **In GNU Screen in a terminal window of the desktop,** AppleCat can't tell when another window of the desktop is in front, as Screen doesn't pass that on. Type `/set fenrir_notifications always`.
-- **With `speech_background` off,** or with Orca or Cthulhu speaking on the desktop, Fenrir only gets them with `always` too.
-- **With `notify_mentions` or `notify_private` off,** those that aren't spoken don't go there.
+`/notifications status` says where AppleCat thinks you are, which screen readers it found, and where messages for you go from each place. `/notifications test` sends one after five seconds, so that you can go to another window first.
+
+To have it another way:
+
+- `/set notify_through` takes `auto`, `none`, or one or more of `fenrir`, `desktop`, `terminal` and `bell`, with commas between them. `notify_through_window`, `notify_through_desktop`, `notify_through_console` and `notify_through_detached` are for one place.
+- `/set fenrir_notifications always` puts every message for you in Fenrir's list, wherever you are, and `/set desktop_notifications always` does that for the desktop. Those that both speak are heard twice.
+- `/set speech_notified on` also speaks what became a notification, for a desktop where no screen reader reads those. With dunst and a few others that is so by itself, as screen readers can't read them.
+- `/set speech_background_through` has all other speech while you are elsewhere go through one screen reader, such as `fenrir`, or through `voice` or `none`.
+
+## When Fenrir reads a window you left
+
+Fenrir in a terminal window reads what is new there, also while you are in another window of the desktop. `/set hold_lines auto` makes new lines wait then, and writes them when you come back. A key that you press in AppleCat brings them at once.
+
+## When it gets wrong where you are
+
+The terminal says whether it is in front, or else the desktop does. In GNU Screen only the desktop can. `/set detect_front terminal` or `desktop` believes only one of them, and `/set detect_front off` believes neither: you count as in AppleCat whenever its window is the one that tmux or GNU Screen shows.
 
 ## The fallback voice
 

@@ -39,7 +39,7 @@ public sealed class LinuxNamesTests
 
     [Fact]
     public void No_setting_or_choice_goes_away() =>
-        SavedNames.Check(SavedNamesTests.List, "/set ", LinuxSettings.All.AddRange(TerminalOptions.All)
+        SavedNames.Check(SavedNamesTests.List, "/set ", LinuxSettings.All.Union(LinuxSettings.OfTerminal, EqualityComparer<NamedSetting<Preferences>>.Create((a, b) => a!.Name == b!.Name && a.Choices.Length == b.Choices.Length, s => s.Name.GetHashCode(StringComparison.Ordinal))).ToImmutableArray().AddRange(TerminalOptions.All)
             // This one was only here at first, and is the core's now.
             .Add(Options.Program.Single(o => o.Name == "speech_fallback_voice"))
             .SelectMany(s => s.Choices.Select(c => $"/set {s.Name} {c}").Prepend("/set " + s.Name))
@@ -53,7 +53,7 @@ public sealed class LinuxNamesTests
     public void The_guides_have_the_settings_that_only_Linux_has()
     {
         List<string> old = [];
-        foreach (var (guide, settings) in new[] { ("guide", LinuxSettings.All), ("terminal", LinuxSettings.All.AddRange(TerminalOptions.All)) })
+        foreach (var (guide, settings) in new[] { ("guide", LinuxSettings.All), ("terminal", LinuxSettings.OfTerminal.AddRange(TerminalOptions.All)) })
         {
             var file = Path.Combine(Path.GetDirectoryName(SavedNamesTests.List)!, "..", "..", "docs", guide, "settings.tsv");
             var text = string.Concat(settings.Select(s => $"{s.Section}\t{s.Name}\t{s.About}\t{string.Join(", ", s.Choices)}\n"));

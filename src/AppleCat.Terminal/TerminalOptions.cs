@@ -39,6 +39,12 @@ internal static class TerminalOptions
     public static NamedSetting<Preferences> ScreenReader { get; } = WithEffect(Options.OfSystem(
         Section, "screen_reader", "Leaves out what gets in the way of a screen reader. On turns the status bar and the nicks at the side off, and off turns the status bar on again. /status and /names always say what is in them. The top line stays", "off", "on"));
 
+    public static NamedSetting<Preferences> Front { get; } = Options.OfSystem(
+        "alerts", "detect_front", "How AppleCat knows whether its terminal is in front: auto for all it can use, terminal or desktop for what that one says, or off to take it as in front whenever GNU Screen or tmux shows AppleCat", "auto", "terminal", "desktop", "off");
+
+    public static NamedSetting<Preferences> Holds { get; } = Options.OfSystem(
+        Section, "hold_lines", "While you are in another window of the desktop, new lines wait and are written when you come back, so that a screen reader in the terminal doesn't read them there. auto is only with Fenrir in the terminal", "off", "auto", "on");
+
     public static NamedSetting<Preferences> StatusBar { get; } = Options.OfSystem(
         Section, "status_bar", "A status bar above the line you type in", "on", "off");
 
@@ -80,7 +86,7 @@ internal static class TerminalOptions
         Section, "away_when_detached", "Marks you away while GNU Screen or tmux is detached, and back when you attach it again", "off", "on");
 
     public static ImmutableArray<NamedSetting<Preferences>> All { get; } =
-        [ScreenReader, Layout, StatusBar, StatusParts, TopicBar, TopicParts, NickList, NickListWidth, Mouse, TypingPlace, DetachedAway, Colors, Encoding, Background, WideSigns];
+        [ScreenReader, Layout, StatusBar, StatusParts, TopicBar, TopicParts, NickList, NickListWidth, Mouse, TypingPlace, Front, Holds, DetachedAway, Colors, Encoding, Background, WideSigns];
 
     private static NamedSetting<Preferences> WithEffect(NamedSetting<Preferences> setting) => setting with
     {

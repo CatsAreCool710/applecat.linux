@@ -33,6 +33,40 @@ internal sealed class Display
     private bool _isPaused;
     private bool _isOurs;
 
+    private bool _isHeld;
+    private bool _isBarOld;
+
+    /// <summary>
+    /// Nothing changes on the screen for now, as the user is elsewhere and a screen reader in the terminal would
+    /// read it there. All of it comes when this ends.
+    /// </summary>
+    public bool IsHeld
+    {
+        get => _isHeld;
+        set
+        {
+            if (_isHeld == value)
+            {
+                return;
+            }
+
+            _isHeld = value;
+            if (!value)
+            {
+                Flush();
+                if (_isBarOld)
+                {
+                    _isBarOld = false;
+                    var bar = _bar;
+                    _bar = _barShown;
+                    Bar(bar);
+                }
+            }
+        }
+    }
+
+    private string? _barShown;
+
     public int Width { get; private set; }
 
     public int Height => _height;
@@ -68,7 +102,7 @@ internal sealed class Display
     /// <summary>Shows these rows above the line that is typed in.</summary>
     public void Draw(IReadOnlyList<string> rows, IEnumerable<(int Top, int Count)> moving)
     {
-        if (!_isPaused && _frame.Draw(rows, moving) is { Length: > 0 } codes)
+        if (!_isPaused && !_isHeld && _frame.Draw(rows, moving) is { Length: > 0 } codes)
         {
             Native.Write(1, codes);
         }
@@ -90,6 +124,7 @@ internal sealed class Display
     /// <summary>Gives the terminal back, with everything that was written still in it.</summary>
     public void End(string? lastWords = null)
     {
+        IsHeld = false;
         Flush();
         Bar(null);
         Readline.Clear();
@@ -120,7 +155,7 @@ internal sealed class Display
 
     public void Flush()
     {
-        if (_rows.Count > 0)
+        if (_rows.Count > 0 && !_isHeld)
         {
             Native.Write(1, Screen.Insert(_rows, _height, _bar is null ? 1 : 2));
             _rows.Clear();
@@ -143,6 +178,13 @@ internal sealed class Display
     {
         if (text == _bar)
         {
+            return;
+        }
+
+        if (_isHeld)
+        {
+            _barShown = _isBarOld ? _barShown : _bar;
+            (_bar, _isBarOld) = (text, true);
             return;
         }
 
@@ -171,6 +213,7 @@ internal sealed class Display
     /// <summary>The window has another size, or another program used the terminal in between.</summary>
     public void Resized()
     {
+        IsHeld = false;
         Readline.Clear();
         if (IsFull)
         {
@@ -191,6 +234,7 @@ internal sealed class Display
     public void Pause()
     {
         _isPaused = true;
+        IsHeld = false;
         Flush();
         Readline.Clear();
         if (_bar is not null)

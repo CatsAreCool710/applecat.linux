@@ -69,77 +69,6 @@ public sealed class ScreenReaderTests : IDisposable
     }
 
     [Fact]
-    public async Task Fenrir_remembers_what_is_meant_for_the_user()
-    {
-        using var stand = new StandIn(_folder);
-        using var readers = new ScreenReaders(fenrir: new Fenrir(_folder, "", _clock)) { Through = SpeechThrough.Fenrir };
-        await readers.TickAsync();
-        static ChatLine Line(Levels level, bool isMention = false, bool isOwn = false, bool isEncrypted = false) =>
-            new(new Wording(static () => new Preferences())) { Time = DateTimeOffset.UnixEpoch, Kind = LineKind.Message, Level = level, Sender = "ann", Text = "hello", IsMention = isMention, IsOwn = isOwn, IsEncrypted = isEncrypted };
-        void Expect(string verb, ChatLine? line, bool interrupts = false)
-        {
-            Assert.True(readers.Say("hello", interrupts, line));
-            if (interrupts)
-            {
-                Assert.Equal("command interrupt\n", stand.Next());
-            }
-
-            Assert.Equal($"command {verb} hello\n", stand.Next());
-        }
-
-        var chat = Line(Levels.Msgs);
-        Expect("notify", chat);
-        Expect("notify", Line(Levels.Public, isMention: true));
-        Expect("say", Line(Levels.Public));
-        Expect("say", Line(Levels.Msgs, isOwn: true));
-        Expect("say", Line(Levels.Msgs, isEncrypted: true));
-        Expect("say", null);
-
-        // One that is only read again isn't new.
-        Expect("say", chat, interrupts: true);
-
-        // What Fenrir reads by itself is only kept when the user wants to hear it twice.
-        readers.Keep("hello", chat);
-        Assert.Null(stand.Next(isWaiting: false));
-        readers.Notifies = FenrirNotifications.Always;
-        readers.Keep("hello", chat);
-        Assert.Equal("command notify hello\n", stand.Next());
-
-        // One that was told it already isn't kept a second time, and the next one is.
-        Expect("notify", chat);
-        readers.Keep("hello", chat);
-        Assert.Null(stand.Next(isWaiting: false));
-        readers.Keep("hello", Line(Levels.Msgs));
-        Assert.Equal("command notify hello\n", stand.Next());
-        readers.Through = SpeechThrough.None;
-        readers.Keep("hello", Line(Levels.Msgs));
-        Assert.Null(stand.Next(isWaiting: false));
-        readers.Through = SpeechThrough.Fenrir;
-        readers.Notifies = FenrirNotifications.Off;
-        readers.Keep("hello", Line(Levels.Msgs));
-        Expect("say", chat);
-    }
-
-    /// <summary>With speech in the background off, nothing got there, not even with always.</summary>
-    [Fact]
-    public void Fenrir_remembers_what_is_not_spoken() => OneThread.Run(async () =>
-    {
-        using var stand = new StandIn(_folder);
-        using var readers = new ScreenReaders(fenrir: new Fenrir(_folder, "", _clock)) { Through = SpeechThrough.Fenrir, Notifies = FenrirNotifications.Always };
-        await readers.TickAsync();
-        using var server = new ScriptedServer();
-        await using var app = new TestApp(server.Config()) { Server = server };
-        _ = app.Network.ConnectAsync();
-        await server.Accept();
-        await app.Until(() => app.Network.IsConnected, "it is connected");
-        app.App.Alerted += readers.Keep;
-        app.App.Preferences.SpeaksInBackground = false;
-        app.App.IsActive = false;
-        await server.Send(":ann!a@host PRIVMSG me :are you there?");
-        Assert.Equal("command notify ann: are you there?\n", await Task.Run(() => stand.Next()));
-    });
-
-    [Fact]
     public async Task Text_goes_on_the_clipboard_of_Fenrir_with_its_lines()
     {
         using var stand = new StandIn(_folder);
@@ -265,14 +194,14 @@ public sealed class ScreenReaderTests : IDisposable
         var its = new Preferences();
         using var readers = new ScreenReaders();
         using var player = new SoundPlayer();
-        foreach (var (setting, value) in LinuxSettings.All.Zip(["fenrir", "/run/own.sock", "always", "alsa"]))
+        foreach (var (setting, value) in new[] { LinuxSettings.Speech, LinuxSettings.Behind, LinuxSettings.FenrirSocket, LinuxSettings.Sounds }.Zip(["fenrir", "voice", "/run/own.sock", "alsa"]))
         {
             Assert.Null(setting.Write(its, value));
         }
 
         readers.Use(its);
         player.Use(its);
-        Assert.Equal((SpeechThrough.Fenrir, "/run/own.sock", FenrirNotifications.Always, SoundSystem.Alsa), (readers.Through, readers.FenrirPlace, readers.Notifies, player.Through));
+        Assert.Equal((SpeechThrough.Fenrir, SpeechBehind.Voice, "/run/own.sock", SoundSystem.Alsa), (readers.Through, readers.Behind, readers.FenrirPlace, player.Through));
 
         // From a file, anything can come.
         its.OfSystem["speech_through"] = "7";
@@ -329,7 +258,7 @@ public sealed class ScreenReaderTests : IDisposable
     }
 
     /// <summary>Takes and answers what is sent to a socket, as Fenrir does.</summary>
-    private sealed class StandIn : IDisposable
+    internal sealed class StandIn : IDisposable
     {
         private readonly Socket _socket = new(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
         private readonly BlockingCollection<string> _got = [];
@@ -348,6 +277,9 @@ public sealed class ScreenReaderTests : IDisposable
         /// <summary>The socket that it names when it is asked who is there.</summary>
         public string? Lists { get; init; }
 
+        /// <summary>All of its answer to that question.</summary>
+        public string? Readers { get; init; }
+
         public string? Next(bool isWaiting = true) => _got.TryTake(out var text, isWaiting ? 5000 : 100) ? text : null;
 
         public void Dispose() => _socket.Dispose();
@@ -361,6 +293,12 @@ public sealed class ScreenReaderTests : IDisposable
                     using var one = await _socket.AcceptAsync();
                     var buffer = new byte[8129];
                     var text = Encoding.UTF8.GetString(buffer, 0, await one.ReceiveAsync(buffer));
+                    if (text == "ls\n" && Readers is { } readers)
+                    {
+                        await one.SendAsync(Encoding.UTF8.GetBytes(readers));
+                        continue;
+                    }
+
                     if (text == "ls\n")
                     {
                         await one.SendAsync(Encoding.UTF8.GetBytes($"pid=12 ppid=1 screen=vcsaDriver keyboard=evdevDriver main_socket=no x11_window_id= sockets={Lists ?? _path}\n"));

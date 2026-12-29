@@ -32,7 +32,11 @@ Fenrir reads what changes on the console in front, and nothing of the others. So
 - On a console, `/sys/class/tty/tty0/active` says which one is in front.
 - tmux is asked every two seconds whether someone looks at the window, and on which terminals.
 - GNU Screen shows the answer to such a question to the user, and version 5 holds back everything else meanwhile. So AppleCat asks as one asks a terminal, whether the window is an icon: Screen answers that by itself, without showing anything, and says yes for a window that nobody looks at. Whether it is detached, the permissions of its socket say.
-- A terminal of a desktop tells by itself whether it is in front.
+- A terminal of a desktop tells by itself whether it is in front. GNU Screen doesn't pass that on. It can be asked around it, but not be told to stop once another window is shown, and then letters that nobody typed would arrive there. So in GNU Screen the desktop is asked instead: X says which window has the keyboard, and the accessibility system which program is active, on Wayland too.
+- Where GNU Screen or tmux is attached now counts, and not where AppleCat was started. The programs that run in that terminal say which window it is.
+- A key that is typed in AppleCat counts more than what the desktop says.
+
+**A message is heard once.** The core has it spoken and then notified of, one right after the other. So the speech is held back for that moment, and dropped when a program that also speaks gets the notification.
 
 This is for the version of Fenrir that is written in Go, the only one that is developed now. Its older versions in Python aren't supported. What matters about its socket:
 

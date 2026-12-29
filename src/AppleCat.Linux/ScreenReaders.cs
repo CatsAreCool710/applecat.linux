@@ -32,15 +32,19 @@ public enum SpeechThrough
     None,
 }
 
-/// <summary>When Fenrir remembers mentions and private messages.</summary>
-public enum FenrirNotifications
+/// <summary>The same while the user is somewhere else.</summary>
+public enum SpeechBehind
 {
-    /// <summary>Those that AppleCat tells it, as they aren't on the screen in front.</summary>
-    Background,
+    /// <summary>Whatever it is while the user is in AppleCat.</summary>
+    Same,
+    Auto,
+    Orca,
+    Cthulhu,
+    Fenrir,
 
-    /// <summary>All but those in the open buffer, also when they aren't spoken otherwise, or another screen reader speaks them.</summary>
-    Always,
-    Off,
+    /// <summary>The fallback voice, also when it is off otherwise.</summary>
+    Voice,
+    None,
 }
 
 /// <summary>
@@ -91,60 +95,59 @@ public sealed class ScreenReaders : IDisposable
     /// <summary>Call this now and then.</summary>
     public Task TickAsync() => Task.WhenAll(_seat.TickAsync(), _fenrir.TickAsync());
 
-    /// <summary>Which messages Fenrir remembers in its list of notifications.</summary>
-    public FenrirNotifications Notifies { get; set; }
+    /// <summary>What speaks while the user is somewhere else.</summary>
+    public SpeechBehind Behind { get; set; }
+
+    /// <summary>Where the user is, which decides who is heard there.</summary>
+    public Place Place { get; private set; }
+
+    /// <summary>A console with text is in front, as far as that is known.</summary>
+    public bool IsOnText => !IsRemote && (_seat.IsText ?? _isOnConsole);
+
+    /// <summary>The user is at another computer, so the console of this one says nothing about them.</summary>
+    public bool IsRemote { get; set; }
+
+    /// <summary>Fenrir runs, wherever.</summary>
+    public bool HasFenrir => _fenrir.IsThere;
+
+    /// <summary>Fenrir reads the terminal that AppleCat is in.</summary>
+    public bool HasFenrirHere => _fenrir.IsThere && (_fenrir.IsHere || IsOnText);
+
+    /// <summary>Why Fenrir took nothing the last time, or nothing.</summary>
+    public string FenrirTrouble => _fenrir.Trouble;
+
+    public bool IsCthulhuThere => _desktop.Has(SpeechThrough.Cthulhu);
+
+    /// <summary>The desktop has a screen reader, also one that takes no text from programs.</summary>
+    public bool IsAnyOfDesktop => _desktop.IsThere || _desktop.IsReaderOn;
+
+    /// <summary>The fallback voice is to speak what comes in while the user is somewhere else.</summary>
+    public bool WantsVoice => Place != Place.Here && Behind == SpeechBehind.Voice;
+
+    /// <summary>Tells where the user is, and what AppleCat's terminal is if it is in one.</summary>
+    public void LookFrom(Place place, uint window = 0, IReadOnlySet<int>? programs = null)
+    {
+        Place = place;
+        _fenrir.Aim(IsOnText, window, programs ?? new HashSet<int>());
+    }
+
+    /// <summary>Those that were found, in words, or nothing.</summary>
+    public string Found => string.Join(" and ", new[]
+    {
+        _desktop.Has(SpeechThrough.Orca) ? "Orca" : "", _desktop.Has(SpeechThrough.Cthulhu) ? "Cthulhu" : "",
+        !_desktop.IsThere && _desktop.IsReaderOn ? "one of the desktop that takes no text from programs" : "",
+        !_fenrir.IsThere ? "" : _fenrir.IsHere ? "Fenrir in this terminal" : "Fenrir on the console",
+    }.Where(n => n.Length > 0));
 
     /// <summary>Speaks, or returns false when none of them takes it.</summary>
-    /// <param name="about">The message that it is, if it is one. Fenrir can remember those that are meant for the user.</param>
-    public bool Say(string text, bool interrupts, ChatLine? about = null) =>
-        Chosen().Any(r => r == SpeechThrough.Fenrir ? SayToFenrir(text, interrupts, about) : _desktop.Say(text, r));
+    public bool Say(string text, bool interrupts) =>
+        Chosen().Any(r => r == SpeechThrough.Fenrir ? _fenrir.Say(text, interrupts) : _desktop.Say(text, r));
 
-    private bool SayToFenrir(string text, bool interrupts, ChatLine? about)
-    {
-        var keeps = !interrupts && Notifies != FenrirNotifications.Off && IsForUser(about);
-        if (!_fenrir.Say(text, interrupts, keeps))
-        {
-            return false;
-        }
-
-        _kept = keeps ? about : _kept;
-        return true;
-    }
-
-    private ChatLine? _kept;
-
-    /// <summary>
-    /// Has Fenrir remember a message that it wasn't told, if the user wants all of them there: one that it reads
-    /// from the screen by itself, that isn't spoken in the background, or that Orca speaks. Fenrir can't do so
-    /// without speaking.
-    /// </summary>
-    public void Keep(string text, ChatLine? about)
-    {
-        if (Notifies == FenrirNotifications.Always && Through is (SpeechThrough.Auto or SpeechThrough.Fenrir) && about != _kept && IsForUser(about))
-        {
-            _ = SayToFenrir(text, interrupts: false, about);
-        }
-    }
-
-    /// <summary>The same for what the core tells of, whether it is spoken or not.</summary>
-    public void Keep(Alert alert)
-    {
-        ArgumentNullException.ThrowIfNull(alert);
-        if (!alert.IsSeen && alert.Kind is (AlertKind.Mention or AlertKind.PrivateMessage))
-        {
-            Keep($"{alert.Title}: {alert.Line.ShownPlainText}", alert.Line);
-        }
-    }
+    /// <summary>Has Fenrir speak a message and keep it in its list, whatever else is spoken through.</summary>
+    public bool Notify(string text) => _fenrir.Say(text, interrupts: false, keeps: true);
 
     /// <summary>Puts text on the clipboard of Fenrir, for where there is no other. Returns whether it is there.</summary>
     public Task<bool> CopyAsync(string text) => IsFenrir ? _fenrir.CopyAsync(text) : Task.FromResult(false);
-
-    /// <summary>Encrypted messages that notifications may show. Others stay out of the memory of another program.</summary>
-    public bool KeepsEncrypted { get; set; }
-
-    /// <summary>A mention or a private message from someone else.</summary>
-    private bool IsForUser(ChatLine? line) => line is { IsChat: true, IsOwn: false, IsHistory: false } && (KeepsEncrypted || !line.IsEncrypted)
-        && (line.IsMention || line.IsPrivateInChannel || (line.Level & (Levels.Msgs | Levels.DccMsgs)) != Levels.None);
 
     public void Silence()
     {
@@ -169,9 +172,19 @@ public sealed class ScreenReaders : IDisposable
     }
 
     /// <summary>Those that are there, the one that the user hears first.</summary>
-    private IEnumerable<SpeechThrough> Chosen() => Through switch
+    private IEnumerable<SpeechThrough> Chosen() => (Place == Place.Here ? SpeechBehind.Same : Behind) switch
     {
-        SpeechThrough.Auto when _seat.IsText ?? _isOnConsole => There(SpeechThrough.Fenrir, _desktop.Which),
+        SpeechBehind.Same => Of(Through),
+        SpeechBehind.Auto => Of(SpeechThrough.Auto),
+        SpeechBehind.Orca => Of(SpeechThrough.Orca),
+        SpeechBehind.Cthulhu => Of(SpeechThrough.Cthulhu),
+        SpeechBehind.Fenrir => Of(SpeechThrough.Fenrir),
+        _ => [],
+    };
+
+    private IEnumerable<SpeechThrough> Of(SpeechThrough through) => through switch
+    {
+        SpeechThrough.Auto when IsOnText || (Place == Place.Window && _fenrir.IsHere) => There(SpeechThrough.Fenrir, _desktop.Which),
         SpeechThrough.Auto => There(_desktop.Which, SpeechThrough.Fenrir),
         SpeechThrough.None => [],
         var one => There(one),

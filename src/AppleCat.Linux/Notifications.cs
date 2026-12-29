@@ -42,6 +42,12 @@ public sealed class Notifications : IDisposable
     /// <param name="address">The bus to use instead of the session's, for tests.</param>
     public Notifications(string? address = null, TimeProvider? clock = null) => (_address, _clock) = (address ?? SessionBus.Address, clock ?? TimeProvider.System);
 
+    /// <summary>What shows them, by its name, or null while that isn't known or there is none.</summary>
+    public string? Program { get; private set; }
+
+    /// <summary>Looks for it, so that it is known before the first one.</summary>
+    public Task LookAsync() => SendAsync(static _ => Task.CompletedTask);
+
     /// <summary>One was opened, or one of its buttons pressed: what it was about, what to do ("open", "reply", "read" or "mute"), and what was typed.</summary>
     public event Action<Alert, string, string>? Chosen;
 
@@ -99,7 +105,7 @@ public sealed class Notifications : IDisposable
                 // What was there went away with it.
                 lost.Bus.Dispose();
                 _shown.Clear();
-                _desktop = Task.FromResult<Desktop?>(null);
+                (_desktop, Program) = (Task.FromResult<Desktop?>(null), null);
             }
         }
         finally
@@ -113,6 +119,11 @@ public sealed class Notifications : IDisposable
     {
         foreach (var (where, (id, alert)) in _shown.ToList())
         {
+            if (alert.Kind == AlertKind.Test)
+            {
+                continue;
+            }
+
             if (where.IsTalk ? (where.Unread == 0 && alert.Kind != AlertKind.Reaction) || (isActive && where == where.Network.App.Current) : isActive)
             {
                 _shown.Remove(where);
@@ -159,12 +170,17 @@ public sealed class Notifications : IDisposable
             });
             await WatchAsync(bus, "ActionInvoked", (id, what) => Used(id, what == "default" ? "open" : what, ""));
             await WatchAsync(bus, "NotificationReplied", (id, text) => Used(id, "reply", text));
+            Program = program;
             return new(bus, able.Contains("body-markup"), able.Contains("actions"), able.Contains("inline-reply"), KeepsQuietly(program));
         }
         catch (Exception e) when (e is DBusExceptionBase or InvalidOperationException or IOException)
         {
             // No desktop, or one without notifications.
-            ErrorLog.Write(e);
+            if (e is not DBusErrorReplyException { ErrorName: "org.freedesktop.DBus.Error.ServiceUnknown" })
+            {
+                ErrorLog.Write(e);
+            }
+
             bus.Dispose();
             return null;
         }

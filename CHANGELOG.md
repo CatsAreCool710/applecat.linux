@@ -6,6 +6,11 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Added
 
+- **Messages for you, heard once and where you are:** mentions and private messages go to Fenrir's list or the notifications of the desktop, by where you are, and what reads them there speaks them. `/set notify_through` chooses others, also for each place. On the desktop it is in Settings, Notifications.
+- Terminal: AppleCat knows when another window of the desktop is in front, in GNU Screen too, so that its background settings count then. `/set detect_front` changes that.
+- Terminal: `/set hold_lines auto` keeps new lines back while you are in another window, so that Fenrir in the terminal doesn't read them there.
+- `/set speech_background_through` has what is spoken while you are elsewhere go through another screen reader or the fallback voice.
+- **`/notifications status`** says what you are notified of and where that goes, and **`/notifications test`** sends one after five seconds. On the desktop, the Notifications page of Settings has a button for that.
 - **Order of the nick list:** by role, by name, or who spoke last first, with `/set nicklist_order` or, on the desktop, in Settings, Appearance, Nick list.
 - Desktop: **Arranging the window,** in Settings, Appearance, Arrangement: the buffer list and the nick list at either side, only unread buffers in the list, how many lines the topic and the message box have, and dialogs that keep the size you give them.
 - Desktop: **Widths of the lists by keyboard:** the edges of the lists are the last Tab stops in the window. Left and Right move one, and Enter or a double click fits the list to its longest name. Fit lists to their names in the View menu does both.
@@ -28,7 +33,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - Terminal: Alt+L opens the link in a message in your browser, and Alt+U copies it. When there are several, AppleCat asks which.
 - Terminal: Alt+C copies the message you went to, and Alt+M marks the first of several to copy.
 - You can go to a private chat as soon as it opens, such as when someone writes to you, with `/set autofocus_query on` or, on the desktop, under Messages, Private chats in Settings. It is off at first, and leaves you where you are while there is something in the message box.
-- Mentions and private messages that AppleCat tells Fenrir also go in its list of notifications, so that Fenrir+Control+N shows what you missed. `/set fenrir_notifications off` turns that off.
+- Fenrir keeps the messages for you that AppleCat tells it, so that Fenrir+Control+N shows what you missed. `/set fenrir_notifications off` turns that off, and `always` has all of them there.
 - Terminal: On a text console, `/copy` puts text on Fenrir's clipboard, and Fenrir+V pastes it. Without Fenrir, it says that there is no clipboard, and no longer that it was copied.
 - Narrowing a search down: `from:ann`, `in:#cats`, `on:Example`, `before:`, `after:` and `during:` with a year, month or day, `has:link`, `mentions:me` and `"exact words"` work wherever you search.
 - Desktop: Import old logs, in the Tools menu, puts text logs from other chat programs into the history, single ones or whole folders, and says for each which channel it is for.

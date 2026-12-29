@@ -61,6 +61,12 @@ internal sealed class Sight : IDisposable
     /// <summary>What is written can be seen. Not whether a window of a desktop is in front, which that says.</summary>
     public bool IsShown => _console > 0 ? IsInFront(_console) : _shown.Is && (_shown.Terminals.Length == 0 || _shown.Terminals.Any(t => IsInFront(Seat.NumberOf(t))));
 
+    /// <summary>It is the window that tmux or GNU Screen shows, whether anything of them is in front or not.</summary>
+    public bool IsCurrent => _shown.Is;
+
+    /// <summary>The terminals where tmux or GNU Screen is attached, or nothing without them or when that can't be seen.</summary>
+    public string[] Terminals => _shown.Terminals;
+
     /// <summary>Someone has this session of tmux or GNU Screen on a terminal. Without either, it always is.</summary>
     public bool IsAttached => _shown.IsAttached;
 
@@ -88,7 +94,8 @@ internal sealed class Sight : IDisposable
         if (IsInScreen && (_askedAt is not { } asked || Stopwatch.GetElapsedTime(asked) >= _often))
         {
             _askedAt = Stopwatch.GetTimestamp();
-            _shown = _shown with { IsAttached = HasTerminal() };
+            var terminals = OuterTerminal.OfScreen(_screen);
+            _shown = _shown with { IsAttached = terminals is null ? HasTerminal() : terminals.Length > 0, Terminals = terminals ?? [] };
             Display.Send(Screen.AskIfShown);
             return;
         }

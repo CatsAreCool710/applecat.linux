@@ -50,6 +50,8 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
     private readonly Paint _paint = Paint.For(Environment.GetEnvironmentVariable);
     private readonly Sight _sight;
     private readonly ScreenReaders _readers;
+    private readonly Whereabouts _where;
+    private readonly Delivery _delivery;
     private readonly SystemVoice _voice = new();
     private readonly Questions _questions;
     private readonly string _folder;
@@ -89,12 +91,14 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         var seat = new Seat();
         _sight = new(seat);
         _readers = new(_sight.IsOnConsole, seat: seat);
+        _where = new(_sight, seat);
+        _delivery = new(_readers);
         _folder = folder;
         _questions = new(_display, text => Tell(text), Prompt);
         _opened = Start.Open(folder, this, loop.YieldAsync);
         _app = _opened.App;
         _app.Kind = ClientKind.Cli;
-        _app.SystemSettings = _app.SystemSettings.AddRange(TerminalOptions.All);
+        _app.SystemSettings = LinuxSettings.OfTerminal.AddRange(TerminalOptions.All);
         _own = TerminalSettings.Load(folder);
         if (_own.MoveTo(_app.Preferences))
         {
@@ -105,7 +109,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         _splits = Splits.Load(_own.Splits);
         _status = new(_app);
         _layout = NewLayout();
-        _outside = new Outside(_app, where =>
+        _outside = new Outside(_app, _delivery, where =>
         {
             // A program can't bring its terminal to the front, but the conversation is there when the user comes.
             if (where is not null)
@@ -114,7 +118,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
             }
         });
         _outside.Alerted += OnAlerted;
-        _app.Alerted += _readers.Keep;
+        _outside.Rang += OnRang;
         _watch = new(_app);
         _awake = new(_app);
         _channelLists = new(_app);
@@ -132,11 +136,11 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         _app.PreferencesChanged += () =>
         {
             _layout = NewLayout();
-            _readers.Use(_app.Preferences);
+            UseReaders();
             BindKeys();
             UseLayout();
         };
-        _readers.Use(_app.Preferences);
+        UseReaders();
         _app.Extensions.Changed += BindKeys;
         _app.WhoisArrived += (network, whois) => Tell(string.Join('\n', network.DescribeWhois(whois)));
         _app.WindowAsked += OnWindowAsked;
@@ -155,7 +159,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         _input.Pasted += OnPasted;
         _input.Focused += isActive =>
         {
-            _hasFocus = isActive;
+            _where.Told(isActive);
             LookAround();
         };
         _input.Answered += OnAnswered;
@@ -189,6 +193,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         }
 
         _ = _readers.WatchAsync();
+        _ = _where.WatchAsync();
         if (_opened.Problem is { } problem)
         {
             Tell(problem.Replace("\n\n", ". ", StringComparison.Ordinal));
@@ -314,6 +319,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         _outside.Dispose();
         _readers.Dispose();
         _sight.Dispose();
+        _where.Dispose();
         _voice.Dispose();
         _questions.Dispose();
     }
@@ -328,6 +334,21 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
     /// </summary>
     public void Say(string text, bool interrupts, ChatLine? about)
     {
+        if (!_delivery.Hold(text, interrupts, about, isTold => SayNow(text, interrupts, about, isTold)))
+        {
+            SayNow(text, interrupts, about, isTold: false);
+        }
+    }
+
+    /// <param name="isTold">The user has heard it as a notification.</param>
+    private void SayNow(string text, bool interrupts, ChatLine? about, bool isTold)
+    {
+        if (isTold && (_isLoading || (IsRead && _readers.IsFenrir)))
+        {
+            // Fenrir would read it here a second time. It is in its own buffer, and in the list of Fenrir.
+            return;
+        }
+
         // The list of colors is said with its codes.
         text = FormattedText.Strip(text);
         if (_unsaid.Count > 0)
@@ -357,7 +378,10 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         }
 
         _said = text;
-        Speak(text, interrupts, about);
+        if (!isTold)
+        {
+            Speak(text, interrupts);
+        }
     }
 
     /// <summary>Answers and problems that aren't spoken, such as with speech off. They are written all the same.</summary>
@@ -485,19 +509,14 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
     /// A screen reader reads new rows by itself, as long as it can see them. On another console, or in
     /// another window of a multiplexer, it can't, so there it is told. So is Orca where it leaves them out.
     /// </summary>
-    private void Speak(string text, bool interrupts, ChatLine? about = null)
+    private void Speak(string text, bool interrupts)
     {
-        if ((!IsRead || IsLeftOut) && _readers.Say(text, interrupts, about))
+        if ((!IsRead || IsLeftOut) && _readers.Say(text, interrupts))
         {
             return;
         }
 
-        if (IsRead && !interrupts && about is not null && _shown?.Lines.Contains(about) != true)
-        {
-            _readers.Keep(text, about);
-        }
-
-        if (_app is { Preferences.UsesWindowsVoice: true } && !_readers.IsThere)
+        if (_readers.WantsVoice || (_app is { Preferences.UsesWindowsVoice: true } && !_readers.IsThere && _readers.Behind != SpeechBehind.None))
         {
             SpeakAloud(text, interrupts);
         }
@@ -994,16 +1013,42 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         _display.Flush();
     }
 
-    /// <summary>The window of the desktop that this is in is in front, as far as it says so.</summary>
-    private bool _hasFocus = true;
+    /// <summary>What is written here is on the screen that the user has in front.</summary>
+    private bool IsRead => _where.Place == Linux.Place.Here;
 
-    /// <summary>What is written here is on the screen that the user has in front. A console has no other windows beside it.</summary>
-    private bool IsRead => _sight.IsShown && (_hasFocus || _sight.IsOnConsole);
+    private void UseReaders()
+    {
+        var p = _app.Preferences;
+        _readers.Use(p);
+        _delivery.Use(p);
+        _where.How = Enum.Parse<DetectFront>(TerminalOptions.Front.Read(p), ignoreCase: true);
+        LookAround();
+    }
+
+    public string DescribeNotifications() =>
+        _delivery.Describe(_where.Source, Linux.Place.Here, Linux.Place.Window, Linux.Place.Desktop, Linux.Place.Console, Linux.Place.Detached);
+
+    /// <summary>Notifications that the terminal is to make.</summary>
+    private void OnRang(Alert alert, NotifyWays ways)
+    {
+        Display.Send((ways.HasFlag(NotifyWays.Terminal) ? Abilities.Notify(alert.Title, alert.Text, Abilities.Now.Inside, Environment.GetEnvironmentVariable) : "")
+            + (ways.HasFlag(NotifyWays.Bell) ? "\a" : ""));
+    }
 
     /// <summary>Tells the core whether the user is here.</summary>
     private void LookAround()
     {
-        var isActive = _hasFocus && _sight.IsShown;
+        var place = _where.Place;
+        var isActive = place == Linux.Place.Here;
+        _delivery.Place = place;
+        _readers.IsRemote = _where.Nearest?.IsRemote == true;
+        _readers.LookFrom(place, _where.Nearest?.Window ?? 0, _where.Nearest?.Programs);
+        _display.IsHeld = place == Linux.Place.Desktop && TerminalOptions.Holds.Read(_app.Preferences) switch
+        {
+            "on" => true,
+            "auto" => _readers.HasFenrirHere,
+            _ => false,
+        };
         if (_app.IsActive == isActive)
         {
             return;
@@ -1013,6 +1058,26 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         if (isActive)
         {
             _ = AskAboutCertificatesAsync();
+        }
+    }
+
+    private async Task LookAgainAsync()
+    {
+        await _where.TickAsync();
+        if (!_isLeaving)
+        {
+            LookAround();
+        }
+    }
+
+    /// <summary>Whoever types is here, whatever anything says.</summary>
+    private async Task ComeBackAsync()
+    {
+        _display.IsHeld = false;
+        if (!IsRead)
+        {
+            await _where.TypedAsync();
+            LookAround();
         }
     }
 
@@ -1037,7 +1102,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         Readline.HasLongCodes = _readers.IsThere;
         _ = _sight.TickAsync();
         _detached.Tick(_sight.IsAttached, TerminalOptions.DetachedAway.IsOn(_app.Preferences));
-        LookAround();
+        _ = LookAgainAsync();
         _outside.Clean();
         if (_typing == TypingState.Active && Stopwatch.GetElapsedTime(_lastKeyAt) > TimeSpan.FromSeconds(5))
         {

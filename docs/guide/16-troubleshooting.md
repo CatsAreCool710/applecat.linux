@@ -61,7 +61,7 @@ With one, look at Speak through under Speech, How it is spoken. It should be the
 
 **The window stays empty or black, or flickers.** Turn off "Draw with the graphics card" under Appearance, Window in Settings, or type `/set graphics_acceleration off`. It counts from the next start.
 
-**There are no notifications.** They come only while AppleCat isn't in front, unless you change that. Your desktop may have a switch for AppleCat as well, and a Do not disturb of its own.
+**There are no notifications.** `/notifications status` says what holds them back, and `/notifications test` sends one. They come only while AppleCat isn't in front, unless you change that. Your desktop may have a switch for AppleCat as well, and a Do not disturb of its own.
 
 **The window is gone, but AppleCat still runs.** It keeps running when you close it, if you turned that on under General. Start AppleCat again to bring the window back, or use its icon in the tray where your desktop has one.
 
