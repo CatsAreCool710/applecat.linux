@@ -9,7 +9,7 @@ What is on the screen is read by your screen reader. AppleCat speaks through it 
 - `speech` is for everything, and `/ftts` turns it on or off too.
 - `speech_open`, `speech_channels` and `speech_servers` are for the open buffer, other channels, and what servers say.
 - `speech_mentions` and `speech_private` are for mentions and private messages from any buffer.
-- `speech_background` is for everything while AppleCat is in the background. `speech_background_personal` speaks only mentions, private messages and notices to you then.
+- `speech_background` is for everything while AppleCat is in the background. `speech_background_personal` speaks only mentions, private messages and notices to you then. Connecting and losing the connection are quiet too.
 - `speech_typing` is for who is typing, and `speech_typing_background` for that in the background.
 - `speech_levels` chooses by the kind of line, as in `/set speech_levels ALL -JOINS -PARTS -QUITS`.
 

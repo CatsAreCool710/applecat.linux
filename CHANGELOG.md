@@ -258,6 +258,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Fixed
 
+- With `/set speech_background_personal on`, connecting, losing the connection and friends who come and go are not spoken in the background any more.
 - A sound could play twice, when the program that played it reported a problem only afterward. AppleCat plays them itself now.
 - `/set fenrir_notifications always` puts every mention and private message in Fenrir's list of notifications, but for those in the open buffer. With `speech_background` off, or with Orca or Cthulhu on the desktop and Fenrir on a text console, none got there.
 - About one Off-the-Record key in 200 was saved wrongly, and nobody could start an encrypted chat with whoever had it. A damaged one is replaced with a new one, and AppleCat tells you. Others have to verify you again then.
