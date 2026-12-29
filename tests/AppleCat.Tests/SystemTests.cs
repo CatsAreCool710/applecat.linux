@@ -101,6 +101,11 @@ public sealed class SystemTests : IDisposable
         }
 
         Assert.Equal("open sesame", LinuxSecrets.Open(_folder, [place]).Find("net/account"));
+
+        // A key for Off-the-Record has any byte in it, each as a character.
+        var key = string.Concat(Enumerable.Range(0, 256).Select(i => (char)i));
+        secrets.Keep("otr/key", key);
+        Assert.Equal(key, LinuxSecrets.Open(_folder, [place]).Find("otr/key"));
     }
 
     [Fact]

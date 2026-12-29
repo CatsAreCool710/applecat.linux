@@ -247,6 +247,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Fixed
 
+- About one Off-the-Record key in 200 was saved wrongly, and nobody could start an encrypted chat with whoever had it. A damaged one is replaced with a new one, and AppleCat tells you. Others have to verify you again then.
 - With `autofocus_query` on, AppleCat also goes to a private chat that opens a moment after you typed `/msg`.
 - When AppleCat's data folder was copied from another computer, AppleCat says that the key to the saved passwords isn't on this one, and what to do. It no longer blames a locked keyring.
 - Terminal: When no browser can open a link, AppleCat says so and shows the whole link.
