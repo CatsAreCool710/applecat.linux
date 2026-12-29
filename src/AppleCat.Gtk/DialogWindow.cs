@@ -307,19 +307,17 @@ internal sealed class DialogWindow
         }
     }
 
-    /// <summary>Goes to the next tab, and from the last to the next category.</summary>
+    /// <summary>Goes to the next tab of this category, and from the last to the first.</summary>
     private bool MoveTab(int by)
     {
-        var all = _views.SelectMany((v, page) => v.Forms.Select((_, tab) => (Page: page, Tab: tab))).ToList();
-        if (all.Count < 2)
+        var page = Math.Max(0, _categories?.Index ?? 0);
+        var count = _views[page].Forms.Count;
+        if (count > 1)
         {
-            return false;
+            GoTo(page, (TabOf(page) + by + count) % count, isSamePage: true);
         }
 
-        var page = Math.Max(0, _categories?.Index ?? 0);
-        var next = all[(all.IndexOf((page, TabOf(page))) + by + all.Count) % all.Count];
-        GoTo(next.Page, next.Tab, isSamePage: next.Page == page);
-        return true;
+        return count > 1 || _categories is not null;
     }
 
     /// <summary>Goes to the next category, past the other tabs of this one.</summary>

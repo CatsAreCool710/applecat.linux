@@ -155,6 +155,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Changed
 
+- Desktop: Ctrl+Tab in Settings, and in other windows with pages, goes round the tabs of the open page. After the last tab it went on to the next page. That is Ctrl+Page down.
 - When more than two people are typing, their number is shown, such as "3 people are typing". The Typing tab of the Writing page in Settings has how many to name, or everyone, and so does `/set typing_names`.
 - An import takes over more about networks, servers and channels: which connect at the start, which channels are joined, commands on connecting and joining, modes, sending speed and certificates. Commands that start programs or scripts stay behind, and AppleCat says so.
 - Terminal: Who is typing comes at the beginning of the line you type in, beside the name of the channel, and no longer between the messages. `/set typing_place messages` puts it back there.
