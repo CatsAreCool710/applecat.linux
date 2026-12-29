@@ -58,6 +58,11 @@ internal static class KeyForms
             return key;
         }
 
+        if (Input.IsMouseInScreen(key))
+        {
+            return [.. "\e[<"u8, .. key.AsSpan(3)];
+        }
+
         var text = Encoding.Latin1.GetString(key);
         var usual = Usual(text, term.StartsWith("rxvt", StringComparison.Ordinal));
         return usual == text ? key : Encoding.Latin1.GetBytes(usual);

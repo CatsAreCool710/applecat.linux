@@ -4,6 +4,10 @@
 /set away_when_detached
 /set away_when_detached off
 /set away_when_detached on
+/set buffer_list_bar
+/set buffer_list_bar off
+/set buffer_list_bar on
+/set buffer_list_bar_width
 /set desktop_notifications
 /set desktop_notifications always
 /set desktop_notifications background
@@ -307,6 +311,8 @@ terminal/answer
 terminal/away_when_detached
 terminal/backup
 terminal/bold
+terminal/buffer_list_bar
+terminal/buffer_list_bar_width
 terminal/color
 terminal/commands_in_full
 terminal/conversation_1

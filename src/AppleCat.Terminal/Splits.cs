@@ -247,6 +247,46 @@ internal sealed class Splits
         return true;
     }
 
+    /// <summary>
+    /// What the mouse takes hold of at a place: the line between two beside each other, or the title of one
+    /// that has another below. Gives what moves it to a column or row, or null for no such place.
+    /// </summary>
+    public Action<int, int>? Grip(int x, int y)
+    {
+        Action<int, int>? Of(Node node)
+        {
+            if (node.Pane is not null)
+            {
+                return null;
+            }
+
+            var (first, second) = (RoomOf(node.First), RoomOf(node.Second));
+            var isHere = node.IsBeside ? x == first.X + first.Width && y >= first.Y && y < first.Y + first.Height
+                : y == first.Y + first.Height - 1 && x >= first.X && x < first.X + first.Width;
+
+            // Below each other, a line further down can be the title of one of several beside each other, or cross a line between those.
+            return Of(node.First) ?? Of(node.Second) ?? (!isHere ? null : (toX, toY) =>
+                Give(node, node.IsBeside ? toX - first.X : toY - first.Y + 1, first, second));
+        }
+
+        return IsZoomed || All.Any(p => p.Place.Width == 0) ? null : Of(_root);
+    }
+
+    /// <summary>The first half gets so many cells, as far as there is room.</summary>
+    private static void Give(Node split, int cells, Area first, Area second)
+    {
+        var (now, all, least) = split.IsBeside ? (first.Width, first.Width + second.Width, LeastWidth) : (first.Height, first.Height + second.Height, LeastHeight);
+        var wanted = Math.Clamp(cells, Math.Min(least, now), Math.Max(all - least, now));
+        split.Part = (double)wanted / all;
+    }
+
+    private static Area RoomOf(Node node)
+    {
+        var places = node.Panes.Select(p => p.Place).ToList();
+        var (x, y) = (places.Min(p => p.X), places.Min(p => p.Y));
+        return new(x, y, places.Max(p => p.X + p.Width) - x, places.Max(p => p.Y + p.Height) - y);
+    }
+
     /// <summary>All get the same room.</summary>
     public void Balance()
     {

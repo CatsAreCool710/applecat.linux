@@ -69,9 +69,9 @@ internal static class Screen
     public const string EndFull = "\e[r\e[2J\e[?1049l";
 
     /// <summary>Reports clicks and the wheel, in the form that has no end at column 223.</summary>
-    public const string BeginMouse = "\e[?1000h\e[?1006h";
+    public const string BeginMouse = "\e[?1002h\e[?1006h";
 
-    public const string EndMouse = "\e[?1006l\e[?1000l";
+    public const string EndMouse = "\e[?1006l\e[?1002l";
 
     /// <summary>Asks for the color of the background. Terminals that don't know this say nothing.</summary>
     public static string AskBackground => Abilities.Now.AskColors;

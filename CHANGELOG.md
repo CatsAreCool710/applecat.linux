@@ -6,6 +6,9 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Added
 
+- Terminal: **A list of your buffers at the left side,** with their numbers and how much is unread, with `/buffer buffers`. It is off at first.
+- Terminal: `/buffer nicks` and `/buffer buffers` show or hide the lists at the sides. With `wider`, `narrower` or a number of letters after that, they resize them.
+- Terminal: With `/set mouse on`, a click opens the buffer or nick you click in a list, and you can drag the lines beside the lists and between splits.
 - **Messages for you, heard once and where you are:** mentions and private messages go to Fenrir's list or the notifications of the desktop, by where you are, and what reads them there speaks them. `/set notify_through` chooses others, also for each place. On the desktop it is in Settings, Notifications.
 - Terminal: AppleCat knows when another window of the desktop is in front, in GNU Screen too, so that its background settings count then. `/set detect_front` changes that.
 - Terminal: `/set hold_lines auto` keeps new lines back while you are in another window, so that Fenrir in the terminal doesn't read them there.
@@ -263,6 +266,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Fixed
 
+- Terminal: The mouse works in GNU Screen 5. Clicks wrote numbers into the line you type in.
 - With `/set speech_background_personal on`, connecting, losing the connection and friends who come and go are not spoken in the background any more.
 - A sound could play twice, when the program that played it reported a problem only afterward. AppleCat plays them itself now.
 - `/set fenrir_notifications always` puts every mention and private message in Fenrir's list of notifications, but for those in the open buffer. With `speech_background` off, or with Orca or Cthulhu on the desktop and Fenrir on a text console, none got there.

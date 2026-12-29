@@ -72,7 +72,8 @@ public sealed class TypingTests
     [InlineData("\u0001", "\e[97;5u", "\u0001")]
     [InlineData("^a", "\e[97;3u", "\ea")]
     [InlineData("^[Z", "\e[9;2u", "\e[Z")]
-    [InlineData("^[<0;1;2M", "\e[<0;1;2M")]
+    [InlineData("^[<0;1;2M", "\e[<0;1;2M", "\e[M0;1;2M")]
+    [InlineData("^[<32;100;20m", "\e[<32;100;20m", "\e[M32;100;20m")]
     public void Every_form_of_a_key_is_the_same_key(string expected, params string[] sent)
     {
         foreach (var one in sent)
@@ -87,6 +88,7 @@ public sealed class TypingTests
     {
         Assert.Equal(["Other ^[1;3A"], Read(false, "\e", "[1;", "3A"));
         Assert.Equal(["Typing é"], Read(false, "\u00c3", "\u00a9"));
+        Assert.Equal(["Other ^[<0;75;10M", "Typing x"], Read(false, "\e[M0;7", "5;10Mx"));
     }
 
     [Fact]

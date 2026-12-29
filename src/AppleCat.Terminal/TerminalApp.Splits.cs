@@ -29,9 +29,12 @@ internal sealed partial class TerminalApp
     /// <summary>What does the same where AppleCat has windows.</summary>
     private static readonly string[] ForWindows = ["beside", "below", "next_split", "previous_split", "prev_split", "close_split"];
 
+    /// <summary>The lists at the sides, which /buffer shows, hides and resizes.</summary>
+    private static readonly string[] SideWords = ["nicks", "buffers"];
+
     private static readonly string[] SplitWords =
         ["split", "unsplit", "up", "down", "left", "right", "grow", "shrink", "wider", "narrower", "balance", "zoom", "stick",
-            .. ForWindows];
+            .. SideWords, .. ForWindows];
 
     /// <summary>What was written in a conversation that is no line of it, such as answers, by the line that it came after.</summary>
     private readonly ConditionalWeakTable<Conversation, Notes> _notes = [];
@@ -171,6 +174,8 @@ internal sealed partial class TerminalApp
                 return Split(typed.After);
             case "BESIDE":
                 return Split("right " + typed.After);
+            case "NICKS" or "BUFFERS":
+                return ChangeList(typed.First == "NICKS", typed.After);
             case "NEXT_SPLIT" or "PREVIOUS_SPLIT" or "PREV_SPLIT":
                 GoToNextPane(typed.First == "NEXT_SPLIT" ? 1 : -1);
                 return true;
@@ -416,7 +421,12 @@ internal sealed partial class TerminalApp
 
     // ---- The mouse.
 
-    /// <summary>A click or the wheel, as in ESC [ &lt; 0 ; 12 ; 5 M. False for any other key.</summary>
+    /// <summary>What the mouse has hold of, until its button is let go: it takes that to a column and row.</summary>
+    private Action<int, int>? _drags;
+    private bool _wasDragged;
+    private (int X, int Y) _pressedAt;
+
+    /// <summary>A click, a move with the button down, or the wheel, as in ESC [ &lt; 0 ; 12 ; 5 M. False for any other key.</summary>
     private bool TakeMouse(byte[] key)
     {
         if (key is not [0x1B, (byte)'[', (byte)'<', .., (byte)'M' or (byte)'m'])
@@ -425,27 +435,239 @@ internal sealed partial class TerminalApp
         }
 
         var numbers = System.Text.Encoding.ASCII.GetString(key.AsSpan(3, key.Length - 4)).Split(';');
-        if (IsFull && key[^1] == 'M' && numbers.Length == 3 && int.TryParse(numbers[0], out var button) && int.TryParse(numbers[1], out var x) && int.TryParse(numbers[2], out var y)
-            && _splits.All.FirstOrDefault(p => p.Place.Has(x - 1, y - 1)) is { } pane)
+        if (IsFull && numbers.Length == 3 && int.TryParse(numbers[0], out var button) && int.TryParse(numbers[1], out var x) && int.TryParse(numbers[2], out var y))
         {
-            switch (button)
-            {
-                case 0:
-                    GoToPane(pane);
-                    break;
-                case 64 when NickWidthOf(pane) is > 0 and var nicks && x - 1 >= pane.Place.X + pane.Place.Width - nicks:
-                    pane.FirstNick = Math.Max(0, pane.FirstNick - 3);
-                    break;
-                case 65 when NickWidthOf(pane) is > 0 and var nicks && x - 1 >= pane.Place.X + pane.Place.Width - nicks:
-                    pane.FirstNick = Math.Clamp(pane.FirstNick + 3, 0, Math.Max(0, TalkIn(pane)!.People.Count - pane.Rows));
-                    break;
-                case 64 or 65:
-                    Scroll(pane, button == 64 ? -3 : 3);
-                    break;
-            }
+            Mouse(button, x - 1, y - 1, isLetGo: key[^1] == 'm');
         }
 
         return true;
+    }
+
+    private void Mouse(int button, int x, int y, bool isLetGo)
+    {
+        const int isMoving = 32;
+        if (_drags is { } drags)
+        {
+            if (isLetGo || button == isMoving)
+            {
+                _wasDragged |= (x, y) != _pressedAt;
+                if (_wasDragged)
+                {
+                    drags(x, y);
+                }
+            }
+
+            if (button == isMoving && !isLetGo)
+            {
+                return;
+            }
+
+            var wasClick = !_wasDragged;
+            EndDrag();
+            if (isLetGo)
+            {
+                if (wasClick && _splits.All.FirstOrDefault(p => p.Place.Has(x, y)) is { } clicked)
+                {
+                    GoToPane(clicked);
+                }
+
+                return;
+            }
+        }
+
+        if (isLetGo || (button & isMoving) != 0)
+        {
+            return;
+        }
+
+        if (button == 0 && (_drags = GripAt(x, y)) is not null)
+        {
+            _pressedAt = (x, y);
+            return;
+        }
+
+        if (_buffersPlace.Has(x, y))
+        {
+            switch (button)
+            {
+                case 0 when _status.Numbered.ElementAtOrDefault(_firstBuffer + y - _buffersPlace.Y) is { } there:
+                    Go(there, "");
+                    break;
+                case 64 or 65:
+                    _firstBuffer = Math.Clamp(_firstBuffer + (button == 64 ? -3 : 3), 0, Math.Max(0, _status.Numbered.Count - _buffersPlace.Height));
+                    break;
+            }
+
+            return;
+        }
+
+        if (_splits.All.FirstOrDefault(p => p.Place.Has(x, y)) is not { } pane)
+        {
+            return;
+        }
+
+        var isInNicks = NickWidthOf(pane) is > 0 and var nicks && x >= pane.Place.X + pane.Place.Width - nicks && y < pane.Place.Y + pane.Rows;
+        switch (button)
+        {
+            case 0 when isInNicks && TalkIn(pane) is { } channel && channel.People.ElementAtOrDefault(pane.FirstNick + y - pane.Place.Y) is { } person && !channel.Network.Names.Equals(person.Nick, channel.Network.Nick):
+                if (GoToPane(pane))
+                {
+                    Go(channel.Network.OpenChat(person.Nick), "");
+                }
+
+                break;
+            case 0:
+                GoToPane(pane);
+                break;
+            case 64 or 65 when isInNicks:
+                pane.FirstNick = Math.Clamp(pane.FirstNick + (button == 64 ? -3 : 3), 0, Math.Max(0, TalkIn(pane)!.People.Count - pane.Rows));
+                break;
+            case 64 or 65:
+                Scroll(pane, button == 64 ? -3 : 3);
+                break;
+        }
+    }
+
+    /// <summary>What is moved when the mouse is dragged from a place, or null where there is nothing to take hold of.</summary>
+    private Action<int, int>? GripAt(int x, int y)
+    {
+        if (_buffersPlace.Width > 0 && x == _buffersPlace.Width && y >= _buffersPlace.Y && y < _buffersPlace.Y + _buffersPlace.Height)
+        {
+            return (toX, _) => Widen(TerminalOptions.BufferListWidth, toX, MostForBuffers);
+        }
+
+        if (_splits.All.FirstOrDefault(p => p.Place.Has(x, y)) is { } pane && NickWidthOf(pane) is > 0 and var nicks
+            && x == pane.Place.X + pane.Place.Width - nicks - 1 && y < pane.Place.Y + pane.Rows)
+        {
+            return (toX, _) => Widen(TerminalOptions.NickListWidth, pane.Place.X + pane.Place.Width - toX - 1, MostForNicks(pane));
+        }
+
+        return _splits.Grip(x, y);
+    }
+
+    /// <summary>The button was let go, or something else came. What was dragged is kept.</summary>
+    private void EndDrag()
+    {
+        _drags = null;
+        if (_wasDragged)
+        {
+            _wasDragged = false;
+            KeepSplits();
+            _app.ApplyPreferences();
+        }
+    }
+
+    // ---- The lists at the sides.
+
+    /// <summary>With less room for messages, there is no list beside them.</summary>
+    private const int LeastBesideList = 30;
+
+    /// <summary>Where the buffers are, or nowhere.</summary>
+    private Area _buffersPlace;
+    private int _firstBuffer;
+
+    /// <summary>The open buffer when the list was drawn last. It is only looked for in the list when that changes, so that the wheel can go elsewhere.</summary>
+    private Conversation? _listed;
+
+    private int MostForBuffers => _display.Width - 1 - LeastBesideList;
+
+    private static int MostForNicks(Pane pane) => pane.Place.Width - 1 - LeastBesideList;
+
+    /// <summary>Makes a list so many letters wide, as far as there is room. False when it is that already.</summary>
+    private bool Widen(NamedSetting<Preferences> setting, int width, int most)
+    {
+        width = Math.Clamp(width, TerminalOptions.LeastWidth, Math.Clamp(most, TerminalOptions.LeastWidth, TerminalOptions.MostWidth));
+        if (width == setting.WidthOf(_app.Preferences))
+        {
+            return false;
+        }
+
+        _ = setting.Write(_app.Preferences, width.ToString(CultureInfo.InvariantCulture));
+        return true;
+    }
+
+    /// <summary>/buffer nicks and /buffer buffers, which show a list, hide it, or make it wider or narrower.</summary>
+    private bool ChangeList(bool isNicks, string how)
+    {
+        var (shows, width, name) = isNicks ? (TerminalOptions.NickList, TerminalOptions.NickListWidth, "Nicks") : (TerminalOptions.BufferList, TerminalOptions.BufferListWidth, "Buffers");
+        var words = how.ToUpperInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var isNumber = int.TryParse(words.ElementAtOrDefault(words is ["WIDER" or "NARROWER", ..] ? 1 : 0), NumberStyles.None, CultureInfo.InvariantCulture, out var number);
+        var isOn = shows.IsOn(_app.Preferences);
+        switch (words)
+        {
+            case [] or ["ON"] or ["OFF"]:
+                isOn = words is [] ? !isOn : words[0] == "ON";
+                break;
+            case ["WIDER" or "NARROWER"] or ["WIDER" or "NARROWER", _] or [_] when isNumber || words is ["WIDER" or "NARROWER"]:
+                var now = width.WidthOf(_app.Preferences);
+                var step = isNumber ? number : 2;
+                Arrange();
+                if (!Widen(width, words[0] switch { "WIDER" => now + step, "NARROWER" => now - step, _ => number }, isNicks ? MostForNicks(_splits.Active) : MostForBuffers))
+                {
+                    Tell(words[0] == "NARROWER" ? "That is as narrow as it gets" : words[0] == "WIDER" ? "There is no room for that" : $"{name} at the side: {LettersOf(now)} wide");
+                    return isNumber && words.Length == 1;
+                }
+
+                isOn = true;
+                break;
+            default:
+                Tell($"/buffer {name.ToLowerInvariant()} takes on, off, wider, narrower or a number of letters");
+                return false;
+        }
+
+        _ = shows.Write(_app.Preferences, isOn ? "on" : "off");
+        if (isOn && !IsFull)
+        {
+            _ = TerminalOptions.Layout.Write(_app.Preferences, "windows");
+        }
+
+        _app.ApplyPreferences();
+        Arrange();
+        var hasRoom = !isOn || (isNicks ? NickWidthOf(_splits.Active) > 0 || TalkIn(_splits.Active) is not { Kind: ConversationKind.Channel } : _buffersPlace.Width > 0);
+        Tell(!isOn ? $"{name} at the side off" : $"{name} at the side on, {LettersOf(width.WidthOf(_app.Preferences))} wide{(hasRoom ? "" : ". The terminal is too narrow to show them")}");
+        return true;
+    }
+
+    private static string LettersOf(int count) => Wording.Count(count, "letter", "letters");
+
+    private void DrawBuffers(List<List<(int X, string Text, int Width)>> rows)
+    {
+        var place = _buffersPlace;
+        if (place.Width == 0)
+        {
+            return;
+        }
+
+        var all = _status.Numbered;
+        if (_listed != _shown)
+        {
+            _listed = _shown;
+            var at = all.ToList().IndexOf(_shown);
+            _firstBuffer = at < _firstBuffer ? at : Math.Max(_firstBuffer, at - place.Height + 1);
+        }
+
+        _firstBuffer = Math.Clamp(_firstBuffer, 0, Math.Max(0, all.Count - place.Height));
+        for (var i = 0; i < place.Height; i++)
+        {
+            var number = _firstBuffer + i + 1;
+            var text = all.ElementAtOrDefault(number - 1) is { } buffer
+                ? _paint.Row(BufferRow(number, buffer.Title, buffer == _shown, _status.UnreadOf(buffer), _status.MentionsOf(buffer), place.Width), place.Width, fills: buffer == _shown) : "";
+            rows[place.Y + i].Add((0, text, place.Width));
+            rows[place.Y + i].Add((place.Width, Letters.Beside, 1));
+        }
+    }
+
+    /// <summary>
+    /// A buffer in the list, such as "3 #cats 12" with 12 unread, or "4 ann 1!" where someone wants the user. The open one has
+    /// signs around it, as below a split. What is unread stays there when a long name doesn't.
+    /// </summary>
+    private List<Piece> BufferRow(int number, string title, bool isOpen, int unread, int mentions, int width)
+    {
+        var plain = new Look();
+        var count = isOpen || unread + mentions == 0 ? "" : mentions > 0 ? $" {Math.Max(unread, mentions)}!" : $" {unread}";
+        var name = Frame.Cut($"{number} {Letters.Plain(title)}", Math.Max(1, width - count.Length - (isOpen ? 2 : 0)));
+        return isOpen ? [new($"[{name}]", BarColors.Look(_paint, _app.Preferences, BarPart.Plain) with { IsBold = true })]
+            : [new(name, plain with { IsBold = count.Length > 0 }), new(count, plain with { IsBold = true, IsUnderlined = mentions > 0 })];
     }
 
     // ---- Drawing.
@@ -469,12 +691,12 @@ internal sealed partial class TerminalApp
         return rows;
     }
 
-    /// <summary>How wide the nicks at the side are, or 0 when they aren't there.</summary>
     /// <summary>The channel or chat that a part of the screen is about, which in a buffer with several is the one to type to.</summary>
     private Conversation? TalkIn(Pane pane) => pane.Shown is { } shown && shown != _status.Window ? TalkOf(shown) : pane.Shown;
 
+    /// <summary>How wide the nicks at the side are, or 0 when they aren't there.</summary>
     private int NickWidthOf(Pane pane) => TalkIn(pane) is { Kind: ConversationKind.Channel } && TerminalOptions.NickList.IsOn(_app.Preferences)
-        && TerminalOptions.WidthOf(_app.Preferences) is var width && pane.Place.Width - width - 1 >= 30 ? width : 0;
+        && TerminalOptions.NickListWidth.WidthOf(_app.Preferences) is var width && width <= MostForNicks(pane) ? width : 0;
 
     private int WidthOf(Pane pane) => Math.Max(1, pane.Place.Width - (NickWidthOf(pane) is > 0 and var nicks ? nicks + 1 : 0));
 
@@ -486,7 +708,11 @@ internal sealed partial class TerminalApp
     private void Arrange()
     {
         var top = HasTop ? 1 : 0;
-        _splits.Arrange(new(0, top, _display.Width, Math.Max(1, _display.Height - top - (HasBar ? 2 : 1))));
+        var height = Math.Max(1, _display.Height - top - (HasBar ? 2 : 1));
+        var buffers = IsFull && TerminalOptions.BufferList.IsOn(_app.Preferences) && TerminalOptions.BufferListWidth.WidthOf(_app.Preferences) is var width && width <= MostForBuffers ? width : 0;
+        _buffersPlace = new(0, top, buffers, height);
+        var left = buffers > 0 ? buffers + 1 : 0;
+        _splits.Arrange(new(left, top, _display.Width - left, height));
     }
 
     private void DrawAll()
@@ -509,6 +735,7 @@ internal sealed partial class TerminalApp
             }
         }
 
+        DrawBuffers(rows);
         if (HasTop)
         {
             rows[0].Add((0, _paint.Row(PartsRow(TerminalOptions.TopPartsOf(_app.Preferences)), width), width));

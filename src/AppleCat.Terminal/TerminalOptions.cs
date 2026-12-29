@@ -37,7 +37,7 @@ internal static class TerminalOptions
 
     /// <summary>What the first start asks. It goes before the others, since it changes them.</summary>
     public static NamedSetting<Preferences> ScreenReader { get; } = WithEffect(Options.OfSystem(
-        Section, "screen_reader", "Leaves out what gets in the way of a screen reader. On turns the status bar and the nicks at the side off, and off turns the status bar on again. /status and /names always say what is in them. The top line stays", "off", "on"));
+        Section, "screen_reader", "Leaves out what gets in the way of a screen reader. On turns the status bar and the lists of buffers and nicks at the sides off, and off turns the status bar on again. /status, /buffer and /names always say what is in them. The top line stays", "off", "on"));
 
     public static NamedSetting<Preferences> Front { get; } = Options.OfSystem(
         "alerts", "detect_front", "How AppleCat knows whether its terminal is in front: auto for all it can use, terminal or desktop for what that one says, or off to take it as in front whenever GNU Screen or tmux shows AppleCat", "auto", "terminal", "desktop", "off");
@@ -61,8 +61,12 @@ internal static class TerminalOptions
 
     public static NamedSetting<Preferences> NickListWidth { get; } = Options.OfSystem(Section, "nick_list_bar_width", "How many letters wide that is, or nothing for 18");
 
+    public static NamedSetting<Preferences> BufferList { get; } = Options.OfSystem(Section, "buffer_list_bar", "With windows, the buffers are at the left side of the screen, with their numbers and how much is unread", "off", "on");
+
+    public static NamedSetting<Preferences> BufferListWidth { get; } = Options.OfSystem(Section, "buffer_list_bar_width", "How many letters wide that is, or nothing for 18");
+
     public static NamedSetting<Preferences> Mouse { get; } = Options.OfSystem(
-        Section, "mouse", "With windows, a click goes to a part of the screen and the wheel scrolls. Selecting text then takes Shift in most terminals", "off", "on");
+        Section, "mouse", "With windows, a click goes to a part of the screen or opens a buffer or nick at the side, the wheel scrolls, and the lines between the parts can be dragged. Selecting text then takes Shift in most terminals", "off", "on");
 
     public static NamedSetting<Preferences> TypingPlace { get; } = Options.OfSystem(
         Section, "typing_place", "Where it says who is typing, when that is spoken: at the beginning of the line you type in, as a line between the messages, or at the beginning of the top line", "line", "messages", "top");
@@ -86,7 +90,7 @@ internal static class TerminalOptions
         Section, "away_when_detached", "Marks you away while GNU Screen or tmux is detached, and back when you attach it again", "off", "on");
 
     public static ImmutableArray<NamedSetting<Preferences>> All { get; } =
-        [ScreenReader, Layout, StatusBar, StatusParts, TopicBar, TopicParts, NickList, NickListWidth, Mouse, TypingPlace, Front, Holds, DetachedAway, Colors, Encoding, Background, WideSigns];
+        [ScreenReader, Layout, StatusBar, StatusParts, TopicBar, TopicParts, BufferList, BufferListWidth, NickList, NickListWidth, Mouse, TypingPlace, Front, Holds, DetachedAway, Colors, Encoding, Background, WideSigns];
 
     private static NamedSetting<Preferences> WithEffect(NamedSetting<Preferences> setting) => setting with
     {
@@ -98,7 +102,7 @@ internal static class TerminalOptions
             }
 
             var isOn = setting.Read(p) == "on";
-            return StatusBar.Write(p, isOn ? "off" : "on") ?? (isOn ? NickList.Write(p, "off") : null);
+            return StatusBar.Write(p, isOn ? "off" : "on") ?? (isOn ? NickList.Write(p, "off") ?? BufferList.Write(p, "off") : null);
         },
     };
 
@@ -124,6 +128,12 @@ internal static class TerminalOptions
     private static List<string> Chosen(string text, string[] known) =>
         [.. text.ToLowerInvariant().Split([',', ' '], StringSplitOptions.RemoveEmptyEntries).Where(known.Contains).Distinct()];
 
-    public static int WidthOf(Preferences preferences) =>
-        int.TryParse(NickListWidth.Read(preferences), NumberStyles.None, CultureInfo.InvariantCulture, out var width) ? Math.Clamp(width, 5, 60) : 18;
+    /// <summary>The least and the most letters that a list at the side can be wide.</summary>
+    public const int LeastWidth = 5;
+    public const int MostWidth = 60;
+
+    /// <summary>How wide a list at the side is.</summary>
+    /// <param name="width">The setting for that, such as <see cref="NickListWidth"/>.</param>
+    public static int WidthOf(this NamedSetting<Preferences> width, Preferences preferences) =>
+        int.TryParse(width.Read(preferences), NumberStyles.None, CultureInfo.InvariantCulture, out var letters) ? Math.Clamp(letters, LeastWidth, MostWidth) : 18;
 }

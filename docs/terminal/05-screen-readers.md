@@ -4,13 +4,14 @@ This page is about what AppleCat does with your screen reader.
 
 ## What it leaves out
 
-`/set screen_reader on` leaves out what would be read each time it changes: the status bar and the nicks at the side. The first start asks for this, and `/setup` asks again. Commands and keys say the same things when you want them:
+`/set screen_reader on` leaves out what would be read each time it changes: the status bar, and the lists of nicks and buffers at the sides. The first start asks for this, and `/setup` asks again. Commands and keys say the same things when you want them:
 
 - **Alt+S,** or `/status`, says where you are, how you are connected and what is unread.
 - **Alt+T** says the topic, and `/topic` who set it too.
 - **Alt+N,** or `/names`, says who is in the channel.
+- `/buffer` lists your buffers.
 
-Both can be turned on again by themselves: `/set status_bar on` and `/set nick_list_bar on`.
+Each can be turned on again by itself: `/set status_bar on`, `/buffer nicks on` and `/buffer buffers on`.
 
 The top line of the screen stays, with the topic or who a private chat is with. `/set topic_bar off` takes it away, and [How it looks](look) says what else can be in it.
 

@@ -453,7 +453,7 @@ internal sealed partial class TerminalApp
         }
 
         var own = typed.Words.Length == 0 || (typed.Words.Length == 1 && start < text.Length) ? SplitWords
-            : typed.Words.Length == 1 || (typed.Words.Length == 2 && start < text.Length) ? typed.First switch { "SPLIT" => ["right"], "UNSPLIT" => ["all"], _ => [] }
+            : typed.Words.Length == 1 || (typed.Words.Length == 2 && start < text.Length) ? typed.First switch { "SPLIT" => ["right"], "UNSPLIT" => ["all"], "NICKS" or "BUFFERS" => ["on", "off", "wider", "narrower"], _ => [] }
             : Array.Empty<string>();
         var fitting = own.Where(w => w.StartsWith(text[start..], StringComparison.OrdinalIgnoreCase)).ToList();
         return fitting.Count == 0 ? null

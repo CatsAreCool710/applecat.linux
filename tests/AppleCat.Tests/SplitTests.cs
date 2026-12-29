@@ -61,6 +61,35 @@ public sealed class SplitTests
     }
 
     [Fact]
+    public void The_lines_between_the_parts_can_be_dragged()
+    {
+        var splits = new Splits();
+        splits.Split(isBeside: false);
+        splits.Split(isBeside: true);
+        splits.Arrange(new(0, 0, 81, 20));
+        Assert.Null(splits.Grip(5, 5));
+        Assert.Null(splits.Grip(5, 19));
+
+        // The title of the one above, and the line between the two below.
+        var title = splits.Grip(5, 9)!;
+        title(5, 15);
+        title(70, 11);
+        splits.Grip(40, 15)!(30, 0);
+        splits.Arrange(new(0, 0, 81, 20));
+        Assert.Equal([new(0, 0, 81, 12), new(0, 12, 30, 8), new(31, 12, 50, 8)], splits.All.Select(p => p.Place));
+
+        // Neither gets too small, however far the mouse goes.
+        splits.Grip(30, 15)!(-50, 0);
+        splits.Grip(5, 11)!(5, 900);
+        splits.Arrange(new(0, 0, 81, 20));
+        Assert.Equal([new(0, 0, 81, 17), new(0, 17, 20, 3), new(21, 17, 60, 3)], splits.All.Select(p => p.Place));
+
+        splits.IsZoomed = true;
+        splits.Arrange(new(0, 0, 81, 20));
+        Assert.Null(splits.Grip(5, 16));
+    }
+
+    [Fact]
     public void Three_below_each_other_get_the_same_room()
     {
         var splits = new Splits();
@@ -161,7 +190,9 @@ public sealed class SplitTests
     {
         var preferences = new Preferences();
         Assert.Null(TerminalOptions.NickList.Write(preferences, "on"));
+        Assert.Null(TerminalOptions.BufferList.Write(preferences, "on"));
         Assert.Null(TerminalOptions.ScreenReader.Write(preferences, "on"));
+        Assert.False(TerminalOptions.BufferList.IsOn(preferences));
         Assert.False(TerminalOptions.StatusBar.IsOn(preferences));
         Assert.True(TerminalOptions.TopicBar.IsOn(preferences));
         Assert.False(TerminalOptions.NickList.IsOn(preferences));
@@ -182,9 +213,9 @@ public sealed class SplitTests
         Assert.Equal(TerminalOptions.Parts, TerminalOptions.PartsOf(preferences));
         Assert.Null(TerminalOptions.StatusParts.Write(preferences, "time, nick, cake, NICK"));
         Assert.Equal(["time", "nick"], TerminalOptions.PartsOf(preferences));
-        Assert.Equal(18, TerminalOptions.WidthOf(preferences));
+        Assert.Equal(18, TerminalOptions.NickListWidth.WidthOf(preferences));
         Assert.Null(TerminalOptions.NickListWidth.Write(preferences, "900"));
-        Assert.Equal(60, TerminalOptions.WidthOf(preferences));
+        Assert.Equal((60, 18), (TerminalOptions.NickListWidth.WidthOf(preferences), TerminalOptions.BufferListWidth.WidthOf(preferences)));
     }
 
     [Fact]

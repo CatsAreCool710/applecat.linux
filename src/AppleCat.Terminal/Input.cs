@@ -15,6 +15,7 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+using System.Buffers;
 using System.Diagnostics;
 using System.Text;
 
@@ -43,6 +44,7 @@ internal sealed class Input
     private const byte Bell = 0x07;
     private static readonly byte[] _pasteStart = "\e[200~"u8.ToArray();
     private static readonly byte[] _pasteEnd = "\e[201~"u8.ToArray();
+    private static readonly SearchValues<byte> _inNumbers = SearchValues.Create("0123456789;"u8);
     private static readonly TimeSpan _together = TimeSpan.FromMilliseconds(50);
     private readonly List<byte> _waiting = [];
     private readonly string _term = Environment.GetEnvironmentVariable("TERM") ?? "";
@@ -254,6 +256,12 @@ internal sealed class Input
         switch (bytes[1])
         {
             case (byte)'[':
+                if (IsMouseInScreen(bytes))
+                {
+                    var end = bytes[3..].IndexOfAnyExcept(_inNumbers);
+                    return end < 0 ? 0 : end + 4;
+                }
+
                 for (var i = 2; i < bytes.Length; i++)
                 {
                     // The function keys of the Linux console have a second bracket.
@@ -305,6 +313,9 @@ internal sealed class Input
                 return letter == 0 ? 0 : letter + 1;
         }
     }
+
+    /// <summary>GNU Screen gives what the mouse does as ESC [ M 0 ; 12 ; 5 M, with an M where the terminal wrote &lt;.</summary>
+    internal static bool IsMouseInScreen(ReadOnlySpan<byte> bytes) => bytes.Length > 3 && bytes.StartsWith("\e[M"u8) && char.IsAsciiDigit((char)bytes[3]);
 
     private static KeyKind KindOf(byte[] key) => key[0] switch
     {

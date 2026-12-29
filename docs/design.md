@@ -12,7 +12,7 @@ Bugs and versions named here were looked up on 26 December 2026.
 
 ## The terminal
 
-- **Two layouts.** The usual one takes the whole screen, with bars and one buffer or several, as people know it from IRC in a terminal. All that can distract is off at first: splits, nicks at the side, and the mouse. In the plain one a message is written once and stays, and the terminal's own scrollback, search and copying work on it.
+- **Two layouts.** The usual one takes the whole screen, with bars and one buffer or several, as people know it from IRC in a terminal. All that can distract is off at first: splits, the lists of buffers and nicks at the sides, and the mouse. In the plain one a message is written once and stays, and the terminal's own scrollback, search and copying work on it.
 - **Only what changed is drawn.** New messages move the others up with the terminal's own scrolling, and only their rows are sent. So a screen reader finds just those new, and a slow connection has little to do.
 - **The line that is typed in stays in the last row.** For a new message, the rows above move up and it is written between. The line itself is only moved, so it isn't read out again.
 - **It starts in a buffer of its own,** the status buffer. The first start asks two things there, and a command is an answer too, so nobody has to go through them. The core knows no buffer without a network, so behind that is one that is in no list and never connects. What the servers say is all shown there, so a network has none here, as it does on the desktop.

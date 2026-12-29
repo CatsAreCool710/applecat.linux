@@ -31,9 +31,17 @@ The very top line of the screen is about the buffer you are in. It has the topic
 
 `/set -default topic_bar_parts` goes back to the topic alone.
 
-## The nicks
+## Lists at the sides
 
-`/set nick_list_bar on` shows the nicks beside a channel, which Alt+Page up and Alt+Page down go through. `/set nick_list_bar_width 24` makes that wider. They are in the order of their roles. `/set nicklist_order name` puts them by name, and `spoke` puts whoever spoke last first.
+`/buffer nicks` shows the nicks at the right side of a channel, and `/buffer buffers` shows your buffers at the left side of the screen. The same command hides them again. Both are off at first.
+
+- `/buffer nicks wider` and `/buffer nicks narrower` change the width by two letters, and `/buffer nicks wider 5` by five. `/buffer nicks 24` makes the list 24 letters wide. All of this works with `buffers` too.
+- With the mouse on, you can also drag the line beside a list.
+- When the screen is too narrow for a list and at least 30 letters of messages, the list is left out until there is room.
+
+In the list of buffers, a number after a name says how many messages are unread, and `!` that someone wants you. The open buffer is in brackets.
+
+Alt+Page up and Alt+Page down go through the nicks. They are in the order of their roles. `/set nicklist_order name` puts them by name, and `spoke` puts whoever spoke last first.
 
 ## Messages
 
@@ -65,4 +73,11 @@ Ctrl+L draws the screen again.
 
 ## The mouse
 
-`/set mouse on` lets you click on a part of the screen and use the wheel. It is off at first, so that your terminal can select text as usual. With it on, selecting takes Shift in most terminals.
+`/set mouse on` lets you use the mouse where the whole screen is taken:
+
+- Click a buffer in the list to go there, and a nick to open a private chat.
+- Click a part of a split screen to go to it.
+- Drag the line beside a list, the line between two buffers beside each other, or the title between two below each other, to change their sizes.
+- The wheel scrolls what the mouse is over: messages, nicks or buffers.
+
+It is off at first, so that your terminal can select text as usual. With it on, selecting takes Shift in most terminals.

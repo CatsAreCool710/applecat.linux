@@ -10,15 +10,17 @@ alerts	notify_through_detached	The same while GNU Screen or tmux is detached. sa
 alerts	fenrir_notifications	Mentions and private messages go in Fenrir's list of notifications: background for where notify_through says so, always for all but those in the open buffer, or off. Fenrir speaks what goes there	background, always, off
 alerts	desktop_notifications	Mentions and private messages are notifications of the desktop: background for where notify_through says so, always for all but those in the open buffer, or off	background, always, off
 sounds	sound_system	What plays the sounds: auto for the first that works	auto, pipewire, pulseaudio, alsa
-terminal	screen_reader	Leaves out what gets in the way of a screen reader. On turns the status bar and the nicks at the side off, and off turns the status bar on again. /status and /names always say what is in them. The top line stays	off, on
+terminal	screen_reader	Leaves out what gets in the way of a screen reader. On turns the status bar and the lists of buffers and nicks at the sides off, and off turns the status bar on again. /status, /buffer and /names always say what is in them. The top line stays	off, on
 terminal	terminal_layout	windows takes the whole screen, which can be split to see several buffers. plain only writes new messages above the line you type in, and nothing changes afterwards	windows, plain
 terminal	status_bar	A status bar above the line you type in	on, off
 terminal	status_bar_parts	What is in the status bar, in that order: window, network, nick, modes, lag, typing, activity, scripts, more, time. Nothing for the usual ones	
 terminal	topic_bar	With windows, the top line of the screen has the topic, or the name of the buffer where there is no topic	on, off
 terminal	topic_bar_parts	What is in the top line, in that order: topic, window, network, nick, modes, lag, typing, activity, scripts, more, time. Nothing for topic alone	
+terminal	buffer_list_bar	With windows, the buffers are at the left side of the screen, with their numbers and how much is unread	off, on
+terminal	buffer_list_bar_width	How many letters wide that is, or nothing for 18	
 terminal	nick_list_bar	With windows, the nicks are at the right side of a channel	off, on
 terminal	nick_list_bar_width	How many letters wide that is, or nothing for 18	
-terminal	mouse	With windows, a click goes to a part of the screen and the wheel scrolls. Selecting text then takes Shift in most terminals	off, on
+terminal	mouse	With windows, a click goes to a part of the screen or opens a buffer or nick at the side, the wheel scrolls, and the lines between the parts can be dragged. Selecting text then takes Shift in most terminals	off, on
 terminal	typing_place	Where it says who is typing, when that is spoken: at the beginning of the line you type in, as a line between the messages, or at the beginning of the top line	line, messages, top
 alerts	detect_front	How AppleCat knows whether its terminal is in front: auto for all it can use, terminal or desktop for what that one says, or off to take it as in front whenever GNU Screen or tmux shows AppleCat	auto, terminal, desktop, off
 terminal	hold_lines	While you are in another window of the desktop, new lines wait and are written when you come back, so that a screen reader in the terminal doesn't read them there. auto is only with Fenrir in the terminal	off, auto, on
