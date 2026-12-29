@@ -92,6 +92,7 @@ internal static partial class EmojiFont
 
             if (FcConfigParseAndLoadFromMemory(config, WithoutColors, 1) != 0 && FcConfigBuildFonts(config) != 0 && HasEmoji(config))
             {
+                FontLoader.AddTo(config);
                 return config;
             }
 

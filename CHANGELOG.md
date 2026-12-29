@@ -6,6 +6,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Added
 
+- Desktop: **Two fonts come with AppleCat:** OpenDyslexic, made for people with dyslexia, and Atkinson Hyperlegible, for people with low vision. Choose one in Settings, or with `/set font OpenDyslexic` for messages and `/set window_font OpenDyslexic` for everything else. Nothing has to be installed.
 - **Send later,** with `/schedule 18:30 hello` or, on the desktop, in the Buffer menu: a message goes out at a time, or after one, such as 10m. `/schedule` lists those that wait, and so does Scheduled messages in the Tools menu. One that couldn't go out in time isn't sent late: you are told, and it stays in the list.
 - **Hidden data in pictures is removed before you upload them,** such as where and when a photo was taken. Your own file stays as it is. `/upload -keep FILE` sends one as it is, and `/set upload_clean_pictures off` all of them.
 - Desktop: **From message to message:** Alt+Page up and Alt+Page down go to the messages of the same person, and Alt+Shift+Page up and Alt+Shift+Page down to those with a link.

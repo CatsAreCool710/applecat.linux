@@ -119,6 +119,7 @@ internal static class Program
     private static bool? Run(Start start, ref SingleInstance? ours, RunningCopy? other, string? problem)
     {
         Renderer.Choose(start.Folder);
+        FontLoader.AddTo();
 
         // Which copy is running depends on the data folder, so GTK doesn't look for one itself.
         var program = Gtk.Application.New(Registration.Id, Gio.ApplicationFlags.NonUnique);

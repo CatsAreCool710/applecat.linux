@@ -19,6 +19,10 @@
     <PackageReference Include="WeCantSpell.Hunspell" />
     <EmbeddedResource Include="../../packaging/icons/48.png" LogicalName="icon.png" />
     <None Include="../../LICENSE" CopyToOutputDirectory="PreserveNewest" Link="Licenses/GPL-3.0.txt" />
+    <!-- The fonts that come with AppleCat. The terminal version has no use for them. -->
+    <None Include="../../applecat.core/src/AppleCat.Core/Fonts/**/*.?tf" CopyToOutputDirectory="PreserveNewest" LinkBase="Fonts" />
+    <None Include="../../applecat.core/src/AppleCat.Core/Fonts/AtkinsonHyperlegible/OFL.txt" CopyToOutputDirectory="PreserveNewest" Link="Licenses/OFL-1.1-Atkinson-Hyperlegible.txt" />
+    <None Include="../../applecat.core/src/AppleCat.Core/Fonts/OpenDyslexic/OFL.txt" CopyToOutputDirectory="PreserveNewest" Link="Licenses/OFL-1.1-OpenDyslexic.txt" />
     <ProjectReference Include="../AppleCat.Forms/AppleCat.Forms.csproj" />
     <ProjectReference Include="../AppleCat.Linux/AppleCat.Linux.csproj" />
     <InternalsVisibleTo Include="AppleCat.Tests" />
