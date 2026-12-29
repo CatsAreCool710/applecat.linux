@@ -72,10 +72,10 @@ With no screen reader running, AppleCat is silent. `/set speech_fallback_voice o
 ## Reading messages
 
 - **Alt+Up and Alt+Down** read message by message, and Alt+Home and Alt+End the first and last one.
-- **Alt+Shift+Up and Alt+Shift+Down** read the mentions of you.
+- **Alt+Shift+Up and Alt+Shift+Down** read the mentions of you, **Alt+Shift+Left and Alt+Shift+Right** the messages of the same person, and **Alt+Shift+Page up and Alt+Shift+Page down** those with a link.
 - **Alt+R** replies to the message that was read last.
 - **Alt+J** goes to the first message you haven't read.
-- **F12** says the last thing again, and `/again 3` what was said three back.
+- **F12** says the last thing again. **Shift+F12** goes back: each press says what came before that. `/again 3` says what was said three back. On the Linux console, Shift+F12 is the same key as F12, so give it another one there, such as with `/bind F11 earlier_speech`.
 - **`/last 3`** reads the third newest message, and `/spell` spells the nick of whoever spoke last.
 
 How a message reads there has settings of its own. `/format reading` with a preset changes it, and `/format list` lists the presets.

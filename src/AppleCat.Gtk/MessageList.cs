@@ -316,12 +316,11 @@ internal sealed class MessageList
         return StepTo(at);
     }
 
-    /// <summary>Goes to the nearest message that mentions the user, from where they are reading. Null when there is none that way.</summary>
-    public ChatLine? MoveToMention(bool isBack)
+    /// <summary>Goes to the nearest message of a kind, from where the user is reading. Without one, it is what to say.</summary>
+    public (ChatLine? Line, string Problem) MoveTo(Conversation where, StepTo to, bool isBack)
     {
-        var count = _rows.Items.Count;
-        var at = ChatActions.MentionFrom(_rows.Items, _isReading && _rows.Index >= 0 ? _rows.Index : count, isBack);
-        return at < 0 ? null : StepTo(at);
+        var (at, problem) = Stepping.Find(where, _rows.Items, _isReading && _rows.Index >= 0 ? _rows.Index : _rows.Items.Count, isBack, to);
+        return at < 0 ? (null, problem) : (StepTo(at), "");
     }
 
     /// <summary>Scrolls a page or half of one, and leaves the selection and the keyboard where they are.</summary>

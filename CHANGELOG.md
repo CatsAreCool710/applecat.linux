@@ -6,8 +6,14 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Added
 
+- **Send later,** with `/schedule 18:30 hello` or, on the desktop, in the Buffer menu: a message goes out at a time, or after one, such as 10m. `/schedule` lists those that wait, and so does Scheduled messages in the Tools menu. One that couldn't go out in time isn't sent late: you are told, and it stays in the list.
+- **Hidden data in pictures is removed before you upload them,** such as where and when a photo was taken. Your own file stays as it is. `/upload -keep FILE` sends one as it is, and `/set upload_clean_pictures off` all of them.
+- Desktop: **From message to message:** Alt+Page up and Alt+Page down go to the messages of the same person, and Alt+Shift+Page up and Alt+Shift+Page down to those with a link.
+- Terminal: **From message to message:** Alt+Shift+Left and Alt+Shift+Right go to the messages of the same person, and Alt+Shift+Page up and Alt+Shift+Page down to those with a link.
+- **Shift+F12** goes back through what was spoken, one thing with each press. F12 still says the last thing again.
+- **One clock for all lines:** when this computer's clock is off, your own messages and what AppleCat tells you get the server's time, as the messages of others have.
 - **Changes of modes are shown with their letters,** such as Modes: +nt by irc.example.org. `/set show_modes_in_words on` tells them in words. After you join, the modes of a channel are told once.
-- Desktop: **The menu of AppleCat's icon** can turn Do not disturb on or off. In the tray and in Ubuntu's dock, it also has the buffers you used last.
+- Desktop: **The menu of AppleCat's icon** can turn Do not disturb on or off. In the tray and in Ubuntu's dock, it also has the buffers you used last. `/set icon_menu_buffers 0` keeps their names out of it.
 - `applecat --do-not-disturb` turns Do not disturb on or off in the AppleCat that is running, for a shortcut of your desktop.
 - Terminal: **A list of your buffers at the left side,** with their numbers and how much is unread, with `/buffer buffers`. It is off at first.
 - Terminal: `/buffer nicks` and `/buffer buffers` show or hide the lists at the sides. With `wider`, `narrower` or a number of letters after that, they resize them.
@@ -269,6 +275,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Fixed
 
+- With a clock that is fast, answers from just after one of your own messages could be left out when AppleCat connected again, on servers that keep a history but don't confirm your messages. Your own messages aren't there twice any more either.
 - Lines from the history are no longer shown twice when the clock of this computer and that of the server differ.
 - Terminal: The mouse works in GNU Screen 5. Clicks wrote numbers into the line you type in.
 - With `/set speech_background_personal on`, connecting, losing the connection and friends who come and go are not spoken in the background any more.

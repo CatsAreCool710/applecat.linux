@@ -31,7 +31,7 @@ public sealed class StatusWindowTests
     [
         "aaway", "again", "alerts", "alias", "allchan", "allserv", "backup", "beep", "bind", "bookmarks", "buffer", "cat", "channel", "clear", "colors", "colortheme", "connect", "copy", "debug", "debugreport", "dehilight", "dnd", "echo", "eval", "exec",
         "filter", "find", "foreach", "format", "ftts", "goto", "gsearch", "help", "hilight", "history", "hush", "ignore", "import", "input", "last", "layout", "lastlog", "log", "markread",
-        "mentions", "missed", "network", "nick", "notifications", "own_sounds", "personsound", "plugin", "portable_copy", "rawlog", "save", "say", "script", "scrollback", "search", "server", "set", "soundprofile", "sounds",
+        "mentions", "missed", "network", "nick", "notifications", "own_sounds", "personsound", "plugin", "portable_copy", "rawlog", "save", "say", "schedule", "script", "scrollback", "search", "server", "set", "soundprofile", "sounds",
         "soundtheme", "spam", "speak", "speech", "speechfilter", "speechignore", "speechunignore", "spell", "timer", "title", "toggle", "unalias", "unfold", "unignore",
         "unread", "update", "url", "urls", "variables", "version", "view",
     ];

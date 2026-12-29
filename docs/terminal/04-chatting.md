@@ -32,6 +32,8 @@ A message mentions you when your nick is in it as a word of its own. If your nic
 
 Alt+Shift+Up and Alt+Shift+Down read the mentions of you in the open buffer. `/mentions` lists the latest ones from every buffer with numbers, and `/mentions goto 2` goes to the second newest.
 
+Alt+Shift+Left and Alt+Shift+Right go to the messages of the person who wrote the one that was read last, or the newest one. Alt+Shift+Page up and Alt+Shift+Page down go to messages with a link.
+
 ## Copying
 
 **Alt+C** copies the message that you went to with Alt+Up, or else the last one. For several, press **Alt+M** at the first, go to the last, and press Alt+C.
@@ -70,6 +72,12 @@ Some links pretend to go to another site, with a letter of another alphabet that
 A search, the channel list or a list from a script is written as numbered lines. Type the number of one to choose it, words to look for, or press Enter to close the list. A command closes it too.
 
 Questions where a mistake would matter need the whole word `yes`. If you pasted a command, AppleCat asks before it runs. `/set paste_commands off` turns that off.
+
+## Sending later
+
+`/schedule 18:30 I'm home now` sends a message at that time, and `/schedule 10m Dinner is ready` in ten minutes. `tomorrow 9:00` and `friday 18:00` work too. `/schedule` lists those that wait with their numbers. `/schedule move 1 20:00`, `/schedule edit 1` with a new text, `/schedule send 1` and `/schedule remove 1` are for the first.
+
+AppleCat has to be running and connected at that time. When it wasn't, and more than 10 minutes have passed, the message isn't sent: you are told, and it stays in the list. Messages to an encrypted chat can't wait, as they would have to be saved without encryption.
 
 ## Long texts
 

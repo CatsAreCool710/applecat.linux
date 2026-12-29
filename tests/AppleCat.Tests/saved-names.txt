@@ -182,6 +182,7 @@ key detach_channel
 key direct_chat
 key disconnect
 key do_not_disturb
+key earlier_speech
 key emoji
 key encryption
 key exit
@@ -204,6 +205,8 @@ key last_window
 key layouts
 key leave
 key link
+key link_down
+key link_up
 key links_window
 key log_in
 key look_up
@@ -238,6 +241,8 @@ key operator
 key own_profile
 key own_window
 key paste
+key person_down
+key person_up
 key pinned
 key plain
 key previous
@@ -257,10 +262,12 @@ key reply
 key restore
 key reverse
 key saved_history
+key scheduled
 key scripts
 key search
 key select_all
 key send_file
+key send_later
 key send_to_person
 key settings
 key setup
@@ -333,6 +340,7 @@ terminal/copy_with_time
 terminal/copy_words
 terminal/detect_front
 terminal/do_not_disturb
+terminal/earlier_speech
 terminal/exit
 terminal/first_unread
 terminal/guide
@@ -341,6 +349,8 @@ terminal/italic
 terminal/last_query
 terminal/last_window
 terminal/link
+terminal/link_down
+terminal/link_up
 terminal/mark_all_read
 terminal/mention_down
 terminal/mention_up
@@ -364,6 +374,8 @@ terminal/nicks_up
 terminal/older
 terminal/page_down
 terminal/page_up
+terminal/person_down
+terminal/person_up
 terminal/plain
 terminal/previous_activity
 terminal/previous_conversation

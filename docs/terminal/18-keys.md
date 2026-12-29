@@ -30,6 +30,10 @@ Some terminals, desktops and screen readers use a few of these keys themselves, 
 - Alt+End: Last message
 - Alt+Shift+Up: Previous mention
 - Alt+Shift+Down: Next mention
+- Alt+Shift+Left: Previous message of the same person
+- Alt+Shift+Right: Next message of the same person
+- Alt+Shift+Page up: Previous message with a link
+- Alt+Shift+Page down: Next message with a link
 - Alt+R: Reply to the message last read
 - Alt+L: Open the link in the message
 - Alt+U: Copy the link in the message
@@ -46,6 +50,7 @@ Some terminals, desktops and screen readers use a few of these keys themselves, 
 - Alt+Page up: Page up in the nicks at the side
 - Alt+Page down: Page down in the nicks at the side
 - F12: Repeat last speech
+- Shift+F12: Repeat earlier speech
 - F1: This guide
 - Alt+K: List keyboard shortcuts
 

@@ -112,7 +112,7 @@ The open buffers can be tabs above or below the messages, besides the list at th
 
 What these clicks do is under General, Scrolling and mouse in Settings. The same tab has whether Page up and Page down scroll the messages while you are in the message box, and whether they go only half a page.
 
-The icon in the dock or panel shows how many mentions and private messages wait, where your desktop can show that. The menu of the icon can turn Do not disturb on or off. In Ubuntu's dock it also has the buffers you used last, with what is unread in them. So does the menu of the icon in the tray, which is there while Keep running in the tray when closed is on, under General in Settings.
+The icon in the dock or panel shows how many mentions and private messages wait, where your desktop can show that. The menu of the icon can turn Do not disturb on or off. In Ubuntu's dock it also has the buffers you used last, with what is unread in them. So does the menu of the icon in the tray, which is there while Keep running in the tray when closed is on, under General in Settings. How many of them there are is under Appearance, Arrangement, where 0 is none, as the desktop can keep their names.
 
 `applecat --do-not-disturb` turns Do not disturb on or off in the AppleCat that is running, so you can give it a shortcut in the settings of your desktop. It works for the terminal version too.
 

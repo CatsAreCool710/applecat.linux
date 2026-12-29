@@ -258,8 +258,12 @@ internal sealed partial class TerminalApp : IClientActions
         Add("message_down", "Next message", "Alt+Down", () => Read(1), () => _shown is not null);
         Add("message_first", "First message", "Alt+Home", () => Read(-1_000_000), () => _shown is not null);
         Add("message_last", "Last message", "Alt+End", () => Read(1_000_000), () => _shown is not null);
-        Add("mention_up", "Previous mention", "Alt+Shift+Up", () => ReadMention(isBack: true), () => _shown is not null);
-        Add("mention_down", "Next mention", "Alt+Shift+Down", () => ReadMention(isBack: false), () => _shown is not null);
+        Add("mention_up", "Previous mention", "Alt+Shift+Up", () => ReadTo(StepTo.Mention, isBack: true), () => _shown is not null);
+        Add("mention_down", "Next mention", "Alt+Shift+Down", () => ReadTo(StepTo.Mention, isBack: false), () => _shown is not null);
+        Add("person_up", "Previous message of the same person", "Alt+Shift+Left", () => ReadTo(StepTo.SamePerson, isBack: true), () => _shown is not null);
+        Add("person_down", "Next message of the same person", "Alt+Shift+Right", () => ReadTo(StepTo.SamePerson, isBack: false), () => _shown is not null);
+        Add("link_up", "Previous message with a link", "Alt+Shift+Page up", () => ReadTo(StepTo.Link, isBack: true), () => _shown is not null);
+        Add("link_down", "Next message with a link", "Alt+Shift+Page down", () => ReadTo(StepTo.Link, isBack: false), () => _shown is not null);
         Add("answer", "Reply to the message last read", "Alt+R", () =>
         {
             var line = _reading is { } read && _shown!.Lines.Contains(read) ? read : _shown!.Lines.LastOrDefault(l => l is { IsChat: true, IsOwn: false });
@@ -296,6 +300,7 @@ internal sealed partial class TerminalApp : IClientActions
         Add("status_bar", "Status bar on or off", "", () => ShowStatusBar(!ShowsBar));
         AddLooks();
         Add("repeat", "Repeat last speech", "F12", _app.Announcer.Repeat);
+        Add("earlier_speech", "Repeat earlier speech", "Shift+F12", _app.Announcer.Earlier);
         Add("do_not_disturb", "Do not disturb", "", () =>
         {
             _app.Quiet.Toggle();
@@ -417,17 +422,18 @@ internal sealed partial class TerminalApp : IClientActions
         Read(lines[at < 0 ? (step is -1 or 1 ? lines.Count - 1 : step < 0 ? 0 : lines.Count - 1) : Math.Clamp(at + step, 0, lines.Count - 1)]);
     }
 
-    private void ReadMention(bool isBack)
+    private void ReadTo(StepTo to, bool isBack)
     {
         var lines = _shown!.Lines;
         var at = _reading is null ? -1 : lines.IndexOf(_reading);
-        if (ChatActions.MentionFrom(lines, at < 0 ? lines.Count : at, isBack) is >= 0 and var found)
+        var (found, problem) = Stepping.Find(_shown, lines, at < 0 ? lines.Count : at, isBack, to);
+        if (found >= 0)
         {
             Read(lines[found]);
         }
         else
         {
-            Tell(ChatActions.NoMention(isBack));
+            Tell(problem);
         }
     }
 

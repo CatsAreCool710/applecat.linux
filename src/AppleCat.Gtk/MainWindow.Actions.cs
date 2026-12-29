@@ -41,6 +41,7 @@ internal sealed partial class MainWindow
         Tray = Main._tray!.IsThere ? "system tray" : "background",
         Attention = "Have the icon in the _dock or panel ask for attention",
         Waiting = "Show how many wait _on the icon in the dock or panel",
+        IconMenu = "the icon",
         Traits = Traits,
         Voice = _speaker.Voices,
         SpeechFields =
@@ -350,7 +351,7 @@ internal sealed partial class MainWindow
 
     public ChatLine? MoveMessage(int by) => _messages.Move(by);
 
-    public ChatLine? MoveToMention(bool isBack) => _messages.MoveToMention(isBack);
+    public (ChatLine? Line, string Problem) MoveTo(StepTo kind, bool isBack) => _messages.MoveTo(Shown!, kind, isBack);
 
     public void MoveArea(int by)
     {
