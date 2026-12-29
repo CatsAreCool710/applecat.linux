@@ -6,6 +6,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Added
 
+- **Another nick while you are away,** with `/set away_nick $N|away` or, on the desktop, in Settings, Default messages, Away, and in each network's settings: AppleCat takes it when you go away, and your usual one again when you are back. Each network can have its own, with `/network set away_nick`. Your usual nick is still a mention.
 - **Categories for scripts and plugins,** such as Channel games or Notes and reminders. `/script find -category` lists them, and on the desktop, Get more shows one at a time.
 - Scripts can use libraries. AppleCat installs them along with a script, and tells you which.
 - **Trying out a script before others have it:** `/script test` and its name does that in a pretend channel, and says what went wrong. On the desktop it is Test in a pretend channel, in the menu of a script.

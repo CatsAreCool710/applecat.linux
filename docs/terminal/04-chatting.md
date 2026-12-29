@@ -117,8 +117,11 @@ When someone writes to you, their chat opens by itself, and you stay where you a
 
 - `/set auto_away 15` marks you away after 15 minutes without a key.
 - `/set back_on_message on` marks you back when you send a message.
+- `/set away_nick $N|away` gives you another nick while you are away: ann is ann|away, and ann again when she is back. `$N` stands for your usual nick, which is still a mention. `/network set away_nick $N_afk` is another one for this network, and with `$N` alone you keep your nick there.
 - `/set away_answer on` answers private messages while you are away, once for each person.
 - `/awaytell` has this channel told when you go and when you are back. Many channels don't welcome that, so none is told until you turn it on there.
 - `/set away_when_detached on` is for GNU Screen and tmux. See [Sessions](sessions).
+
+Many channels don't welcome nicks that change often. On networks where your nick is registered, add the one for when you are away to your account too, or services may take it away.
 
 You are told when a friend goes away or comes back, or someone you have a private chat with. For everyone else, `/set show_away on`.
