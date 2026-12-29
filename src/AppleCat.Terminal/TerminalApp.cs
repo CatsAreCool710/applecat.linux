@@ -114,6 +114,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
             }
         });
         _outside.Alerted += OnAlerted;
+        _app.Alerted += _readers.Keep;
         _watch = new(_app);
         _awake = new(_app);
         _channelLists = new(_app);

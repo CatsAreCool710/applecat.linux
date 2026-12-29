@@ -76,6 +76,9 @@ internal sealed class Speaker : ISpeaker, IDisposable
         return _readers.TickAsync();
     }
 
+    /// <summary>Has Fenrir remember a message, if the user wants all of them there.</summary>
+    public void Keep(Alert alert) => _readers.Keep(alert);
+
     public void Say(string text, bool interrupts) => Say(text, interrupts, null);
 
     public void Say(string text, bool interrupts, ChatLine? about)

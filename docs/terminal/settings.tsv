@@ -1,6 +1,6 @@
 speech	speech_through	Which screen reader AppleCat speaks through: auto for the one of the desktop or console in front, or none	auto, orca, cthulhu, fenrir, none
 speech	fenrir_socket	The path of Fenrir's socket, or nothing to look for it	
-speech	fenrir_notifications	Mentions and private messages go in Fenrir's list of notifications: in the background, always, which also speaks those on the screen a second time, or off	background, always, off
+speech	fenrir_notifications	Mentions and private messages go in Fenrir's list of notifications: background for those that AppleCat speaks to it in the background, always for all but those in the open buffer, or off. Fenrir speaks what goes there	background, always, off
 sounds	sound_system	What plays the sounds: auto for the first that works	auto, pipewire, pulseaudio, alsa
 terminal	screen_reader	Leaves out what gets in the way of a screen reader. On turns the status bar and the nicks at the side off, and off turns the status bar on again. /status and /names always say what is in them. The top line stays	off, on
 terminal	terminal_layout	windows takes the whole screen, which can be split to see several buffers. plain only writes new messages above the line you type in, and nothing changes afterwards	windows, plain

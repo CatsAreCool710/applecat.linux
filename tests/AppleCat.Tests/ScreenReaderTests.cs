@@ -20,6 +20,7 @@ using System.Diagnostics;
 using System.Net.Sockets;
 using System.Text;
 using AppleCat.Core;
+using AppleCat.Core.Tests;
 using AppleCat.Linux;
 using AppleCat.Terminal;
 using Microsoft.Extensions.Time.Testing;
@@ -103,9 +104,40 @@ public sealed class ScreenReaderTests : IDisposable
         readers.Notifies = FenrirNotifications.Always;
         readers.Keep("hello", chat);
         Assert.Equal("command notify hello\n", stand.Next());
+
+        // One that was told it already isn't kept a second time, and the next one is.
+        Expect("notify", chat);
+        readers.Keep("hello", chat);
+        Assert.Null(stand.Next(isWaiting: false));
+        readers.Keep("hello", Line(Levels.Msgs));
+        Assert.Equal("command notify hello\n", stand.Next());
+        readers.Through = SpeechThrough.None;
+        readers.Keep("hello", Line(Levels.Msgs));
+        Assert.Null(stand.Next(isWaiting: false));
+        readers.Through = SpeechThrough.Fenrir;
         readers.Notifies = FenrirNotifications.Off;
+        readers.Keep("hello", Line(Levels.Msgs));
         Expect("say", chat);
     }
+
+    /// <summary>With speech in the background off, nothing got there, not even with always.</summary>
+    [Fact]
+    public void Fenrir_remembers_what_is_not_spoken() => OneThread.Run(async () =>
+    {
+        using var stand = new StandIn(_folder);
+        using var readers = new ScreenReaders(fenrir: new Fenrir(_folder, "", _clock)) { Through = SpeechThrough.Fenrir, Notifies = FenrirNotifications.Always };
+        await readers.TickAsync();
+        using var server = new ScriptedServer();
+        await using var app = new TestApp(server.Config()) { Server = server };
+        _ = app.Network.ConnectAsync();
+        await server.Accept();
+        await app.Until(() => app.Network.IsConnected, "it is connected");
+        app.App.Alerted += readers.Keep;
+        app.App.Preferences.SpeaksInBackground = false;
+        app.App.IsActive = false;
+        await server.Send(":ann!a@host PRIVMSG me :are you there?");
+        Assert.Equal("command notify ann: are you there?\n", await Task.Run(() => stand.Next()));
+    });
 
     [Fact]
     public async Task Text_goes_on_the_clipboard_of_Fenrir_with_its_lines()

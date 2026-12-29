@@ -29,7 +29,7 @@ public static class LinuxSettings
     public static NamedSetting<Preferences> FenrirSocket { get; } = Options.OfSystem("speech", "fenrir_socket", "The path of Fenrir's socket, or nothing to look for it");
 
     public static NamedSetting<Preferences> Notifies { get; } = Options.OfSystem(
-        "speech", "fenrir_notifications", "Mentions and private messages go in Fenrir's list of notifications: in the background, always, which also speaks those on the screen a second time, or off", ChoicesOf<FenrirNotifications>());
+        "speech", "fenrir_notifications", "Mentions and private messages go in Fenrir's list of notifications: background for those that AppleCat speaks to it in the background, always for all but those in the open buffer, or off. Fenrir speaks what goes there", ChoicesOf<FenrirNotifications>());
 
     public static NamedSetting<Preferences> Sounds { get; } = Options.OfSystem("sounds", "sound_system", "What plays the sounds: auto for the first that works", ChoicesOf<SoundSystem>());
 

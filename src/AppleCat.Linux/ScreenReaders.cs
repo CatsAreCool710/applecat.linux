@@ -38,7 +38,7 @@ public enum FenrirNotifications
     /// <summary>Those that AppleCat tells it, as they aren't on the screen in front.</summary>
     Background,
 
-    /// <summary>Also those that Fenrir reads from the screen.</summary>
+    /// <summary>All but those in the open buffer, also when they aren't spoken otherwise, or another screen reader speaks them.</summary>
     Always,
     Off,
 }
@@ -96,18 +96,43 @@ public sealed class ScreenReaders : IDisposable
 
     /// <summary>Speaks, or returns false when none of them takes it.</summary>
     /// <param name="about">The message that it is, if it is one. Fenrir can remember those that are meant for the user.</param>
-    public bool Say(string text, bool interrupts, ChatLine? about = null) => Chosen().Any(r => r == SpeechThrough.Fenrir
-        ? _fenrir.Say(text, interrupts, keeps: !interrupts && Notifies != FenrirNotifications.Off && IsForUser(about)) : _desktop.Say(text, r));
+    public bool Say(string text, bool interrupts, ChatLine? about = null) =>
+        Chosen().Any(r => r == SpeechThrough.Fenrir ? SayToFenrir(text, interrupts, about) : _desktop.Say(text, r));
+
+    private bool SayToFenrir(string text, bool interrupts, ChatLine? about)
+    {
+        var keeps = !interrupts && Notifies != FenrirNotifications.Off && IsForUser(about);
+        if (!_fenrir.Say(text, interrupts, keeps))
+        {
+            return false;
+        }
+
+        _kept = keeps ? about : _kept;
+        return true;
+    }
+
+    private ChatLine? _kept;
 
     /// <summary>
-    /// Has Fenrir remember a message that it reads from the screen by itself, if the user wants that. Fenrir
-    /// can't do so without speaking, so it is heard twice.
+    /// Has Fenrir remember a message that it wasn't told, if the user wants all of them there: one that it reads
+    /// from the screen by itself, that isn't spoken in the background, or that Orca speaks. Fenrir can't do so
+    /// without speaking.
     /// </summary>
     public void Keep(string text, ChatLine? about)
     {
-        if (Notifies == FenrirNotifications.Always && IsFenrir && IsForUser(about))
+        if (Notifies == FenrirNotifications.Always && Through is (SpeechThrough.Auto or SpeechThrough.Fenrir) && about != _kept && IsForUser(about))
         {
-            _ = _fenrir.Say(text, interrupts: false, keeps: true);
+            _ = SayToFenrir(text, interrupts: false, about);
+        }
+    }
+
+    /// <summary>The same for what the core tells of, whether it is spoken or not.</summary>
+    public void Keep(Alert alert)
+    {
+        ArgumentNullException.ThrowIfNull(alert);
+        if (!alert.IsSeen && alert.Kind is (AlertKind.Mention or AlertKind.PrivateMessage))
+        {
+            Keep($"{alert.Title}: {alert.Line.ShownPlainText}", alert.Line);
         }
     }
 

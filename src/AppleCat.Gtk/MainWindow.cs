@@ -584,6 +584,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
             Widgets.Later(() => _ = AskAboutCertificatesAsync());
         };
         _app.Uploads.Finished += OnUploaded;
+        _app.Alerted += _speaker.Keep;
         _outside.Alerted += _ =>
         {
             if (_app.Preferences.FlashesTaskbar && !_app.IsActive)
