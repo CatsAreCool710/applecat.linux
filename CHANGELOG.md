@@ -162,7 +162,8 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - An import doesn't add a network twice that you have already. It keeps what you set and gets what it lacks. Older files, and files with small mistakes in them, can be read too.
 - After an import, networks that connected by themselves in the other program connect right away. You can choose all or none instead. For `/import`, that is `-connect` and `-noconnect`.
 - One question about a certificate is enough for all networks of your bouncer.
-- An import takes over more about networks, servers and channels: which connect at the start, which channels are joined, commands on connecting and joining, modes, sending speed and certificates. Commands that start programs or scripts stay behind, and AppleCat says so.
+- An import takes over more about networks, servers and channels: which connect at the start, which channels are joined, commands on connecting and joining, modes, sending speed and certificates. Only commands that tell the network something come along, and AppleCat says so.
+- An import leaves out a server whose address has nothing in common with its network, doesn't use passwords for an encrypted server on one without encryption, and says so each time. An encrypted network never goes through a bouncer without encryption by itself, unless that is on your computer or at home.
 - Terminal: Who is typing comes at the beginning of the line you type in, beside the name of the channel, and no longer between the messages. `/set typing_place messages` puts it back there.
 - Desktop: Ctrl+Q exits AppleCat, as in other programs. The last private chat is on Ctrl+D now. Shortcuts of your own stay as they are.
 - Desktop: Keys that begin a longer shortcut, or the other way round, aren't taken from it any more. AppleCat says which shortcut is in the way and how to free it.

@@ -45,6 +45,33 @@ public sealed class LinuxNamesTests
             .SelectMany(s => s.Choices.Select(c => $"/set {s.Name} {c}").Prepend("/set " + s.Name))
             .Concat(TerminalOptions.Parts.Append("time").Select(p => $"/set {TerminalOptions.StatusParts.Name} {p}")));
 
+    /// <summary>
+    /// The website has every setting. Those that only Linux has are in a file beside each guide, which
+    /// this test writes when APPLECAT_WRITE_SETTINGS is 1.
+    /// </summary>
+    [Fact]
+    public void The_guides_have_the_settings_that_only_Linux_has()
+    {
+        List<string> old = [];
+        foreach (var (guide, settings) in new[] { ("guide", LinuxSettings.All), ("terminal", LinuxSettings.All.AddRange(TerminalOptions.All)) })
+        {
+            var file = Path.Combine(Path.GetDirectoryName(SavedNamesTests.List)!, "..", "..", "docs", guide, "settings.tsv");
+            var text = string.Concat(settings.Select(s => $"{s.Section}\t{s.Name}\t{s.About}\t{string.Join(", ", s.Choices)}\n"));
+            Assert.All(text.Split('\n')[..^1], l => Assert.Equal(4, l.Split('\t').Length));
+            if (Environment.GetEnvironmentVariable("APPLECAT_WRITE_SETTINGS") == "1")
+            {
+                File.WriteAllText(file, text);
+            }
+
+            if (!File.Exists(file) || File.ReadAllText(file).ReplaceLineEndings("\n") != text)
+            {
+                old.Add($"docs/{guide}/settings.tsv is out of date. Run the tests with APPLECAT_WRITE_SETTINGS=1 to write it anew.");
+            }
+        }
+
+        Assert.Equal("", string.Join('\n', old));
+    }
+
     [Fact]
     public void Nothing_goes_away_from_the_files_of_the_terminal() =>
         SavedNames.Check(SavedNamesTests.List, "terminal.json ", new[] { typeof(TerminalSettings), typeof(SavedSplit) }

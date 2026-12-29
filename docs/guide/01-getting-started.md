@@ -2,7 +2,7 @@
 
 ## Installing
 
-AppleCat needs 64-bit Linux, on an x86-64 or ARM processor. This guide is about `applecat`, which is for the desktop. `applecat-cli` is AppleCat for the terminal, and has [a guide of its own](https://dev.terrible.fail/applecat/). You can have either or both.
+AppleCat needs 64-bit Linux, on an x86-64 or ARM processor. This guide is about `applecat`, which is for the desktop. `applecat-cli` is AppleCat for the terminal, and has [a guide of its own](https://dev.terrible.fail/applecat/terminal/). You can have either or both.
 
 - **On Arch Linux,** build a package from [applecat-pkgbuilds](https://github.com/CatsAreCool710/applecat-pkgbuilds): the desktop version, the terminal version, or both.
 - **Elsewhere,** download `applecat` from the [development builds](https://github.com/CatsAreCool710/applecat.linux/releases), unpack it, and start `usr/bin/applecat` in its folder. If you would like a package for your system, [ask for one](https://github.com/CatsAreCool710/applecat.linux/issues).
