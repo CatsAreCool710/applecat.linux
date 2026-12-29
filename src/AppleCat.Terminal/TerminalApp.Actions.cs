@@ -279,6 +279,7 @@ internal sealed partial class TerminalApp : IClientActions
             to.ReplyingTo = to.ReplyingTo == line ? null : line;
             Tell(to.ReplyingTo is null ? "No longer replying" : $"Replying to {line.Sender}: {Wording.Shorten(line.ShownPlainText)}");
         }, () => _shown is not null);
+        AddLinks();
         AddCommand("nick_list", "Nick list", "Alt+N", "/names");
         AddCommand("say_topic", "Topic", "Alt+T", "/topic");
         Add("first_unread", "First unread message", "Alt+J", () =>

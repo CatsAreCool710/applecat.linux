@@ -152,6 +152,8 @@ public sealed class LinuxNamesTests
 
         public string? Keep(byte[] key) => "here";
 
+        public bool Lacks(string where) => false;
+
         public byte[]? Find(string where) => null;
     }
 }

@@ -6,6 +6,8 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Added
 
+- Terminal: Alt+L opens the link in a message in your browser, and Alt+U copies it. When there are several, AppleCat asks which.
+- Terminal: Alt+C copies the message you went to, and Alt+M marks the first of several to copy.
 - You can go to a private chat as soon as it opens, such as when someone writes to you, with `/set autofocus_query on` or, on the desktop, under Messages, Private chats in Settings. It is off at first, and leaves you where you are while there is something in the message box.
 - Mentions and private messages that AppleCat tells Fenrir also go in its list of notifications, so that Fenrir+Control+N shows what you missed. `/set fenrir_notifications off` turns that off.
 - Terminal: On a text console, `/copy` puts text on Fenrir's clipboard, and Fenrir+V pastes it. Without Fenrir, it says that there is no clipboard, and no longer that it was copied.
@@ -236,6 +238,9 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Fixed
 
+- When AppleCat's data folder was copied from another computer, AppleCat says that the key to the saved passwords isn't on this one, and what to do. It no longer blames a locked keyring.
+- Terminal: When no browser can open a link, AppleCat says so and shows the whole link.
+- Terminal: AppleCat only says that it copied something when a program took it. When it sends text to the terminal instead, it says that.
 - Terminal: In GNU Screen, AppleCat speaks through the Fenrir of the window that you attached the session in, and no longer that of the window it was started in.
 - Desktop: The names of channels and networks in the search window have their underscores once.
 - Deleting history says that it's done only when it is, and says so when it couldn't be done.

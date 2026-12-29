@@ -63,6 +63,8 @@ internal sealed unsafe partial class Keyring : IKeyPlace
         return found;
     }
 
+    public bool Lacks(string where) => KeyringLook.Lacks(Attribute, where, SessionBus.Address);
+
     private static bool Try(Func<nint, bool> action)
     {
         // The name of a schema, its flags, up to 32 attributes with their types, and room for later.

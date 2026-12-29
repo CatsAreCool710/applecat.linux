@@ -31,6 +31,10 @@ Some terminals, desktops and screen readers use a few of these keys themselves, 
 - Alt+Shift+Up: Previous mention
 - Alt+Shift+Down: Next mention
 - Alt+R: Reply to the message last read
+- Alt+L: Open the link in the message
+- Alt+U: Copy the link in the message
+- Alt+C: Copy message
+- Alt+M: Copy several messages, from this one on
 - Alt+J: First unread message
 - Alt+O: Older messages
 

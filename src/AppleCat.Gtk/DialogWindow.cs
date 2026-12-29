@@ -117,10 +117,24 @@ internal sealed class DialogWindow
         middle.Append(_stack);
         var buttons = Widgets.Row(6).Margin(12, 8);
         buttons.Halign = Gtk.Align.End;
-        buttons.Append(Widgets.Button(_pages.IsReading ? "_Close" : "Cancel", () => _ = CloseAsync()));
+        var cancel = Widgets.Button(_pages.IsReading ? "_Close" : "Cancel", () => _ = CloseAsync());
+        buttons.Append(cancel);
         foreach (var extra in Enumerable.Reverse(_pages.Extras))
         {
-            buttons.Prepend(Widgets.Button(extra.Label, () => _ = RunAsync(extra.Run())));
+            var button = Widgets.Button(extra.Label, () => _ = RunAsync(extra.Run()));
+            buttons.Prepend(button);
+            void Update()
+            {
+                var hadFocus = button.HasFocus;
+                button.Sensitive = extra.CanRun?.Invoke() ?? true;
+                if (hadFocus && !button.Sensitive)
+                {
+                    cancel.GrabFocus();
+                }
+            }
+
+            _pages.ExtrasRefreshed += Update;
+            Update();
         }
 
         if (!_pages.IsReading)

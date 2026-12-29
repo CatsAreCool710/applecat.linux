@@ -48,6 +48,9 @@ internal sealed class SystemCredential : IKeyPlace
         }
     }
 
+    /// <summary>It encrypts and decrypts, only not this one.</summary>
+    public bool Lacks(string where) => Keep(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)) is not null && Find(where) is null;
+
     private static string? Run(string what, string input)
     {
         try

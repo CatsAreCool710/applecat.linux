@@ -34,11 +34,20 @@ Alt+Shift+Up and Alt+Shift+Down read the mentions of you in the open buffer. `/m
 
 ## Copying
 
-`/copy` copies the last message, and `/copy 3` the third last. `-words` copies only what was said, `-time` puts the time before it, and `/copy -last 5` copies the last five. Over SSH, it goes to the computer you sit at, if its terminal allows that. On a text console, which has no clipboard, it goes on Fenrir's, and Fenrir+V pastes it.
+**Alt+C** copies the message that you went to with Alt+Up, or else the last one. For several, press **Alt+M** at the first, go to the last, and press Alt+C.
+
+`/copy` copies the last message, and `/copy 3` the third last. `-words` copies only what was said, `-time` puts the time before it, and `/copy -last 5` copies the last five.
+
+- **On the desktop,** AppleCat uses `wl-copy` with Wayland, and `xclip` or `xsel` with X11. Without them, and over SSH, it sends the text to your terminal, which puts it on the clipboard of the computer you sit at. Some terminals don't allow that, or only when you turn it on, and none of them says whether it did.
+- **On a text console,** which has no clipboard, it goes on Fenrir's, and Fenrir+V pastes it.
 
 ## Links
 
-`/url` opens the newest link in your browser, and `/url 2` the second newest. `/urls` lists the links here with their numbers, `/url copy 1` copies one, and `/url goto 1` goes to its message. `/title` says what the page of the last link is called.
+**Alt+L** opens the link in the message that you went to with Alt+Up, or else the newest one, in your usual browser. **Alt+U** copies it. If the message has several, AppleCat lists them with numbers and asks which.
+
+`/url` opens the newest link, and `/url 2` the second newest. `/urls` lists the links here with their numbers, `/url copy 1` copies one, and `/url goto 1` goes to its message. `/title` says what the page of the last link is called.
+
+A browser needs a desktop. Over SSH or on a text console, AppleCat says that there is none, and shows the whole link. If a program of yours can open links there, name it in `$BROWSER`.
 
 `/set link_titles on` looks up the title of every new link. That is off at first, because the sites see your address, or that of your proxy.
 

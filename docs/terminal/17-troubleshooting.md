@@ -69,6 +69,8 @@ Without a screen reader, nothing is spoken unless you type `/set speech_fallback
 
 **Your saved passwords can't be reached.** The keyring that has their key is locked or isn't running. Unlock it, and start AppleCat again. Until then, new passwords are forgotten when AppleCat closes, and the saved ones stay as they are.
 
+**The key to your saved passwords isn't on this computer.** AppleCat says so when its data folder was copied from another computer. The key stays in the keyring or with systemd there, so the copied passwords can't be read here. To take them along, use `/backup create -password PASSWORD` on the other computer, and restore that backup here. Or type them again: close AppleCat, take `secrets.key` and `secrets.json` out of the folder, and start it again. AppleCat never deletes the two by itself.
+
 ## Files
 
 **A file offered to you, or by you, doesn't start.** It goes straight from one computer to the other, so one of the two has to accept connections. `/set file_connection` can have the other side do that. If you are behind a router, choose a few ports with `/set file_ports` and open them in the router. When the server or your bouncer takes files, uploading is much easier.

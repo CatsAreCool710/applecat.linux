@@ -32,6 +32,9 @@ internal interface IKeyPlace
 
     /// <summary>The key, or null when it can't be had now.</summary>
     byte[]? Find(string where);
+
+    /// <summary>It works, and surely doesn't have this key. False when that can't be told, as when it is locked.</summary>
+    bool Lacks(string where);
 }
 
 /// <summary>
@@ -59,8 +62,11 @@ public sealed class LinuxSecrets : SecretFile
             if (File.Exists(file))
             {
                 var note = JsonSerializer.Deserialize<KeyNote>(File.ReadAllText(file));
-                return places.FirstOrDefault(p => p.Name == note?.Place)?.Find(note!.Where) is { Length: 32 } known
-                    ? new LinuxSecrets(folder, known)
+                var its = places.FirstOrDefault(p => p.Name == note?.Place);
+                return its?.Find(note!.Where) is { Length: 32 } known ? new LinuxSecrets(folder, known)
+                    : its?.Lacks(note!.Where) == true ? new ForgetfulSecrets("Your saved passwords can't be read, because the key to them isn't on this computer. The folder with AppleCat's data seems to come from another one. "
+                        + $"New passwords are forgotten when AppleCat closes. To save them again, close AppleCat, take secrets.key and secrets.json out of {folder}, and type your passwords again. "
+                        + "/backup create -password on the other computer takes passwords along")
                     : new ForgetfulSecrets($"Your saved passwords can't be reached, because {(note?.Place == SystemCredential.Place
                         ? "systemd didn't give the key to them" : "the keyring that has their key is locked or isn't running")}. Until it is there, new ones are forgotten when AppleCat closes");
             }

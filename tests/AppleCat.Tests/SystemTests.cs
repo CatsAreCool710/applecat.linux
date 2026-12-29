@@ -118,11 +118,83 @@ public sealed class SystemTests : IDisposable
         Assert.Empty(Directory.GetFiles(nowhere));
     }
 
-    [Fact]
-    public void Only_web_links_are_opened()
+    /// <summary>That is only said when it is sure, and the file with the passwords stays in either case.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Data_from_another_computer_is_recognized(bool isAnother)
     {
-        Assert.NotNull(Programs.Browse("file:///etc/passwd"));
-        Assert.NotNull(Programs.Browse("--help"));
+        LinuxSecrets.Open(_folder, [new Place("one")]).Keep("net/account", "open sesame");
+        var before = Directory.GetFiles(_folder, "secrets*").Order().Select(File.ReadAllText).ToList();
+        Assert.Equal(2, before.Count);
+        var there = LinuxSecrets.Open(_folder, [new Place("one") { IsBroken = !isAnother, IsAnother = isAnother }]);
+        Assert.Contains(isAnother ? "another one" : "locked or isn't running", there.Problem, StringComparison.Ordinal);
+        there.Keep("net/account", "another");
+        Assert.Equal(before, Directory.GetFiles(_folder, "secrets*").Order().Select(File.ReadAllText));
+    }
+
+    [Fact]
+    public void A_keyring_that_does_not_answer_says_nothing_about_the_key()
+    {
+        Assert.False(KeyringLook.Lacks("key", "cats", null));
+        Assert.False(KeyringLook.Lacks("key", "cats", "unix:path=" + Path.Combine(_folder, "bus")));
+    }
+
+    [Fact]
+    public async Task Only_web_links_are_opened()
+    {
+        foreach (var other in new[] { "file:///etc/passwd", "--help" })
+        {
+            Assert.NotNull(Programs.Browse(other));
+            Assert.Equal("That link can't be opened", await Programs.BrowseAsync(other, "true"));
+        }
+    }
+
+    [Fact]
+    public async Task What_comes_of_a_link_is_told()
+    {
+        const string Link = "https://example.org/a;touch%20b?c=$(d)&e";
+        Assert.Null(await Programs.BrowseAsync(Link, "true"));
+        Assert.Equal("No browser opened it", await Programs.BrowseAsync(Link, "false"));
+        Assert.Contains("isn't installed", await Programs.BrowseAsync(Link, "no-such-program"), StringComparison.Ordinal);
+
+        // It gets the whole link as one word. A browser that stays open isn't waited for.
+        var (program, got) = (Path.Combine(_folder, "browser"), Path.Combine(_folder, "got"));
+        await File.WriteAllTextAsync(program, $"#!/bin/sh\nprintf '%s|' \"$@\" >'{got}'\nsleep 2\n", TestContext.Current.CancellationToken);
+        File.SetUnixFileMode(program, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        Assert.Null(await Programs.BrowseAsync(Link, program, TimeSpan.FromSeconds(0.5)));
+        Assert.Equal(Link + "|", await File.ReadAllTextAsync(got, TestContext.Current.CancellationToken));
+    }
+
+    [Theory]
+    [InlineData("DISPLAY=:0", true)]
+    [InlineData("WAYLAND_DISPLAY=wayland-0", true)]
+    [InlineData("SSH_CONNECTION=1", false)]
+    [InlineData("BROWSER=/usr/bin/lynx", false)]
+    [InlineData("BROWSER=w3m:/opt/open-there", true)]
+    public void A_browser_needs_a_desktop_or_no_terminal(string set, bool hasPlace) =>
+        Assert.Equal(hasPlace, Programs.HasPlaceForBrowser(n => set.Split('=') is [var name, var value] && name == n ? value : null));
+
+    [Fact]
+    public async Task Text_is_only_copied_when_the_program_took_it()
+    {
+        var got = Path.Combine(_folder, "got");
+        var text = new string('x', 200_000) + "é";
+        Assert.True(await Programs.CopyAsync(text, "sh", ["-c", $"cat >'{got}'"]));
+        Assert.Equal(text, await File.ReadAllTextAsync(got, TestContext.Current.CancellationToken));
+        Assert.False(await Programs.CopyAsync("cats", "sh", ["-c", "cat >/dev/null; exit 1"]));
+        Assert.False(await Programs.CopyAsync("cats", "no-such-program", []));
+
+        // One that never reads doesn't hold anything up.
+        Assert.False(await Programs.CopyAsync(text, "sleep", ["30"], TimeSpan.FromSeconds(0.3)));
+    }
+
+    [Fact]
+    public void A_link_is_chosen_by_its_number()
+    {
+        string[] links = ["https://a.example.org", "https://b.example.org"];
+        Assert.Equal(links[1], AppleCat.Terminal.TerminalApp.LinkAt(links, "2"));
+        Assert.All(["0", "3", "-1", "cats"], n => Assert.Null(AppleCat.Terminal.TerminalApp.LinkAt(links, n)));
     }
 
     /// <summary>What goes to the programs in this terminal, such as Ctrl+C, isn't for those that were only started from here.</summary>
@@ -247,6 +319,9 @@ public sealed class SystemTests : IDisposable
     {
         public bool IsBroken { get; init; }
 
+        /// <summary>It works, and was never given the key.</summary>
+        public bool IsAnother { get; init; }
+
         public byte[] Key { get; private set; } = [];
 
         public string Name => name;
@@ -257,6 +332,8 @@ public sealed class SystemTests : IDisposable
             return IsBroken ? null : Convert.ToHexString(SHA256.HashData(key))[..8];
         }
 
-        public byte[]? Find(string where) => IsBroken || where != Convert.ToHexString(SHA256.HashData(Key))[..8] ? null : Key;
+        public bool Lacks(string where) => IsAnother;
+
+        public byte[]? Find(string where) => IsBroken || IsAnother || where != Convert.ToHexString(SHA256.HashData(Key))[..8] ? null : Key;
     }
 }

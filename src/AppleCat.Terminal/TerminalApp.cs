@@ -1138,47 +1138,4 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
                 break;
         }
     }
-
-    /// <summary>
-    /// It runs on this computer, and not on its desktop. That is most likely a console, also in GNU Screen,
-    /// which doesn't say so.
-    /// </summary>
-    private static bool IsWithoutDesktop => !Has("SSH_CONNECTION") && !Has("DISPLAY") && !Has("WAYLAND_DISPLAY");
-
-    private static bool Has(string variable) => Environment.GetEnvironmentVariable(variable) is { Length: > 0 };
-
-    private async Task CopyAsync(string text)
-    {
-        var paste = "";
-        if (!await Programs.CopyAsync(text))
-        {
-            // A text console has no clipboard. Fenrir has one of its own.
-            if ((_sight.IsOnConsole || IsWithoutDesktop) && await _readers.CopyAsync(text))
-            {
-                paste = ". Fenrir+V pastes it";
-            }
-            else if (_sight.IsOnConsole)
-            {
-                Tell("Not copied, because a text console has no clipboard");
-                return;
-            }
-            else
-            {
-                // Over SSH the terminal on the other end can do it. Whether it does, it doesn't say.
-                Display.Send(Screen.Copy(text));
-            }
-        }
-
-        Tell("Copied " + text + paste + _app.CopyNotice(text));
-        _app.OwnSound(SoundEvent.Copied);
-    }
-
-    private async Task BrowseAsync(string address)
-    {
-        // One that may be fake is asked about first.
-        if (_app.WarningAbout(address) is not { } warning || await _questions.AgreesAsync(warning.Question.Replace("\n\n", "\n", StringComparison.Ordinal), isRisky: true))
-        {
-            Tell(Programs.Browse(address) ?? "Opening " + address);
-        }
-    }
 }

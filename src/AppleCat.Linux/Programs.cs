@@ -84,35 +84,121 @@ public static class Programs
     }
 
     /// <summary>
+    /// Whether a browser can come up at all: on a desktop, or where the user has named one that needs none,
+    /// such as one that hands links to another computer. One of text would need the terminal of this program.
+    /// </summary>
+    public static bool HasPlaceForBrowser(Func<string, string?>? variable = null)
+    {
+        variable ??= Environment.GetEnvironmentVariable;
+        bool Has(string name) => variable(name) is { Length: > 0 };
+        return Has("DISPLAY") || Has("WAYLAND_DISPLAY") || Has("WSL_DISTRO_NAME") || (variable("BROWSER") ?? "")
+            .Split(':', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            .Any(b => !_textBrowsers.Contains(Path.GetFileName(b.Split(' ')[0])));
+    }
+
+    private static readonly HashSet<string> _textBrowsers = ["www-browser", "links", "links2", "elinks", "lynx", "w3m", "browsh", "chawan", "cha"];
+
+    /// <summary>
+    /// Opens a web address, and waits a little for what comes of it. Gives what went wrong, or null. A browser
+    /// that is still there after that has opened it.
+    /// </summary>
+    public static async Task<string?> BrowseAsync(string target, string program = "xdg-open", TimeSpan? limit = null)
+    {
+        if (!Links.IsSafe(target))
+        {
+            return "That link can't be opened";
+        }
+
+        try
+        {
+            using var nothing = File.OpenNullHandle();
+            using var process = Process.Start(Apart(program, [target], nothing, nothing))!;
+            return await HasEndedAsync(process, limit ?? TimeSpan.FromSeconds(10)).ConfigureAwait(false) && process.ExitCode != 0 ? "No browser opened it" : null;
+        }
+        catch (Win32Exception e)
+        {
+            ErrorLog.Write(e);
+            return "It couldn't be opened, because xdg-open isn't installed";
+        }
+    }
+
+    private static async Task<bool> HasEndedAsync(Process process, TimeSpan limit)
+    {
+        using var end = new CancellationTokenSource(limit);
+        try
+        {
+            await process.WaitForExitAsync(end.Token).ConfigureAwait(false);
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
     /// Puts text on the clipboard with whichever program there is for it. It goes in through a pipe, so
-    /// that other users don't see it among the running programs. Gives whether there is such a program.
+    /// that other users don't see it among the running programs. Gives whether one of them took it.
     /// </summary>
     public static async Task<bool> CopyAsync(string text)
     {
-        ArgumentNullException.ThrowIfNull(text);
-        (string Name, string[] Arguments)[] all = Environment.GetEnvironmentVariable("WAYLAND_DISPLAY") is { Length: > 0 } ? [("wl-copy", [])]
-            : Environment.GetEnvironmentVariable("DISPLAY") is { Length: > 0 } ? [("xclip", ["-selection", "clipboard"]), ("xsel", ["--clipboard", "--input"])] : [];
+        (string Name, string[] Arguments)[] all = Environment.GetEnvironmentVariable("WAYLAND_DISPLAY") is { Length: > 0 } ? [("wl-copy", [])] : [];
+        if (Environment.GetEnvironmentVariable("DISPLAY") is { Length: > 0 })
+        {
+            // Most desktops with Wayland have X too, and keep both clipboards the same.
+            all = [.. all, ("xclip", ["-selection", "clipboard"]), ("xsel", ["--clipboard", "--input"])];
+        }
+
         foreach (var (name, arguments) in all.Where(p => Find(p.Name) is not null))
         {
-            try
+            if (await CopyAsync(text, name, arguments).ConfigureAwait(false))
             {
-                using var nothing = File.OpenNullHandle();
-                SafeFileHandle.CreateAnonymousPipe(out var input, out var output);
-                await using var pipe = new FileStream(output, FileAccess.Write);
-                using (input)
-                {
-                    using var process = Process.Start(Apart(name, arguments, input, nothing));
-                }
-
-                await pipe.WriteAsync(Encoding.UTF8.GetBytes(text)).ConfigureAwait(false);
                 return true;
-            }
-            catch (Exception e) when (e is Win32Exception or IOException)
-            {
-                ErrorLog.Write(e);
             }
         }
 
         return false;
+    }
+
+    /// <summary>All of them take the text, leave a part of themselves behind that keeps it, and end.</summary>
+    internal static async Task<bool> CopyAsync(string text, string name, string[] arguments, TimeSpan? limit = null)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        var most = limit ?? TimeSpan.FromSeconds(3);
+        try
+        {
+            using var nothing = File.OpenNullHandle();
+            SafeFileHandle.CreateAnonymousPipe(out var input, out var output);
+            Process process;
+            using (input)
+            {
+                process = Process.Start(Apart(name, arguments, input, nothing))!;
+            }
+
+            using (process)
+            {
+                // One that doesn't read holds this up as soon as the pipe is full.
+                var writing = Task.Run(() =>
+                {
+                    using var pipe = new FileStream(output, FileAccess.Write);
+                    pipe.Write(Encoding.UTF8.GetBytes(text));
+                });
+                if (await HasEndedAsync(process, most).ConfigureAwait(false))
+                {
+                    await writing.ConfigureAwait(false);
+                    return process.ExitCode == 0;
+                }
+
+                ErrorLog.Write(name + " didn't answer");
+                process.Kill(entireProcessTree: true);
+                await writing.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                return false;
+            }
+        }
+        catch (Exception e) when (e is Win32Exception or IOException)
+        {
+            ErrorLog.Write(e);
+            return false;
+        }
     }
 }
