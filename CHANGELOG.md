@@ -155,6 +155,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Changed
 
+- Desktop: Ctrl+Q exits AppleCat, as in other programs. The last private chat is on Ctrl+D now. Shortcuts of your own stay as they are.
 - Desktop: Keys that begin a longer shortcut, or the other way round, aren't taken from it any more. AppleCat says which shortcut is in the way and how to free it.
 - Desktop: Menus show shortcuts of several keys, such as Ctrl+S, C.
 - Desktop: What a sound was is shown beside an answer in the status bar, and not in its place.

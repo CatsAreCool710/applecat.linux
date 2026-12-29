@@ -9,10 +9,10 @@ When you add one, Choose from a list has everything that can have a shortcut, an
 `/bind` does the same:
 
     /bind Ctrl+F2 /away Lunch
-    /bind Ctrl+D,A /join #cats
+    /bind Ctrl+S,A /join #cats
     /bind Ctrl+F3 /away Lunch; /disconnect Lunch
 
-The second has two keys: Ctrl+D, and then A. The third runs two commands. An action can have several shortcuts. `/bind` alone lists all shortcuts, and `/bind -list` every action that can have one. `/bind -delete Ctrl+F2` takes one away, and `/bind -reset F9` gives a key back what it usually does. `/bind -reset -all -yes` does so for all of them.
+The second has two keys: Ctrl+S, and then A. The third runs two commands. An action can have several shortcuts. `/bind` alone lists all shortcuts, and `/bind -list` every action that can have one. `/bind -delete Ctrl+F2` takes one away, and `/bind -reset F9` gives a key back what it usually does. `/bind -reset -all -yes` does so for all of them.
 
 While you press a shortcut of several keys, each step is spoken, and Escape cancels it. F10 opens the menus and can't be a shortcut, and Ctrl and Alt can't be used together.
 
