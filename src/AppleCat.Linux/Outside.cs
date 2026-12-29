@@ -138,7 +138,7 @@ public sealed class Outside : IDisposable
                 _app.Announcer.Answer($"{where.SpokenTitle}: notifications off for 1 hour");
                 break;
             default:
-                _open(_app.Conversations.Contains(where.Buffer) ? where : null);
+                _open(alert.Kind != AlertKind.Test && _app.Conversations.Contains(where.Buffer) ? where : null);
                 break;
         }
     }
