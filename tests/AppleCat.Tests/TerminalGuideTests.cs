@@ -26,7 +26,7 @@ namespace AppleCat.Tests;
 public sealed partial class TerminalGuideTests
 {
     /// <summary>Pages that only the website has, with the lists that AppleCat has as commands.</summary>
-    private static readonly string[] _onTheWeb = ["commands", "settings", "variables", "scripting"];
+    private static readonly string[] _onTheWeb = ["commands", "settings", "variables", "scripting", "games", "plugins"];
 
     /// <summary>Two are of a plugin, as examples.</summary>
     private static readonly string[] _others = ["roomtemp"];

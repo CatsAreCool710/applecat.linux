@@ -58,6 +58,9 @@ A [variable](variables) is a name with a `$` in front that AppleCat fills in, su
 
 `/script find` and `/plugin find` list what you can get, `/script install later` and `/plugin install NowPlaying` install one, and `/script list` and `/plugin list` list yours. Before anything is installed, AppleCat shows who made it, its license and what it does. One that needs windows isn't offered in the terminal.
 
+Some scripts use a library, which is a script with functions for others. It is installed and updated along with them, and AppleCat tells you so. It isn't removed while a script needs it.
+
+- `/script find -category` lists the categories, and `/script find -category games` what is in those for games. `/plugin find` has the same.
 - `/script news` says what an update brings, and `/script update` updates all of them. `/plugin` has the same.
 - `/script refresh` and `/plugin refresh` look for what is new there right away.
 - `/set` and the name of one lists its settings.
@@ -78,11 +81,12 @@ What they add to the [variables](variables) starts with their name or a short on
 
 ### Writing one
 
-Scripts are written in JavaScript. [How to write one](scripting) has everything they can do.
+Scripts are written in JavaScript. [How to write one](scripting) has everything they can do, and there are pages about [games](games) and [plugins](plugins).
 
 - `/script new hello` begins one, and says where it is.
 - `/script watch hello` loads it again each time that you save it, and says when something is wrong with it.
 - `/script check hello` says what to mend before you give it to others.
+- `/script test hello` tries it out in a pretend channel, with people, a bot and a lost connection, and says what went wrong. Nothing goes to a real network.
 - `/script pack hello` makes the file to give to others.
 
 For plugins, `/plugin new Hello` begins one.
