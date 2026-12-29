@@ -157,7 +157,7 @@ internal static class Pictures
     {
         // Reading each of a hundred thousand frames would take minutes.
         file = MovingPicture.FirstOnly(file);
-        if (file.IsEmpty)
+        if (!PicturePages.IsUsual(file.Span))
         {
             return null;
         }

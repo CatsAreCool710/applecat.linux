@@ -33,6 +33,11 @@ public sealed class Orca : IDisposable
         "org.gnome.Orca1.Service", "org.gnome.Orca.Service",
         "org.stormux.Cthulhu1.Service", "org.stormux.Cthulhu.Service",
     ];
+
+    /// <summary>What the desktop's settings and the screen readers themselves tell all programs.</summary>
+    private const string Status = "org.a11y.Status";
+    private const string StatusName = "org.a11y.Bus";
+    private const string StatusPath = "/org/a11y/bus";
     private readonly string? _address;
     private readonly Lock _lock = new();
     private DBusConnection? _bus;
@@ -43,6 +48,9 @@ public sealed class Orca : IDisposable
 
     /// <summary>One of them is running, and takes text.</summary>
     public bool IsThere => !_there.IsEmpty;
+
+    /// <summary>The desktop says that a screen reader is on, whichever it is.</summary>
+    public bool IsReaderOn { get; private set; }
 
     /// <summary>The one that is running, or none. Both at once would talk over each other, so nobody has that.</summary>
     public SpeechThrough Which => Has(SpeechThrough.Orca) ? SpeechThrough.Orca : Has(SpeechThrough.Cthulhu) ? SpeechThrough.Cthulhu : SpeechThrough.None;
@@ -81,12 +89,46 @@ public sealed class Orca : IDisposable
             var there = await bus.ListServicesAsync().ConfigureAwait(false);
             ImmutableInterlocked.Update(ref _there, (all, found) => all.Union(found), _names.Where(there.Contains));
             _bus = bus;
+            await bus.WatchSignalAsync(
+                StatusName, StatusPath, "org.freedesktop.DBus.Properties", "PropertiesChanged",
+                static (m, _) => m.GetBodyReader().ReadString() == Status,
+                new Action<Notification<bool>>(n =>
+                {
+                    if (n is { HasValue: true, Value: true })
+                    {
+                        _ = LookAtStatusAsync(bus);
+                    }
+                }),
+                ObserverFlags.None, false, null).ConfigureAwait(false);
+            await LookAtStatusAsync(bus).ConfigureAwait(false);
         }
         catch (Exception e) when (e is DBusExceptionBase or InvalidOperationException or IOException)
         {
             // No session bus, such as over SSH.
             ErrorLog.Write(e);
             bus.Dispose();
+        }
+    }
+
+    private async Task LookAtStatusAsync(DBusConnection bus)
+    {
+        try
+        {
+            IsReaderOn = await bus.CallMethodAsync(Ask(bus), static (m, _) => m.GetBodyReader().ReadVariantValue().GetBool(), null).ConfigureAwait(false);
+        }
+        catch (Exception e) when (e is DBusExceptionBase or InvalidOperationException or IOException)
+        {
+            // A desktop without it.
+            IsReaderOn = false;
+        }
+
+        static MessageBuffer Ask(DBusConnection bus)
+        {
+            using var writer = bus.GetMessageWriter();
+            writer.WriteMethodCallHeader(StatusName, StatusPath, "org.freedesktop.DBus.Properties", "Get", "ss", MessageFlags.NoAutoStart);
+            writer.WriteString(Status);
+            writer.WriteString("ScreenReaderEnabled");
+            return writer.CreateMessage();
         }
     }
 

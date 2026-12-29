@@ -30,7 +30,7 @@ internal sealed partial class TerminalApp
     private void UseLooks()
     {
         Native.UseUtf8();
-        Charset.Now = Charset.Find(TerminalOptions.Encoding.Read(_app.Preferences)) ?? _charset;
+        Charset.Now = Charset.Find(TerminalOptions.Encoding.Read(_app.Preferences)) is { } chosen ? chosen.For(_charset) : _charset;
         Letters.HasWideSigns = TerminalOptions.WideSigns.IsOn(_app.Preferences);
         _paint.Use(DepthOf(TerminalOptions.Colors.Read(_app.Preferences)));
         Abilities.Now = _paint.Can with { Worn = ThemeBackground() };

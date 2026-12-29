@@ -18,6 +18,7 @@ using AppleCat.Core;
 using AppleCat.Core.Tests;
 using AppleCat.Irc.Session;
 using AppleCat.Terminal;
+using Microsoft.Extensions.Time.Testing;
 
 namespace AppleCat.Tests;
 
@@ -171,6 +172,47 @@ public sealed class WaitingTests
         await server.Send("PING :x");
         await server.Expect("PONG");
         Assert.Equal(isAllowed, server.Received.Any(l => l.StartsWith("AWAY", StringComparison.Ordinal)));
+        server.Hang();
+    });
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public void A_network_that_connects_while_detached_is_told_too(bool isBouncer, bool isTurnedOnLater) => OneThread.Run(async () =>
+    {
+        using var server = new ScriptedServer();
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        await using var app = new TestApp(clock: clock);
+        var away = new DetachedAway(app.App);
+        away.Tick(isAttached: true, isWanted: true);
+        away.Tick(isAttached: false, isWanted: !isTurnedOnLater);
+        var network = await ConnectAsync(app, server, isBouncer);
+        away.Tick(isAttached: false, isWanted: true);
+
+        // Not before a bouncer had the time to show itself.
+        clock.Advance(TimeSpan.FromSeconds(2));
+        away.Tick(isAttached: false, isWanted: true);
+        await server.Send("PING :x");
+        await server.Expect("PONG");
+        Assert.DoesNotContain(server.Received, l => l.StartsWith("AWAY", StringComparison.Ordinal));
+        clock.Advance(TimeSpan.FromSeconds(4));
+        away.Tick(isAttached: false, isWanted: true);
+        if (!isBouncer)
+        {
+            Assert.StartsWith("AWAY ", await server.Expect("AWAY"), StringComparison.Ordinal);
+            await server.Send(":s 306 me :You are away");
+            await app.Until(() => network.IsAway, "away");
+        }
+
+        // Whoever comes back from elsewhere meanwhile isn't sent away again.
+        await server.Send(":s 305 me :You are back");
+        await app.Until(() => !network.IsAway, "back");
+        clock.Advance(TimeSpan.FromSeconds(10));
+        away.Tick(isAttached: false, isWanted: true);
+        await server.Send("PING :y");
+        await server.Expect("PONG");
+        Assert.Equal(isBouncer ? 0 : 1, server.Received.Count(l => l.StartsWith("AWAY", StringComparison.Ordinal)));
         server.Hang();
     });
 }

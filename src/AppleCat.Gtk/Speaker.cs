@@ -49,6 +49,12 @@ internal sealed class Speaker : ISpeaker, IDisposable
 
     public bool IsHeard => _readers.IsThere;
 
+    /// <summary>A screen reader runs, also when it isn't the one that is spoken through.</summary>
+    public bool HasReader { get; private set; }
+
+    /// <summary>A screen reader came or went.</summary>
+    public event Action? ReaderChanged;
+
     public Task WatchAsync()
     {
         ChoiceBox.HasOrca = () => _readers.HasOrca;
@@ -59,7 +65,16 @@ internal sealed class Speaker : ISpeaker, IDisposable
     public void Use(Preferences preferences) => _readers.Use(preferences);
 
     /// <summary>Call this now and then.</summary>
-    public Task TickAsync() => _readers.TickAsync();
+    public Task TickAsync()
+    {
+        if (_readers.IsAnyRunning != HasReader)
+        {
+            HasReader = !HasReader;
+            ReaderChanged?.Invoke();
+        }
+
+        return _readers.TickAsync();
+    }
 
     public void Say(string text, bool interrupts)
     {
@@ -68,7 +83,11 @@ internal sealed class Speaker : ISpeaker, IDisposable
             return;
         }
 
-        Window?.Announce(text, interrupts ? Gtk.AccessibleAnnouncementPriority.High : Gtk.AccessibleAnnouncementPriority.Medium);
+        if (_readers.Through != SpeechThrough.None)
+        {
+            Window?.Announce(text, interrupts ? Gtk.AccessibleAnnouncementPriority.High : Gtk.AccessibleAnnouncementPriority.Medium);
+        }
+
         if (Preferences() is { UsesWindowsVoice: true } p)
         {
             _voice.Use(p.Voice, p.VoiceSpeed, p.VoiceVolume, p.VoicePitch);

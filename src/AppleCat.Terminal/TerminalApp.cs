@@ -65,7 +65,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
     private readonly DetachedAway _detached;
 
     /// <summary>The first and last line of each conversation that were written, to go on from there.</summary>
-    private readonly Dictionary<Conversation, (ChatLine First, ChatLine Last)> _written = [];
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<Conversation, WrittenLines> _written = [];
 
     /// <summary>Lines that were just written, and so needn't be again when they are spoken.</summary>
     private readonly List<(ChatLine Line, long At)> _justWritten = [];
@@ -704,10 +704,22 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
     {
         TellTyping(TypingState.Done);
         (_completion, _people) = (null, null);
+        TakeWaiting();
         RefreshHistory();
         if (!_questions.IsAsking)
         {
             _display.Prompt(Prompt());
+        }
+    }
+
+    /// <summary>Something can wait for one of the channels in a buffer, such as the link of an upload. The text itself is kept with the buffer.</summary>
+    private void TakeWaiting()
+    {
+        if (_shown is { } shown && shown != _status.Window && Here is { } talk && talk != shown && talk.Draft is { Length: > 0 } waiting)
+        {
+            var written = _questions.Message;
+            _questions.Message = written.Changed(written.Text.Length == 0 ? waiting : $"{written.Text.TrimEnd()} {waiting}");
+            talk.Draft = "";
         }
     }
 
@@ -736,6 +748,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         _older.Clear();
         (_completion, _people, _page) = (null, null, null);
         _questions.Message = DraftOf(next);
+        TakeWaiting();
         RefreshHistory();
         if (!_questions.IsAsking)
         {
@@ -811,9 +824,11 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         {
             // The line that says "New messages" moves, so it is no place to remember.
             var start = lines.Skip(first >= 0 ? first : from).FirstOrDefault(l => l.Kind != LineKind.NewMessages) ?? lines[^1];
-            _written[where] = (start, lines[^1]);
+            _written.AddOrUpdate(where, new(start, lines[^1]));
         }
     }
+
+    private sealed record WrittenLines(ChatLine First, ChatLine Last);
 
     /// <summary>Where the first and last line are that were written, or -1 for none.</summary>
     private (int First, int Last) Written(Conversation where) => !_written.TryGetValue(where, out var seen) ? (-1, -1)
@@ -840,7 +855,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
 
             var from = Math.Max(0, end - Most);
             WriteBlock(where.Lines.Skip(from).Take(end - from).ToList());
-            _written[where] = (where.Lines[from], _written[where].Last);
+            _written.AddOrUpdate(where, new(where.Lines[from], _written.TryGetValue(where, out var seen) ? seen.Last : where.Lines[end - 1]));
             Tell(Wording.Count(end - from, "older line", "older lines"));
         }
     }
@@ -865,7 +880,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
             {
                 // It goes into the line above it.
                 var above = where.Lines[e.OldStartingIndex - 1];
-                _written[where] = (seen.First == removed ? above : seen.First, above);
+                _written.AddOrUpdate(where, new(seen.First == removed ? above : seen.First, above));
                 Follow(above, [removed]);
             }
 
@@ -906,7 +921,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
             if (at > last)
             {
                 WriteLine(line);
-                _written[here] = (first >= 0 ? here.Lines[first] : line, line);
+                _written.AddOrUpdate(here, new(first >= 0 ? here.Lines[first] : line, line));
             }
             else if (at > first && line.Kind != LineKind.NewMessages)
             {
@@ -1056,7 +1071,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
 
             if (await _questions.AgreesAsync(
                 $"The certificate of {network.Title} can't be trusted: {certificate.Problems}\n"
-                + $"Someone could be listening in, or the server made its own certificate. It says it is for {certificate.Subject}.\n"
+                + $"Someone could be listening in, or the server made its own certificate. It says it is for {MorePages.InOneLine(certificate.Subject)}.\n"
                 + $"SHA-256 fingerprint: {certificate.Fingerprint}\nTrust this certificate from now on?", isRisky: true))
             {
                 await network.AcceptCertificateAsync(certificate.Fingerprint);
@@ -1077,7 +1092,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         }
         else
         {
-            where.Draft = where.Draft.Length == 0 ? link + " " : $"{where.Draft.TrimEnd()} {link} ";
+            Writing.AddTo(where, link);
         }
 
         Tell($"{link} is the link, and it is in the message{(where == _app.Current ? "" : " for " + where.Title)}");

@@ -276,6 +276,13 @@ public sealed class LooksTests
         Assert.Equal([0x63, 0xE9, 0xDF, (byte)'l'], latin.Bytes("ce\u0301ßł"));
         Assert.Equal("\e[0m", Encoding.ASCII.GetString(latin.Bytes("\e[0m")));
         Assert.NotNull(Charset.Find("EUC-JP"));
+
+        // Chosen against what the terminal says, no letter may start a command in it.
+        var windows = Charset.Find("windows-1252")!;
+        Assert.Equal((byte)0x9B, Assert.Single(windows.Bytes("›")));
+        Assert.Same(windows, windows.For(Charset.Find("windows-1252")!));
+        Assert.Equal(">é"u8.Length, windows.For(Charset.Utf8).Bytes("›é").Length + 1);
+        Assert.Equal((byte)'>', windows.For(Charset.Utf8).Bytes("›é")[0]);
         Assert.Null(Charset.Find("nothing"));
         Assert.Null(Charset.Find("utf-16"));
         Assert.All(Emoji.All.Where(e => !e.Text.StartsWith('⁉')), e => Assert.DoesNotContain('?', latin.Fit(e.Text).Replace(":red question mark:", "", StringComparison.Ordinal)));

@@ -30,7 +30,15 @@ internal sealed class DetachedAway(ChatApp app)
     /// <summary>How long a server may take to answer, and the core to mark the user away again after a lost connection.</summary>
     private static readonly TimeSpan _again = TimeSpan.FromSeconds(30);
 
+    private static readonly TimeSpan _settling = TimeSpan.FromSeconds(5);
+
     private readonly Dictionary<ChatNetwork, Mark> _marks = [];
+
+    /// <summary>Those that know of this absence, or needn't, as the user was away already.</summary>
+    private readonly HashSet<ChatNetwork> _told = [];
+
+    /// <summary>Since when others are connected, while nobody is attached.</summary>
+    private readonly Dictionary<ChatNetwork, long> _connected = [];
     private bool _wasAttached = true;
 
     private sealed class Mark
@@ -54,32 +62,58 @@ internal sealed class DetachedAway(ChatApp app)
     public void Tick(bool isAttached, bool isWanted)
     {
         Look();
-        if (isAttached != _wasAttached)
-        {
-            _wasAttached = isAttached;
-            if (!isAttached && isWanted)
-            {
-                GoAway();
-            }
-        }
-
+        var wasAttached = _wasAttached;
+        _wasAttached = isAttached;
         if (isAttached)
         {
+            _told.Clear();
+            _connected.Clear();
             Return();
+        }
+        else if (isWanted)
+        {
+            GoAway(isNow: wasAttached);
         }
     }
 
     /// <summary>Others who use the same bouncer from elsewhere aren't away, whether the settings name it or it showed itself.</summary>
     internal static bool IsShared(ChatNetwork network) => network.Config.Bouncer != BouncerKind.None || network.FoundBouncer != BouncerKind.None;
 
-    private void GoAway()
+    /// <param name="isNow">Whoever was attached has just left. Otherwise it is for networks that connected since.</param>
+    private void GoAway(bool isNow)
     {
-        foreach (var network in app.Networks.Where(n => n.IsConnected && (!n.IsAway || _marks.GetValueOrDefault(n) is { IsReturning: true })
-            && (app.Preferences.AutoAwayOnBouncers || !IsShared(n))).ToList())
+        foreach (var network in app.Networks.ToList())
         {
-            _marks[network] = new();
-            _ = network.GoAwayAsync(app.Preferences.AutoAwayMessage);
+            if (!network.IsConnected)
+            {
+                _connected.Remove(network);
+                continue;
+            }
+
+            if (_told.Contains(network) || (!isNow && !HasSettled(network)) || (IsShared(network) && !app.Preferences.AutoAwayOnBouncers))
+            {
+                continue;
+            }
+
+            _told.Add(network);
+            if (!network.IsAway || _marks.GetValueOrDefault(network) is { IsReturning: true })
+            {
+                _marks[network] = new();
+                _ = network.GoAwayAsync(app.Preferences.AutoAwayMessage);
+            }
         }
+    }
+
+    /// <summary>It is connected for long enough that a bouncer would have shown itself, and that the core said again what was so before.</summary>
+    private bool HasSettled(ChatNetwork network)
+    {
+        if (_connected.TryGetValue(network, out var at))
+        {
+            return app.Clock.GetElapsedTime(at) >= _settling;
+        }
+
+        _connected[network] = app.Clock.GetTimestamp();
+        return false;
     }
 
     /// <summary>Sees what became of each.</summary>
@@ -90,8 +124,12 @@ internal sealed class DetachedAway(ChatApp app)
             if (!app.Networks.Contains(network) || network.State == ConnectionState.Disconnected || (!network.IsConnected && !mark.IsConfirmed)
                 || (mark.ReturnedAt is { } at && (!network.IsAway || app.Clock.GetElapsedTime(at) > _again)))
             {
-                // What the server never confirmed isn't said again on a new connection.
+                // What the server never confirmed isn't said again by itself on a new connection.
                 _marks.Remove(network);
+                if (!network.IsConnected)
+                {
+                    _told.Remove(network);
+                }
             }
             else if (!network.IsConnected)
             {

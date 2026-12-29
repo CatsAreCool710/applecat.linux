@@ -54,6 +54,9 @@ public sealed class ScreenReaders : IDisposable
         set => _fenrir.Place = value;
     }
 
+    /// <summary>Any screen reader runs, whatever is spoken through, and also one that takes no text from programs.</summary>
+    public bool IsAnyRunning => _desktop.IsThere || _desktop.IsReaderOn || _fenrir.IsThere;
+
     /// <summary>One of them is there, and takes text.</summary>
     public bool IsThere => Chosen().Any();
 

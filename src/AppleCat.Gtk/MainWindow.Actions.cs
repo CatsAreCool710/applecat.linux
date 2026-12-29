@@ -421,13 +421,14 @@ internal sealed partial class MainWindow
 
     private void OnUploaded(Conversation where, string link)
     {
-        if (All.Select(w => w.PaneOf(where)).FirstOrDefault(p => p is not null) is { } pane)
+        // Another channel of the same buffer can be the one that is typed to.
+        if (All.Select(w => w.PaneOf(where)).FirstOrDefault(p => p?.Shown == where) is { } pane)
         {
             pane.Box.Writing.InsertText(link);
         }
         else
         {
-            where.Draft = where.Draft.Length == 0 ? link + " " : $"{where.Draft.TrimEnd()} {link} ";
+            Writing.AddTo(where, link);
         }
 
         Say($"The link is in the message box{(where == _app.Current ? "" : " of " + where.Title)}");
@@ -625,7 +626,13 @@ internal sealed partial class MainWindow
                 ComeForward(_tray!.TakeToken());
             }
 
-            if (!asks || await AgreesAsync("Exit AppleCat?"))
+            if ((!asks || await AgreesAsync("Exit AppleCat?")) && await ScriptEditor.MayCloseAllAsync(this, () =>
+            {
+                if (!_window.Visible)
+                {
+                    ComeForward(_tray!.TakeToken());
+                }
+            }))
             {
                 await LeaveAsync();
             }

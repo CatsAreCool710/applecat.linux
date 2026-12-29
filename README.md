@@ -13,7 +13,13 @@ It needs 64-bit Linux, on an x86-64 or ARM processor. There are [development bui
 
 The package of the desktop version adds it to the menu, and `irc:` links and `.applecat` packages can open in it. [What else each needs](#what-it-uses) is on most systems too.
 
-GitHub signs for each download which commit and workflow made it: `gh attestation verify FILE --repo CatsAreCool710/applecat.linux`.
+GitHub signs which repository, workflow, and commit made each download. To check one, with the GitHub CLI:
+
+```sh
+gh attestation verify FILE --repo CatsAreCool710/applecat.linux \
+    --signer-workflow CatsAreCool710/applecat.linux/.github/workflows/dev.yml \
+    --source-ref refs/heads/dev
+```
 
 ## Building it
 

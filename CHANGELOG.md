@@ -212,6 +212,15 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Fixed
 
+- The link of an upload stays with the channel that it was for, when several channels share a buffer. It comes into the message when you type to that channel.
+- Desktop: Script changes that you haven't saved are safe when the disk is full. If AppleCat can't keep them for the next time, it asks before it exits.
+- What a certificate says about itself stays in one line of the question whether to trust it.
+- Desktop: Only the usual kinds of pictures are opened: PNG, JPEG, GIF and WebP.
+- Desktop: In the guide and other web pages, the arrow keys go through the text with every screen reader, also with an older Orca, and when one starts while a page is open.
+- Desktop: `/set speech_through none` keeps Orca from speaking what AppleCat says.
+- Terminal: `/set away_when_detached on` also marks you away on networks that connect while nothing is attached, and when you turn it on from elsewhere.
+- Terminal: The plain layout no longer remembers buffers that you closed.
+- Terminal: With an old encoding that you chose yourself, letters that could be a command to the terminal are written with others.
 - Desktop: The Networks window says why a network can't be reached, and not only that it is disconnected.
 - When systemd keeps the key of your passwords and doesn't give it, AppleCat says so, and no longer blames the keyring.
 - An imported server without encryption is tried without it, also when the other servers of its network have it. It never answered.

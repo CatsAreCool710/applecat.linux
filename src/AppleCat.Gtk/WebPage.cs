@@ -48,9 +48,15 @@ internal sealed class WebPage
         {
             Make();
             Theme.Now?.PageChanged += Repaint;
+            Speaker.Now?.ReaderChanged += UseCaret;
             Repaint();
+            UseCaret();
         };
-        _box.OnUnmap += (_, _) => Theme.Now?.PageChanged -= Repaint;
+        _box.OnUnmap += (_, _) =>
+        {
+            Theme.Now?.PageChanged -= Repaint;
+            Speaker.Now?.ReaderChanged -= UseCaret;
+        };
 
         // The window is gone, and its process would stay until the memory of this is needed.
         _box.OnUnrealize += (_, _) => End();
@@ -106,9 +112,6 @@ internal sealed class WebPage
 
             // It is only text, and drawing it with the graphics card goes wrong with some drivers.
             settings.HardwareAccelerationPolicy = WebKit.HardwareAccelerationPolicy.Never;
-
-            // The arrow keys go through the text, letter by letter and line by line.
-            settings.EnableCaretBrowsing = Speaker.Now?.IsHeard == true;
         }
 
         view.OnDecidePolicy += (_, e) => Decide(e.Decision, e.DecisionType);
@@ -177,6 +180,9 @@ internal sealed class WebPage
             _ = RunAsync(_field.GoingScript);
         }
     }
+
+    /// <summary>With a screen reader the arrow keys go through the text, letter by letter and line by line. Without one they scroll.</summary>
+    private void UseCaret() => _view?.GetSettings()?.EnableCaretBrowsing = Speaker.Now?.HasReader == true;
 
     private void Repaint()
     {

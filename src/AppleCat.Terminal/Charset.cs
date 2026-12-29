@@ -15,6 +15,7 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+using System.Buffers;
 using System.Globalization;
 using System.Text;
 using AppleCat.Core;
@@ -36,11 +37,17 @@ internal sealed class Charset
         ≤ <= ≥ >= ≠ != ≈ ~ ∞ inf √ sqrt ✓ v ✔ v ✗ x ✘ x █ # ▓ # ▒ # ░ : ▀ " ▄ _ ■ # □ [] ● * ○ o ◌ none
         """.Split([' ', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries).Chunk(2).ToDictionary(p => p[0], p => p[1] == "none" ? "" : p[1]);
 
+    /// <summary>What starts a command with text in it, in terminals that take these as a single byte.</summary>
+    private static readonly SearchValues<byte> _commands = SearchValues.Create([0x90, 0x98, 0x9B, 0x9D, 0x9E, 0x9F]);
+
     private static readonly Lazy<Dictionary<string, string>> _emoji = new(() => Emoji.All.DistinctBy(e => Bare(e.Text)).ToDictionary(e => Bare(e.Text), e => e.Name));
 
     private readonly Encoding? _encoding;
 
-    private Charset(string name, Encoding? encoding) => (Name, _encoding) = (name, encoding);
+    /// <summary>Letters are left out whose byte starts a command in a terminal that has another encoding.</summary>
+    private readonly bool _isCareful;
+
+    private Charset(string name, Encoding? encoding, bool isCareful = false) => (Name, _encoding, _isCareful) = (name, encoding, isCareful);
 
     public static Charset Utf8 { get; } = new("UTF-8", null);
 
@@ -79,6 +86,13 @@ internal sealed class Charset
             return null;
         }
     }
+
+    /// <summary>
+    /// This one, chosen by the user for a terminal that says it has another. If the terminal is right, a letter
+    /// such as "›" in windows-1252 would be the start of a command to it, and someone else could write the rest.
+    /// Encodings with more than a byte for a letter stay as they are, as most of their letters have such bytes.
+    /// </summary>
+    public Charset For(Charset terminal) => _encoding is { IsSingleByte: true } && terminal.Name != Name ? new(Name, _encoding, isCareful: true) : this;
 
     /// <summary>
     /// Works out which one the terminal has. What the system was told counts when someone chose it: an old
@@ -170,5 +184,9 @@ internal sealed class Charset
     /// <summary>An emoji without the skin tone and without what says that it is one, which is left out as often as not.</summary>
     private static string Bare(string emoji) => string.Concat(emoji.EnumerateRunes().Where(r => r.Value is not (0xFE0F or (>= 0x1F3FB and <= 0x1F3FF)))) is { Length: > 0 } bare ? bare : emoji;
 
-    private bool Has(string text) => _encoding!.GetString(_encoding.GetBytes(text)) == text;
+    private bool Has(string text)
+    {
+        var bytes = _encoding!.GetBytes(text);
+        return _encoding.GetString(bytes) == text && !(_isCareful && bytes.AsSpan().ContainsAny(_commands));
+    }
 }
