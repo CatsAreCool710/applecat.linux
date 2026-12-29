@@ -64,9 +64,11 @@
 /set topic_bar
 /set topic_bar off
 /set topic_bar on
+/set topic_bar_parts
 /set typing_place
 /set typing_place line
 /set typing_place messages
+/set typing_place top
 key about
 key activity
 key always_on_top
@@ -222,6 +224,7 @@ terminal.json SavedSplit.Name
 terminal.json SavedSplit.Network
 terminal.json SavedSplit.Part
 terminal.json SavedSplit.Second
+terminal.json TerminalSettings.HasTopLineAgain
 terminal.json TerminalSettings.ShowsStatusBar
 terminal.json TerminalSettings.Splits
 terminal.json TerminalSettings.WasAskedForReader
@@ -299,6 +302,7 @@ terminal/terminal_layout
 terminal/terminal_wide_signs
 terminal/to_end
 terminal/topic_bar
+terminal/topic_bar_parts
 terminal/typing_place
 terminal/underline
 terminal/whats_new

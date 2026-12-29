@@ -174,6 +174,9 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Changed
 
+- Terminal: The topic is in one line at the very top of the screen, about the buffer you are in. In private chats, and where there is no topic, it has the name. `/set topic_bar_parts` says what else is in it, such as who is typing or the time.
+- Terminal: `/set screen_reader on` leaves the top line on. If it was off because of that, it is on again, and `/set topic_bar off` takes it away.
+- Terminal: `/set typing_place top` puts who is typing at the beginning of the top line.
 - Desktop: Ctrl+Tab in Settings, and in other windows with pages, goes round the tabs of the open page. After the last tab it went on to the next page. That is Ctrl+Page down.
 - When more than two people are typing, their number is shown, such as "3 people are typing". The Typing tab of the Writing page in Settings has how many to name, or everyone, and so does `/set typing_names`.
 - An import keeps every network that goes through your ZNC or soju, and goes through it here too. Only the last of them was left before. If you imported such networks earlier, import the file again, and AppleCat puts them right.
@@ -192,7 +195,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - Desktop: The Buffer menu fits what is open: a server has its connection, features and settings there, a channel its topic and channel tools, a private chat Whois and direct connections, and a buffer of your own Change buffer and Type to. New buffer is in it now, and no longer in the View menu.
 - Closing a buffer goes back to the one you used last, and closing that to the one before it, through all networks. `/set buffer_after_close neighbor` goes to the next in the list instead.
 - soju or ZNC itself is only in the list while you are at it or while it can't connect. On the desktop, Ctrl+Shift+B opens its window from anywhere, with a button for its messages, and `/soju`, `/znc` and `/bouncer` work on any network. `/set show_bouncers on` has it in the list as before.
-- Terminal: `/set screen_reader on` also turns off the topic above the messages and the nicks at the side, and not only the status bar.
+- Terminal: `/set screen_reader on` also turns off the nicks at the side, and not only the status bar.
 - Desktop: Jump to latest shows once a screen and 50 newer messages are below you, and no longer after one screen.
 - The Speech page of Settings is easier to find your way in. Each tab answers one question: what is spoken, how it is spoken, what is different in the background, what is summarized, and how lists are read. The presets are right there instead of behind a button, also for each network.
 - There are more presets for speech: the word "mention" before or after a message, a short form, only the message, or the time last. The message list has more too, such as without the word "mention".

@@ -473,7 +473,14 @@ internal sealed partial class TerminalApp
 
     private bool HasBar => ShowsBar && _display.Height >= 4;
 
-    private void Arrange() => _splits.Arrange(new(0, 0, _display.Width, Math.Max(1, _display.Height - (HasBar ? 2 : 1))));
+    /// <summary>The line at the very top, which is about where the user is, however the screen is split.</summary>
+    private bool HasTop => IsFull && TerminalOptions.TopicBar.IsOn(_app.Preferences) && _display.Height >= 5;
+
+    private void Arrange()
+    {
+        var top = HasTop ? 1 : 0;
+        _splits.Arrange(new(0, top, _display.Width, Math.Max(1, _display.Height - top - (HasBar ? 2 : 1))));
+    }
 
     private void DrawAll()
     {
@@ -495,6 +502,11 @@ internal sealed partial class TerminalApp
             }
         }
 
+        if (HasTop)
+        {
+            rows[0].Add((0, _paint.Row(PartsRow(TerminalOptions.TopPartsOf(_app.Preferences)), width), width));
+        }
+
         if (HasBar)
         {
             rows[^1].Add((0, BarRow(width), width));
@@ -507,12 +519,6 @@ internal sealed partial class TerminalApp
     {
         var place = pane.Place;
         var (top, count) = (place.Y, place.Height);
-        if (TalkIn(pane) is { Kind: ConversationKind.Channel, Topic.Length: > 0 } channel && count >= 4 && TerminalOptions.TopicBar.IsOn(_app.Preferences))
-        {
-            rows[top++].Add((place.X, _paint.Row(_layout.Topic(channel, BarColors.Look(_paint, _app.Preferences, BarPart.Plain)), place.Width), place.Width));
-            count--;
-        }
-
         if (_splits.All.Count > 1 && !_splits.IsZoomed && count >= 2)
         {
             count--;
@@ -601,11 +607,11 @@ internal sealed partial class TerminalApp
         return rows;
     }
 
-    // ---- The status bar.
+    // ---- The status bar and the top line.
 
-    private string BarRow(int width) => _paint.Row(BarParts(), width);
+    private string BarRow(int width) => _paint.Row(PartsRow(TerminalOptions.PartsOf(_app.Preferences)), width);
 
-    private List<Piece> BarParts()
+    private List<Piece> PartsRow(IReadOnlyList<string> parts)
     {
         var plain = BarColors.Look(_paint, _app.Preferences, BarPart.Plain);
         List<Piece> pieces = [];
@@ -618,10 +624,21 @@ internal sealed partial class TerminalApp
         }
 
         var (network, open, talk) = (NetworkHere, _shown!, Writes!);
-        foreach (var part in TerminalOptions.PartsOf(_app.Preferences))
+        foreach (var part in parts)
         {
             switch (part)
             {
+                case TerminalOptions.Topic when talk is { Kind: ConversationKind.Channel, Topic.Length: > 0 }:
+                    if (pieces.Count > 0)
+                    {
+                        pieces.Add(new(" | ", plain));
+                    }
+
+                    pieces.AddRange(_layout.Topic(talk, plain));
+                    break;
+                case TerminalOptions.Topic:
+                    Add(talk.Title);
+                    break;
                 case "time":
                     Add(_app.Clock.GetLocalNow().ToString("t", CultureInfo.CurrentCulture));
                     break;

@@ -4,7 +4,7 @@
 
 `/set terminal_layout` has two:
 
-- **`windows`** takes the whole screen, with the topic, the messages, the status bar and the line you type in. It can be split to show [several buffers](buffers).
+- **`windows`** takes the whole screen, with the top line, the messages, the status bar and the line you type in. It can be split to show [several buffers](buffers).
 - **`plain`** only writes new messages above the line you type in. Nothing changes afterwards, and your terminal's own scrollback and search have the messages. The pages of Page up are written below what is there.
 
 ## The status bar
@@ -19,11 +19,21 @@ It has where you are, your nick, the modes, how slow the connection is, who is t
 
 ## Who is typing
 
-It comes at the beginning of the line you type in, as in `[#cats] [ann is typing...]`, and goes away when they stop. From three on, it says how many there are, and `/set typing_names` changes that number. `/set typing_place messages` puts it between the messages instead, and `/set show_typing off` shows it nowhere.
+It comes at the beginning of the line you type in, as in `[#cats] [ann is typing...]`, and goes away when they stop. From three on, it says how many there are, and `/set typing_names` changes that number. `/set typing_place messages` puts it between the messages instead, and `/set typing_place top` at the beginning of the top line. `/set show_typing off` shows it nowhere.
 
-## The topic and the nicks
+## The top line
 
-`/set topic_bar off` takes away the topic above the messages. `/set nick_list_bar on` shows the nicks beside a channel, which Alt+Page up and Alt+Page down go through. `/set nick_list_bar_width 24` makes that wider.
+The very top line of the screen is about the buffer you are in. It has the topic of a channel. Where there is none, it has the name, such as that of the person in a private chat. With a split screen, there is still only one.
+
+`/set topic_bar off` takes it away. `/set topic_bar_parts` says what is in it and in which order, from topic and everything that the status bar can have:
+
+    /set topic_bar_parts window topic typing
+
+`/set -default topic_bar_parts` goes back to the topic alone.
+
+## The nicks
+
+`/set nick_list_bar on` shows the nicks beside a channel, which Alt+Page up and Alt+Page down go through. `/set nick_list_bar_width 24` makes that wider.
 
 ## Messages
 

@@ -120,6 +120,32 @@ public sealed class LinuxNamesTests
         }
     }
 
+    [Theory]
+    [InlineData("on", "on")]
+    [InlineData("off", "off")]
+    public void The_top_line_comes_back_once_where_a_screen_reader_had_turned_it_off(string reader, string expected)
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var preferences = new Preferences();
+            Assert.Null(TerminalOptions.ScreenReader.Write(preferences, reader));
+            Assert.Null(TerminalOptions.TopicBar.Write(preferences, "off"));
+            var own = TerminalSettings.Load(folder.FullName);
+            Assert.True(own.MoveTo(preferences));
+            Assert.Equal(expected, TerminalOptions.TopicBar.Read(preferences));
+            own.Save();
+
+            Assert.Null(TerminalOptions.TopicBar.Write(preferences, "off"));
+            Assert.False(TerminalSettings.Load(folder.FullName).MoveTo(preferences));
+            Assert.Equal("off", TerminalOptions.TopicBar.Read(preferences));
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
     private sealed class Drawer : IKeyPlace
     {
         public string Name => "drawer";

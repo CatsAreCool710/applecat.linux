@@ -26,6 +26,9 @@ internal static class TerminalOptions
 {
     private const string Section = "terminal";
 
+    /// <summary>What the top line has besides the parts of the status bar, and by itself unless the user chose others.</summary>
+    public const string Topic = "topic";
+
     /// <summary>The parts of the status bar, in their usual order.</summary>
     public static readonly string[] Parts = ["window", "network", "nick", "modes", "lag", "typing", "activity", "scripts", "more"];
 
@@ -34,7 +37,7 @@ internal static class TerminalOptions
 
     /// <summary>What the first start asks. It goes before the others, since it changes them.</summary>
     public static NamedSetting<Preferences> ScreenReader { get; } = WithEffect(Options.OfSystem(
-        Section, "screen_reader", "Leaves out what gets in the way of a screen reader. On turns the status bar, the topic bar and the nicks at the side off, and off turns both bars on again. /status, /topic and /names always say what is in them", "off", "on"));
+        Section, "screen_reader", "Leaves out what gets in the way of a screen reader. On turns the status bar and the nicks at the side off, and off turns the status bar on again. /status and /names always say what is in them. The top line stays", "off", "on"));
 
     public static NamedSetting<Preferences> StatusBar { get; } = Options.OfSystem(
         Section, "status_bar", "A status bar above the line you type in", "on", "off");
@@ -42,7 +45,11 @@ internal static class TerminalOptions
     public static NamedSetting<Preferences> StatusParts { get; } = Options.OfSystem(
         Section, "status_bar_parts", $"What is in the status bar, in that order: {string.Join(", ", Parts)}, time. Nothing for the usual ones");
 
-    public static NamedSetting<Preferences> TopicBar { get; } = Options.OfSystem(Section, "topic_bar", "With windows, the topic is above the messages", "on", "off");
+    public static NamedSetting<Preferences> TopicBar { get; } = Options.OfSystem(
+        Section, "topic_bar", "With windows, the top line of the screen has the topic, or the name of the buffer where there is no topic", "on", "off");
+
+    public static NamedSetting<Preferences> TopicParts { get; } = Options.OfSystem(
+        Section, "topic_bar_parts", $"What is in the top line, in that order: {Topic}, {string.Join(", ", Parts)}, time. Nothing for {Topic} alone");
 
     public static NamedSetting<Preferences> NickList { get; } = Options.OfSystem(Section, "nick_list_bar", "With windows, the nicks are at the right side of a channel", "off", "on");
 
@@ -52,7 +59,7 @@ internal static class TerminalOptions
         Section, "mouse", "With windows, a click goes to a part of the screen and the wheel scrolls. Selecting text then takes Shift in most terminals", "off", "on");
 
     public static NamedSetting<Preferences> TypingPlace { get; } = Options.OfSystem(
-        Section, "typing_place", "Where it says who is typing, when that is spoken: at the beginning of the line you type in, or as a line between the messages", "line", "messages");
+        Section, "typing_place", "Where it says who is typing, when that is spoken: at the beginning of the line you type in, as a line between the messages, or at the beginning of the top line", "line", "messages", "top");
 
     /// <summary>What isn't chosen by the user is found out from the terminal.</summary>
     public const string Auto = "auto";
@@ -73,7 +80,7 @@ internal static class TerminalOptions
         Section, "away_when_detached", "Marks you away while GNU Screen or tmux is detached, and back when you attach it again", "off", "on");
 
     public static ImmutableArray<NamedSetting<Preferences>> All { get; } =
-        [ScreenReader, Layout, StatusBar, StatusParts, TopicBar, NickList, NickListWidth, Mouse, TypingPlace, DetachedAway, Colors, Encoding, Background, WideSigns];
+        [ScreenReader, Layout, StatusBar, StatusParts, TopicBar, TopicParts, NickList, NickListWidth, Mouse, TypingPlace, DetachedAway, Colors, Encoding, Background, WideSigns];
 
     private static NamedSetting<Preferences> WithEffect(NamedSetting<Preferences> setting) => setting with
     {
@@ -85,8 +92,7 @@ internal static class TerminalOptions
             }
 
             var isOn = setting.Read(p) == "on";
-            var shown = isOn ? "off" : "on";
-            return StatusBar.Write(p, shown) ?? TopicBar.Write(p, shown) ?? (isOn ? NickList.Write(p, "off") : null);
+            return StatusBar.Write(p, isOn ? "off" : "on") ?? (isOn ? NickList.Write(p, "off") : null);
         },
     };
 
@@ -99,11 +105,18 @@ internal static class TerminalOptions
     public static bool IsOn(this NamedSetting<Preferences> setting, Preferences preferences) => setting.Read(preferences) is "on" or "windows" or "theme";
 
     /// <summary>Those that the user chose, without what isn't known.</summary>
-    public static IReadOnlyList<string> PartsOf(Preferences preferences)
+    public static IReadOnlyList<string> PartsOf(Preferences preferences) => Chosen(StatusParts.Read(preferences), ["time", .. Parts]) is { Count: > 0 } chosen ? chosen : Parts;
+
+    /// <summary>Those of the top line. Who is typing comes first where that belongs there, since a long topic is cut off.</summary>
+    public static IReadOnlyList<string> TopPartsOf(Preferences preferences)
     {
-        var chosen = StatusParts.Read(preferences).ToLowerInvariant().Split([',', ' '], StringSplitOptions.RemoveEmptyEntries).Where(p => p == "time" || Parts.Contains(p)).Distinct().ToList();
-        return chosen.Count == 0 ? Parts : chosen;
+        var chosen = Chosen(TopicParts.Read(preferences), [Topic, "time", .. Parts]);
+        List<string> parts = chosen.Count == 0 ? [Topic] : chosen;
+        return TypingPlace.Read(preferences) == "top" && !parts.Contains("typing") ? ["typing", .. parts] : parts;
     }
+
+    private static List<string> Chosen(string text, string[] known) =>
+        [.. text.ToLowerInvariant().Split([',', ' '], StringSplitOptions.RemoveEmptyEntries).Where(known.Contains).Distinct()];
 
     public static int WidthOf(Preferences preferences) =>
         int.TryParse(NickListWidth.Read(preferences), NumberStyles.None, CultureInfo.InvariantCulture, out var width) ? Math.Clamp(width, 5, 60) : 18;

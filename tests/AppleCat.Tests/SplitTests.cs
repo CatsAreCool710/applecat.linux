@@ -162,14 +162,15 @@ public sealed class SplitTests
         Assert.Null(TerminalOptions.NickList.Write(preferences, "on"));
         Assert.Null(TerminalOptions.ScreenReader.Write(preferences, "on"));
         Assert.False(TerminalOptions.StatusBar.IsOn(preferences));
-        Assert.False(TerminalOptions.TopicBar.IsOn(preferences));
+        Assert.True(TerminalOptions.TopicBar.IsOn(preferences));
         Assert.False(TerminalOptions.NickList.IsOn(preferences));
         Assert.Null(TerminalOptions.StatusBar.Write(preferences, "on"));
         Assert.True(TerminalOptions.StatusBar.IsOn(preferences));
         Assert.True(TerminalOptions.ScreenReader.IsOn(preferences));
+        Assert.Null(TerminalOptions.TopicBar.Write(preferences, "off"));
         Assert.Null(TerminalOptions.ScreenReader.Write(preferences, "off"));
         Assert.True(TerminalOptions.StatusBar.IsOn(preferences));
-        Assert.True(TerminalOptions.TopicBar.IsOn(preferences));
+        Assert.False(TerminalOptions.TopicBar.IsOn(preferences));
         Assert.False(TerminalOptions.NickList.IsOn(preferences));
     }
 
@@ -183,6 +184,18 @@ public sealed class SplitTests
         Assert.Equal(18, TerminalOptions.WidthOf(preferences));
         Assert.Null(TerminalOptions.NickListWidth.Write(preferences, "900"));
         Assert.Equal(60, TerminalOptions.WidthOf(preferences));
+    }
+
+    [Fact]
+    public void The_top_line_has_the_topic_and_what_else_was_chosen()
+    {
+        var preferences = new Preferences();
+        Assert.Equal(["topic"], TerminalOptions.TopPartsOf(preferences));
+        Assert.Null(TerminalOptions.TypingPlace.Write(preferences, "top"));
+        Assert.Equal(["typing", "topic"], TerminalOptions.TopPartsOf(preferences));
+        Assert.Null(TerminalOptions.TopicParts.Write(preferences, "window, Topic, typing, cake"));
+        Assert.Equal(["window", "topic", "typing"], TerminalOptions.TopPartsOf(preferences));
+        Assert.DoesNotContain("topic", TerminalOptions.PartsOf(preferences));
     }
 
     [Fact]

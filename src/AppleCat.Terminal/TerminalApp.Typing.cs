@@ -123,16 +123,24 @@ internal sealed partial class TerminalApp
     private (Conversation Where, string Text)? _typists;
 
     /// <summary>
-    /// Puts who is typing in front of the line. False when it isn't about that, or belongs between the
+    /// Puts who is typing in front of the line, or leaves it to the top line. False when it isn't about that, or belongs between the
     /// messages. While the user writes something, the line stays as it is, and it is only spoken: a screen
     /// reader would read the whole line again.
     /// </summary>
     private bool TakesTyping(string text)
     {
-        if (TerminalOptions.TypingPlace.Read(_app.Preferences) != "line" || !text.EndsWith(TypingEnd, StringComparison.Ordinal)
+        var place = TerminalOptions.TypingPlace.Read(_app.Preferences);
+        if (place == "messages" || !text.EndsWith(TypingEnd, StringComparison.Ordinal)
             || text[..^TypingEnd.Length].Contains(' ', StringComparison.Ordinal) || Writes is not { TypingText.Length: > 0 } here)
         {
             return false;
+        }
+
+        if (place == "top" && HasTop)
+        {
+            // That line has it by itself.
+            Speak(text, interrupts: false);
+            return true;
         }
 
         if (HoldsLine || _questions.IsAsking)

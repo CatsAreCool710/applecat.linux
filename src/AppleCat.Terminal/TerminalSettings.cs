@@ -36,6 +36,9 @@ internal sealed partial class TerminalSettings
     /// <summary>The user was asked whether they use a screen reader, whatever they said.</summary>
     public bool WasAskedForReader { get; set; }
 
+    /// <summary>With a screen reader, the top line was off in earlier versions. It was turned on again once.</summary>
+    public bool HasTopLineAgain { get; set; }
+
     public static TerminalSettings Load(string folder)
     {
         var path = Path.Combine(folder, FileName);
@@ -57,14 +60,24 @@ internal sealed partial class TerminalSettings
     /// <summary>Puts what an earlier version kept here where it is now. Says whether there was any.</summary>
     public bool MoveTo(Preferences preferences)
     {
-        if (ShowsStatusBar is not { } shows)
+        var isMoved = false;
+        if (ShowsStatusBar is { } shows)
         {
-            return false;
+            _ = TerminalOptions.StatusBar.Write(preferences, shows ? "on" : "off");
+            ShowsStatusBar = null;
+            isMoved = true;
         }
 
-        _ = TerminalOptions.StatusBar.Write(preferences, shows ? "on" : "off");
-        ShowsStatusBar = null;
-        return true;
+        if (!HasTopLineAgain)
+        {
+            HasTopLineAgain = isMoved = true;
+            if (TerminalOptions.ScreenReader.IsOn(preferences))
+            {
+                _ = TerminalOptions.TopicBar.Write(preferences, "on");
+            }
+        }
+
+        return isMoved;
     }
 
     public void Save()
