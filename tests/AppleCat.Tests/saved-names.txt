@@ -4,6 +4,10 @@
 /set away_when_detached
 /set away_when_detached off
 /set away_when_detached on
+/set fenrir_notifications
+/set fenrir_notifications always
+/set fenrir_notifications background
+/set fenrir_notifications off
 /set fenrir_socket
 /set mouse
 /set mouse off

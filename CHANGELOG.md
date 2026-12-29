@@ -6,6 +6,9 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Added
 
+- You can go to a private chat as soon as it opens, such as when someone writes to you, with `/set autofocus_query on` or, on the desktop, under Messages, Private chats in Settings. It is off at first, and leaves you where you are while there is something in the message box.
+- Mentions and private messages that AppleCat tells Fenrir also go in its list of notifications, so that Fenrir+Control+N shows what you missed. `/set fenrir_notifications off` turns that off.
+- Terminal: On a text console, `/copy` puts text on Fenrir's clipboard, and Fenrir+V pastes it. Without Fenrir, it says that there is no clipboard, and no longer that it was copied.
 - Narrowing a search down: `from:ann`, `in:#cats`, `on:Example`, `before:`, `after:` and `during:` with a year, month or day, `has:link`, `mentions:me` and `"exact words"` work wherever you search.
 - Desktop: Import old logs, in the Tools menu, puts text logs from other chat programs into the history, single ones or whole folders, and says for each which channel it is for.
 - Terminal: `/import_log` puts an old text log from another chat program into the history. At first it only says what is in it.
@@ -233,6 +236,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Fixed
 
+- Terminal: In GNU Screen, AppleCat speaks through the Fenrir of the window that you attached the session in, and no longer that of the window it was started in.
 - Desktop: The names of channels and networks in the search window have their underscores once.
 - Deleting history says that it's done only when it is, and says so when it couldn't be done.
 - `/part #cats,Bob` never closes a private chat, and a channel stays in the list when the server couldn't be told that you leave it.

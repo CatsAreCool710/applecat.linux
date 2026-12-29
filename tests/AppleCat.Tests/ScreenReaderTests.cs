@@ -68,6 +68,78 @@ public sealed class ScreenReaderTests : IDisposable
     }
 
     [Fact]
+    public async Task Fenrir_remembers_what_is_meant_for_the_user()
+    {
+        using var stand = new StandIn(_folder);
+        using var readers = new ScreenReaders(fenrir: new Fenrir(_folder, "", _clock)) { Through = SpeechThrough.Fenrir };
+        await readers.TickAsync();
+        static ChatLine Line(Levels level, bool isMention = false, bool isOwn = false, bool isEncrypted = false) =>
+            new(new Wording(static () => new Preferences())) { Time = DateTimeOffset.UnixEpoch, Kind = LineKind.Message, Level = level, Sender = "ann", Text = "hello", IsMention = isMention, IsOwn = isOwn, IsEncrypted = isEncrypted };
+        void Expect(string verb, ChatLine? line, bool interrupts = false)
+        {
+            Assert.True(readers.Say("hello", interrupts, line));
+            if (interrupts)
+            {
+                Assert.Equal("command interrupt\n", stand.Next());
+            }
+
+            Assert.Equal($"command {verb} hello\n", stand.Next());
+        }
+
+        var chat = Line(Levels.Msgs);
+        Expect("notify", chat);
+        Expect("notify", Line(Levels.Public, isMention: true));
+        Expect("say", Line(Levels.Public));
+        Expect("say", Line(Levels.Msgs, isOwn: true));
+        Expect("say", Line(Levels.Msgs, isEncrypted: true));
+        Expect("say", null);
+
+        // One that is only read again isn't new.
+        Expect("say", chat, interrupts: true);
+
+        // What Fenrir reads by itself is only kept when the user wants to hear it twice.
+        readers.Keep("hello", chat);
+        Assert.Null(stand.Next(isWaiting: false));
+        readers.Notifies = FenrirNotifications.Always;
+        readers.Keep("hello", chat);
+        Assert.Equal("command notify hello\n", stand.Next());
+        readers.Notifies = FenrirNotifications.Off;
+        Expect("say", chat);
+    }
+
+    [Fact]
+    public async Task Text_goes_on_the_clipboard_of_Fenrir_with_its_lines()
+    {
+        using var stand = new StandIn(_folder);
+        using var fenrir = new Fenrir(_folder, "", _clock);
+        Assert.False(await fenrir.CopyAsync("too early"));
+        await fenrir.TickAsync();
+        Assert.True(await fenrir.CopyAsync("one\ntwo"));
+        Assert.Equal("command clipboard one\ntwo\n", stand.Next());
+        Assert.False(await fenrir.CopyAsync(new string('x', 9000)));
+        stand.Answer = "Command remote control is disabled\n";
+        Assert.False(await fenrir.CopyAsync("three"));
+    }
+
+    [Fact]
+    public async Task In_GNU_Screen_Fenrir_finds_the_reader_itself()
+    {
+        using var main = new StandIn(_folder, "fenrirscreenreader-daemon.sock") { Lists = Path.Combine(_folder, "fenrirscreenreader-12.sock") };
+        using var its = new StandIn(_folder);
+        using var fenrir = new Fenrir(_folder, "", _clock, isInScreen: true);
+        await fenrir.TickAsync();
+        fenrir.Say("one", interrupts: false);
+        Assert.Equal("command say one\n", main.Next());
+        Assert.Null(its.Next(isWaiting: false));
+
+        // It is attached nowhere.
+        main.Answer = "Remote routing failed: no reader\n";
+        fenrir.Say("two", interrupts: false);
+        Assert.Equal("command say two\n", its.Next());
+        Assert.True(fenrir.IsThere);
+    }
+
+    [Fact]
     public async Task Fenrir_can_refuse_for_a_while()
     {
         using var stand = new StandIn(_folder);
@@ -161,14 +233,14 @@ public sealed class ScreenReaderTests : IDisposable
         var its = new Preferences();
         using var readers = new ScreenReaders();
         using var player = new SoundPlayer();
-        foreach (var (setting, value) in LinuxSettings.All.Zip(["fenrir", "/run/own.sock", "alsa"]))
+        foreach (var (setting, value) in LinuxSettings.All.Zip(["fenrir", "/run/own.sock", "always", "alsa"]))
         {
             Assert.Null(setting.Write(its, value));
         }
 
         readers.Use(its);
         player.Use(its);
-        Assert.Equal((SpeechThrough.Fenrir, "/run/own.sock", SoundSystem.Alsa), (readers.Through, readers.FenrirPlace, player.Through));
+        Assert.Equal((SpeechThrough.Fenrir, "/run/own.sock", FenrirNotifications.Always, SoundSystem.Alsa), (readers.Through, readers.FenrirPlace, readers.Notifies, player.Through));
 
         // From a file, anything can come.
         its.OfSystem["speech_through"] = "7";
@@ -241,6 +313,9 @@ public sealed class ScreenReaderTests : IDisposable
 
         public volatile string Answer = "";
 
+        /// <summary>The socket that it names when it is asked who is there.</summary>
+        public string? Lists { get; init; }
+
         public string? Next(bool isWaiting = true) => _got.TryTake(out var text, isWaiting ? 5000 : 100) ? text : null;
 
         public void Dispose() => _socket.Dispose();
@@ -256,7 +331,7 @@ public sealed class ScreenReaderTests : IDisposable
                     var text = Encoding.UTF8.GetString(buffer, 0, await one.ReceiveAsync(buffer));
                     if (text == "ls\n")
                     {
-                        await one.SendAsync(Encoding.UTF8.GetBytes($"pid=12 ppid=1 screen=vcsaDriver keyboard=evdevDriver main_socket=no x11_window_id= sockets={_path}\n"));
+                        await one.SendAsync(Encoding.UTF8.GetBytes($"pid=12 ppid=1 screen=vcsaDriver keyboard=evdevDriver main_socket=no x11_window_id= sockets={Lists ?? _path}\n"));
                         continue;
                     }
 

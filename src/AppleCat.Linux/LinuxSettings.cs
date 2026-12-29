@@ -28,13 +28,20 @@ public static class LinuxSettings
 
     public static NamedSetting<Preferences> FenrirSocket { get; } = Options.OfSystem("speech", "fenrir_socket", "The path of Fenrir's socket, or nothing to look for it");
 
+    public static NamedSetting<Preferences> Notifies { get; } = Options.OfSystem(
+        "speech", "fenrir_notifications", "Mentions and private messages go in Fenrir's list of notifications: in the background, always, which also speaks those on the screen a second time, or off", ChoicesOf<FenrirNotifications>());
+
     public static NamedSetting<Preferences> Sounds { get; } = Options.OfSystem("sounds", "sound_system", "What plays the sounds: auto for the first that works", ChoicesOf<SoundSystem>());
 
-    public static ImmutableArray<NamedSetting<Preferences>> All { get; } = [Speech, FenrirSocket, Sounds];
+    public static ImmutableArray<NamedSetting<Preferences>> All { get; } = [Speech, FenrirSocket, Notifies, Sounds];
 
     /// <summary>Uses what the user has chosen.</summary>
-    public static void Use(this ScreenReaders readers, Preferences preferences) =>
+    public static void Use(this ScreenReaders readers, Preferences preferences)
+    {
+        ArgumentNullException.ThrowIfNull(preferences);
         (readers.Through, readers.FenrirPlace) = (Of<SpeechThrough>(Speech, preferences), FenrirSocket.Read(preferences));
+        (readers.Notifies, readers.KeepsEncrypted) = (Of<FenrirNotifications>(Notifies, preferences), preferences.NotifiesEncrypted);
+    }
 
     public static void Use(this SoundPlayer player, Preferences preferences)
     {

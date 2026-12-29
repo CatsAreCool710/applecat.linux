@@ -120,7 +120,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         _detached = new(_app);
         _app.IsActive = true;
         _app.Client = this;
-        _app.MayOpen = () => _questions.Written.Trim().Length == 0;
+        _app.MayOpen = () => !_questions.IsAsking && _questions.Written.Trim().Length == 0;
         _app.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(ChatApp.Current))
@@ -356,7 +356,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         }
 
         _said = text;
-        Speak(text, interrupts);
+        Speak(text, interrupts, about);
     }
 
     /// <summary>Answers and problems that aren't spoken, such as with speech off. They are written all the same.</summary>
@@ -484,11 +484,16 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
     /// A screen reader reads new rows by itself, as long as it can see them. On another console, or in
     /// another window of a multiplexer, it can't, so there it is told. So is Orca where it leaves them out.
     /// </summary>
-    private void Speak(string text, bool interrupts)
+    private void Speak(string text, bool interrupts, ChatLine? about = null)
     {
-        if ((!IsRead || IsLeftOut) && _readers.Say(text, interrupts))
+        if ((!IsRead || IsLeftOut) && _readers.Say(text, interrupts, about))
         {
             return;
+        }
+
+        if (IsRead && !interrupts && about is not null && _shown?.Lines.Contains(about) != true)
+        {
+            _readers.Keep(text, about);
         }
 
         if (_app is { Preferences.UsesWindowsVoice: true } && !_readers.IsThere)
@@ -1134,15 +1139,37 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         }
     }
 
+    /// <summary>
+    /// It runs on this computer, and not on its desktop. That is most likely a console, also in GNU Screen,
+    /// which doesn't say so.
+    /// </summary>
+    private static bool IsWithoutDesktop => !Has("SSH_CONNECTION") && !Has("DISPLAY") && !Has("WAYLAND_DISPLAY");
+
+    private static bool Has(string variable) => Environment.GetEnvironmentVariable(variable) is { Length: > 0 };
+
     private async Task CopyAsync(string text)
     {
-        // Over SSH the terminal on the other end can do it. Whether it does, it doesn't say.
+        var paste = "";
         if (!await Programs.CopyAsync(text))
         {
-            Display.Send(Screen.Copy(text));
+            // A text console has no clipboard. Fenrir has one of its own.
+            if ((_sight.IsOnConsole || IsWithoutDesktop) && await _readers.CopyAsync(text))
+            {
+                paste = ". Fenrir+V pastes it";
+            }
+            else if (_sight.IsOnConsole)
+            {
+                Tell("Not copied, because a text console has no clipboard");
+                return;
+            }
+            else
+            {
+                // Over SSH the terminal on the other end can do it. Whether it does, it doesn't say.
+                Display.Send(Screen.Copy(text));
+            }
         }
 
-        Tell("Copied " + text + _app.CopyNotice(text));
+        Tell("Copied " + text + paste + _app.CopyNotice(text));
         _app.OwnSound(SoundEvent.Copied);
     }
 

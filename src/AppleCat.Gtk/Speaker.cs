@@ -76,9 +76,11 @@ internal sealed class Speaker : ISpeaker, IDisposable
         return _readers.TickAsync();
     }
 
-    public void Say(string text, bool interrupts)
+    public void Say(string text, bool interrupts) => Say(text, interrupts, null);
+
+    public void Say(string text, bool interrupts, ChatLine? about)
     {
-        if (text.Length == 0 || _readers.Say(text, interrupts))
+        if (text.Length == 0 || _readers.Say(text, interrupts, about))
         {
             return;
         }

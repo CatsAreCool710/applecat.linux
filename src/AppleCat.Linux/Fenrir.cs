@@ -41,6 +41,7 @@ public sealed partial class Fenrir : IDisposable
     private readonly TimeProvider _clock;
     private readonly string _folder;
     private readonly string _window;
+    private readonly bool _isInScreen;
     private readonly Lock _lock = new();
     private readonly Queue<string> _waiting = [];
     private readonly CancellationTokenSource _end = new();
@@ -52,8 +53,10 @@ public sealed partial class Fenrir : IDisposable
 
     /// <param name="folder">Where its sockets are, for tests.</param>
     /// <param name="window">The window of the desktop that this runs in, as the terminal there says it.</param>
-    public Fenrir(string folder = "/tmp", string? window = null, TimeProvider? clock = null) =>
-        (_folder, _window, _clock) = (folder, window ?? Environment.GetEnvironmentVariable("WINDOWID") ?? "", clock ?? TimeProvider.System);
+    /// <param name="isInScreen">This runs in GNU Screen, which can be attached in another window by now.</param>
+    public Fenrir(string folder = "/tmp", string? window = null, TimeProvider? clock = null, bool? isInScreen = null) =>
+        (_folder, _window, _clock, _isInScreen) = (folder, window ?? Environment.GetEnvironmentVariable("WINDOWID") ?? "", clock ?? TimeProvider.System,
+            isInScreen ?? Environment.GetEnvironmentVariable("STY") is { Length: > 0 });
 
     /// <summary>Where the user has its socket, or nothing to look for it.</summary>
     public string Place { get; set; } = "";
@@ -91,7 +94,8 @@ public sealed partial class Fenrir : IDisposable
     }
 
     /// <summary>Speaks, after what is spoken already or instead of it. Returns false when it isn't there.</summary>
-    public bool Say(string text, bool interrupts)
+    /// <param name="keeps">Fenrir also remembers it, in its list of notifications.</param>
+    public bool Say(string text, bool interrupts, bool keeps = false)
     {
         ArgumentNullException.ThrowIfNull(text);
         if (!IsThere)
@@ -99,7 +103,7 @@ public sealed partial class Fenrir : IDisposable
             return false;
         }
 
-        Send([.. interrupts ? ["interrupt"] : Array.Empty<string>(), .. Parts(text).Select(p => "say " + p)], isInstead: interrupts);
+        Send([.. interrupts ? ["interrupt"] : Array.Empty<string>(), .. Parts(text).Select(p => (keeps ? "notify " : "say ") + p)], isInstead: interrupts);
         return true;
     }
 
@@ -109,6 +113,13 @@ public sealed partial class Fenrir : IDisposable
         {
             Send(["interrupt"], isInstead: true);
         }
+    }
+
+    /// <summary>Puts text on the clipboard that Fenrir has of its own. Returns whether it is there.</summary>
+    public async Task<bool> CopyAsync(string text)
+    {
+        var command = "command clipboard " + text.ReplaceLineEndings("\n");
+        return IsThere && Encoding.UTF8.GetByteCount(command) <= MostBytes && await AskReaderAsync(command) is "";
     }
 
     public void Dispose()
@@ -180,7 +191,7 @@ public sealed partial class Fenrir : IDisposable
         {
             if (await AskAsync(socket, "ls") is { } answer)
             {
-                return Place.Length > 0 ? socket : Choose(answer, _window);
+                return Place.Length > 0 ? socket : Choose(answer, _window) ?? (_isInScreen && socket.EndsWith(Main, StringComparison.Ordinal) ? socket : null);
             }
         }
 
@@ -224,7 +235,7 @@ public sealed partial class Fenrir : IDisposable
                 }
             }
 
-            var answer = _socket is { } socket ? await AskAsync(socket, "command " + command) : null;
+            var answer = await AskReaderAsync("command " + command);
             if (answer is null)
             {
                 // It has ended, or was started again with another socket.
@@ -240,6 +251,23 @@ public sealed partial class Fenrir : IDisposable
                 _refusedAt = null;
             }
         }
+    }
+
+    /// <summary>
+    /// Asks the reader that the user hears. Fenrir itself knows where GNU Screen is attached. When it is
+    /// attached nowhere, or in several places, the one found before gets it.
+    /// </summary>
+    private async Task<string?> AskReaderAsync(string request)
+    {
+        if (_socket is not { } socket)
+        {
+            return null;
+        }
+
+        var main = Path.Combine(_folder, Main);
+        return _isInScreen && Place.Length == 0 && socket != main && File.Exists(main)
+            && await AskAsync(main, request) is { } answer && !answer.StartsWith("Remote routing failed", StringComparison.Ordinal)
+            ? answer : await AskAsync(socket, request);
     }
 
     /// <summary>What it answers, which is nothing when all is well, or null when it isn't there.</summary>

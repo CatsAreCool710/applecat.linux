@@ -35,6 +35,12 @@ What Orca and Cthulhu get this way goes to the braille display too.
 
 If something reads badly with yours, that is a bug. [Troubleshooting](troubleshooting) says how to report it.
 
+## What you missed
+
+Fenrir remembers the mentions and private messages that AppleCat tells it while it isn't on the screen, such as when you are on another console. **Fenrir+Control+N** lists them, and **Fenrir+N** says the last one again, without going back to AppleCat.
+
+`/set fenrir_notifications always` also puts those there that come while AppleCat is on the screen, in another buffer than the open one. You hear them twice then, as Fenrir has read them already. `/set fenrir_notifications off` puts none there. An encrypted message only goes there with `/set notify_encrypted on`.
+
 ## The fallback voice
 
 With no screen reader running, AppleCat is silent. `/set speech_fallback_voice on` turns on a voice for that, which also speaks what is on the screen. It comes from Speech Dispatcher, and is off at first. It speaks whenever AppleCat reaches neither Fenrir, Orca nor Cthulhu directly, so leave it off with another screen reader or an older Orca, or both speak. `voice`, `voice_speed`, `voice_pitch` and `voice_volume` say how it sounds.

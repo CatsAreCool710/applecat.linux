@@ -15,6 +15,8 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+using AppleCat.Core;
+
 namespace AppleCat.Linux;
 
 /// <summary>What speaks what the screen reader doesn't read by itself.</summary>
@@ -28,6 +30,17 @@ public enum SpeechThrough
 
     /// <summary>No screen reader is spoken to.</summary>
     None,
+}
+
+/// <summary>When Fenrir remembers mentions and private messages.</summary>
+public enum FenrirNotifications
+{
+    /// <summary>Those that AppleCat tells it, as they aren't on the screen in front.</summary>
+    Background,
+
+    /// <summary>Also those that Fenrir reads from the screen.</summary>
+    Always,
+    Off,
 }
 
 /// <summary>
@@ -78,8 +91,35 @@ public sealed class ScreenReaders : IDisposable
     /// <summary>Call this now and then.</summary>
     public Task TickAsync() => Task.WhenAll(_seat.TickAsync(), _fenrir.TickAsync());
 
+    /// <summary>Which messages Fenrir remembers in its list of notifications.</summary>
+    public FenrirNotifications Notifies { get; set; }
+
     /// <summary>Speaks, or returns false when none of them takes it.</summary>
-    public bool Say(string text, bool interrupts) => Chosen().Any(r => r == SpeechThrough.Fenrir ? _fenrir.Say(text, interrupts) : _desktop.Say(text, r));
+    /// <param name="about">The message that it is, if it is one. Fenrir can remember those that are meant for the user.</param>
+    public bool Say(string text, bool interrupts, ChatLine? about = null) => Chosen().Any(r => r == SpeechThrough.Fenrir
+        ? _fenrir.Say(text, interrupts, keeps: !interrupts && Notifies != FenrirNotifications.Off && IsForUser(about)) : _desktop.Say(text, r));
+
+    /// <summary>
+    /// Has Fenrir remember a message that it reads from the screen by itself, if the user wants that. Fenrir
+    /// can't do so without speaking, so it is heard twice.
+    /// </summary>
+    public void Keep(string text, ChatLine? about)
+    {
+        if (Notifies == FenrirNotifications.Always && IsFenrir && IsForUser(about))
+        {
+            _ = _fenrir.Say(text, interrupts: false, keeps: true);
+        }
+    }
+
+    /// <summary>Puts text on the clipboard of Fenrir, for where there is no other. Returns whether it is there.</summary>
+    public Task<bool> CopyAsync(string text) => IsFenrir ? _fenrir.CopyAsync(text) : Task.FromResult(false);
+
+    /// <summary>Encrypted messages that notifications may show. Others stay out of the memory of another program.</summary>
+    public bool KeepsEncrypted { get; set; }
+
+    /// <summary>A mention or a private message from someone else.</summary>
+    private bool IsForUser(ChatLine? line) => line is { IsChat: true, IsOwn: false, IsHistory: false } && (KeepsEncrypted || !line.IsEncrypted)
+        && (line.IsMention || line.IsPrivateInChannel || (line.Level & (Levels.Msgs | Levels.DccMsgs)) != Levels.None);
 
     public void Silence()
     {

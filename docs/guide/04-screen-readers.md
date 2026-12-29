@@ -10,6 +10,8 @@ This page is about what AppleCat does with your screen reader.
 
 If more than one is running, the one that you hear right now speaks: Orca or Cthulhu on the desktop, and Fenrir on a text console. Speak through, under Speech, How it is spoken in Settings, chooses one of them, or none. So does `/set speech_through`, with `auto`, `orca`, `cthulhu`, `fenrir` or `none`. AppleCat finds Fenrir's socket by itself. If yours is in another place, type its path under Fenrir's socket on the same tab, or with `/set fenrir_socket`.
 
+Fenrir also remembers the mentions and private messages that AppleCat tells it. Fenrir+Control+N lists them, and Fenrir+N says the last one again. That can be turned off on the same tab, or with `/set fenrir_notifications off`.
+
 If something reads badly with yours, that is a bug. [Troubleshooting](troubleshooting) says how to report it.
 
 ## Who says what

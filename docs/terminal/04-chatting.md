@@ -34,7 +34,7 @@ Alt+Shift+Up and Alt+Shift+Down read the mentions of you in the open buffer. `/m
 
 ## Copying
 
-`/copy` copies the last message, and `/copy 3` the third last. `-words` copies only what was said, `-time` puts the time before it, and `/copy -last 5` copies the last five. Over SSH, it goes to the computer you sit at, if its terminal allows that.
+`/copy` copies the last message, and `/copy 3` the third last. `-words` copies only what was said, `-time` puts the time before it, and `/copy -last 5` copies the last five. Over SSH, it goes to the computer you sit at, if its terminal allows that. On a text console, which has no clipboard, it goes on Fenrir's, and Fenrir+V pastes it.
 
 ## Links
 
@@ -79,6 +79,8 @@ Which of these there are depends on the text and on where you are. In an encrypt
 ## Private chats
 
 `/query ann` opens one, and Alt+Q goes to the last one.
+
+When someone writes to you, their chat opens by itself, and you stay where you are. `/set autofocus_query on` goes there, unless there is something in the line you type in. If private messages don't get a buffer of their own, `/set -default autocreate_query_level` brings that back.
 
 **Message requests:** with `/set hold_strangers on`, private messages from strangers wait until you accept them. You hear once that someone wrote. `/requests` lists who is waiting, and `/requests accept bob`, `refuse` or `ignore` decides. Friends, people you wrote to and people in your channels aren't strangers.
 

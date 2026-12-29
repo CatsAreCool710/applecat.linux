@@ -1,3 +1,4 @@
 speech	speech_through	Which screen reader AppleCat speaks through: auto for the one of the desktop or console in front, or none	auto, orca, cthulhu, fenrir, none
 speech	fenrir_socket	The path of Fenrir's socket, or nothing to look for it	
+speech	fenrir_notifications	Mentions and private messages go in Fenrir's list of notifications: in the background, always, which also speaks those on the screen a second time, or off	background, always, off
 sounds	sound_system	What plays the sounds: auto for the first that works	auto, pipewire, pulseaudio, alsa

@@ -47,6 +47,7 @@ internal sealed partial class MainWindow
         [
             new("_Speak through", LinuxSettings.Speech, "The screen reader in use", "Orca", "Cthulhu", "Fenrir", "No screen reader"),
             new("Fen_rir's socket (blank to look for it)", LinuxSettings.FenrirSocket),
+            new("Mentions and private messages in Fenrir's _notifications", LinuxSettings.Notifies, "Those that AppleCat tells it", "Also those that it reads in the terminal by itself", "None"),
         ],
         SoundFields = [new("Play sounds w_ith", LinuxSettings.Sounds, "Whatever works", "PipeWire", "PulseAudio", "ALSA")],
         Switches = Switches,
