@@ -16,7 +16,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 using System.Diagnostics;
-using System.Globalization;
 using AppleCat.Core;
 using AppleCat.Irc.Session;
 
@@ -162,28 +161,11 @@ internal sealed partial class TerminalApp
         }
         else if (_typists is { } shown && !HoldsLine)
         {
-            var text = Typists(shown.Where.TypingText);
+            var text = shown.Where.TypingText;
             _typists = text.Length == 0 ? null : (shown.Where, text);
         }
 
         return _typists is { Text.Length: > 0 } now ? $"[{Wording.Shorten(Screen.Plain(now.Text), 40)}...] " : "";
-    }
-
-    /// <summary>Two are named, and of more it only says how many, since there is one line for it.</summary>
-    /// <param name="text">"a, b and c are typing", or "a, b, c and 2 others are typing".</param>
-    internal static string Typists(string text)
-    {
-        const string End = " are typing";
-        const string And = " and ";
-        var and = text.IndexOf(And, StringComparison.Ordinal);
-        if (and < 0 || !text.EndsWith(End, StringComparison.Ordinal))
-        {
-            return text;
-        }
-
-        var rest = text[(and + And.Length)..^End.Length].Split(' ');
-        var count = text.AsSpan(0, and).Count(", ") + 1 + (rest.Length > 1 && int.TryParse(rest[0], NumberStyles.None, CultureInfo.InvariantCulture, out var others) ? others : 1);
-        return count < 3 ? text : $"{count} people are typing";
     }
 
     private void FinishEmoji()

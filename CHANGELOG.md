@@ -155,6 +155,8 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Changed
 
+- When more than two people are typing, their number is shown, such as "3 people are typing". The Typing tab of the Writing page in Settings has how many to name, or everyone, and so does `/set typing_names`.
+- An import takes over more about networks, servers and channels: which connect at the start, which channels are joined, commands on connecting and joining, modes, sending speed and certificates. Commands that start programs or scripts stay behind, and AppleCat says so.
 - Terminal: Who is typing comes at the beginning of the line you type in, beside the name of the channel, and no longer between the messages. `/set typing_place messages` puts it back there.
 - Desktop: Ctrl+Q exits AppleCat, as in other programs. The last private chat is on Ctrl+D now. Shortcuts of your own stay as they are.
 - Desktop: Keys that begin a longer shortcut, or the other way round, aren't taken from it any more. AppleCat says which shortcut is in the way and how to free it.
@@ -203,6 +205,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Fixed
 
+- An imported server without encryption is tried without it, also when the other servers of its network have it. It never answered.
 - Desktop: A box to choose from says its value in Cthulhu too, and each choice in its list says what it is instead of only "selected". Alt+Down and Alt+Up open and close the list.
 - Terminal: What Tab finds is spoken once. Orca and Cthulhu said it a second time, or the end of it, such as "/search" and then "arch". On a console, Fenrir only reads what Tab added.
 - The sound of disconnecting is heard to its end when you close AppleCat.
