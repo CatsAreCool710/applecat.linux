@@ -285,7 +285,12 @@ internal sealed partial class TerminalApp
                 case (PasteChoice.Upload or PasteChoice.Site) and var where:
                     if (!await (where == PasteChoice.Site ? _app.Uploads.PasteAsync(here, text) : _app.Uploads.SendTextAsync(here, text)))
                     {
-                        PutBack();
+                        if (!PutBack())
+                        {
+                            // Something else was begun there meanwhile.
+                            _app.KeepUnsent(here, text);
+                            RefreshHistory();
+                        }
                     }
 
                     return;
@@ -337,7 +342,7 @@ internal sealed partial class TerminalApp
         }
 
         // Nothing is lost, unless something else is there by now.
-        void PutBack()
+        bool PutBack()
         {
             var buffer = here.Buffer;
             if (_shown == buffer && _questions.Written.Length == 0)
@@ -348,6 +353,12 @@ internal sealed partial class TerminalApp
             {
                 KeepDraft(buffer, written);
             }
+            else
+            {
+                return false;
+            }
+
+            return true;
         }
     }
 

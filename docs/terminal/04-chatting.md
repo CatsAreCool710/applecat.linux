@@ -66,7 +66,7 @@ Questions where a mistake would matter need the whole word `yes`. If you pasted 
 
 Pasted lines go into the line you type in, and are only sent when you press Enter. When a text would make five messages or more, AppleCat asks what to do. Answer with a word, or its first letter:
 
-- **`upload`** puts it on the server as a file and sends the link, when the server takes files.
+- **`upload`** puts it on the server as a file and sends the link, when the server takes files or you have an upload site of your own.
 - **`line`** joins it into one line.
 - **`paste`** puts it on a paste site and sends the link. Anyone who has the link can read it.
 - **`send`** sends it as it is.
@@ -95,6 +95,8 @@ Which of these there are depends on the text and on where you are. In an encrypt
 ## People
 
 `/whois ann` tells who ann is. `/friend ann` tells you when ann comes online or leaves, and `/friend` lists your friends. `/ignore ann` hides what ann writes, `/ignore -time 30m ann` for half an hour, and `/ignore` lists who is ignored.
+
+`/whowas ann` tells who had that nick last, `/time ann` what time it is where ann is, and `/ping ann` how long a message takes to get there and back.
 
 `/names` or Alt+N lists who is in the channel.
 

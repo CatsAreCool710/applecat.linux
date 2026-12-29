@@ -16,7 +16,7 @@ A ban can be for a host, a nick, an account or a whole domain, and for a time or
     /kickban ann Enough
     /unban ann
 
-`/set ban_type` says what a ban goes by when you don't, and `custom` takes the parts you name, as in `/set ban_type custom nick domain`. With `kick_first_on_kickban`, `/kickban` kicks first. `/knockout ann` bans ann for five minutes and kicks, and `/mute -time 10m ann` lets ann stay and read.
+`/set ban_type` says what a ban goes by when you don't, and `custom` takes the parts you name, as in `/set ban_type custom nick domain`. With `kick_first_on_kickban`, `/kickban` kicks first. `/knockout ann` bans ann for five minutes and kicks, and `/mute -time 10m ann` lets ann stay and read until `/unmute ann` or the time is over.
 
 A wildcard stands for everyone who fits. More than six people need `-yes`, or what `max_wildcard_modes` says.
 
@@ -33,11 +33,13 @@ A wildcard stands for everyone who fits. More than six people need `-yes`, or wh
 
 ## Joining
 
+`/invite ann` invites ann to this channel, and `/invite` alone lists who invited you. `/cycle` leaves a channel and joins it again.
+
 `/set -section channels` lists what happens when you join one, or are invited, such as `focus_joined`, `join_on_invite` and `names_on_join`. A channel that is joined on connecting is also joined when someone invites you to it. One that is unavailable for now, as after a netsplit, is tried again every five minutes. `/rmrejoins` stops that. `/set rejoin_after_kick on` joins once more after a kick.
 
 ## Leaving
 
-`/part` leaves a channel and closes it. `/part -keep` leaves it open to read, and `/set keep_left_channels on` makes `/part` always do that. `/chanset join_on_connect off` doesn't join it any more when you connect.
+`/part` leaves a channel and closes it. `/part -keep` leaves it open to read, and `/set keep_left_channels on` makes `/part` always do that. `/partall` leaves every channel of the network. `/chanset join_on_connect off` doesn't join it any more when you connect.
 
 ## Services
 

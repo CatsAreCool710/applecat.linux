@@ -35,6 +35,7 @@ internal sealed class DialogWindow
     private readonly FormView? _above;
     private readonly FormView? _below;
     private bool _isAsking;
+    private bool _isAccepting;
 
     /// <param name="isModal">The window it belongs to waits for it.</param>
     public DialogWindow(Gtk.Window? owner, Action<string> say, Func<IDialogs, Pages> make, bool isModal)
@@ -362,13 +363,26 @@ internal sealed class DialogWindow
 
     private async void Accept()
     {
-        if (_answer.Task.IsCompleted || _pages.IsReading)
+        if (_answer.Task.IsCompleted || _pages.IsReading || _isAccepting)
         {
             return;
         }
 
         if (_pages.Check() is not { } problem)
         {
+            if (_pages.MayAccept is { } may)
+            {
+                var isAgreed = false;
+                async Task AskAsync() => isAgreed = await may();
+                _isAccepting = true;
+                await RunAsync(AskAsync());
+                _isAccepting = false;
+                if (!isAgreed || _answer.Task.IsCompleted)
+                {
+                    return;
+                }
+            }
+
             _pages.Accept();
             End(true);
             return;

@@ -85,6 +85,12 @@ internal sealed partial class TerminalApp
             };
             var isSecret = field.Kind == ExtensionSettingKind.Secret;
             var asked = label + (isSecret ? ". It isn't shown." : choices.Length > 0 ? $" ({string.Join(", ", choices)})" : "");
+            if (field.Kind == ExtensionSettingKind.Choice && field.ChoiceLabels.Length == choices.Length && !field.ChoiceLabels.SequenceEqual(choices))
+            {
+                // The word to type may not say it all.
+                asked = $"{label}:\n{string.Join('\n', choices.Zip(field.ChoiceLabels, static (c, name) => $"{c}: {name}"))}";
+            }
+
             var value = field.Usual;
             while (true)
             {

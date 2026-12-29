@@ -96,6 +96,8 @@ Changes count from the next connection. `/reconnect` makes one now, and `/help c
 
 They can all be connected at once. Ctrl+X goes to the next one, and in the status buffer it says which network your commands go to. `/lag` says how slow the connection is, and `/lag -all` that of all networks.
 
+`/allserv /away Lunch` runs a command on every connected network, and `/allchan /topic` in every channel of this one.
+
 ## Bouncers
 
 A bouncer, such as ZNC or soju, stays connected while your computer is off and keeps what you miss. [Bouncers and Ergo](bouncers) has how to use one.

@@ -23,7 +23,7 @@ What is said there stays out of the history, logs, notifications and scripts. `/
 
 ## Sending files
 
-- **To the server:** `/upload ~/Pictures/cat.jpg` uploads a file and gives you its link, with a server or bouncer that takes files. `/upload` alone says how far it is.
+- **To the server:** `/upload ~/Pictures/cat.jpg` uploads a file and gives you its link, with a server or bouncer that takes files, or with a place of your own, which `/set upload_site` names. `/upload` alone says how far it is.
 - **To a person (DCC):** `/dcc send ann ~/Pictures/cat.jpg` offers ann a file, which goes straight to them. Each of you learns the other's address, and one of you must be able to accept connections. It isn't encrypted, unless you type `/set file_encryption on` and their client can do that too.
 
 `/dcc get ann` takes the file that ann offers, and `/dcc` lists the transfers. Files go to your folder for downloads, or to what `/set file_folder` says.
