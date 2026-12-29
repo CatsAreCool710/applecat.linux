@@ -26,17 +26,12 @@ namespace AppleCat.Terminal;
 /// <summary>The layout with windows: the whole screen, split if the user wants, with bars, and nicks at the side.</summary>
 internal sealed partial class TerminalApp
 {
-    /// <summary>What does the same where AppleCat has windows. They are taken for those of the terminal, as far as it has them.</summary>
-    private static readonly string[] ForWindows =
-        ["beside", "below", "next_split", "previous_split", "prev_split", "close_split", "swap_splits", "split_size", "grid", "row_size"];
+    /// <summary>What does the same where AppleCat has windows.</summary>
+    private static readonly string[] ForWindows = ["beside", "below", "next_split", "previous_split", "prev_split", "close_split"];
 
     private static readonly string[] SplitWords =
         ["split", "unsplit", "up", "down", "left", "right", "grow", "shrink", "wider", "narrower", "balance", "zoom", "stick",
             .. ForWindows];
-
-    private const string SplitUsage = "/buffer split, split right, or either with a number or name: shows another buffer below this one, or beside it. unsplit takes one away, and unsplit all the others. "
-        + "up, down, left and right go to the one there. grow, shrink and balance change how high they are, and wider and narrower how wide. "
-        + "zoom shows only this one until you type it again. stick keeps a buffer where it is, whatever else you open";
 
     /// <summary>What was written in a conversation that is no line of it, such as answers, by the line that it came after.</summary>
     private readonly ConditionalWeakTable<Conversation, Notes> _notes = [];
@@ -176,9 +171,6 @@ internal sealed partial class TerminalApp
                 return Split(typed.After);
             case "BESIDE":
                 return Split("right " + typed.After);
-            case "SWAP_SPLITS" or "SPLIT_SIZE" or "GRID" or "ROW_SIZE":
-                Tell(SplitUsage);
-                return false;
             case "NEXT_SPLIT" or "PREVIOUS_SPLIT" or "PREV_SPLIT":
                 GoToNextPane(typed.First == "NEXT_SPLIT" ? 1 : -1);
                 return true;

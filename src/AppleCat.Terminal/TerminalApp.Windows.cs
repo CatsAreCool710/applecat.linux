@@ -329,11 +329,8 @@ internal sealed partial class TerminalApp
             case "help" when typed.Rest.TrimStart('/').Equals("quit", StringComparison.OrdinalIgnoreCase):
                 Tell("/quit [REASON]. Disconnects from every network and leaves AppleCat. The reason is for the others to see. To disconnect from one network only, type /disconnect");
                 return Done();
-            case "help" when typed.Rest.TrimStart('/').ToLowerInvariant() is "buffer" or "window":
-                return HelpWithWindowsAsync();
-            case "help" when typed.Rest.TrimStart('/').Equals("splits", StringComparison.OrdinalIgnoreCase):
-                Tell(SplitUsage);
-                return Done();
+            case "help" when typed.Rest.TrimStart('/').Equals("window", StringComparison.OrdinalIgnoreCase):
+                return Commands.TypedAsync(_app, Here, "/help buffer");
             case "guide":
                 _ = ReadGuideAsync(typed.Rest);
                 return Done();
@@ -368,13 +365,6 @@ internal sealed partial class TerminalApp
             default:
                 return DoOwnSetting(typed) ?? (isNowhere && typed.NeedsNetwork ? Problem(NoNetwork) : null);
         }
-    }
-
-    private async Task<bool> HelpWithWindowsAsync()
-    {
-        await Commands.TypedAsync(_app, Here, "/help buffer");
-        Tell(SplitUsage);
-        return true;
     }
 
     /// <summary>Writes the lines that are together in one.</summary>
