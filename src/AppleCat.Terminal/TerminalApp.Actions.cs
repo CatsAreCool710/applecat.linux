@@ -489,8 +489,14 @@ internal sealed partial class TerminalApp : IClientActions
             return;
         }
 
+        if (_app.Finding.Read(text).Problem is { } problem)
+        {
+            Tell(problem);
+            return;
+        }
+
         const int Most = 50;
-        var found = await _app.History.SearchAsync(text, limit: Most);
+        var found = await _app.Finding.SearchAsync(text, network: null, conversation: null, sender: null, asksBouncer: false, Most);
         if (found.IsEmpty)
         {
             Tell("Nothing found");

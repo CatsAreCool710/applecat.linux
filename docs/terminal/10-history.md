@@ -8,6 +8,7 @@ AppleCat keeps what was said on this computer, and starts where you left off. Pa
 - `/find dinner` goes to the last message with it in this buffer. `/find -older` and `/find -newer` go on from there.
 - `/lastlog dinner` lists the messages here with it. `-before 2 -after 2` adds those around each.
 - `/gsearch -nick ann dinner` searches everything that ann wrote. `-network`, `-channel` and `-server` choose where, the last for what your bouncer keeps.
+- Some words narrow a search down, in each of these, alone or with others: `from:ann` for who wrote it, `in:#cats` and `on:Example` for the channel and network, `before:2026-12-24`, `after:2026-12` and `during:2025` for when, `has:link`, and `mentions:me`. Words in quotes, such as `"see you there"`, are looked for as they are.
 - `/scrollback goto yesterday` goes to a day, `/scrollback goto 14:05` to a time, and `/scrollback end` back to the newest.
 - Alt+J goes to the first message you haven't read.
 
@@ -49,6 +50,16 @@ These are plain files for other programs to read. They are off until you type `/
 - **Zip:** `-zip` puts everything in one zip file, and `-password PASSWORD` encrypts it. The names of the files in it can still be seen, and not every program can open one with a password. 7-Zip can.
 
 For example, `/export -all -files month -zip` writes every buffer of the network, with a file for each month, in one zip file.
+
+## Importing old logs
+
+`/import_log ~/logs/Example/#cats.log` reads an old text log, and says what is in it, from when, and which buffer it is for. With `-yes` at the end, it goes into the history, so that you can read and search it like everything else. The usual kinds from other chat programs can be read, and AppleCat's own logs and text exports.
+
+- `-network Example -buffer #cats` before the file says where it belongs, when its name and folder don't. When several buffers share a log, each is imported by itself, with `-buffer`.
+- `-year 2019` says the year of the first line, when the days in the log have none.
+- `/import_log -stop` stops it. What was added stays, and importing it again goes on from there.
+
+What is in the history already isn't added again, so you can import a log twice. Old messages don't count as unread. Lines older than what you keep would soon be deleted again, so set `history_days` first.
 
 ## Backup
 

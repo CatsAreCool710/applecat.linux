@@ -147,6 +147,11 @@ internal sealed class DialogWindow
         Window.SetChild(Widgets.Column(0, middle, Gtk.Separator.New(Gtk.Orientation.Horizontal), buttons));
         Activity.Watch(Window);
         Window.OnKey(OnKey);
+        if (_pages.Dropped is { } dropped)
+        {
+            Window.AddController(Files.WhenDropped(dropped));
+        }
+
         Window.OnCloseRequest += (_, _) =>
         {
             if (_pages.MayClose is not null && !_answer.Task.IsCompleted)

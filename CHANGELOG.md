@@ -6,6 +6,9 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Added
 
+- Narrowing a search down: `from:ann`, `in:#cats`, `on:Example`, `before:`, `after:` and `during:` with a year, month or day, `has:link`, `mentions:me` and `"exact words"` work wherever you search.
+- Desktop: Import old logs, in the Tools menu, puts text logs from other chat programs into the history, single ones or whole folders, and says for each which channel it is for.
+- Terminal: `/import_log` puts an old text log from another chat program into the history. At first it only says what is in it.
 - Terminal: `/reopen` opens the last buffer that you closed again and joins its channel, and typed again, the one before.
 - Desktop: Reopen closed buffer, in the Buffer menu or with Ctrl+Shift+T, opens the last one again and joins its channel, as in a browser, and pressed again, the one before. Read as text has moved from that key to Ctrl+Shift+Y. If you chose keys of your own, those stay.
 - Desktop: Closing a channel that you are in can ask first, or only leave it and close it the next time. Ctrl+W can also close the window instead of the buffer. Both are in Settings, under Messages, on the Reading tab.
@@ -227,6 +230,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Fixed
 
+- Desktop: The names of channels and networks in the search window have their underscores once.
 - Deleting history says that it's done only when it is, and says so when it couldn't be done.
 - `/part #cats,Bob` never closes a private chat, and a channel stays in the list when the server couldn't be told that you leave it.
 - A message and an action with the same words at the same moment are both kept in the history. Catching up on a server that gives few messages at a time goes on until everything is there.
