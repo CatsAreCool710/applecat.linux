@@ -27,6 +27,8 @@ To go message by message, use Alt+Up and Alt+Down, and Alt+Home and Alt+End for 
 
 `/close` closes the open buffer and leaves the channel. You are back in the one you used last. `/set buffer_after_close neighbor` goes to the next one instead. `/part -keep` leaves the channel, and its messages stay open to read.
 
+`/reopen` opens the last one that you closed again, and joins the channel if you were in it. Typed again, it is the one that you closed before. That goes back to when AppleCat started, and [History and logs](history) has the older ones.
+
 ## Their order and numbers
 
 `/buffer move up` moves the open buffer one number up, and `/buffer move 5` to the fifth place. `/pin` keeps it above the others. `/layout save` has every buffer keep its number, also after a restart, and `/layout save evening` and `/layout load evening` keep several such orders.

@@ -64,6 +64,9 @@ internal sealed partial class MainWindow
 
     public bool IsOwnWindow => _main is not null;
 
+    /// <summary>Not while its keys or its menu are still being looked at.</summary>
+    public void CloseWindow() => Widgets.Later(_window.Close);
+
     public TimeSpan DoubleClickTime => TimeSpan.FromMilliseconds(Gtk.Settings.GetDefault()?.GtkDoubleClickTime ?? 0);
 
     // ---- Keys.

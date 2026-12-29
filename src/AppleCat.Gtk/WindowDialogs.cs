@@ -63,7 +63,8 @@ internal class WindowDialogs(Func<Gtk.Window> owner, Action<string> say) : IDial
         }
     }
 
-    public async Task<bool> AgreesAsync(string question, bool isRisky = false) => await ChooseAsync(question, isRisky ? 0 : 1, ["No", "Yes"]) == 1;
+    public async Task<bool> AgreesAsync(string question, bool isRisky = false, string yes = "") =>
+        await ChooseAsync(question, isRisky ? 0 : 1, yes.Length > 0 ? ["Cancel", yes] : ["No", "Yes"]) == 1;
 
     public Task<bool?> AskToSaveAsync(string question) => ChooseAsync(question, 2, "_Save", "_Don't save");
 

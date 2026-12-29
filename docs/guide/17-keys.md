@@ -47,7 +47,7 @@ Most of these can be changed on the Keyboard shortcuts page of Settings, which c
 - **F3**: Find older
 - **Shift+F3**: Find newer
 - **F4**: View message
-- **Ctrl+Shift+T**: Read as text
+- **Ctrl+Shift+Y**: Read as text
 - **Ctrl+Shift+J**: Emoji
 - **Ctrl+B**: Bold
 - **Ctrl+Shift+I**: Italic
@@ -82,6 +82,7 @@ Most of these can be changed on the Keyboard shortcuts page of Settings, which c
 - **Ctrl+Shift+Page down**: Move down
 - **Alt+Enter**: Buffer settings
 - **Ctrl+W**: Close
+- **Ctrl+Shift+T**: Reopen closed buffer
 
 ## Go menu
 

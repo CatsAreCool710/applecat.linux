@@ -69,7 +69,7 @@ internal sealed partial class TerminalApp
         await _loop.YieldAsync();
         if (question.Fields.Count == 0)
         {
-            return await _questions.AgreesAsync(question.Text.Length > 0 ? question.Text : question.Title, isRisky: true) ? [] : null;
+            return await _questions.AgreesAsync(ScriptPages.WordsOf(question), isRisky: true) ? [] : null;
         }
 
         Tell(question.Text.Length > 0 ? $"{question.Title}\n{question.Text}" : question.Title);

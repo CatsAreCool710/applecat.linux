@@ -87,6 +87,7 @@ key chat
 key clear
 key close
 key close_split
+key close_window
 key color
 key commands
 key connect
@@ -172,6 +173,7 @@ key read_as_text
 key reconnect
 key redo
 key register
+key reopen
 key repeat
 key reply
 key restore

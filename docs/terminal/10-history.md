@@ -17,6 +17,7 @@ When you keep it for less time or in less space than before, AppleCat first says
 
 ## Channels and chats that you closed
 
+- `/reopen` opens the last one again and joins its channel, as long as AppleCat hasn't been closed since.
 - `/history list -closed` lists those that you closed and whose history is still there. Without `-closed`, the open ones are listed too.
 - `/history open #cats` opens one to read it, without joining the channel.
 - `/export -buffer #cats` writes it to a file.
