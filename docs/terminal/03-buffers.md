@@ -11,7 +11,7 @@ You see the open buffer, and what is said about the others: mentions, private me
 - **Alt+1 to Alt+0** open the first ten buffers, and `/buffer 12` or `/12` any of them.
 - **Alt+Left and Alt+Right,** or Ctrl+P and Ctrl+N, go to the previous and next one.
 - **Alt+A** goes to the next one with something unread, mentions and private messages first.
-- **Alt+Z** goes back to the one you were in before, and Alt+Q to the last private chat.
+- **Alt+Z** goes back to the one you were in before, and Alt+Q to the last private chat. Pressed again, it goes to the one before, and after all of them back to where you were, so with one private chat it goes there and back.
 - **Alt+W** lists all buffers with their numbers, as `/buffer` does.
 - **`/goto cats`** opens the one with cats in its name.
 

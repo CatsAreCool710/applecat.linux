@@ -39,7 +39,12 @@ A message that starts with `/` is a command. Tab finishes the name of one that y
 - `/ignore ann` hides what ann writes.
 - `/disconnect` disconnects from this network. `/quit` disconnects from all of them and leaves AppleCat.
 
-`/help` and a command's name explains it, as in `/help join`.
+`/help` and a name explains it, and is always read in full:
+
+- `/help join`: a command, with examples
+- `/help timestamps`: a subject. It tells how it works and which settings it has. `/help speech`, `/help sounds` and `/help away` are others, and `/help topics` lists more
+- `/help autofocus_query`: a setting, what it can be, what it is now, and how to change it
+- `/help plugin NowPlaying`: a plugin, with its commands, settings, texts and variables. For a script it is `/help script` and its name
 
 ## When you can't join or talk
 

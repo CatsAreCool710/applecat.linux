@@ -79,7 +79,13 @@ internal sealed partial class TerminalApp
         NamedSetting<Preferences>? Find(string name) => TerminalOptions.All.FirstOrDefault(o => o.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
         if (typed.Name == "help" && Find(typed.Rest.TrimStart('/')) is { } asked)
         {
-            return Task.FromResult(Told($"/{asked.Name} [{(asked.Choices.IsEmpty ? "VALUE" : string.Join(", ", asked.Choices))}]. {asked.About}. Now {NowOf(asked)}"));
+            var (value, now) = (asked.Read(_app.Preferences), NowOf(asked));
+            return Task.FromResult(Told(string.Join('\n',
+            [
+                .. SettingHelp.For(_app, asked.Name, Here) ?? [],
+                .. value.Length > 0 && now != value ? (string[])[$"Now it is {now}"] : [],
+                $"/{asked.Name} shows it too, and /{asked.Name} VALUE changes it",
+            ])));
         }
 
         return Find(typed.Name) is not { } setting ? null

@@ -6,6 +6,9 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Added
 
+- **Help for everything that can be set:** `/help` and the name of a setting tells what it can be, what it is now and how to change it, with examples. `/help timestamps`, `/help speech` and other subjects tell how things work and which settings they have.
+- **Help for scripts and plugins:** `/help plugin NowPlaying` tells its commands, settings, texts and variables, with examples, and `/help np` tells about one command. For a script it is `/help script` and its name. `/set -preset NowPlaying.format` lists the texts that it offers and takes one of them, and `/set -add` and `-remove` work for its lists.
+- Desktop: The Commands window has the settings by subject, and How to use it, in the window for scripts and plugins, shows the help of one as a page.
 - Terminal: Alt+L opens the link in a message in your browser, and Alt+U copies it. When there are several, AppleCat asks which.
 - Terminal: Alt+C copies the message you went to, and Alt+M marks the first of several to copy.
 - You can go to a private chat as soon as it opens, such as when someone writes to you, with `/set autofocus_query on` or, on the desktop, under Messages, Private chats in Settings. It is off at first, and leaves you where you are while there is something in the message box.
@@ -179,6 +182,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Changed
 
+- Terminal: Alt+Q, and on the desktop Ctrl+D, goes back to where you were after the last private chat. With one private chat, it goes there and back.
 - Terminal: The topic is in one line at the very top of the screen, about the buffer you are in. In private chats, and where there is no topic, it has the name. `/set topic_bar_parts` says what else is in it, such as who is typing or the time.
 - Terminal: `/set screen_reader on` leaves the top line on. If it was off because of that, it is on again, and `/set topic_bar off` takes it away.
 - Terminal: `/set typing_place top` puts who is typing at the beginning of the top line.
@@ -238,6 +242,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Fixed
 
+- With `autofocus_query` on, AppleCat also goes to a private chat that opens a moment after you typed `/msg`.
 - When AppleCat's data folder was copied from another computer, AppleCat says that the key to the saved passwords isn't on this one, and what to do. It no longer blames a locked keyring.
 - Terminal: When no browser can open a link, AppleCat says so and shows the whole link.
 - Terminal: AppleCat only says that it copied something when a program took it. When it sends text to the terminal instead, it says that.

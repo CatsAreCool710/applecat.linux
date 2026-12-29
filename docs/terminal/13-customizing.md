@@ -62,6 +62,14 @@ A [variable](variables) is a name with a `$` in front that AppleCat fills in, su
 - `/script refresh` and `/plugin refresh` look for what is new there right away.
 - `/set` and the name of one lists its settings.
 
+`/help plugin` and the name of a plugin tells how to use it, and `/help script` does that for a script. All of it can be set by typing:
+
+- `/help plugin NowPlaying`: its commands, settings, texts and variables, with examples
+- `/help NowPlaying.format`: one setting. `/set NowPlaying.format` shows what it is now
+- `/set -preset NowPlaying.format`: the texts that it offers, with what each would say now. Put a number or name after it to take one
+- `/set NowPlaying.format /me is listening to $title[ by $artist]`: a text of your own. What starts with `$` is filled in, and a part in square brackets is left out when there is nothing to fill in
+- `/chanset NowPlaying.announce on`: a setting that every channel and private chat has for itself
+
 Some need a key for a site. Each signs in with a command of its own, such as `/roomtemp signin`, and `/roomtemp signout` forgets it. AppleCat keeps the key encrypted. No script or plugin asks for the password of your account.
 
 What a script or plugin shows as a list or a window is written as numbered lines here. Type the number of what you want, or press Enter to close it.

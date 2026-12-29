@@ -463,7 +463,7 @@ internal sealed partial class TerminalApp : IClientActions
     private void TellCommands() => Tell(
         $"Commands: {string.Join(", ", Commands.Offered(_app).Select(c => c.Name).Order(StringComparer.Ordinal))}\n"
         + $"In the terminal: {string.Join(", ", _actions.Where(a => !a.Id.StartsWith("conversation_", StringComparison.Ordinal)).Select(a => a.Id).Order(StringComparer.Ordinal))}\n"
-        + "Type /help and a command to see how to use it, /shortcuts for the keys, /set for the settings, and /guide for the guide");
+        + "Type /help and a command, a setting or a subject such as timestamps to read about it, /help topics for the subjects, /shortcuts for the keys, /set for the settings, and /guide for the guide");
 
     private void TellKeys()
     {
