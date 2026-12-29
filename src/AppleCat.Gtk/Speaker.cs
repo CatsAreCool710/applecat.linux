@@ -49,7 +49,11 @@ internal sealed class Speaker : ISpeaker, IDisposable
 
     public bool IsHeard => _readers.IsThere;
 
-    public Task WatchAsync() => _readers.WatchAsync();
+    public Task WatchAsync()
+    {
+        ChoiceBox.HasOrca = () => _readers.HasOrca;
+        return _readers.WatchAsync();
+    }
 
     /// <summary>Uses what the user has chosen to speak through.</summary>
     public void Use(Preferences preferences) => _readers.Use(preferences);

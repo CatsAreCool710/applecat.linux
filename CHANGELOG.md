@@ -42,7 +42,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - Desktop: The icon in the dock or panel shows how many messages wait and asks for attention when one comes, where the dock or panel can do that. `/set taskbar_count` and `/set flash_taskbar` turn it off.
 - Desktop: AppleCat checks spelling in the message box, with the dictionaries that are installed for all programs, such as those from hunspell packages. What is wrong has a wavy underline, which screen readers tell of too, and the menu has suggestions, ignores a word or adds it to your dictionary. `/set spelling off` turns it off, and `/set spelling_language` chooses the language.
 - Desktop: Typing the first letters goes to a nick or a buffer in its list. The back button of the mouse goes to the last viewed buffer, and pointing at a name that is cut short shows all of it.
-- Desktop: A shortcut can have any number of keys, such as Ctrl+D, C, X, also for what is in the menus. Each step is spoken, and Escape cancels it.
+- Desktop: A shortcut can have any number of keys, such as Ctrl+S, C, X, also for what is in the menus. Each step is spoken, and Escape cancels it.
 - Desktop: Network settings is in the AppleCat menu. Starting at login and opening irc: links can have shortcuts too.
 - Desktop: Several files can be chosen to upload at once.
 - Desktop: Go to buffer says the first match while you type, and adds the network when there are several.
@@ -156,7 +156,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 ### Changed
 
 - Desktop: Keys that begin a longer shortcut, or the other way round, aren't taken from it any more. AppleCat says which shortcut is in the way and how to free it.
-- Desktop: Menus show shortcuts of several keys, such as Ctrl+D, C.
+- Desktop: Menus show shortcuts of several keys, such as Ctrl+S, C.
 - Desktop: What a sound was is shown beside an answer in the status bar, and not in its place.
 - Desktop: The mouse can't make a split too small to read in.
 - Buffer is the word for everything in the list now: servers, channels, private chats and what you make yourself. The command is `/buffer`. `/window`, `/w` and `/wc` still work.
@@ -201,6 +201,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Fixed
 
+- Desktop: A box to choose from says its value in Cthulhu too, and each choice in its list says what it is instead of only "selected". Alt+Down and Alt+Up open and close the list.
 - The sound of disconnecting is heard to its end when you close AppleCat.
 - Desktop: Go to buffer and the channel list stay open when nothing is selected, and say so.
 - Desktop: Lists and pages of scripts leave the keyboard with the program that you are in.

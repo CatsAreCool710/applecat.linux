@@ -147,8 +147,7 @@ internal sealed class FormView
 
     private Gtk.Box Make(ChoiceField field)
     {
-        var box = Gtk.DropDown.NewFromStrings([.. field.Choices]);
-        box.Selected = (uint)field.Value;
+        var box = ChoiceBox.Make(field.Choices, field.Value);
         var isFilling = false;
         box.OnNew("selected", () =>
         {
@@ -172,41 +171,7 @@ internal sealed class FormView
             }
         };
         box.Halign = Gtk.Align.Start;
-        OpenAtChoice(box);
         return Labeled(field, box);
-    }
-
-    /// <summary>GTK opens the list at its first item, whatever is chosen, and loses the first arrow key.</summary>
-    private static void OpenAtChoice(Gtk.DropDown box)
-    {
-        if (Within<Gtk.Popover>(box) is not { } popover || Within<Gtk.ListView>(popover) is not { } list)
-        {
-            return;
-        }
-
-        popover.OnMap += (_, _) => GLib.Functions.IdleAdd(GLib.Constants.PRIORITY_DEFAULT_IDLE, () =>
-        {
-            if (popover.GetMapped() && box.Selected != Gtk.Constants.INVALID_LIST_POSITION)
-            {
-                list.ScrollTo(box.Selected, Gtk.ListScrollFlags.Focus | Gtk.ListScrollFlags.Select, null);
-            }
-
-            return false;
-        });
-    }
-
-    private static T? Within<T>(Gtk.Widget parent)
-        where T : Gtk.Widget
-    {
-        for (var child = parent.GetFirstChild(); child is not null; child = child.GetNextSibling())
-        {
-            if ((child as T ?? Within<T>(child)) is { } found)
-            {
-                return found;
-            }
-        }
-
-        return null;
     }
 
     private Gtk.Box Make(TextField field) => field.HasLines ? Lines(field) : field.IsSecret ? Secret(field) : Entry(field);

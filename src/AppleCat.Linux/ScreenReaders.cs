@@ -57,8 +57,17 @@ public sealed class ScreenReaders : IDisposable
     /// <summary>One of them is there, and takes text.</summary>
     public bool IsThere => Chosen().Any();
 
-    /// <summary>It is one of the desktop, which can miss what changes in a terminal.</summary>
+    /// <summary>It is Orca, which leaves out what changes in a terminal after some keys.</summary>
+    public bool IsOrca => Chosen().FirstOrDefault() == SpeechThrough.Orca;
+
+    /// <summary>It is Fenrir, which also reads what goes away.</summary>
+    public bool IsFenrir => Chosen().FirstOrDefault() == SpeechThrough.Fenrir;
+
+    /// <summary>It is one of the desktop, which can take text at any time.</summary>
     public bool IsOfDesktop => Chosen().FirstOrDefault() is SpeechThrough.Orca or SpeechThrough.Cthulhu;
+
+    /// <summary>Orca runs, whatever is spoken through.</summary>
+    public bool HasOrca => _desktop.Has(SpeechThrough.Orca);
 
     /// <summary>Starts to look out for them, as they can come and go.</summary>
     public Task WatchAsync() => _desktop.WatchAsync();
