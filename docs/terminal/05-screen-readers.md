@@ -41,6 +41,12 @@ Fenrir remembers the mentions and private messages that AppleCat tells it while 
 
 `/set fenrir_notifications always` also puts those there that come while AppleCat is on the screen, in another buffer than the open one. You hear them twice then, as Fenrir has read them already. `/set fenrir_notifications off` puts none there. An encrypted message only goes there with `/set notify_encrypted on`.
 
+If nothing goes there:
+
+- **In GNU Screen in a terminal window of the desktop,** AppleCat can't tell when another window of the desktop is in front, as Screen doesn't pass that on. Type `/set fenrir_notifications always`.
+- **With Orca or Cthulhu running too,** they get the messages on the desktop. `/set speech_through fenrir` gives them to Fenrir.
+- **With `speech_background` off,** nothing is handed over in the background, so nothing is remembered either.
+
 ## The fallback voice
 
 With no screen reader running, AppleCat is silent. `/set speech_fallback_voice on` turns on a voice for that, which also speaks what is on the screen. It comes from Speech Dispatcher, and is off at first. It speaks whenever AppleCat reaches neither Fenrir, Orca nor Cthulhu directly, so leave it off with another screen reader or an older Orca, or both speak. `voice`, `voice_speed`, `voice_pitch` and `voice_volume` say how it sounds.
