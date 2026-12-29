@@ -13,7 +13,7 @@ AppleCat keeps what was said on this computer, and starts where you left off. Pa
 
 These settings say what is kept: `keep_history` turns it on or off, `history_days` is how long, `history_size` how much, and `history_fetch` how much to get from the server after you were away. Encrypted buffers are left out unless you type `/set keep_encrypted on`.
 
-`/history list` lists every buffer with history, also those that are closed. `/deletehistory #cats` says how much there is of one, and with `-yes` deletes it.
+`/history list` lists every buffer with history, also those that are closed, and `/history list -closed` only those. `/history open #cats` opens one to read it, without joining the channel. `/deletehistory #cats` says how much there is of one, and with `-yes` deletes it.
 
 `/clear` empties the screen of this buffer, and the history stays.
 
