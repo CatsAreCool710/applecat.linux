@@ -22,8 +22,9 @@ using AppleCat.Irc.Text;
 namespace AppleCat.Desktop;
 
 /// <summary>
-/// Buttons for how the text in the message box looks. Tab stops once at all of them, and the arrows go
-/// from one to the next. After each, the keyboard is back in the message box, to go on typing.
+/// Buttons for how the text in the message box looks. They are for the mouse and for looking around with a
+/// screen reader: Tab passes them by, as everything they do has a key and is in the menus. After each, the
+/// keyboard is back in the message box, to go on typing.
 /// </summary>
 internal sealed class FormatBar
 {
@@ -51,19 +52,11 @@ internal sealed class FormatBar
             button.SetChild(face);
             button.Named(action.Name);
             button.OnClicked += (_, _) => use(() => Press(actions, id));
-            button.Focusable = _buttons.Count == 0;
+            button.Focusable = false;
             _buttons.Add((button, code));
             _row.Append(button);
         }
 
-        _row.OnKey(keys => keys.ToString() switch
-        {
-            "Right" => Move(1),
-            "Left" => Move(-1),
-            "Home" => Move(-_buttons.Count),
-            "End" => Move(_buttons.Count),
-            _ => false,
-        });
         ShowKeys(actions);
         box.Moved += Update;
     }
@@ -125,19 +118,5 @@ internal sealed class FormatBar
         }
 
         Update();
-    }
-
-    private bool Move(int by)
-    {
-        var at = _buttons.FindIndex(b => b.Button.HasFocus);
-        var to = Math.Clamp(at + by, 0, _buttons.Count - 1);
-        if (at >= 0 && to != at)
-        {
-            _buttons[to].Button.Focusable = true;
-            _buttons[to].Button.GrabFocus();
-            _buttons[at].Button.Focusable = false;
-        }
-
-        return at >= 0;
     }
 }

@@ -53,7 +53,7 @@ By command:
 
 Ctrl+K opens the colors for a message. All 99 are there by name, for the text and for what is behind it, and Exact text color and Exact background take any other. With text selected, only that gets the color.
 
-While there is formatting in the message box, a line above it shows how the message will look. The box itself stays plain text. Buttons for formatting, color and emoji are below the box. They are one Tab stop, with the arrow keys inside. Both can be turned off under Writing, Typing in Settings, or with `/set format_preview off` and `/set format_bar off`.
+While there is formatting in the message box, a line above it shows how the message will look. The box itself stays plain text. Buttons for bold, italic, underline, strikethrough, color and emoji are below the box, for the mouse. Both can be turned off under Writing, Typing in Settings, or with `/set format_preview off` and `/set format_bar off`.
 
 Ctrl+Shift+J opens the emoji, with a field to find one by name.
 
