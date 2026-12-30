@@ -130,7 +130,8 @@ public sealed record Start(string Folder, string? Link, bool TakesOver = false, 
 
     /// <summary>Opens what is in a data folder. Its settings, passwords and history are read, but nothing is connected to yet.</summary>
     /// <param name="bouncerPlace">Where the bouncer is in the menus, for hints about it.</param>
-    public static Opened Open(string folder, ISpeaker speaker, Func<Task> pause, string bouncerPlace = "")
+    /// <param name="hasOwnStatus">The program always shows what servers write, in a place of its own.</param>
+    public static Opened Open(string folder, ISpeaker speaker, Func<Task> pause, string bouncerPlace = "", bool hasOwnStatus = false)
     {
         string? problem = null;
         try
@@ -147,7 +148,7 @@ public sealed record Start(string Folder, string? Link, bool TakesOver = false, 
         var store = new SettingsStore(folder);
         var settings = store.Load();
         var secrets = LinuxSecrets.Open(folder);
-        var app = new ChatApp(settings, store, secrets, new PromiseStore(folder), new HistoryStore(Path.Combine(folder, "history.db")), speaker)
+        var app = new ChatApp(settings, store, secrets, new PromiseStore(folder), new HistoryStore(Path.Combine(folder, "history.db")), speaker, hasOwnStatus: hasOwnStatus)
         {
             DataFolder = folder,
             SystemSettings = LinuxSettings.All,

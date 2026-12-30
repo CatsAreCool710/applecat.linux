@@ -411,14 +411,38 @@ internal sealed partial class TerminalApp
                 return GoToNumber(wanted);
             case "GOTO" when IsStatus(typed.After):
                 return Go(_status.Window, "");
+            case "STATUS":
+                return GoToStatus(typed.After);
+            case "CLOSE" when typed.After.Length > 0 && char.IsAsciiDigit(typed.After[0]):
+                // The core closes them by number, from here too.
+                return null;
             case "MOVE" when _shown != _status.Window:
                 return MoveWindow(typed.After);
-            case "CLOSE" or "NUMBER" or "MOVE" when _shown == _status.Window:
+            case "CLOSE" or "NUMBER" or "MOVE" or "PROTECT" when _shown == _status.Window:
                 Tell("The status buffer stays open, and is always number 1");
                 return false;
             default:
                 return null;
         }
+    }
+
+    /// <summary>"/buffer status": the status buffer, with commands going to that network when one is named.</summary>
+    private bool GoToStatus(string name)
+    {
+        if (name.Length == 0)
+        {
+            return Go(_status.Window, "");
+        }
+
+        if (_status.Networks.FirstOrDefault(n => n.Title.Equals(name, StringComparison.OrdinalIgnoreCase)) is not { } network)
+        {
+            Tell($"There is no network {Wording.Shorten(name, 40)}");
+            return false;
+        }
+
+        _app.Current = network.Server;
+        Tell(Wording.StateOf(network));
+        return true;
     }
 
     private bool MoveWindow(string where)

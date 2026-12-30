@@ -97,7 +97,7 @@ internal sealed class ConversationRow : IRow<Conversation>
         _name.Mark("unread-count", unread.Length > 0);
         _mark.Show(colors.MarkOf(c));
         _icon.Show(c.Kind == ConversationKind.Server ? c.Network.App.Avatars.OfNetwork(c.Network) : default);
-        _kind.Show(c.Network.App.Preferences.ShowsIcons && !_icon.Widget.Visible ? [(Icons.Of(c.Kind), Theme.ColorsOf(c.Network.App.Preferences).Dim)] : []);
+        _kind.Show(c.Network.App.Preferences.ShowsIcons && !_icon.Widget.Visible ? [(Icons.Of(c), Theme.ColorsOf(c.Network.App.Preferences).Dim)] : []);
         if (_tree is not null)
         {
             _shown = c;

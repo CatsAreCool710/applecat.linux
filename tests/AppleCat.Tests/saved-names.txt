@@ -250,6 +250,7 @@ key previous_activity
 key previous_area
 key previous_network
 key previous_split
+key protected
 key raw
 key react
 key read_as_text
@@ -284,6 +285,7 @@ key split_grid
 key start_at_login
 key status
 key status_bar
+key status_window
 key strikethrough
 key swap_splits
 key timers

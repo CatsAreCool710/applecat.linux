@@ -2,7 +2,7 @@
 
 Everything that you have open is a buffer: the status buffer, each channel and each private chat. `/window` and `/w` work as well as `/buffer`, and `/wc` closes one.
 
-The status buffer is always number 1. What servers say comes there, and commands that you type there go to the network you used last. Ctrl+X goes to the next network.
+The status buffer is always number 1. What servers say comes there, and commands that you type there go to the network you used last. Ctrl+X goes to the next network, and `/buffer status example` to the one you name. The status buffer never closes.
 
 You see the open buffer, and what is said about the others: mentions, private messages, and whatever else you choose with the [speech settings](speech-sounds). When you go to another buffer, it shows what you haven't seen there.
 
@@ -31,6 +31,8 @@ To go message by message, use Alt+Up and Alt+Down, and Alt+Home and Alt+End for 
 
 `/close` closes the open buffer and leaves the channel. You are back in the one you used last. `/set buffer_after_close neighbor` goes to the next one instead. `/part -keep` leaves the channel, and its messages stay open to read.
 
+`/buffer close 5 10` closes the buffers from 5 to 10. `/buffer protect` keeps the open one from being closed until you type `/buffer protect off`.
+
 `/reopen` opens the last one that you closed again, and joins the channel if you were in it. Typed again, it is the one that you closed before. That goes back to when AppleCat started, and [History and logs](history) has the older ones.
 
 ## Their order and numbers
@@ -49,6 +51,15 @@ To go message by message, use Alt+Up and Alt+Down, and Alt+Home and Alt+End for 
 - `/buffer add #birds` and `/buffer remove #birds` change what is in it.
 - `/buffer name animals` gives it another name.
 - `/buffer close` closes it. Its channels stay joined, and have places of their own again.
+
+Any channel or private chat can take others into its buffer in the same way: `/buffer add #dogs` in #cats puts both in one. Such a buffer is called after what is in it, and when only one is left, that has its own buffer again.
+
+- `/join -window #dogs` and `/query -window ann` open one in the buffer where you are.
+- `/buffer item move 3` moves the channel you type to into buffer 3.
+- `/set autoclose_windows on` closes a buffer that you made with the last channel in it.
+- `/set print_active_channel off` leaves out the name of the channel at messages of the one you type to.
+
+When someone who is in several channels of a buffer quits or takes a new nick, that is one line there, with the names of the channels. `/set show_joins_once on` does the same for joining and leaving.
 
 A buffer can also take lines of some kinds from everywhere. `/buffer new notices NOTICES` makes one that has all notices. `/help own_buffers` and `/help levels` have more.
 

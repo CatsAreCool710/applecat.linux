@@ -43,6 +43,9 @@ internal sealed class StatusWindow
         app.Networks.Remove(nowhere);
         app.Settings.Networks.Remove(nowhere.Config);
         Window = nowhere.Server;
+
+        // Those of the core are other ones, as every network has a buffer there.
+        app.Numbering = () => Numbered;
         foreach (var network in app.Networks)
         {
             Watch(network);
@@ -76,7 +79,7 @@ internal sealed class StatusWindow
     public IReadOnlyList<ChatNetwork> Networks => [.. _app.Networks.Where(n => n.IsShown)];
 
     /// <summary>The window that a conversation of the core is shown in.</summary>
-    public Conversation ViewOf(Conversation? conversation) => conversation is null or { Kind: ConversationKind.Server } ? Window : conversation.Buffer;
+    public Conversation ViewOf(Conversation? conversation) => conversation is null or { IsStatus: true } ? Window : conversation.Buffer;
 
     /// <summary>
     /// The windows by number. This one is the first, and the others fill the places after it, except
@@ -86,7 +89,7 @@ internal sealed class StatusWindow
     {
         get
         {
-            var all = _app.Conversations.Where(c => c.Kind != ConversationKind.Server).ToList();
+            var all = _app.Conversations.Where(c => !c.IsStatus).ToList();
             var fixedOnes = new Dictionary<int, Conversation>();
             foreach (var one in all.Where(c => c.Number > 1))
             {

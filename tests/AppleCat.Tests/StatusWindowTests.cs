@@ -116,6 +116,42 @@ public sealed class StatusWindowTests
     });
 
     [Fact]
+    public void What_was_chosen_for_status_windows_on_the_desktop_changes_nothing_in_the_terminal() => OneThread.Run(async () =>
+    {
+        // Both use the same settings, and there it was closed and is one for all networks.
+        var settings = new Settings { Networks = [new NetworkConfig { Name = "Net", Host = "irc.example.org", Nick = "me", HidesStatus = true }], Windows = [new WindowConfig { IsStatus = true, IsClosed = true }] };
+        settings.Preferences.UsesStatusWindow = true;
+        await using var app = new TestApp(settings: settings, hasOwnStatus: true);
+        app.Network.IsShown = true;
+        var status = new StatusWindow(app.App);
+        Assert.True(app.Network.Server.IsListed);
+        Assert.Null(app.App.StatusWindow);
+        Assert.Equal([status.Window], status.Numbered);
+        app.Network.Print(app.Network.Server, LineKind.Info, Levels.Crap, "one");
+        Assert.Equal("one", status.Window.Lines[^1].Text);
+        Assert.True(settings.Networks[0].HidesStatus && settings.Windows[0].IsClosed);
+    });
+
+    [Fact]
+    public void Commands_take_the_numbers_that_the_terminal_shows() => OneThread.Run(async () =>
+    {
+        await using var app = new TestApp(hasOwnStatus: true);
+        app.Network.IsShown = true;
+        var status = new StatusWindow(app.App);
+        var (ann, bob, joe) = (app.Network.OpenChat("ann"), app.Network.OpenChat("bob"), app.Network.OpenChat("joe"));
+        bob.IsProtected = true;
+        app.App.Current = joe;
+
+        // Number 1 is the status buffer, which stays.
+        Assert.True(await Commands.TypedAsync(app.App, joe, "/buffer close 1 3"));
+        Assert.Equal([status.Window, bob, joe], status.Numbered);
+        Assert.False(await Commands.TypedAsync(app.App, joe, "/buffer item move 1"));
+        Assert.True(await Commands.TypedAsync(app.App, joe, "/buffer item move 2"));
+        Assert.Same(bob.Buffer, joe.Buffer);
+        Assert.Equal([status.Window, bob.Buffer], status.Numbered);
+    });
+
+    [Fact]
     public void What_every_server_says_is_in_it() => OneThread.Run(async () =>
     {
         await using var app = new TestApp();

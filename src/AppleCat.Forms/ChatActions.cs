@@ -182,7 +182,7 @@ public sealed partial class ChatActions : IClientActions, IDisposable
     private const string DirectMenu = "_DCC";
 
     /// <summary>Where the open conversation is among the others.</summary>
-    private const string OrderMenu = "_Window order";
+    private const string OrderMenu = "Order and vie_w";
 
     private const string MuteMenu = "_Mute";
 
@@ -201,7 +201,7 @@ public sealed partial class ChatActions : IClientActions, IDisposable
         ("E_dit", ["undo", "redo", "", "cut", "copy_text", "copy_link", "paste", "select_all", "", "send", "", "search", "find_older", "find_newer", "", "view_message", "read_as_text", "show_picture", "bookmark", "", "emoji", "bold", "italic", "underline", "strikethrough", "monospace", "reverse", "color", "plain"]),
         ("_View", ["full_screen", "own_window", "split_beside", "split_below", "next_split", "previous_split", "swap_splits", "split_grid", "close_split", "", "conversation_list", "unread_only", "nick_list", "fit_lists", "topic_bar", "status_bar", "always_on_top", "", "zoom_in", "zoom_out", "default_zoom"]),
         (BufferMenuTitle, BufferIds),
-        ("_Go", ["go_to", "next", "previous", "next_network", "previous_network", "last_window", "last_query", "next_channel", "activity", "previous_activity", "", "first_unread", "mentions_window", "links_window", "bookmarks", "", "messages", "next_area", "previous_area"]),
+        ("_Go", ["go_to", "next", "previous", "next_network", "previous_network", "last_window", "last_query", "next_channel", "status_window", "activity", "previous_activity", "", "first_unread", "mentions_window", "links_window", "bookmarks", "", "messages", "next_area", "previous_area"]),
         ("_Speech", ["speech", "speech_background", "do_not_disturb", "", "repeat", "earlier_speech", "status", "lag"]),
         (ToolsMenu, ["files", "scripts", "ignored", "message_requests", "timers", "scheduled", "saved_history", "import_logs", "operator", "capabilities", "raw", "", "backup", "restore"]),
         (ExtrasMenu, []),
@@ -864,7 +864,7 @@ public sealed partial class ChatActions : IClientActions, IDisposable
             _window.Say("Full screen " + (isOn ? "on" : "off"));
         }, isOn: () => _window.IsFullScreen);
         Add("new_window", "New _buffer…", "", () => _ = MakeBufferAsync(), () => _app.Networks.Count > 0);
-        Add("change_window", "Chan_ge buffer…", "", () => _ = OwnBufferPages.ChangeAsync(_window, _app, Shown!.Buffer), () => Shown?.Buffer.Window is not null);
+        Add("change_window", "Chan_ge buffer…", "", () => _ = OwnBufferPages.ChangeAsync(_window, _app, Shown!.Buffer), () => Shown is { IsTalk: true } or { Buffer.Window.IsStatus: false }, group: OrderMenu);
         Add("nick_list", "Nick l_ist", "Ctrl+Shift+P", () => Toggle("Nick list", p => p.ShowsPeople = !p.ShowsPeople), isOn: () => _app.Preferences.ShowsPeople);
         Add("conversation_list", "Buffer li_st", "", () => Toggle("Buffer list", p => p.ShowsConversations = !p.ShowsConversations), isOn: () => _app.Preferences.ShowsConversations);
         Add("unread_only", "Only unr_ead buffers in the list", "", () => Toggle("Only unread buffers in the list", p => p.TreeFilter = p.TreeFilter == TreeFilter.All ? TreeFilter.Unread : TreeFilter.All),
@@ -910,14 +910,15 @@ public sealed partial class ChatActions : IClientActions, IDisposable
         Add("mute_here", "Mute _everything here", "", () => SwitchMute(Shown!), HasShown, () => Shown?.IsMuted == true, MuteMenu);
         Add("mute_for", "Mute everything _for…", "", () => _ = MuteForAsync(Shown!), HasShown, group: MuteMenu);
         Add("encryption", "Encr_yption…", "", () => _ = EncryptionPages.ShowAsync(_window, Shown!), () => Shown is { IsTalk: true, Kind: not ConversationKind.Direct });
-        Add("pinned", "Pi_nned", "", () => SwitchPin(Shown!.Buffer), () => Shown is { IsTalk: true, IsPart: false }, () => Shown?.IsPinned == true);
+        Add("pinned", "Pi_nned", "", () => SwitchPin(Shown!.Buffer), () => Shown is { IsTalk: true, IsPart: false }, () => Shown?.IsPinned == true, OrderMenu);
         Add("move_up", "Move _up", "Ctrl+Shift+Page up", () => Move(-1), HasShown, group: OrderMenu);
         Add("move_down", "Move _down", "Ctrl+Shift+Page down", () => Move(1), HasShown, group: OrderMenu);
         Add("layouts", "_Layouts…", "", () => LayoutPages.Open(_window, _app), group: OrderMenu);
+        Add("protected", "Protect _from closing", "", () => SwitchProtection(Shown!.Buffer), HasShown, () => Shown?.Buffer.IsProtected == true, OrderMenu);
         Add("conversation_settings", "Buffer s_ettings…", "Alt+Enter", () => _ = ConversationPages.ShowAsync(_window, Shown!), HasShown);
         Add("leave", "Lea_ve but keep open", "", () => _ = Shown!.Network.LeaveAsync(Shown, staysOpen: true), () => IsChannel() && Shown!.IsIn);
         Add("detach_channel", "Detach", "", () => _ = DetachAsync(Shown!), () => CanDetach(Shown));
-        Add("close", "_Close", "Ctrl+W", () => _ = Shown!.Buffer.Network.CloseByHandAsync(Shown.Buffer), () => Shown is { Kind: not ConversationKind.Server });
+        Add("close", "_Close", "Ctrl+W", () => _ = Shown!.Buffer.Network.CloseByHandAsync(Shown.Buffer), HasShown);
         Add("reopen", "Reopen close_d buffer", "Ctrl+Shift+T", () => _ = _app.ReopenBufferAsync(), () => _app.CanReopen);
         Add("close_window", "Close _window", "", _window.CloseWindow);
 
@@ -929,6 +930,7 @@ public sealed partial class ChatActions : IClientActions, IDisposable
         Add("last_window", "L_ast viewed buffer", "Ctrl+Shift+Q", () => _window.Go(_app.GoingBack()), () => _app.Previous is not null);
         Add("last_query", "Last private c_hat", "Ctrl+D", () => GoOrSay(_app.NextQuery(), "No private chats"));
         Add("next_channel", "Type to ne_xt channel", "Ctrl+Shift+K", TypeToNext, HasShown);
+        Add("status_window", "Status windo_w", "", () => _app.OpenStatus(Shown!.Network), HasShown);
         Add("activity", "Next _unread", "Ctrl+Shift+A", () => GoOrSay(_app.NextWithActivity(), "Nothing unread"), HasShown);
         Add("previous_activity", "Previous unrea_d", "Ctrl+Shift+E", () => GoOrSay(_app.NextWithActivity(isBack: true), "Nothing unread"), HasShown);
         Add("first_unread", "_First unread message", "Ctrl+Shift+N", GoToFirstUnread, HasShown);
@@ -1034,6 +1036,8 @@ public sealed partial class ChatActions : IClientActions, IDisposable
 
     private void SwitchPin(Conversation c) => Told(() => c.IsPinned = !c.IsPinned, () => c.IsPinned ? "Pinned" : "Not pinned");
 
+    private void SwitchProtection(Conversation c) => Told(() => c.IsProtected = !c.IsProtected, () => c.IsProtected ? "Protected from closing" : "Not protected from closing");
+
     // ---- Going places.
 
     /// <summary>A double click or Enter on a nick.</summary>
@@ -1065,7 +1069,7 @@ public sealed partial class ChatActions : IClientActions, IDisposable
         ArgumentNullException.ThrowIfNull(conversation);
         switch (_app.Preferences.MiddleClick)
         {
-            case Core.MiddleClick.Close when conversation.Kind != ConversationKind.Server:
+            case Core.MiddleClick.Close:
                 _ = conversation.Network.CloseByHandAsync(conversation);
                 break;
             case Core.MiddleClick.OwnWindow when _window.CanOwnWindow:
@@ -2174,22 +2178,13 @@ public sealed partial class ChatActions : IClientActions, IDisposable
             return [];
         }
 
-        var network = c.Network;
+        // One Status window for all is about the server that is typed to there.
+        var server = c.IsStatus ? c.Talk : null;
+        var network = (server ?? c).Network;
         var menu = new List<MenuEntry> { new("_Open", () => _window.Go(c, focusesBox: true)) };
-        if (c.Kind == ConversationKind.Server)
+        if (server is not null)
         {
-            if (network.State is ConnectionState.Disconnected or ConnectionState.WaitingToReconnect)
-            {
-                menu.Add(new("_Connect", () => _ = network.ConnectAsync()));
-            }
-
-            if (network.State != ConnectionState.Disconnected)
-            {
-                menu.Add(new("_Disconnect", () => _ = network.DisconnectAsync()));
-            }
-
-            menu.Add(new("Edit networ_k…", () => _ = NetworkPages.EditAsync(_window, _app, network)));
-            menu.Add(new("C_hannel list", () => _window.ShowChannels(network, "")));
+            menu.AddRange(ServerEntries(network));
         }
         else if (c is { Kind: ConversationKind.Channel, IsIn: false } && network.IsConnected)
         {
@@ -2202,6 +2197,17 @@ public sealed partial class ChatActions : IClientActions, IDisposable
         else if (c.IsPrivate)
         {
             menu.Add(new("W_hois", () => _ = network.WhoisAsync(c.Nick)));
+        }
+
+        if (c.IsTalk && !network.Server.IsListed)
+        {
+            // Its server has no place in the list to do this at.
+            menu.Add(new("Se_rver", Entries:
+            [
+                .. ServerEntries(network),
+                new("_Status window", () => _app.OpenStatus(network)),
+                new("Ne_twork settings…", () => _ = NetworkPages.EditAsync(_window, _app, network)),
+            ]));
         }
 
         // The same names, letters and order as in the Buffer menu.
@@ -2226,7 +2232,11 @@ public sealed partial class ChatActions : IClientActions, IDisposable
         }
 
         menu.Add(new("_Levels…", () => _ = ChangeLevelsAsync(c)));
-        if (c.Window is not null)
+        if (c.Window is { IsStatus: true })
+        {
+            menu.Add(TypeToEntries(c));
+        }
+        else if (c.Window is not null)
         {
             menu.Add(new("Chan_ge buffer…", () => _ = OwnBufferPages.ChangeAsync(_window, _app, c)));
             if (c.Parts.Count > 0)
@@ -2239,10 +2249,16 @@ public sealed partial class ChatActions : IClientActions, IDisposable
             menu.Add(PutInEntries(c));
         }
 
-        menu.Add(new(SettingsTitle(c.Kind), () => _ = ConversationPages.ShowAsync(_window, c)));
-        if (c.Kind != ConversationKind.Server)
+        var its = server ?? c;
+        menu.Add(new(SettingsTitle(its.Kind), () => _ = ConversationPages.ShowAsync(_window, its)));
+        if (server is not null)
         {
-            menu.Add(MenuEntry.Line);
+            menu.Add(new("Ne_twork settings…", () => _ = NetworkPages.EditAsync(_window, _app, network)));
+        }
+
+        menu.Add(MenuEntry.Line);
+        if (server is null)
+        {
             if (c is { Kind: ConversationKind.Channel, IsIn: true })
             {
                 menu.Add(new("Lea_ve but keep open", () => _ = network.LeaveAsync(c, staysOpen: true)));
@@ -2252,12 +2268,29 @@ public sealed partial class ChatActions : IClientActions, IDisposable
             {
                 menu.Add(new("Detac_h", () => _ = DetachAsync(c)));
             }
-
-            menu.Add(new(c is { Kind: ConversationKind.Channel, IsIn: true } ? "Leave and _close" : "_Close", () => _ = network.CloseAsync(c)));
         }
 
+        menu.Add(new("Protect _from closing", () => SwitchProtection(c), c.IsProtected));
+        menu.Add(new(c is { Kind: ConversationKind.Channel, IsIn: true } ? "Leave and _close" : "_Close",
+            () => _ = c.IsProtected ? network.CloseByHandAsync(c) : network.CloseAsync(c)));
         AddFromExtensions(menu, ActionPlace.Conversation, new(c));
 
         return menu;
+    }
+
+    /// <summary>What can be done with the server of a network.</summary>
+    private IEnumerable<MenuEntry> ServerEntries(ChatNetwork network)
+    {
+        if (network.State is ConnectionState.Disconnected or ConnectionState.WaitingToReconnect)
+        {
+            yield return new("Co_nnect", () => _ = network.ConnectAsync());
+        }
+
+        if (network.State != ConnectionState.Disconnected)
+        {
+            yield return new("_Disconnect", () => _ = network.DisconnectAsync());
+        }
+
+        yield return new("C_hannel list", () => _window.ShowChannels(network, ""));
     }
 }

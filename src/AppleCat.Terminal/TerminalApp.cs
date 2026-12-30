@@ -98,7 +98,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         _delivery = new(_readers);
         _folder = folder;
         _questions = new(_display, text => Tell(text), Prompt);
-        _opened = Start.Open(folder, this, loop.YieldAsync);
+        _opened = Start.Open(folder, this, loop.YieldAsync, hasOwnStatus: true);
         _app = _opened.App;
         _app.Kind = ClientKind.Cli;
         _app.SystemSettings = LinuxSettings.OfTerminal.AddRange(TerminalOptions.All);
@@ -136,6 +136,15 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         _app.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(ChatApp.Current))
+            {
+                ShowCurrent();
+            }
+        };
+
+        // With one channel left, a buffer that was made for several goes away around it. The user is still at that channel.
+        _app.Windows.CollectionChanged += (_, _) =>
+        {
+            if (_hasBegun)
             {
                 ShowCurrent();
             }
