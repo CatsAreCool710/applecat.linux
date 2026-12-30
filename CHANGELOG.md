@@ -233,6 +233,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Changed
 
+- Desktop: If you leave the message list on its last message, you come back to the newest one. Choose "Last position" for "Return to the list at" in Settings, or `/set list_newest off`, to always come back to the same message
 - Desktop: Empty lists show why they are empty, such as No timers running, and more of them say it to screen readers
 - Desktop: Tab passes by the buttons for formatting, color and emoji. They are for the mouse, as everything they do has a key and is in the menus
 - `/set password_storage` is now called `/set secret_storage`, as it is about more than passwords: keys of scripts and plugins, channel keys and encryption keys are kept with them
@@ -322,6 +323,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Fixed
 
+- Desktop: Tab follows the choice for "Return to the list at"
 - Desktop: Tab goes straight to an empty list, and to the answer shown in a dialog, instead of a place that has no name for screen readers
 - With flood protection on, a sound no longer keeps a different one from playing. When someone quits, you hear the quit along with the server notice about it. The same sound still plays once, and up to four different ones play at once
 - `/plugin update` and `/script update` take in what you installed before the last version, unless its files look changed. A copy of the old one is kept

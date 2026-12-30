@@ -38,6 +38,9 @@ internal sealed class MessageList
     private bool _isFollowing = true;
     private bool _isReading;
 
+    /// <summary>Coming into the list goes to the newest message: nobody was reading an older one, and the user didn't choose otherwise.</summary>
+    private bool StartsAtNewest => Rows.Index < 0 || (!_isReading && _conversation?.Network.App.Preferences.ListStartsAtNewest != false);
+
     /// <summary>Something went to a line, or to another conversation, since <see cref="Answering"/>.</summary>
     private bool _hasMoved;
     private bool _isScrollWaiting;
@@ -58,9 +61,8 @@ internal sealed class MessageList
         var focus = Gtk.EventControllerFocus.New();
         focus.OnEnter += (_, _) =>
         {
-            // Tab only goes to a row, which is the newest for whoever wasn't reading. Commands, and going on
-            // from there, need it to be selected.
-            if (!_isReading || Rows.Index < 0)
+            // Tab only goes to a row. Commands, and going on from there, need it to be selected.
+            if (StartsAtNewest)
             {
                 Rows.Select(Rows.Items.Count - 1, scrolls: false);
             }
@@ -409,7 +411,7 @@ internal sealed class MessageList
     /// <summary>Goes into the list, to the last place there or the newest message.</summary>
     public void Focus()
     {
-        var isAtNewest = (!_isReading && _conversation?.Network.App.Preferences.ListStartsAtNewest == true) || Rows.Index < 0;
+        var isAtNewest = StartsAtNewest;
         _isReading = true;
         if (isAtNewest)
         {
@@ -511,7 +513,7 @@ internal sealed class MessageList
         {
             _isScrollWaiting = false;
             var newest = Rows.Items.Count - 1;
-            if (_isFollowing && !HasFocus && !_isReading)
+            if (_isFollowing && !HasFocus && StartsAtNewest)
             {
                 Rows.StartAt(newest);
             }
