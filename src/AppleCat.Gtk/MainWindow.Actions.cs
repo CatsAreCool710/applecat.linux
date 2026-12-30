@@ -663,45 +663,96 @@ internal sealed partial class MainWindow
 
     // ---- Leaving.
 
-    public async Task ExitAsync()
+    private bool _isExiting;
+
+    public Task ExitAsync() => _main?.ExitAsync() ?? AskToLeaveAsync();
+
+    /// <summary>A session ends only once the editors are safe or the user has agreed to leave.</summary>
+    public void LeaveWithSession() => _ = AskToLeaveAsync(endsSession: true);
+
+    private async Task AskToLeaveAsync(bool endsSession = false, AppKind? next = null)
     {
-        if (_main is not null)
+        if (_leaving is not null)
         {
-            await _main.ExitAsync();
+            return;
         }
-        else if (_leaving is null)
+
+        if (_isExiting)
         {
-            var asks = _app.Preferences.AsksBeforeExit && _app.Networks.Any(n => n.IsConnected);
-            if (asks && !_window.Visible)
+            _window.Present();
+            return;
+        }
+
+        void Present()
+        {
+            if (!_window.Visible)
             {
-                // From the tray. A question needs a window that it belongs to.
                 ComeForward(_tray!.TakeToken());
             }
+        }
 
-            if ((!asks || await AgreesAsync("Exit AppleCat?")) && await ScriptEditor.MayCloseAllAsync(this, () =>
+        _isExiting = true;
+        uint hold = 0;
+        try
+        {
+            if (endsSession)
             {
-                if (!_window.Visible)
+                hold = _program.Inhibit(_window, Gtk.ApplicationInhibitFlags.Logout, "Saving your messages and settings");
+                if (ScriptEditor.NotKept() is { Count: > 0 } lost)
                 {
-                    ComeForward(_tray!.TakeToken());
+                    var reason = $"Changes to {Wording.Names(lost)} can't be kept";
+                    var longer = _program.Inhibit(_window, Gtk.ApplicationInhibitFlags.Logout, reason);
+                    if (longer != 0)
+                    {
+                        if (hold != 0)
+                        {
+                            _program.Uninhibit(hold);
+                        }
+
+                        hold = longer;
+                    }
                 }
-            }))
-            {
-                await LeaveAsync();
             }
+            else if (next is null && _app.Preferences.AsksBeforeExit && _app.Networks.Any(n => n.IsConnected))
+            {
+                Present();
+                if (!await AgreesAsync("Exit AppleCat?"))
+                {
+                    return;
+                }
+            }
+
+            if (!await ScriptEditor.MayCloseAllAsync(this, Present))
+            {
+                return;
+            }
+
+            if (endsSession)
+            {
+                (_app.LeavingLimit, _patience) = (TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(4));
+            }
+
+            if (next is { } program)
+            {
+                SayGoodbye(program);
+            }
+
+            await LeaveAsync();
+        }
+        finally
+        {
+            if (hold != 0)
+            {
+                _program.Uninhibit(hold);
+            }
+
+            _isExiting = false;
         }
     }
 
-    /// <summary>The session ends, which has to wait until everything is saved. Nobody waits long for that.</summary>
-    public void LeaveWithSession()
-    {
-        (_app.LeavingLimit, _patience) = (TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(4));
-        _program.Inhibit(_window, Gtk.ApplicationInhibitFlags.Logout, "Saving your messages and settings");
-        _ = LeaveAsync();
-    }
+    public Task LeaveAsync(bool afterSignal = false) => _main?.LeaveAsync(afterSignal) ?? (_leaving ??= LeaveNowAsync(afterSignal));
 
-    public Task LeaveAsync() => _main?.LeaveAsync() ?? (_leaving ??= LeaveNowAsync());
-
-    private async Task LeaveNowAsync()
+    private async Task LeaveNowAsync(bool afterSignal)
     {
         try
         {
@@ -710,7 +761,11 @@ internal sealed partial class MainWindow
                 window.KeepPlace();
             }
 
-            ScriptEditor.KeepAll();
+            if (ScriptEditor.KeepAll().Count > 0 && afterSignal)
+            {
+                ScriptEditor.KeepElsewhere();
+            }
+
             _app.SaveSoon();
             foreach (var window in All.Where(w => w != this || _why.Length == 0))
             {

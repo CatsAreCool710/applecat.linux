@@ -225,7 +225,7 @@ internal static class Program
             }
             else
             {
-                _ = window.LeaveAsync();
+                _ = window.LeaveAsync(afterSignal: true);
             }
         }
 

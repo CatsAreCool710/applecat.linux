@@ -327,13 +327,10 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
     public IReadOnlyList<string> Networks => Start.NetworksOf(_app);
 
     /// <summary>Another one takes our place. The main window stays until everything is saved, and says why it goes.</summary>
-    public void GoOnIn(AppKind program)
-    {
-        if (_leaving is not null)
-        {
-            return;
-        }
+    public void GoOnIn(AppKind program) => _ = AskToLeaveAsync(next: program);
 
+    private void SayGoodbye(AppKind program)
+    {
         _why = program switch
         {
             AppKind.Desktop => "Going on in another window",
@@ -342,7 +339,6 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
         };
         ShowCaption(_why, seconds: 60);
         Say(_why);
-        _ = LeaveAsync();
     }
 
     /// <summary>The user locked the computer, or came back to it.</summary>
