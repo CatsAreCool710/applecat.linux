@@ -33,6 +33,7 @@ internal static class Program
         appear above the line you type in. AppleCat remembers the choice.
 
           --data FOLDER  keeps settings, history and passwords in that folder
+                         You can also write --data=FOLDER
           --take-over    closes an AppleCat that is running with that folder, in a
                          window or a terminal, without asking, and goes on here
           --version      says which version this is
@@ -42,12 +43,22 @@ internal static class Program
     private static int Main(string[] args)
     {
         Start.UseLocalTime();
-        if (args.Contains("--help") || args.Contains("-h"))
+        Start start;
+        try
+        {
+            start = Start.Read(args);
+        }
+        catch (FormatException e)
+        {
+            return Say(2, e.Message, 2);
+        }
+
+        if (start.AsksForHelp)
         {
             return Say(1, Usage, 0);
         }
 
-        if (args.Contains("--version"))
+        if (start.AsksForVersion)
         {
             return Say(1, "AppleCat " + ChatApp.Version, 0);
         }
@@ -62,7 +73,6 @@ internal static class Program
             return Say(2, "This terminal can't move its cursor, which AppleCat needs. TERM says which kind it is.", 2);
         }
 
-        var start = Start.Read(args);
         try
         {
             Readline.Load();

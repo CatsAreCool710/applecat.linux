@@ -50,7 +50,7 @@ Passwords are encrypted in a file. The key is in your keyring, or is protected b
 
 The desktop and the terminal version share settings, history and passwords, and one of them runs at a time. To switch, start the other one. It asks whether to close the one that is running, and goes on where you were. With `--take-over`, it doesn't ask.
 
-To use both at once, give one of them a folder of its own with `--data FOLDER`. [Sessions](docs/terminal/15-sessions.md) has more about both.
+To use both at once, give one of them a folder of its own with `--data FOLDER` or `--data=FOLDER`. [Sessions](docs/terminal/15-sessions.md) has more about both.
 
 ## On the desktop
 

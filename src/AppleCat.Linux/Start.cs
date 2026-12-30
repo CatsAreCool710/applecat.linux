@@ -80,8 +80,12 @@ public sealed record Start(string Folder, string? Link, bool TakesOver = false, 
         return copy;
     }
 
+    public bool AsksForHelp { get; init; }
+
+    public bool AsksForVersion { get; init; }
+
     /// <summary>
-    /// Reads <c>--data FOLDER</c>, <c>--take-over</c>, <c>--quiet</c>, <c>--do-not-disturb</c> and an irc: link or a package. Without a folder, it is
+    /// Reads <c>--data FOLDER</c> or <c>--data=FOLDER</c>, <c>--take-over</c>, <c>--quiet</c>, <c>--do-not-disturb</c> and an irc: link or a package. Without a folder, it is
     /// the usual place for the user's data.
     /// </summary>
     public static Start Read(IReadOnlyList<string> args)
@@ -92,9 +96,26 @@ public sealed record Start(string Folder, string? Link, bool TakesOver = false, 
         var (takesOver, isQuiet, switchesQuiet) = (false, false, false);
         for (var i = 0; i < args.Count && link is null; i++)
         {
-            if (args[i] == "--data" && i + 1 < args.Count)
+            if (args[i] is "--help" or "-h" or "--version")
             {
-                folder = Path.GetFullPath(args[++i]);
+                var version = args[i] == "--version";
+                return new(folder ?? UsualFolder(), null) { AsksForHelp = !version, AsksForVersion = version };
+            }
+
+            if (args[i] == "--data" || args[i].StartsWith("--data=", StringComparison.Ordinal))
+            {
+                if (folder is not null)
+                {
+                    throw new FormatException("Give --data only once.");
+                }
+
+                var path = args[i] == "--data" ? ++i < args.Count ? args[i] : "" : args[i]["--data=".Length..];
+                if (string.IsNullOrWhiteSpace(path) || path.StartsWith("--", StringComparison.Ordinal) || path == "-h")
+                {
+                    throw new FormatException("Give a folder after --data.");
+                }
+
+                folder = Path.GetFullPath(path);
             }
             else if (args[i] == "--take-over")
             {
@@ -107,6 +128,10 @@ public sealed record Start(string Folder, string? Link, bool TakesOver = false, 
             else if (args[i] == Registration.Quiet)
             {
                 switchesQuiet = true;
+            }
+            else if (args[i].StartsWith("--", StringComparison.Ordinal))
+            {
+                throw new FormatException($"Unknown option {args[i]}. Use --help for the list of options.");
             }
             else if (args[i].EndsWith(ExtensionPackage.Ending, StringComparison.OrdinalIgnoreCase) && File.Exists(args[i]))
             {

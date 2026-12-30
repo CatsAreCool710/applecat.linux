@@ -4,7 +4,7 @@
 
 `applecat-cli` takes these after its name, and `applecat-cli --help` lists them:
 
-- `--data FOLDER` keeps settings, history and passwords in that folder.
+- `--data FOLDER` or `--data=FOLDER` keeps settings, history and passwords in that folder. Give the folder just once, before any link or package.
 - `--take-over` closes an AppleCat that is running with the same folder, and goes on here.
 - `--version` says which version this is.
 - An `irc:` link opens that server or channel, as in `applecat-cli ircs://irc.example.org/cats`.

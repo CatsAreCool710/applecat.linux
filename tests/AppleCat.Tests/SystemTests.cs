@@ -115,6 +115,39 @@ public sealed class SystemTests : IDisposable
         Assert.Equal("/proc/self/exe", Restart.ProgramPath(Path.Combine(_folder, "missing")));
     }
 
+    [Theory]
+    [InlineData("--data")]
+    [InlineData("--data=")]
+    [InlineData("--data= ")]
+    [InlineData("--data", "")]
+    [InlineData("--data", "--take-over")]
+    [InlineData("--dta", "/tmp/cats")]
+    [InlineData("--data=dogs", "--data", "cats")]
+    public void A_wrong_option_does_not_open_the_usual_folder(params string[] args)
+    {
+        var wrong = Assert.Throws<FormatException>(() => Start.Read(args));
+        Assert.Contains(args[0].Split('=')[0], wrong.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_folder_can_follow_an_equals_sign()
+    {
+        var wanted = Path.Combine(_folder, "one two");
+        Assert.Equal(new Start(wanted, null), Start.Read(["--data=" + wanted]));
+        Assert.False(Directory.Exists(wanted));
+    }
+
+    [Fact]
+    public void Help_and_version_are_options_only_before_a_link()
+    {
+        const string Link = "irc://irc.example.org/cats";
+        Assert.True(Start.Read(["--help"]).AsksForHelp);
+        Assert.True(Start.Read(["-h"]).AsksForHelp);
+        Assert.True(Start.Read(["--version"]).AsksForVersion);
+        Assert.Equal(Start.Read([Link]), Start.Read([Link, "--help", "--version", "--dta"]));
+        Assert.Contains("--data=FOLDER", Terminal.Program.Usage, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void What_it_was_started_with_is_read()
     {

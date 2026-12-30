@@ -19,7 +19,7 @@ If you unpack an update, the new folder has a different version in its name. Sta
 
 In Settings, General, Program, turn off **Start AppleCat when I log in** and **Open irc: links in AppleCat**. If you want another program to open links, choose it in your desktop settings. Close AppleCat, then remove its package or the folder you unpacked.
 
-Removing the program leaves your settings and history in `~/.local/share/applecat`, or in `$XDG_DATA_HOME/applecat` if you set that. If you used `--data`, they stay in the folder you chose. Text logs usually stay in AppleCat logs in Documents. Files you received usually stay in Downloads. Check the folders you chose before deleting anything.
+Removing the program leaves your settings and history in `~/.local/share/applecat`, or in `$XDG_DATA_HOME/applecat` if you set that. If you used `--data FOLDER` or `--data=FOLDER`, they stay in the folder you chose. Text logs usually stay in AppleCat logs in Documents. Files you received usually stay in Downloads. Check the folders you chose before deleting anything.
 
 ## The first start
 

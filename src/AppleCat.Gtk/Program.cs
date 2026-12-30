@@ -28,6 +28,7 @@ internal static partial class Program
                         [irc: LINK or PACKAGE]
 
           --data FOLDER  keeps settings, history and passwords in that folder
+                         You can also write --data=FOLDER
           --take-over    closes an AppleCat that is running with that folder, in a
                          window or a terminal, without asking, and goes on here
           --quiet        starts minimized, or without a window if AppleCat keeps
@@ -63,19 +64,29 @@ internal static partial class Program
     private static int Main(string[] args)
     {
         Start.UseLocalTime();
-        if (args.Contains("--help") || args.Contains("-h"))
+        Start start;
+        try
+        {
+            start = Start.Read(args);
+        }
+        catch (FormatException e)
+        {
+            Console.Error.WriteLine(e.Message);
+            return 2;
+        }
+
+        if (start.AsksForHelp)
         {
             Console.WriteLine(Usage);
             return 0;
         }
 
-        if (args.Contains("--version"))
+        if (start.AsksForVersion)
         {
             Console.WriteLine("AppleCat " + ChatApp.Version);
             return 0;
         }
 
-        var start = Start.Read(args);
         SingleInstance? instance = null;
         try
         {
