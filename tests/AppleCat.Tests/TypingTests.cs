@@ -152,6 +152,19 @@ public sealed class TypingTests
     }
 
     [Fact]
+    public Task Escape_ends_a_history_search() => WithReadline(() =>
+    {
+        Assert.False(Readline.UsesEscape);
+        Readline.Take("\u0012"u8);
+        Assert.True(Readline.UsesEscape);
+        Readline.Take("\e"u8);
+        Assert.False(Readline.UsesEscape);
+    });
+
+    [Fact]
+    public Task Escape_is_a_key_in_vi() => WithReadline(() => Assert.True(Readline.UsesEscape), "set editing-mode vi");
+
+    [Fact]
     public void Letters_and_keys_are_told_apart() =>
         Assert.Equal(["Typing a", "Enter  ", "Enter \r", "Other ^[A", "Other ^[1;3C", "Other ^OP", "Other ^OP", "Other ^a", "Other \u007f"], Read(false, "a \r\e[A\e[1;3C\eOP\e[[A\ea\u007f"));
 
@@ -196,6 +209,117 @@ public sealed class TypingTests
         Assert.Equal(["Other ^[1;3A"], Read(false, "\e", "[1;", "3A"));
         Assert.Equal(["Typing é"], Read(false, "\u00c3", "\u00a9"));
         Assert.Equal(["Other ^[<0;75;10M", "Typing x"], Read(false, "\e[M0;7", "5;10Mx"));
+    }
+
+    [Theory]
+    [InlineData("\e[1;3A")]
+    [InlineData("\e[3~")]
+    [InlineData("\e[<0;75;10M")]
+    [InlineData("\e[M0;75;10M")]
+    [InlineData("\e[?2004;1$y")]
+    [InlineData("\e]11;rgb:1e1e/2020/ffff\a")]
+    [InlineData("\eOP")]
+    [InlineData("\e[200~one\rtwo\rthree\e[201~")]
+    public void A_delay_in_a_key_or_a_paste_never_types_the_last_letters(string text)
+    {
+        for (var cut = 1; cut < text.Length; cut++)
+        {
+            var clock = new Microsoft.Extensions.Time.Testing.FakeTimeProvider();
+            var input = new Input { Clock = clock, Asking = () => false, UsesEscape = () => false };
+            var got = new List<string>();
+            input.Key += (key, kind) => got.Add($"{kind} {Encoding.UTF8.GetString(key).Replace("\e", "^", StringComparison.Ordinal)}");
+            input.Answered += answer => got.Add("Answer " + answer);
+            input.Pasted += pasted => got.Add("Pasted " + pasted);
+            input.Add(Encoding.UTF8.GetBytes(text[..cut]));
+            clock.Advance(TimeSpan.FromMilliseconds(200));
+            input.Finish();
+            input.Add(Encoding.UTF8.GetBytes(text[cut..]));
+            Assert.Equal(Read(false, text), got);
+            Assert.False(input.IsWaiting);
+        }
+    }
+
+    [Theory]
+    [InlineData(false, false, 2000, "a", "a")]
+    [InlineData(false, false, 2000, "\r", "\r")]
+    [InlineData(false, false, 300, "a", "\ea")]
+    [InlineData(true, false, 100, "[A", "\e[A")]
+    [InlineData(true, false, 300, "", "\e")]
+    [InlineData(false, true, 50, "", "\e")]
+    public void Escape_waits_for_a_letter_only_for_a_while(bool question, bool editing, int milliseconds, string next, string expected)
+    {
+        var clock = new Microsoft.Extensions.Time.Testing.FakeTimeProvider();
+        var input = new Input { Clock = clock, Asking = () => question, UsesEscape = () => editing };
+        var keys = new List<string>();
+        input.Key += (key, _) => keys.Add(Encoding.UTF8.GetString(key));
+        input.Add("\e"u8);
+        clock.Advance(TimeSpan.FromMilliseconds(milliseconds));
+        input.Finish();
+        input.Add(Encoding.UTF8.GetBytes(next));
+        Assert.Equal([expected], keys);
+    }
+
+    [Theory]
+    [InlineData("\e[")]
+    [InlineData("\e[20")]
+    [InlineData("\eO")]
+    public void A_key_without_its_end_is_forgotten(string prefix)
+    {
+        var clock = new Microsoft.Extensions.Time.Testing.FakeTimeProvider();
+        var input = new Input { Clock = clock, Asking = () => true, UsesEscape = () => false };
+        var keys = new List<string>();
+        input.Key += (key, _) => keys.Add(Encoding.UTF8.GetString(key));
+        input.Add(Encoding.UTF8.GetBytes(prefix));
+        clock.Advance(TimeSpan.FromSeconds(2));
+        input.Finish();
+        input.Add("x"u8);
+        Assert.Equal(["x"], keys);
+    }
+
+    [Fact]
+    public void Escape_does_not_go_from_a_closed_question_to_the_message()
+    {
+        var clock = new Microsoft.Extensions.Time.Testing.FakeTimeProvider();
+        var question = true;
+        var input = new Input { Clock = clock, Asking = () => question, UsesEscape = () => false };
+        var keys = new List<string>();
+        input.Key += (key, _) => keys.Add(Encoding.UTF8.GetString(key));
+        input.Add("\e"u8);
+        question = false;
+        clock.Advance(TimeSpan.FromMilliseconds(300));
+        input.Finish();
+        input.Add("a"u8);
+        Assert.Equal(["a"], keys);
+    }
+
+    [Fact]
+    public void An_arrow_ends_a_stalled_paste()
+    {
+        var clock = new Microsoft.Extensions.Time.Testing.FakeTimeProvider();
+        var input = new Input { Clock = clock };
+        var got = new List<string>();
+        input.Pasted += text => got.Add(text);
+        input.Key += (key, _) => got.Add(Encoding.UTF8.GetString(key));
+        input.Add("\e[200~one\rtwo"u8);
+        clock.Advance(TimeSpan.FromSeconds(2));
+        input.Add("\e[A"u8);
+        Assert.Equal(["one\ntwo", "\e[A"], got);
+    }
+
+    [Fact]
+    public void Only_the_mark_of_a_paste_can_also_be_ended()
+    {
+        var clock = new Microsoft.Extensions.Time.Testing.FakeTimeProvider();
+        var input = new Input { Clock = clock };
+        var parts = new List<string>();
+        input.Pasted += text => parts.Add(text);
+        input.Add("\e[200~"u8);
+        input.Finish();
+        Assert.True(input.IsWaiting);
+        clock.Advance(TimeSpan.FromSeconds(2));
+        Assert.True(input.EndPaste());
+        Assert.Equal([""], parts);
+        Assert.False(input.IsWaiting);
     }
 
     [Fact]

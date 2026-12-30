@@ -155,6 +155,8 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         _app.Failed += e => Tell("Something went wrong: " + e.Message);
         _app.Announcer.Answered += _unsaid.Add;
 
+        _input.Asking = () => _questions.IsAsking;
+        _input.UsesEscape = () => Readline.UsesEscape;
         _input.Key += OnKey;
         _input.Pasted += OnPasted;
         _input.Focused += isActive =>

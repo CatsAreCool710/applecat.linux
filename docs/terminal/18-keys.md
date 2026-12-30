@@ -71,6 +71,8 @@ Some terminals, desktops and screen readers use a few of these keys themselves, 
 
 The last few are those of your shell. What you have in `~/.inputrc` counts here too.
 
+You can press Escape and then a letter instead of holding Alt. Press the letter within a second. Escape by itself leaves a question or a search. In vi mode it switches from typing to giving commands.
+
 ## The screen
 
 - Ctrl+L: Draw the screen again. With the plain layout, empty it

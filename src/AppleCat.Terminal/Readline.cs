@@ -82,6 +82,16 @@ internal static unsafe partial class Readline
         }
     }
 
+    internal static bool UsesEscape
+    {
+        get
+        {
+            const nuint Searching = 0x80;
+            const nuint Number = 0x400;
+            return *(int*)Global("rl_editing_mode") == 0 || (*(nuint*)Global("rl_readline_state") & (Searching | Number)) != 0;
+        }
+    }
+
     public static void Start(string prompt)
     {
         Load();
