@@ -13,6 +13,14 @@ Both versions share settings, history and passwords, and one of them runs at a t
 
 If IRC itself is new to you, [IRC basics](irc-basics) explains the words and the few commands that everybody uses.
 
+If you unpack an update, the new folder has a different version in its name. Start `usr/bin/applecat` from the new folder once. AppleCat updates its own entries for starting at login and opening links. If you changed an entry yourself, check where it points.
+
+## Removing AppleCat
+
+In Settings, General, Program, turn off **Start AppleCat when I log in** and **Open irc: links in AppleCat**. If you want another program to open links, choose it in your desktop settings. Close AppleCat, then remove its package or the folder you unpacked.
+
+Removing the program leaves your settings and history in `~/.local/share/applecat`, or in `$XDG_DATA_HOME/applecat` if you set that. If you used `--data`, they stay in the folder you chose. Text logs usually stay in AppleCat logs in Documents. Files you received usually stay in Downloads. Check the folders you chose before deleting anything.
+
 ## The first start
 
 Setup asks for your nick, how AppleCat looks, and what it speaks and plays. It also asks whether to keep your messages on this computer, start AppleCat when you log in, and open `irc:` links in it. Nothing in it is final: Setup in the Help menu opens it again, and Settings (Ctrl+Comma) has much more.

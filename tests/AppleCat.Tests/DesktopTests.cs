@@ -173,6 +173,181 @@ public sealed class DesktopTests
         }
     }
 
+    [Theory]
+    [InlineData("Hidden=true")]
+    [InlineData("X-GNOME-Autostart-enabled=false")]
+    public void A_desktop_can_turn_off_starting_at_login(string setting)
+    {
+        var folder = Directory.CreateTempSubdirectory("applecat-test-");
+        try
+        {
+            var file = Path.Combine(folder.FullName, "start.desktop");
+            File.WriteAllText(file, Registration.AutostartEntry(null));
+            Assert.True(Registration.StartsAt(file));
+            File.AppendAllText(file, setting + "\n");
+            Assert.False(Registration.StartsAt(file));
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_download_in_a_new_place_renews_both_desktop_entries(bool old)
+    {
+        var folder = Directory.CreateTempSubdirectory("applecat-test-");
+        try
+        {
+            var program = Path.Combine(folder.FullName, "New folder", "applecat");
+            var before = Path.Combine(folder.FullName, "Old folder", "applecat");
+            var login = Path.Combine(folder.FullName, "login.desktop");
+            var links = Path.Combine(folder.FullName, "open.desktop");
+            string Entry(string arguments)
+            {
+                var text = Registration.Entry(arguments, before);
+                return old ? string.Join('\n', text.Split('\n').Where(l => !l.StartsWith("TryExec=", StringComparison.Ordinal)
+                    && !l.StartsWith("X-AppleCat-", StringComparison.Ordinal))) : text;
+            }
+
+            File.WriteAllText(login, Entry(" --quiet"));
+            File.WriteAllText(links, Entry(" %u"));
+            Registration.Renew(null, login, links, false, program);
+            Assert.Equal(Registration.Entry(" --quiet", program), File.ReadAllText(login));
+            Assert.Equal(Registration.Entry(" %u", program), File.ReadAllText(links));
+            Assert.Contains("TryExec=" + program, File.ReadAllText(login), StringComparison.Ordinal);
+            Assert.Contains("TryExec=" + program, File.ReadAllText(links), StringComparison.Ordinal);
+
+            Registration.Renew(null, login, links, true, program);
+            Assert.False(File.Exists(links));
+            Assert.True(File.Exists(login));
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Another_copy_and_a_changed_entry_keep_their_settings()
+    {
+        var folder = Directory.CreateTempSubdirectory("applecat-test-");
+        try
+        {
+            var program = Path.Combine(folder.FullName, "new", "applecat");
+            var before = Path.Combine(folder.FullName, "old", "applecat");
+            var login = Path.Combine(folder.FullName, "login.desktop");
+            var links = Path.Combine(folder.FullName, "open.desktop");
+            var changed = Registration.Entry(" --quiet", before) + "X-User=keep\n";
+            var own = Registration.Entry(" --data \"/home/other\" %u", before) + "NoDisplay=true\n";
+            File.WriteAllText(login, changed);
+            File.WriteAllText(links, own);
+            Registration.Renew(null, login, links, true, program);
+            Assert.Equal(changed, File.ReadAllText(login));
+            Assert.Equal(own, File.ReadAllText(links));
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Forgetting_AppleCat_for_links_leaves_the_other_programs()
+    {
+        var folder = Directory.CreateTempSubdirectory("applecat-test-");
+        try
+        {
+            var file = Path.Combine(folder.FullName, "open.desktop");
+            var mime = Path.Combine(folder.FullName, "mimeapps.list");
+            var ours = Registration.Id + ".desktop;";
+            const string other = "[Default Applications]\nx-scheme-handler/irc=other.desktop;\n# keep this\n[Added Associations]\nx-scheme-handler/ircs=here.desktop;there.desktop;\n";
+            File.WriteAllText(file, Registration.Entry(" %u"));
+            File.WriteAllText(mime, other.Replace("=other", "=" + ours + "other", StringComparison.Ordinal)
+                .Replace(";there", ";" + ours + "there", StringComparison.Ordinal) + "x-scheme-handler/irc=" + ours + "\n");
+            Assert.Null(Registration.CloseLinks(null, file, mime));
+            Assert.False(File.Exists(file));
+            Assert.Equal(other, File.ReadAllText(mime));
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public void The_link_in_the_program_folder_can_start_this_copy()
+    {
+        if (!OperatingSystem.IsLinux())
+        {
+            return;
+        }
+
+        var folder = Directory.CreateTempSubdirectory("applecat-test-");
+        try
+        {
+            var link = Path.Combine(folder.CreateSubdirectory("bin").FullName, "applecat");
+            var file = Path.Combine(folder.CreateSubdirectory("lib/applecat").FullName, "applecat");
+            File.WriteAllText(file, "");
+            File.CreateSymbolicLink(link, "../lib/applecat/applecat");
+            Assert.Equal("applecat", Registration.ProgramOf(file, link));
+            var other = Path.Combine(folder.FullName, "other");
+            Assert.Equal(other, Registration.ProgramOf(other, link));
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public void The_previous_download_can_be_kept_while_the_new_one_runs()
+    {
+        var folder = Directory.CreateTempSubdirectory("applecat-test-");
+        try
+        {
+            var old = Path.Combine(folder.CreateSubdirectory("applecat-0.1-linux-x64/usr/lib/applecat").FullName, "applecat");
+            File.WriteAllText(old, "");
+            var newer = Path.Combine(folder.FullName, "applecat-0.2-linux-x64/usr/lib/applecat/applecat");
+            var login = Path.Combine(folder.FullName, "login.desktop");
+            var links = Path.Combine(folder.FullName, "links.desktop");
+            File.WriteAllText(login, Registration.Entry(" --quiet", old));
+            Registration.Renew(null, login, links, false, newer);
+            Assert.Equal(Registration.Entry(" --quiet", newer), File.ReadAllText(login));
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Starting_a_second_copy_keeps_a_working_program_on_the_path()
+    {
+        var folder = Directory.CreateTempSubdirectory("applecat-test-");
+        try
+        {
+            var onPath = Path.Combine(folder.FullName, "applecat");
+            File.WriteAllText(onPath, "");
+            var other = Path.Combine(folder.FullName, "other", "applecat");
+            var login = Path.Combine(folder.FullName, "login.desktop");
+            var links = Path.Combine(folder.FullName, "open.desktop");
+            var entry = Registration.Entry(" --quiet", "applecat");
+            File.WriteAllText(login, entry);
+            Registration.Renew(null, login, links, true, other, onPath);
+            Assert.Equal(entry, File.ReadAllText(login));
+            File.Delete(onPath);
+            Registration.Renew(null, login, links, false, other);
+            Assert.Equal(Registration.Entry(" --quiet", other), File.ReadAllText(login));
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
     [Fact]
     public void The_desktop_entry_starts_this_copy()
     {

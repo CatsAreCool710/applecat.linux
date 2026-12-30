@@ -38,7 +38,22 @@ public static class Registration
     /// <summary>AppleCat starts when the user logs in.</summary>
     public static bool StartsAtLogin
     {
-        get => File.Exists(AutostartFile());
+        get => StartsAt(AutostartFile());
+    }
+
+    internal static bool StartsAt(string file)
+    {
+        try
+        {
+            return File.Exists(file) && !File.ReadLines(file).Any(line =>
+                line.Trim().Equals("Hidden=true", StringComparison.OrdinalIgnoreCase)
+                || line.Trim().Equals("X-GNOME-Autostart-enabled=false", StringComparison.OrdinalIgnoreCase));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            ErrorLog.Write(e);
+            return false;
+        }
     }
 
     /// <summary>Changes whether it starts when the user logs in. Gives what went wrong, or null.</summary>
@@ -72,27 +87,155 @@ public static class Registration
 
     private static string DataOf(string? folder) => folder is null ? "" : " --data " + Quote(folder);
 
-    /// <summary>One from before it could start quietly does so from now on. If someone has changed it, it stays as it is.</summary>
-    public static void RenewStart(string? folder = null)
+    /// <summary>Refreshes AppleCat's own entries after an update. An entry someone edited stays as it is.</summary>
+    public static void RenewStart(string? folder = null) =>
+        Renew(folder, AutostartFile(), LinksFile(folder), IsInstalled(), Program, Programs.Find("applecat"));
+
+    internal static void Renew(string? folder, string file, string links, bool installed, string executable, string? onPath = null)
+    {
+        Try(file, DataOf(folder), $" {Quietly}{DataOf(folder)}", false);
+        Try(links, null, LinksArguments(folder), true);
+
+        void Try(string path, string? oldArguments, string arguments, bool forLinks)
+        {
+            if (!File.Exists(path))
+            {
+                return;
+            }
+
+            try
+            {
+                var text = File.ReadAllText(path);
+                var end = forLinks ? LinksEnd(folder) : "";
+                var before = Written(text, arguments, end);
+                if (before is null && (oldArguments is null || Written(text, oldArguments) is null))
+                {
+                    // It belongs to another data folder or someone edited it.
+                    return;
+                }
+
+                if (forLinks && installed && folder is null)
+                {
+                    File.Delete(path);
+                    return;
+                }
+
+                // A packaged entry uses the name found on the program search path.
+                var previous = before == "applecat" ? onPath : before;
+                if (before == executable || previous is null
+                    || (Path.IsPathFullyQualified(previous) && (!File.Exists(previous) || IsOtherDownload(previous, executable))))
+                {
+                    var wanted = Entry(arguments, executable) + end;
+                    if (text != wanted)
+                    {
+                        File.WriteAllText(path, wanted);
+                    }
+                }
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                ErrorLog.Write(e);
+            }
+        }
+    }
+
+    private static bool IsOtherDownload(string before, string now)
+    {
+        static string? Download(string path) => path.Split('/').LastOrDefault(p =>
+            p.StartsWith("applecat-", StringComparison.Ordinal) && p.Contains("-linux-", StringComparison.Ordinal));
+
+        return Download(before) is { } old && Download(now) is { } current && old != current;
+    }
+
+    private static string LinksArguments(string? folder) => DataOf(folder) + " %u";
+    private static string LinksEnd(string? folder) => folder is null ? "" : "NoDisplay=true\n";
+
+    public static string? CloseLinks(string? folder = null) =>
+        CloseLinks(folder, LinksFile(folder), Path.Combine(Folder("XDG_CONFIG_HOME", ".config"), "mimeapps.list"));
+
+    internal static string? CloseLinks(string? folder, string file, string mime)
     {
         try
         {
-            var file = AutostartFile();
-            if (File.Exists(file) && IsLoud(File.ReadAllText(file), folder))
+            if (File.Exists(file) && Written(File.ReadAllText(file), LinksArguments(folder), LinksEnd(folder)) is null)
             {
-                File.WriteAllText(file, AutostartEntry(folder));
+                return "The desktop entry has been changed. Choose another program for irc: links in the settings of your desktop";
             }
+
+            if (File.Exists(mime))
+            {
+                var before = System.Text.Encoding.UTF8.GetString(File.ReadAllBytes(mime));
+                var after = WithoutLinks(before, LinksName(folder));
+                if (before != after)
+                {
+                    File.WriteAllText(mime, after);
+                }
+            }
+
+            if (File.Exists(file))
+            {
+                File.Delete(file);
+            }
+
+            return null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             ErrorLog.Write(e);
+            return "Couldn't turn off opening links in AppleCat: " + e.Message;
         }
+    }
+
+    // Keep other applications and the order of their entries, comments and line endings.
+    private static string WithoutLinks(string before, string name)
+    {
+        var result = new System.Text.StringBuilder();
+        var applies = false;
+        var from = 0;
+        while (from < before.Length)
+        {
+            var next = before.IndexOf('\n', from) is >= 0 and var newline ? newline + 1 : before.Length;
+            var line = before[from..next];
+            from = next;
+            var text = line.TrimEnd('\r', '\n');
+            var section = text.TrimStart('\uFEFF').Trim();
+            if (section.StartsWith('['))
+            {
+                applies = section is "[Default Applications]" or "[Added Associations]";
+            }
+
+            var equals = text.IndexOf('=');
+            if (!applies || equals < 0 || !_kinds.Contains(text[..equals].Trim()))
+            {
+                result.Append(line);
+                continue;
+            }
+
+            var entries = text[(equals + 1)..].Split(';');
+            var kept = entries.Where(e => e.Trim() != name).ToList();
+            if (kept.Count == entries.Length)
+            {
+                result.Append(line);
+            }
+            else if (kept.Any(e => !string.IsNullOrWhiteSpace(e)))
+            {
+                result.Append(text.AsSpan(0, equals + 1)).AppendJoin(';', kept).Append(line.AsSpan(text.Length));
+            }
+        }
+
+        return result.ToString();
     }
 
     /// <summary>irc: links open in AppleCat.</summary>
     /// <param name="folder">The folder with the data, when it isn't the usual one. They have to open with that.</param>
     public static bool OpensLinks(string? folder = null) =>
-        _kinds.All(k => Ask("query", "default", k)?.Trim() == LinksName(folder)) && (folder is null || (File.Exists(LinksFile(folder)) && File.ReadAllText(LinksFile(folder)) == LinksEntry(folder)));
+        _kinds.All(k => Ask("query", "default", k)?.Trim() == LinksName(folder)) && UsesThisCopy(folder);
+
+    private static bool UsesThisCopy(string? folder)
+    {
+        var file = LinksFile(folder);
+        return File.Exists(file) ? File.ReadAllText(file) == Entry(LinksArguments(folder)) + LinksEnd(folder) : folder is null && IsInstalled();
+    }
 
     /// <summary>Asks away from the window, which can already be shown.</summary>
     public static Task<bool?> OpensLinksAsync(string? folder = null) => Task.Run<bool?>(() =>
@@ -112,7 +255,7 @@ public static class Registration
                 }
             }
 
-            return folder is null || (File.Exists(LinksFile(folder)) && File.ReadAllText(LinksFile(folder)) == LinksEntry(folder));
+            return UsesThisCopy(folder);
         }
         catch (Exception e) when (e is UnauthorizedAccessException or IOException)
         {
@@ -127,11 +270,22 @@ public static class Registration
         try
         {
             var file = LinksFile(folder);
-            if (folder is not null || (!File.Exists(file) && !IsInstalled()))
+            if (File.Exists(file) && Written(File.ReadAllText(file), LinksArguments(folder), LinksEnd(folder)) is null)
             {
-                // This is for a copy that was only unpacked, or one with a folder of its own.
+                return "The desktop entry has been changed. Choose AppleCat in the settings of your desktop";
+            }
+
+            if (folder is null && IsInstalled())
+            {
+                if (File.Exists(file))
+                {
+                    File.Delete(file);
+                }
+            }
+            else
+            {
                 Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-                File.WriteAllText(file, folder is null ? Entry(" %u") : LinksEntry(folder));
+                File.WriteAllText(file, Entry(LinksArguments(folder)) + LinksEnd(folder));
             }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -148,21 +302,71 @@ public static class Registration
 
     private static string LinksFile(string? folder) => Path.Combine(Folder("XDG_DATA_HOME", ".local/share"), "applications", LinksName(folder));
 
-    internal static string LinksEntry(string folder) => Entry($" --data {Quote(folder)} %u") + "NoDisplay=true\n";
+    internal static string LinksEntry(string folder) => Entry(LinksArguments(folder)) + LinksEnd(folder);
 
     /// <summary>A package has brought a desktop entry for everyone.</summary>
     private static bool IsInstalled() => (Environment.GetEnvironmentVariable("XDG_DATA_DIRS") is { Length: > 0 } set ? set : "/usr/local/share:/usr/share")
         .Split(':', StringSplitOptions.RemoveEmptyEntries).Any(f => File.Exists(Path.Combine(f, "applications", Id + ".desktop")));
 
+    private static string Program => ProgramOf(Environment.ProcessPath, Programs.Find("applecat"));
+
+    internal static string ProgramOf(string? path, string? found)
+    {
+        if (path is null || path == found)
+        {
+            return "applecat";
+        }
+
+        try
+        {
+            // A package links the program in usr/bin to the executable in usr/lib.
+            return found is not null && Path.IsPathFullyQualified(found) && File.ResolveLinkTarget(found, true)?.FullName == path
+                ? "applecat" : path;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return path;
+        }
+    }
+
+    private const string Mark = "X-AppleCat-Written=1";
+
+    private static string? Written(string text, string arguments, string end = "")
+    {
+        var line = text.Split('\n').FirstOrDefault(l => l.StartsWith("Exec=", StringComparison.Ordinal));
+        if (line is null || !line.EndsWith(arguments, StringComparison.Ordinal) || line.Length < arguments.Length + 7)
+        {
+            return null;
+        }
+
+        // An old entry has just the quoted executable, without the two newer lines.
+        var quoted = line[5..^arguments.Length];
+        if (quoted[0] != '"' || quoted[^1] != '"')
+        {
+            return null;
+        }
+
+        var path = quoted[1..^1].Replace("%%", "%", StringComparison.Ordinal).Replace(@"\\$", "$", StringComparison.Ordinal)
+            .Replace(@"\\`", "`", StringComparison.Ordinal).Replace("\\\\\"", "\"", StringComparison.Ordinal).Replace(@"\\\\", @"\", StringComparison.Ordinal);
+        var current = Entry(arguments, path) + end;
+        var old = current.Replace(Mark + "\n", "", StringComparison.Ordinal)
+            .Replace("TryExec=" + Executable(path) + "\n", "", StringComparison.Ordinal);
+        return text == current || text == old ? path : null;
+    }
+
+    private static string Executable(string path) => path.Replace(@"\", @"\\", StringComparison.Ordinal);
+
     /// <summary>A desktop entry that starts this copy of AppleCat.</summary>
     /// <param name="arguments">What follows the program, ready to be written.</param>
-    internal static string Entry(string arguments) =>
+    internal static string Entry(string arguments, string? executable = null) =>
         $"""
         [Desktop Entry]
         Type=Application
         Name=AppleCat
         Comment=Chat on IRC
-        Exec={Quote(Environment.ProcessPath ?? "applecat")}{arguments}
+        Exec={Quote(executable ?? Program)}{arguments}
+        TryExec={Executable(executable ?? Program)}
+        {Mark}
         Icon={Id}
         Terminal=false
         Categories=Network;Chat;IRCClient;

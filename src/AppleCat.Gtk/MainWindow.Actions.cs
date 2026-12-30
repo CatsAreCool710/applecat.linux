@@ -99,7 +99,8 @@ internal sealed partial class MainWindow
     private string? OpenLinks(bool on)
     {
         _askedLinks++;
-        var result = on ? Registration.OpenLinks(Start.Unusual(_folder)) : "Choose another program for irc: links in the settings of your desktop";
+        var folder = Start.Unusual(_folder);
+        var result = on ? Registration.OpenLinks(folder) : Registration.CloseLinks(folder);
         if (result is null)
         {
             _opensLinks = on;
