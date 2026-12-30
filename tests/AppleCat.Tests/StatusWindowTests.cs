@@ -267,6 +267,33 @@ public sealed class StatusWindowTests
     public void A_nick_cannot_contain_a_control_character() => Assert.False(TerminalApp.CanBeNick("a\u0007b"));
 
     [Theory]
+    [InlineData("ann", "", "ann")]
+    [InlineData("ann", "mia", "mia")]
+    [InlineData("off", "on", "on")]
+    [InlineData("ann", "/join #cats", "/join #cats")]
+    public void A_suggestion_is_not_part_of_what_I_type(string usual, string typed, string expected)
+    {
+        var line = Questions.Suggestion.For("Which?", usual, isFile: false);
+        var answer = line.Answer(new(line.Initial + typed));
+        Assert.NotNull(answer);
+        Assert.Equal(expected, answer.Text);
+        Assert.Equal(typed.StartsWith('/'), Commands.IsCommand(answer.Text, new Preferences()));
+        Assert.Equal("", line.Initial);
+        Assert.Contains("Press Enter for " + usual, line.Question, StringComparison.Ordinal);
+        Assert.Null(line.Answer(null));
+        var pasted = new WrittenText("/join #cats", isPasted: true);
+        Assert.Same(pasted, line.Answer(pasted));
+    }
+
+    [Fact]
+    public void A_path_can_still_be_changed_in_the_line()
+    {
+        var line = Questions.Suggestion.For("Where?", "cats.txt", isFile: true);
+        Assert.Equal("cats.txt", line.Initial);
+        Assert.Equal("", line.Answer(WrittenText.None)?.Text);
+    }
+
+    [Theory]
     [InlineData("2", 1)]
     [InlineData("0", null)]
     [InlineData("3", null)]

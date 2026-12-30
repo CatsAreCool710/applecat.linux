@@ -114,6 +114,15 @@ internal sealed class Questions(Display display, Action<string> say, Func<string
         Follow();
     }
 
+    internal readonly record struct Suggestion(string Question, string Initial, string Usual)
+    {
+        public static Suggestion For(string question, string usual, bool isFile) =>
+            isFile || usual.Length == 0 ? new(question, usual, "") : new($"{question} Press Enter for {usual}", "", usual);
+
+        public WrittenText? Answer(WrittenText? written) =>
+            written is { Text.Length: 0 } && Usual.Length > 0 ? new(Usual) : written;
+    }
+
     /// <summary>Gives what was typed, or null when the user didn't want to answer or it was taken back.</summary>
     public async Task<string?> AskAsync(string question, string label = "Answer: ", string usual = "", bool isSecret = false, bool isFile = false, Action? shows = null, CancellationToken cancel = default) =>
         (await AnswerAsync(question, label, usual, isSecret, isFile, shows, cancel))?.Text;
@@ -134,15 +143,16 @@ internal sealed class Questions(Display display, Action<string> say, Func<string
         {
             Asking?.Invoke(true);
             shows?.Invoke();
-            say(question);
+            var suggestion = Suggestion.For(question, usual, isFile);
+            say(suggestion.Question);
             var answer = _answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
             await using var _ = cancel.Register(() => answer.TrySetResult(null));
             (_isSecret, IsFile) = (isSecret, isFile);
             _secret.Clear();
-            Put(new(usual));
+            Put(new(suggestion.Initial));
             display.Prompt(label);
             Readline.Draw();
-            return await answer.Task;
+            return suggestion.Answer(await answer.Task);
         }
         finally
         {
