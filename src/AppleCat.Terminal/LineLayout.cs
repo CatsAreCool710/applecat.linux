@@ -196,19 +196,22 @@ internal sealed partial class LineLayout
         var faint = new Look(_composer.Chat("event"));
         var usual = new Look(_composer.Chat("text"));
         bool IsAway(string nick) => network.Conversations.Any(c => c.FindPerson(nick)?.IsAway == true);
-        void AddNick(string sign, string nick)
+        var marks = !_useColors || _preferences.ShowsNickShapes;
+        void AddNick(string sign, string nick, bool column = false)
         {
             to.Add(new(sign, _preferences.ColorsRoles && RoleOf(sign) is { } role ? new(_composer.Chat(role)) : faint));
-            to.Add(new(nick, IsAway(nick) ? faint : usual));
+            var away = IsAway(nick);
+            to.Add(new(nick + (marks && away ? "*" : column && marks ? " " : ""), away ? faint : usual));
         }
 
         if (line.LaidText is { } laid)
         {
             foreach (Match one in Column().Matches(laid))
             {
-                to.Add(new((one.Index == 0 ? "" : " ") + "[", faint));
-                AddNick(one.Groups[1].Value, one.Groups[2].Value);
-                to.Add(new(one.Groups[3].Value + "]", faint));
+                // The spaces for the brackets leave room for a star even at the longest nick in a column.
+                to.Add(new((one.Index == 0 ? "" : " ") + (marks ? " " : "["), faint));
+                AddNick(one.Groups[1].Value, one.Groups[2].Value, column: true);
+                to.Add(new(one.Groups[3].Value + (marks ? "" : "]"), faint));
             }
 
             return true;
@@ -220,7 +223,7 @@ internal sealed partial class LineLayout
             var away = where.People.Where(p => p.IsAway).Select(p => p.Nick).ToList();
             if (away.Count > 0)
             {
-                to.Add(new($". Away: {(away.Count > MostAway ? away.Count.ToString(System.Globalization.CultureInfo.CurrentCulture) : string.Join(", ", away))}", faint));
+                to.Add(new($". Away: {(away.Count > MostAway ? away.Count.ToString(System.Globalization.CultureInfo.CurrentCulture) + ". /awaylist says who" : string.Join(", ", away))}", faint));
             }
 
             return true;

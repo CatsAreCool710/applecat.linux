@@ -63,6 +63,8 @@ If the terminal does not report its background color, AppleCat uses the terminal
 
 [With a screen reader](screen-readers) describes the plain layout and what can be left off the screen. [Troubleshooting](troubleshooting) says how to report a problem on GitHub. You can also ask in [#applecat on irc.stormux.org](ircs://irc.stormux.org:6697/applecat). The channel is public. Don't post passwords there.
 
+With nick shapes or without colors, `/names` puts a star after each nick that is away. `/awaylist` says who is away even when there are too many to name at the end of the list.
+
 ## Colors
 
 Colors follow your settings and your color theme, and are made readable on the background of your terminal.

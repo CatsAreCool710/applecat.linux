@@ -371,6 +371,42 @@ public sealed class LooksTests
         Assert.True(Colored(Assert.Single(layout.Rows(typed, ServerRules.Default, 100))));
     });
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void A_long_list_of_away_nicks_says_how_to_find_them(bool colors, bool shapes) => OneThread.Run(async () =>
+    {
+        using var server = new ScriptedServer();
+        await using var app = new TestApp(server.Config("#cats")) { Server = server };
+        _ = app.Network.ConnectAsync();
+        await server.Accept();
+        var nicks = Enumerable.Range(1, 25).Select(i => "cat" + i).ToArray();
+        await server.Send(":me!m@host JOIN #cats", ":server 353 me = #cats :me @" + string.Join(' ', nicks.Reverse()), ":server 366 me #cats :End");
+        await server.Send([.. nicks.Select(n => $":{n}!a@host AWAY :lunch")]);
+        await app.Until(() => app.Network.Find("#cats")?.People.Count(p => p.IsAway) == 25, "25 away");
+        var cats = app.Conversation("#cats");
+        var p = app.App.Preferences;
+        (p.ShowsNickShapes, p.DimsAway, p.ShownTime) = (shapes, true, TimePlace.None);
+        app.App.Current = cats;
+        await Commands.TypedAsync(app.App, cats, "/names");
+        var layout = new LineLayout(p, new Paint(colors ? ColorDepth.All : ColorDepth.None, hasLinks: false), Rgb.Black);
+        var rows = cats.Lines.SelectMany(l => layout.Rows(l, cats.Network.Rules, 120, network: cats.Network))
+            .Select(row => System.Text.RegularExpressions.Regex.Replace(row, @"\x1b\[[0-9;]*m", "")).ToList();
+        Assert.Contains(rows, r => r.Contains("/awaylist", StringComparison.Ordinal));
+        const string Full = "[@cat25] [ cat2 ] [ me   ]";
+        var one = new ChatLine(app.App.Wording) { Kind = LineKind.Info, Text = Full, LaidText = Full, Time = DateTimeOffset.UtcNow };
+        var plain = System.Text.RegularExpressions.Regex.Replace(
+            Assert.Single(layout.Rows(one, cats.Network.Rules, Full.Length, network: cats.Network)), @"\x1b\[[0-9;]*m", "");
+        Assert.Contains("@cat25", plain, StringComparison.Ordinal);
+        Assert.Equal(Full.IndexOf("me", StringComparison.Ordinal), plain.IndexOf("me", StringComparison.Ordinal));
+        if (!colors || shapes)
+        {
+            Assert.All(nicks, nick => Assert.Contains(rows, row => row.Contains(nick + "*", StringComparison.Ordinal)));
+            Assert.DoesNotContain(rows, row => row.Contains("me*", StringComparison.Ordinal));
+        }
+    });
+
     [Fact]
     public void The_nick_list_says_who_is_away() => OneThread.Run(async () =>
     {
