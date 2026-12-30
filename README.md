@@ -76,6 +76,10 @@ AppleCat takes the whole screen: the topic at the top, the messages of one buffe
 
 `/help` lists the commands, `/set` the settings, and `/shortcuts` the keys. The [guide for the terminal](docs/terminal/01-getting-started.md) has the rest, such as several buffers beside each other, colors, screen readers, tmux and GNU Screen. In AppleCat, `/guide` or F1 opens it.
 
+## Getting help
+
+Report a problem on [GitHub](https://github.com/CatsAreCool710/applecat.linux/issues). You can also ask in [#applecat on irc.stormux.org](ircs://irc.stormux.org:6697/applecat). The channel is public. Don't post passwords there.
+
 ## Tests
 
 ```sh

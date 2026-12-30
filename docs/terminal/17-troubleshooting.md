@@ -93,7 +93,9 @@ If something odd started after you added one, turn it off and try again. `/debug
 
 ## Reporting a problem
 
-Open an issue in [AppleCat for Linux](https://github.com/CatsAreCool710/applecat.linux) on GitHub. Issues are public. Say:
+Open an issue in [AppleCat for Linux](https://github.com/CatsAreCool710/applecat.linux/issues) on GitHub. Issues are public. You can also ask in [#applecat on irc.stormux.org](ircs://irc.stormux.org:6697/applecat). The channel is public. Don't post passwords there.
+
+When you report a problem, include as much of this as you can.
 
 - what you did, what you expected, and what happened
 - the version, from `/about`
