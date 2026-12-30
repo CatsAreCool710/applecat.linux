@@ -108,8 +108,6 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
         {
             (_tray, _icon) = (MakeTray(), new LauncherIcon());
             speaker.Window = window;
-            speaker.Preferences = () => _app.Preferences;
-            speaker.IsInFront = () => _app.IsActive;
             _app.PropertyChanged += (_, e) =>
             {
                 if (e.PropertyName == nameof(ChatApp.IsActive))
@@ -184,6 +182,9 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
     {
         var speaker = new Speaker();
         var opened = Start.Open(folder, speaker, static async () => await Task.Yield(), "open Bouncer in the AppleCat menu, or ");
+        var app = opened.App;
+        speaker.Preferences = () => app.Preferences;
+        speaker.IsInFront = () => app.IsActive;
         return new MainWindow(program, Gtk.ApplicationWindow.New(program), speaker, opened, folder, null, opened.App.Current, opened.App.Settings.Window);
     }
 
