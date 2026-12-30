@@ -55,6 +55,12 @@ jobs:
             exit 1
           fi
       - run: python3 scripts/release.py check
+      - name: Desktop entry and software centers
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes desktop-file-utils appstream
+          desktop-file-validate packaging/*.desktop
+          appstreamcli validate --no-net packaging/*.metainfo.xml
       - name: actionlint
         run: >
           docker run --rm -v "$PWD:/repo" -w /repo

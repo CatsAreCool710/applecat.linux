@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.applecat.AppleCat</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>AppleCat</name>
+  <summary>Chat on IRC with or without a screen reader</summary>
+  <description>
+    <p>Join IRC channels and have private chats on several networks at once.
+    AppleCat keeps a history you can search and lets you read back through
+    messages without losing your place when new ones arrive.</p>
+    <p>Choose which messages you want to hear, change the size and contrast of
+    the text, and give the actions you use most their own keyboard shortcuts.</p>
+  </description>
+  <developer id="io.github.CatsAreCool710">
+    <name>Jeremiah Ticket and the AppleCat contributors</name>
+  </developer>
+  <launchable type="desktop-id">io.github.applecat.AppleCat.desktop</launchable>
+  <url type="homepage">https://github.com/CatsAreCool710/applecat.linux</url>
+  <url type="bugtracker">https://github.com/CatsAreCool710/applecat.linux/issues</url>
+  <content_rating type="oars-1.1">
+    <content_attribute id="social-chat">intense</content_attribute>
+  </content_rating>
+  <releases/>
+</component>

@@ -32,7 +32,11 @@ for file in artifacts/release/*.tar.gz; do
     [ "$(ls -A "$folder")" = usr ] || wrong "$file has more than the folder usr"
     case $(basename "$file") in
         applecat-cli-*) name=applecat-cli; files= ;;
-        *) name=applecat; files="applications/io.github.applecat.AppleCat.desktop mime/packages/io.github.applecat.AppleCat.xml icons/hicolor/256x256/apps/io.github.applecat.AppleCat.png" ;;
+        *) name=applecat
+           id=io.github.applecat.AppleCat
+           files="applications/$id.desktop mime/packages/$id.xml metainfo/$id.metainfo.xml
+                  icons/hicolor/128x128/apps/$id.png icons/hicolor/256x256/apps/$id.png
+                  icons/hicolor/scalable/apps/$id.svg icons/hicolor/symbolic/apps/$id-symbolic.svg" ;;
     esac
     for its in "doc/$name/README.md" "doc/$name/CHANGELOG.md" "licenses/$name/" $files; do
         [ -r "$folder/usr/share/$its" ] || wrong "usr/share/$its isn't in $file"

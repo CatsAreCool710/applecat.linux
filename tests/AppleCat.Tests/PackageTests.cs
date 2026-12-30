@@ -53,4 +53,30 @@ public sealed class PackageTests
             folder.Delete(recursive: true);
         }
     }
+
+    [Fact]
+    public void Software_centers_can_find_the_desktop_entry()
+    {
+        var component = System.Xml.Linq.XElement.Load(FileIn($"packaging/{Registration.Id}.metainfo.xml"));
+        Assert.Equal(Registration.Id, component.Element("id")?.Value);
+        Assert.Equal(Registration.Id + ".desktop", component.Element("launchable")?.Value);
+        Assert.Equal("desktop-application", component.Attribute("type")?.Value);
+    }
+
+    [Fact]
+    public void The_desktop_has_a_large_icon_and_a_symbolic_one()
+    {
+        foreach (var file in new[] { "applecat.svg", "applecat-symbolic.svg" })
+        {
+            var icon = System.Xml.Linq.XElement.Load(FileIn("packaging/icons/" + file));
+            Assert.Equal("svg", icon.Name.LocalName);
+            Assert.NotNull(icon.Attribute("viewBox"));
+        }
+
+        using var image = File.OpenRead(FileIn("packaging/icons/128.png"));
+        Span<byte> head = stackalloc byte[24];
+        image.ReadExactly(head);
+        Assert.Equal(128, System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(head[16..]));
+        Assert.Equal(128, System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(head[20..]));
+    }
 }

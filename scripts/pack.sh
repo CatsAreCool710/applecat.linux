@@ -85,11 +85,17 @@ for name in "$@"; do
         mkdir -p "$folder/usr/share/applications" "$folder/usr/share/mime/packages"
         cp "packaging/$id.desktop" "$folder/usr/share/applications/"
         cp "packaging/$id.xml" "$folder/usr/share/mime/packages/"
+        mkdir -p "$folder/usr/share/metainfo"
+        cp "packaging/$id.metainfo.xml" "$folder/usr/share/metainfo/"
         for icon in packaging/icons/*.png; do
             size=$(basename "$icon" .png)
             mkdir -p "$folder/usr/share/icons/hicolor/${size}x$size/apps"
             cp "$icon" "$folder/usr/share/icons/hicolor/${size}x$size/apps/$id.png"
         done
+        icons=$folder/usr/share/icons/hicolor
+        mkdir -p "$icons/scalable/apps" "$icons/symbolic/apps"
+        cp packaging/icons/applecat.svg "$icons/scalable/apps/$id.svg"
+        cp packaging/icons/applecat-symbolic.svg "$icons/symbolic/apps/$id-symbolic.svg"
     fi
 
     # Everyone can use it, whatever the rights are that this was started with.
