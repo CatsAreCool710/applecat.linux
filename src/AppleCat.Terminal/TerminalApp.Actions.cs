@@ -474,11 +474,26 @@ internal sealed partial class TerminalApp : IClientActions
 
     // ---- Lists.
 
-    private void TellNetworks()
+    private void TellNetworks() => Tell(NetworkList(_app.Networks));
+
+    internal static string NetworksAfterSetup(ChatApp app)
     {
-        var lines = _app.Networks.Select(n => Wording.StateOf(n)).ToList();
+        var nick = app.UsualNick;
+        var own = app.Networks.Where(n => !CommonNetworks.IsUnused(n, nick)).ToList();
+        if (own.Count > 0 || app.Networks.Count == 0)
+        {
+            return NetworkList(own);
+        }
+
+        var examples = app.Networks.Select(n => n.Title).OrderByDescending(n => n is "Libera.Chat" or "OFTC").Take(2);
+        return $"AppleCat knows {Wording.Count(app.Networks.Count, "network", "networks")}, including {string.Join(" and ", examples)}. Type /connect NAME to connect, or /network list for all.";
+    }
+
+    private static string NetworkList(IEnumerable<ChatNetwork> networks)
+    {
+        var lines = networks.Select(n => Wording.StateOf(n)).ToList();
         lines.Add(lines.Count == 0 ? "No networks. Type /network add NAME ADDRESS to add one" : "Type /connect NAME to connect, or /network add NAME ADDRESS for another network");
-        Tell(string.Join('\n', lines));
+        return string.Join('\n', lines);
     }
 
     private void TellCommands() => Tell(
@@ -690,7 +705,7 @@ internal sealed partial class TerminalApp : IClientActions
         }
         else if (isWhole)
         {
-            TellNetworks();
+            Tell(NetworksAfterSetup(_app));
         }
     }
 

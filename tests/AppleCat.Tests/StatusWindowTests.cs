@@ -315,6 +315,35 @@ public sealed class StatusWindowTests
         Assert.Contains("lists at the sides", TerminalApp.ReaderQuestion, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Setup_says_how_to_connect_instead_of_listing_every_network() => OneThread.Run(async () =>
+    {
+        var folder = Directory.CreateTempSubdirectory("applecat-setup-");
+        try
+        {
+            var settings = await new SettingsStore(folder.FullName).LoadAsync();
+            await using var t = new TestApp(settings: settings);
+            t.App.UseNick("ann");
+            var answer = TerminalApp.NetworksAfterSetup(t.App);
+            Assert.InRange(answer.Split('\n').Length, 1, 3);
+            Assert.Contains($"{CommonNetworks.Count} networks", answer, StringComparison.Ordinal);
+            Assert.Contains("Libera.Chat", answer, StringComparison.Ordinal);
+            Assert.Contains("/connect NAME", answer, StringComparison.Ordinal);
+            Assert.Contains("/network list", answer, StringComparison.Ordinal);
+            t.App.AddNetwork(new NetworkConfig { Name = "Mine", Host = "irc.example.org", Nick = "ann" });
+            t.App.Networks.Single(n => n.Title == "OFTC").Config.Nick = "bob";
+            answer = TerminalApp.NetworksAfterSetup(t.App);
+            Assert.Contains("Mine", answer, StringComparison.Ordinal);
+            Assert.Contains("OFTC", answer, StringComparison.Ordinal);
+            Assert.DoesNotContain("Libera.Chat", answer, StringComparison.Ordinal);
+            Assert.Contains("/connect", answer, StringComparison.Ordinal);
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    });
+
     [Theory]
     [InlineData("2", 1)]
     [InlineData("0", null)]
