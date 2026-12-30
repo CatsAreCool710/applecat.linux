@@ -73,6 +73,8 @@ The last few are those of your shell. What you have in `~/.inputrc` counts here 
 
 You can press Escape and then a letter instead of holding Alt. Press the letter within a second. Escape by itself leaves a question or a search. In vi mode it switches from typing to giving commands.
 
+Left, Right, Backspace and Delete take a whole letter or emoji at a time, even when it has several parts.
+
 ## The screen
 
 - Ctrl+L: Draw the screen again. With the plain layout, empty it

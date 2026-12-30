@@ -165,6 +165,38 @@ public sealed class TypingTests
     public Task Escape_is_a_key_in_vi() => WithReadline(() => Assert.True(Readline.UsesEscape), "set editing-mode vi");
 
     [Fact]
+    public Task An_arrow_given_another_use_still_does_that() => WithReadline(() =>
+    {
+        Readline.Put("xy", 0);
+        Readline.Take("\e[D"u8);
+        Assert.Equal(1, Readline.Caret);
+    }, "\"\\e[D\": forward-char");
+
+    [Fact]
+    public Task One_key_moves_or_deletes_a_whole_letter() => WithReadline(CheckEditing);
+
+    [Fact]
+    public Task One_key_moves_or_deletes_a_whole_letter_in_vi() => WithReadline(CheckEditing, "set editing-mode vi");
+
+    private static void CheckEditing()
+    {
+        foreach (var letter in new[] { "👍🏽", "👩‍👩‍👧", "🇵🇹", "e\u0301" })
+        {
+            Readline.Put(letter + "x");
+            Readline.Take("\e[D"u8);
+            Readline.Take("\e[D"u8);
+            Assert.Equal(0, Readline.Caret);
+            Readline.Take("\e[C"u8);
+            Assert.Equal(letter.Length, Readline.Caret);
+            Readline.Take("\u007f"u8);
+            Assert.Equal("x", Readline.Text);
+            Readline.Put(letter + "x", 0);
+            Readline.Take("\e[3~"u8);
+            Assert.Equal("x", Readline.Text);
+        }
+    }
+
+    [Fact]
     public void Letters_and_keys_are_told_apart() =>
         Assert.Equal(["Typing a", "Enter  ", "Enter \r", "Other ^[A", "Other ^[1;3C", "Other ^OP", "Other ^OP", "Other ^a", "Other \u007f"], Read(false, "a \r\e[A\e[1;3C\eOP\e[[A\ea\u007f"));
 
