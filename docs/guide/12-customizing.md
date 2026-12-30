@@ -16,7 +16,7 @@ The second has two keys: F8, and then A. The third runs two commands. An action 
 
 While you press a shortcut of several keys, each step is spoken, and Escape cancels it. F10 opens the menus and can't be a shortcut, and Ctrl and Alt can't be used together.
 
-The tab Number keys has what to hold with a number to go to a buffer or to read a recent message. Two of these can't have the same keys: choose what another one has, and they change places. A shortcut of your own goes before the numbers, so you can put something else on Alt+Q, for example.
+The tab Number keys has what to hold with a number to go to a buffer or to read a recent message. Two of these can't have the same keys: choose what another one has, and they change places. The first ten buffers start with Alt and a number, and buffers 11 to 20 with Alt+Shift and a number. If you already use one of those ten keys, you keep your shortcut and buffers 11 to 20 have no number keys. You can choose other keys here or with `/set keys_more_buffers`. For higher numbers, use Go to buffer or type `/21`, for example. Alt and a letter opens a menu when it has that letter. To use one of the old shortcuts again, type `/bind Alt+Q /11`.
 
 ## Aliases
 

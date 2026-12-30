@@ -123,7 +123,9 @@ internal static partial class KeyNames
     /// that it has on a US keyboard when none of them has Latin letters.
     /// </summary>
     internal static KeyChord? From(string? name, Func<IEnumerable<string?>> alone, uint place, KeyModifiers modifiers) =>
-        From(name, modifiers)
+        // On a German keyboard Shift+7 gives a slash. On a French one 6 alone can give a minus.
+        place is >= 10 and <= 19 && (modifiers & (KeyModifiers.Ctrl | KeyModifiers.Alt)) != 0 ? new(Places[place], modifiers)
+        : From(name, modifiers)
         ?? ((modifiers & (KeyModifiers.Ctrl | KeyModifiers.Alt)) == 0 ? null
             : alone().Append(Places.GetValueOrDefault(place)).Select(n => From(n, modifiers)).FirstOrDefault(k => k is not null));
 

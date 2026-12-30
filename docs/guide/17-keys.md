@@ -24,10 +24,11 @@ Ctrl+Shift+U can start typing a character by its number in GTK or IBus. If it do
 ## By number
 
 - **Alt+1 to Alt+0**: Buffers 1 to 10
-- **Alt+Q to Alt+P**: Buffers 11 to 20
-- **Alt+A to Alt+Semicolon**: Buffers 21 to 30
+- **Alt+Shift+1 to Alt+Shift+0**: Buffers 11 to 20
 - **Ctrl+1 to Ctrl+0**: The last ten messages, the newest first. Once: read it. Twice: copy it. Three times: copy its link
 - **Ctrl+Shift+1 to Ctrl+Shift+0**: The same messages. Once: copy it in the other format. Twice: go to it in the message list. Three times: open its link
+
+For any number, use Go to buffer or type the number, as in `/21`. Use the row above the letters, even where Shift gives a sign instead of a number. The Number keys tab in Settings, Keyboard shortcuts, shows your choices.
 
 ## AppleCat menu
 

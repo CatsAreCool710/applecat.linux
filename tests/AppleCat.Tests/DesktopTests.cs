@@ -86,6 +86,7 @@ public sealed class DesktopTests
     [Theory]
     [InlineData("question", "Ctrl+Shift+Slash", 20, "ssharp")]
     [InlineData("question", "Ctrl+Shift+Slash", 58, "comma")]
+    [InlineData("question", "Ctrl+Shift+1", 10, "1")]
     [InlineData("exclam", "Ctrl+Shift+1", 10, "1")]
     [InlineData("less", "Ctrl+Shift+Comma", 59, "comma")]
     [InlineData("Cyrillic_ES", "Ctrl+Shift+C", 54, "Cyrillic_es", "c")]
@@ -98,6 +99,34 @@ public sealed class DesktopTests
 
         // Without Ctrl or Alt, it is for typing.
         Assert.Null(KeyNames.From(name, () => alone, place, KeyModifiers.Shift));
+    }
+
+    [Theory]
+    [InlineData("slash", 16, "7")]
+    [InlineData("ampersand", 10, "1")]
+    [InlineData("minus", 15, "6")]
+    [InlineData("equal", 19, "0")]
+    public void The_numbers_keep_their_places_on_german_and_french_keyboards(string name, uint place, string digit)
+    {
+        Assert.Equal("Alt+Shift+" + digit, KeyNames.From(name, () => [name], place, KeyModifiers.Alt | KeyModifiers.Shift)?.ToString());
+        Assert.Equal("Ctrl+" + digit, KeyNames.From(name, () => [name], place, KeyModifiers.Ctrl)?.ToString());
+        Assert.Equal(KeyNames.From(name, KeyModifiers.Shift), KeyNames.From(name, () => [name], place, KeyModifiers.Shift));
+    }
+
+    [Theory]
+    [InlineData("slash", 16, "7")]
+    [InlineData("minus", 15, "6")]
+    public void A_shortcut_with_the_number_wins_over_the_sign_it_types(string name, uint place, string digit)
+    {
+        var number = new AppAction("bold", "Bold", "", () => { });
+        var sign = new AppAction("repeat", "Repeat", "", () => { });
+        var map = new KeyMap([number, sign], new Dictionary<string, string>
+        {
+            [number.Id] = "Alt+Shift+" + digit,
+            [sign.Id] = name == "slash" ? "Alt+Shift+Slash" : "Alt+Shift+Minus",
+        });
+        var keys = KeyNames.From(name, () => [name], place, KeyModifiers.Alt | KeyModifiers.Shift);
+        Assert.Same(number, map.Find(keys!.Value));
     }
 
     [Fact]

@@ -44,7 +44,7 @@ Each message is one item, read in one go: who, what, and whatever else you chose
 - **Alt+Up and Alt+Down** go through the messages one by one and read them.
 - **F12** says the last thing again. **Shift+F12** goes back: each press says what came before that.
 - **Ctrl+I** says where you are, how you are connected and what is unread.
-- **Alt+1 to Alt+0** open the first ten buffers. Alt+Q to Alt+P open the next ten, and the row of letters below that the ten after those.
+- **Alt+1 to Alt+0** open the first ten buffers. Alt+Shift+1 to Alt+Shift+0 open the next ten. For the others use Go to buffer or type the number, as in `/21`.
 
 ## Braille
 
