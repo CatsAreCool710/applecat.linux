@@ -44,6 +44,9 @@ internal sealed class DialogWindow
     public DialogWindow(Gtk.Window? owner, Action<string> say, Func<IDialogs, Pages> make, bool isModal)
     {
         var answer = Widgets.Text("").Margin(12, 6);
+
+        // Tab goes to the text then, and not to what it scrolls in, which has no name.
+        answer.Selectable = true;
         var spoken = Widgets.Scrolled(answer);
         spoken.PropagateNaturalHeight = true;
         spoken.MaxContentHeight = 144;

@@ -182,6 +182,7 @@ public sealed class WidgetTests(ITestOutputHelper output)
             CheckReadings(test);
             CheckNarrow(owner, loop);
             CheckAnswer(owner, loop);
+            CheckEmptyList(box, loop);
             var above = CloseWhileReading(test, list);
             Settle(loop);
             var rows = ChangeBuffers(test, loop, box, look);
@@ -400,11 +401,77 @@ public sealed class WidgetTests(ITestOutputHelper output)
             var answer = Assert.Single(Inside(dialog.Window).OfType<Gtk.Label>(), l => l.GetText() == "Nothing to change");
             Assert.True(answer.Wrap);
             Assert.True(answer.IsVisible());
+            var reached = Reached(dialog.Window, dialog.Window, 6, loop);
+            Assert.Contains(answer, reached);
+            Assert.DoesNotContain(reached, w => w is Gtk.ScrolledWindow);
         }
         finally
         {
             dialog.Window.Close();
         }
+    }
+
+    /// <summary>What it scrolls in has no name for a screen reader, so that never has the keyboard.</summary>
+    private static void CheckEmptyList(Gtk.Box box, GLib.MainContext loop)
+    {
+        RowsView<string> Make(string name) => new(name, s => s, () => new TextRow<string>(s => s));
+        var (empty, full) = (Make("Empty"), Make("Full"));
+        full.Fill(["one", "two"]);
+        var (before, after) = (Gtk.Button.NewWithLabel("Before"), Gtk.Button.NewWithLabel("After"));
+        var all = Widgets.Column(0, before, empty.Widget, full.Widget, after);
+        box.Append(all);
+        Settle(loop);
+        var window = (Gtk.Window)box.GetRoot()!;
+        before.GrabFocus();
+        var there = Reached(window, all, 3, loop);
+        Assert.Equal(3, there.Count);
+        Assert.Same(empty.View, there[0]);
+        Assert.True(there[1].IsAncestor(full.View));
+        Assert.Same(after, there[2]);
+        var back = Reached(window, all, 3, loop, Gtk.DirectionType.TabBackward);
+        Assert.Equal(3, back.Count);
+        Assert.True(back[0].IsAncestor(full.View));
+        Assert.Same(empty.View, back[1]);
+        Assert.Same(before, back[2]);
+
+        // With rows, it is at one of them as before.
+        empty.Fill(["three"]);
+        Settle(loop);
+        Assert.True(Assert.Single(Reached(window, all, 1, loop)).IsAncestor(empty.View));
+        box.Remove(all);
+        Widgets.TakeApart(all);
+    }
+
+    /// <summary>Everything that has the keyboard on the way, when Tab is pressed so many times.</summary>
+    private static List<Gtk.Widget> Reached(Gtk.Window window, Gtk.Widget within, int times, GLib.MainContext loop, Gtk.DirectionType way = Gtk.DirectionType.TabForward)
+    {
+        // Tab goes by where things are, which is known once they were drawn.
+        var limit = Stopwatch.StartNew();
+        while (within.GetHeight() == 0)
+        {
+            Assert.True(limit.Elapsed < TimeSpan.FromSeconds(10), "The window was never drawn");
+            Thread.Sleep(5);
+            Run(loop);
+        }
+
+        var reached = new List<Gtk.Widget>();
+        void Note(GObject.Object sender, GObject.Object.NotifySignalArgs e)
+        {
+            if (e.Pspec.GetName() == "focus-widget" && window.GetFocus() is { } now)
+            {
+                reached.Add(now);
+            }
+        }
+
+        window.OnNotify += Note;
+        for (var at = 0; at < times; at++)
+        {
+            within.ChildFocus(way);
+            Run(loop);
+        }
+
+        window.OnNotify -= Note;
+        return reached;
     }
 
     /// <summary>Everything is in a folder of the test here, also the trash.</summary>

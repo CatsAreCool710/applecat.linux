@@ -321,6 +321,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Fixed
 
+- Desktop: Tab goes straight to an empty list, and to the answer shown in a dialog, instead of a place that has no name for screen readers
 - With flood protection on, a sound no longer keeps a different one from playing. When someone quits, you hear the quit along with the server notice about it. The same sound still plays once, and up to four different ones play at once
 - `/plugin update` and `/script update` take in what you installed before the last version, unless its files look changed. A copy of the old one is kept
 - With `autofocus_query` on, `/msg` goes to the new chat even when the message takes a moment to go out

@@ -129,6 +129,7 @@ internal sealed partial class RowsView<T>
         };
         View = Gtk.ListView.New((Gtk.SelectionModel?)_several ?? _one!, factory).Named(name);
         View.TabBehavior = Gtk.ListTabBehavior.Item;
+        EmptyList.TakeTab(View);
         View.OnActivate += (_, e) =>
         {
             if (e.Position < _items.Count)

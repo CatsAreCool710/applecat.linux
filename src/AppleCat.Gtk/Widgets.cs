@@ -184,15 +184,6 @@ internal static partial class Widgets
         scrolled.SetPolicy(Gtk.PolicyType.Never, Gtk.PolicyType.Automatic);
         scrolled.HasFrame = hasFrame;
         scrolled.SetChild(widget);
-
-        // A list with nothing in it doesn't take Tab, and then this has it, which has no name.
-        scrolled.OnNew("has-focus", () =>
-        {
-            if (scrolled.HasFocus)
-            {
-                Later(() => widget.GrabFocus());
-            }
-        });
         return scrolled;
     }
 
