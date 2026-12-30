@@ -488,7 +488,7 @@ internal sealed partial class MainWindow
 
     public async Task RestoreAsync()
     {
-        if (await ScriptEditor.MayCloseAllAsync(this, static () => { }) && await MorePages.RestoreAsync(this, _folder, LinuxSecrets.Open))
+        if (await ScriptEditor.MayCloseAllAsync(this, static () => { }) && await MorePages.RestoreAsync(this, _folder, LinuxSecrets.Open, _app.Settings.AgreedLimits))
         {
             Main.StartsAgain = true;
             await LeaveAsync();
@@ -497,7 +497,7 @@ internal sealed partial class MainWindow
 
     public async Task RestoreAsync(string path, string password)
     {
-        await Backup.PrepareAsync(path, _folder, password, LinuxSecrets.Open);
+        await Backup.PrepareAsync(path, _folder, password, LinuxSecrets.Open, _app.Settings.AgreedLimits);
         Main.StartsAgain = true;
         Widgets.Later(() => _ = LeaveAsync());
     }
