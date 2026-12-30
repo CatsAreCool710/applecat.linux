@@ -217,6 +217,36 @@ internal static partial class Widgets
         return label;
     }
 
+    /// <summary>Buttons in Tab order, with another row when they won't fit across.</summary>
+    public static Gtk.FlowBox Buttons()
+    {
+        var row = Gtk.FlowBox.New();
+        row.SelectionMode = Gtk.SelectionMode.None;
+        row.Homogeneous = true;
+        row.AccessibleRole = Gtk.AccessibleRole.Group;
+        row.MinChildrenPerLine = 1;
+        row.MaxChildrenPerLine = 100;
+        row.ColumnSpacing = row.RowSpacing = 6;
+        row.Focusable = false;
+        return row;
+    }
+
+    public static void AddButton(this Gtk.FlowBox row, Gtk.Button button)
+    {
+        if (button.GetChild() is Gtk.Label label)
+        {
+            label.Wrap = true;
+            label.WrapMode = Pango.WrapMode.WordChar;
+        }
+
+        row.Append(button);
+        if (button.GetParent() is Gtk.FlowBoxChild place)
+        {
+            place.Focusable = false;
+            place.AccessibleRole = Gtk.AccessibleRole.Presentation;
+        }
+    }
+
     public static Gtk.Button Button(string label, Action run)
     {
         var button = Gtk.Button.NewWithMnemonic(label);
@@ -303,6 +333,14 @@ internal static partial class Widgets
                 {
                     box.Remove(part);
                     TakeApart(part);
+                }
+
+                break;
+            case Gtk.FlowBox buttons:
+                while (buttons.GetFirstChild() is { } place)
+                {
+                    TakeApart(place.GetFirstChild());
+                    buttons.Remove(place);
                 }
 
                 break;

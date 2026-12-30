@@ -51,6 +51,7 @@ internal sealed class FormView
     private Gtk.ScrolledWindow Scroll()
     {
         var scroll = Widgets.Scrolled(_box.Margin(_form.Fields.All(f => f is WebField) ? 0 : 12));
+        scroll.SetPolicy(Gtk.PolicyType.Automatic, Gtk.PolicyType.Automatic);
         scroll.Vexpand = scroll.Hexpand = true;
 
         // A window is as high as what is in it, up to this, and scrolls the rest.
@@ -118,7 +119,7 @@ internal sealed class FormView
         var box = Gtk.CheckButton.NewWithMnemonic(field.Label);
         if (box.GetLastChild() is Gtk.Label label)
         {
-            (label.Wrap, label.Xalign) = (true, 0);
+            (label.Wrap, label.WrapMode, label.Xalign) = (true, Pango.WrapMode.WordChar, 0);
         }
 
         box.Active = field.Value;
@@ -140,6 +141,7 @@ internal sealed class FormView
         var label = Gtk.Label.NewWithMnemonic(field.Label);
         label.Xalign = 0;
         label.Wrap = true;
+        label.WrapMode = Pango.WrapMode.WordChar;
         label.SetMnemonicWidget(control);
         _controls[field] = control;
         return Widgets.Column(3, label, around ?? control);
@@ -487,9 +489,9 @@ internal sealed class FormView
         return scroll;
     }
 
-    private Gtk.Box Buttons(ButtonsField field)
+    private Gtk.FlowBox Buttons(ButtonsField field)
     {
-        var row = Widgets.Row(6);
+        var row = Widgets.Buttons();
         foreach (var action in field.Buttons)
         {
             var button = Widgets.Button(action.Label, () => _ = _run(action.Run()));
@@ -521,7 +523,7 @@ internal sealed class FormView
                 button.TooltipText = keys.Shown;
             }
 
-            row.Append(button);
+            row.AddButton(button);
         }
 
         _controls[field] = row;
@@ -679,7 +681,7 @@ internal sealed class FormView
 
             for (var at = _controls[field].GetFirstChild(); at is not null; at = at.GetNextSibling())
             {
-                if (at is Gtk.Button { Sensitive: true } button)
+                if (at.GetFirstChild() is Gtk.Button { Sensitive: true } button)
                 {
                     stops.Add((button.Label ?? "", button));
                 }

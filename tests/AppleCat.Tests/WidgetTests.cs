@@ -158,6 +158,7 @@ public sealed class WidgetTests(ITestOutputHelper output)
             CheckSuggestions(test, box, loop);
             CheckButtons(look);
             CheckReadings(test);
+            CheckNarrow(owner, loop);
             var above = CloseWhileReading(test, list);
             Settle(loop);
             var rows = ChangeBuffers(test, loop, box, look);
@@ -308,6 +309,52 @@ public sealed class WidgetTests(ITestOutputHelper output)
         finally
         {
             Widgets.TakeApart(view.Widget);
+        }
+    }
+
+    private static void CheckNarrow(Gtk.Window owner, GLib.MainContext loop)
+    {
+        var dialog = new DialogWindow(owner, _ => { }, _ =>
+        {
+            var pages = new Pages("Buttons");
+            var form = new Form();
+            form.Text("_A fairly long explanation that has to fit beside the categories", "", _ => { });
+            form.Buttons([.. Enumerable.Range(1, 6).Select(i => new ButtonAction($"Choose this very long example {i}", () => { }))]);
+            pages.Add("First", form);
+            pages.Add("Second", new Form());
+            pages.Extras.AddRange([.. Enumerable.Range(1, 4).Select(i => new ButtonAction($"More actions like {i}", () => { }))]);
+            return pages;
+        }, isModal: false);
+        dialog.Window.SetDefaultSize(390, 520);
+        _ = dialog.ShowAsync();
+        Settle(loop);
+        try
+        {
+            var inside = Inside(dialog.Window).ToList();
+            var pick = Assert.Single(inside.OfType<Gtk.DropDown>());
+            Assert.True(pick.Visible);
+            var stack = Assert.Single(inside.OfType<Gtk.Stack>(), s => s.GetVisibleChildName() == "0");
+            pick.Selected = 1;
+            Assert.Equal("1", stack.GetVisibleChildName());
+            pick.Selected = 0;
+            Assert.Equal("0", stack.GetVisibleChildName());
+            dialog.Window.Measure(Gtk.Orientation.Horizontal, -1, out var min, out _, out _, out _);
+            Assert.InRange(min, 1, 390);
+            var rows = inside.OfType<Gtk.FlowBox>().ToList();
+            Assert.Equal(2, rows.Count);
+            foreach (var row in rows)
+            {
+                var buttons = Inside(row).OfType<Gtk.Button>().ToList();
+                Assert.Equal(6, buttons.Count);
+                Assert.All(buttons, b => Assert.False(b.GetParent()!.Focusable));
+                Assert.All(buttons, b => Assert.True(b.Focusable));
+                row.Measure(Gtk.Orientation.Vertical, 360, out _, out var height, out _, out _);
+                Assert.True(height > buttons[0].GetHeight());
+            }
+        }
+        finally
+        {
+            dialog.Window.Close();
         }
     }
 
@@ -475,6 +522,32 @@ public sealed class WidgetTests(ITestOutputHelper output)
         {
             // A text buffer's callbacks can keep its view alive even after the dialog itself goes away.
             texts.AddRange(Inside(dialog.Window).OfType<Gtk.TextView>().Select(t => new WeakReference(t)));
+
+            // The stack measures all categories, even those that aren't open.
+            using var style = Gtk.CssProvider.New();
+            var screen = dialog.Window.GetDisplay();
+            dialog.Window.AddCssClass("large-text-test");
+            Gtk.StyleContext.AddProviderForDisplay(screen, style, Gtk.Constants.STYLE_PROVIDER_PRIORITY_APPLICATION);
+            try
+            {
+                var oldHeight = Widgets.LineOf(dialog.Window);
+                foreach (var scale in new[] { 2, 4 })
+                {
+                    style.LoadFromString($"window.large-text-test {{ font-size: {scale}em; }}");
+                    // CSS takes effect when GTK lays out the next frame.
+                    Assert.True(SpinWait.SpinUntil(() =>
+                    {
+                        Run(loop);
+                        return Widgets.LineOf(dialog.Window) > oldHeight * scale * 0.75;
+                    }, TimeSpan.FromSeconds(3)), $"Text at {scale} times the size went from {oldHeight} to {Widgets.LineOf(dialog.Window)} pixels");
+                    dialog.Window.Measure(Gtk.Orientation.Horizontal, -1, out var least, out _, out _, out _);
+                    Assert.InRange(least, 1, 1366);
+                }
+            }
+            finally
+            {
+                Gtk.StyleContext.RemoveProviderForDisplay(screen, style);
+            }
         }
 
         dialog.Window.Close();

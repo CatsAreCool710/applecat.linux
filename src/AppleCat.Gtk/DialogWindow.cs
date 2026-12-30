@@ -32,6 +32,7 @@ internal sealed class DialogWindow
     private readonly Gtk.Stack _stack = Gtk.Stack.New();
     private readonly List<(Gtk.Stack? Tabs, List<FormView> Forms)> _views = [];
     private readonly RowsView<string>? _categories;
+    private readonly Gtk.DropDown? _picker;
     private readonly FormView? _above;
     private readonly FormView? _below;
     private bool _isAsking;
@@ -104,28 +105,79 @@ internal sealed class DialogWindow
         if (isLarge)
         {
             _categories = new RowsView<string>("Categories", s => s, () => new TextRow<string>(s => s));
-            _categories.Fill([.. _pages.All.Select(p => p.Title)]);
+            var names = _pages.All.Select(p => p.Title).ToArray();
+            _categories.Fill(names);
+            _picker = ChoiceBox.Make(names, 0).Named("Categories").Margin(12, 6);
+            _picker.OnNew("selected", () =>
+            {
+                if (_picker.Selected < names.Length && _categories.Index != (int)_picker.Selected)
+                {
+                    _categories.Select((int)_picker.Selected, scrolls: false);
+                }
+            });
             _categories.SelectionChanged += () =>
             {
                 if (_categories.Index >= 0)
                 {
+                    _picker.Selected = (uint)_categories.Index;
                     _stack.SetVisibleChildName(Name(_categories.Index));
                 }
             };
             _categories.Widget.WidthRequest = 200;
-            middle.Append(_categories.Widget);
-            middle.Append(Gtk.Separator.New(Gtk.Orientation.Vertical));
+            var side = Widgets.Row(0, _categories.Widget, Gtk.Separator.New(Gtk.Orientation.Vertical));
+            middle.Append(side);
+
+            // A change of width can come from the window manager or a new text size.
+            var edge = Gtk.DrawingArea.New();
+            edge.AccessibleRole = Gtk.AccessibleRole.Presentation;
+            edge.ContentHeight = 1;
+            edge.OnResize += (_, _) => Widgets.Later(() => Fit(Window.GetWidth()));
+            middle.Append(_stack);
+            middle = Widgets.Column(0, _picker, middle, edge);
+            Fit(width);
+
+            void Fit(int available)
+            {
+                if (available <= 0 || _answer.Task.IsCompleted)
+                {
+                    return;
+                }
+
+                using var letters = side.CreatePangoLayout(new string('n', 40));
+                letters.GetPixelSize(out var across, out _);
+                var narrow = available < _categories.Widget.WidthRequest + across;
+                if (narrow == _picker.Visible && side.Visible == !narrow)
+                {
+                    return;
+                }
+
+                var focus = _categories.HasFocus || _picker.HasFocusWithin();
+                side.Visible = !narrow;
+                _picker.Visible = narrow;
+                if (!narrow && _categories.Index >= 0)
+                {
+                    // Tab into the list should return to the category last chosen above the page.
+                    _categories.Select(_categories.Index);
+                }
+
+                if (focus)
+                {
+                    FocusCategories();
+                }
+            }
+        }
+        else
+        {
+            middle.Append(_stack);
         }
 
-        middle.Append(_stack);
-        var buttons = Widgets.Row(6).Margin(12, 8);
+        var buttons = Widgets.Buttons().Margin(12, 8);
         buttons.Halign = Gtk.Align.End;
         var cancel = Widgets.Button(_pages.IsReading ? "_Close" : "Cancel", () => _ = CloseAsync());
-        buttons.Append(cancel);
-        foreach (var extra in Enumerable.Reverse(_pages.Extras))
+        foreach (var extra in _pages.Extras)
         {
             var button = Widgets.Button(extra.Label, () => _ = RunAsync(extra.Run()));
-            buttons.Prepend(button);
+            buttons.AddButton(button);
             void Update()
             {
                 var hadFocus = button.HasFocus;
@@ -140,10 +192,11 @@ internal sealed class DialogWindow
             Update();
         }
 
+        buttons.AddButton(cancel);
         if (!_pages.IsReading)
         {
             var ok = Widgets.Button(_pages.Ok, Accept).Styled("suggested-action");
-            buttons.Append(ok);
+            buttons.AddButton(ok);
             Window.SetDefaultWidget(ok);
         }
 
@@ -254,7 +307,11 @@ internal sealed class DialogWindow
         {
             var all = _pages.All.ToList();
             var start = all.FindIndex(p => p.Title == _pages.Start);
-            _categories.Select(start >= 0 ? start : all.FindIndex(p => p.Tabs.Contains(_pages.OpenForm)), focuses: _pages.StartField is null);
+            _categories.Select(start >= 0 ? start : Math.Max(0, all.FindIndex(p => p.Tabs.Contains(_pages.OpenForm))), scrolls: _picker?.Visible != true);
+            if (_pages.StartField is null)
+            {
+                FocusCategories();
+            }
         }
 
         if (_pages.StartField is { } field)
@@ -330,6 +387,18 @@ internal sealed class DialogWindow
         }
     }
 
+    private void FocusCategories()
+    {
+        if (_picker is { Visible: true })
+        {
+            _picker.GrabFocus();
+        }
+        else
+        {
+            _categories?.Focus();
+        }
+    }
+
     private static string Name(int page) => page.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     private bool OnKey(KeyChord keys)
@@ -393,7 +462,7 @@ internal sealed class DialogWindow
 
     private void Reveal(int page, int tab)
     {
-        _categories?.Select(page);
+        _categories?.Select(page, scrolls: _picker?.Visible != true);
         _stack.SetVisibleChildName(Name(page));
         _views[page].Tabs?.SetVisibleChildName(Name(tab));
     }
