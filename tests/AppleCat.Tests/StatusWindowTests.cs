@@ -24,6 +24,36 @@ namespace AppleCat.Tests;
 public sealed class StatusWindowTests
 {
     [Fact]
+    public void A_numbered_link_keeps_its_network_until_the_answer() => OneThread.Run(async () =>
+    {
+        using var server = new ScriptedServer();
+        await using var app = new TestApp(server.Config()) { Server = server };
+        _ = app.Network.ConnectAsync();
+        await server.Accept();
+        await app.Until(() => app.Network.IsConnected, "connected");
+        var other = app.App.AddNetwork(new NetworkConfig { Name = "Other", Host = "127.0.0.1", Nick = "me" });
+        var chat = app.Network.OpenChat("ann");
+        app.App.Current = chat;
+        var line = new ChatLine(app.App.Wording) { Time = DateTimeOffset.UtcNow, Sender = "ann", Kind = LineKind.Message, Text = "try #dogs or #cats" };
+        chat.Lines.Add(line);
+        var asked = 0;
+        Task<string?> Answer(string question)
+        {
+            asked++;
+            app.App.Current = other.Server;
+            return Task.FromResult<string?>(asked == 1 ? "3" : "2");
+        }
+
+        var link = await TerminalApp.ChooseLinkAsync(line, ["#dogs", "#cats"], "Which link opens?", () => app.App.Current!, Answer);
+        Assert.Equal(2, asked);
+        Assert.NotNull(link);
+        var (network, target) = link.Value;
+        Assert.Same(app.Network, network);
+        await app.App.JoinAsync(network, target);
+        Assert.Contains("JOIN #cats", await server.Rest(app));
+    });
+
+    [Fact]
     public void The_prompt_keeps_the_network_when_a_channel_name_is_long() => OneThread.Run(async () =>
     {
         await using var app = new TestApp();

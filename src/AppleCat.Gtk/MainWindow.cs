@@ -439,7 +439,8 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
         var pane = _pane;
         return new(_app.Preferences, WindowColors.Of(_app.Preferences, _theme.IsSystemDark), line => pane.Shown is null ? null : ChatApp.HomeOf(pane.Shown, line), (target, line) =>
         {
-            Widgets.Later(() => _ = RunAsync(_actions.OpenTargetAsync(target, line)));
+            var home = pane.Shown is { } shown ? ChatApp.HomeOf(shown, line) : null;
+            Widgets.Later(() => _ = RunAsync(_actions.OpenTargetAsync(target, line, home)));
             return true;
         }, picture => Widgets.Later(() => _actions.Enlarge(picture)), () => pane.Shown?.Found)
         { Width = () => pane.Messages.Rows.View.GetWidth() };

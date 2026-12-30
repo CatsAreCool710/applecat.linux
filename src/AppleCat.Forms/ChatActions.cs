@@ -1515,14 +1515,17 @@ public sealed partial class ChatActions : IClientActions, IDisposable
     private void CopyText(string text) => _window.Copy(text, "Copied " + Wording.Shorten(text, 100) + _app.CopyNotice(text));
 
     /// <summary>One message, to read by letter, word and line, and to copy a part of.</summary>
-    public void View(ChatLine line)
+    public void View(ChatLine line) => View(line, Shown);
+
+    private void View(ChatLine line, Conversation? shown)
     {
         ArgumentNullException.ThrowIfNull(line);
         var (title, text) = Wording.Viewed(line);
         List<ButtonAction> buttons = [new("_Copy message", () => Copy(line))];
-        if (LinksOf(line) is { Count: > 0 } links)
+        if (shown is not null && LinksOf(line, shown) is { Count: > 0 } links)
         {
-            buttons.Add(new("Open _link", () => OpenOneOfAsync(links, line)));
+            var home = ChatApp.HomeOf(shown, line);
+            buttons.Add(new("Open _link", () => OpenOneOfAsync(links, line, home)));
         }
 
         _window.Open(_ => Pages.Reading(title, f =>
@@ -1695,7 +1698,7 @@ public sealed partial class ChatActions : IClientActions, IDisposable
 
     // ---- Links.
 
-    private List<string> LinksOf(ChatLine line) => [.. _app.LinksOf(line, ChatApp.HomeOf(Shown!, line).Network.Rules).Select(l => l.Target).Distinct()];
+    private List<string> LinksOf(ChatLine line, Conversation? shown = null) => [.. _app.LinksOf(line, ChatApp.HomeOf(shown ?? Shown!, line).Network.Rules).Select(l => l.Target).Distinct()];
 
     /// <summary>
     /// Enter on a message: its link, a list when it has more, and its menu when it has none. A
@@ -1756,26 +1759,28 @@ public sealed partial class ChatActions : IClientActions, IDisposable
         }
     }
 
-    private async Task OpenOneOfAsync(List<string> links, ChatLine line)
+    private async Task OpenOneOfAsync(List<string> links, ChatLine line, Conversation? home = null)
     {
+        home ??= ChatApp.HomeOf(Shown!, line);
         if (links.Count == 0)
         {
             _window.Say("No link in this message");
         }
         else if ((links.Count == 1 ? 0 : await _window.PickAsync("Links", "_Links", links)) is { } picked)
         {
-            await OpenTargetAsync(links[picked], line);
+            await OpenTargetAsync(links[picked], line, home);
         }
     }
 
     /// <summary>Opens a link. A channel is one of the network that the line with the link is from.</summary>
-    public async Task OpenTargetAsync(string target, ChatLine? line = null)
+    public async Task OpenTargetAsync(string target, ChatLine? line = null, Conversation? home = null)
     {
+        home ??= line is not null && Shown is { } shown ? ChatApp.HomeOf(shown, line) : Shown;
         if (target == LineComposer.More && line is not null)
         {
             Unfold(line);
         }
-        else if (Shown is { } shown && (line is null ? shown : ChatApp.HomeOf(shown, line)).Network is var network && network.Rules.IsChannel(target))
+        else if (home?.Network is { } network && network.Rules.IsChannel(target))
         {
             await _app.JoinAsync(network, target);
         }
@@ -1916,7 +1921,7 @@ public sealed partial class ChatActions : IClientActions, IDisposable
         }
 
         var links = LinksOf(line);
-        menu.AddRange(links.Take(20).Select(l => new MenuEntry("Open " + Field.Escape(Wording.Shorten(l, 80)), () => _ = OpenTargetAsync(l, line))));
+        menu.AddRange(links.Take(20).Select(l => new MenuEntry("Open " + Field.Escape(Wording.Shorten(l, 80)), () => _ = OpenTargetAsync(l, line, home))));
         if (LinkPreviews.LinkIn(line) is not null && line.Preview is null)
         {
             menu.Add(new("Look up the link's _title", () => _ = LookUpTitleAsync(home, line)));
@@ -1931,7 +1936,7 @@ public sealed partial class ChatActions : IClientActions, IDisposable
             }
         }
 
-        menu.Add(new("_View message", () => View(line)));
+        menu.Add(new("_View message", () => View(line, home)));
         menu.Add(new("_Copy", () => Copy(line)));
         List<MenuEntry> copies = [.. _app.Wording.CopiesOf(line).Select(c => new MenuEntry(Field.Escape($"{c.Name}, {Wording.Shorten(c.Text, 80)}"), () => CopyText(c.Text)))];
         if (links.Count > 0)

@@ -559,6 +559,52 @@ public sealed class ActionTests
     });
 
     [Theory]
+    [InlineData("view")]
+    [InlineData("list")]
+    [InlineData("menu")]
+    public void A_channel_in_a_message_is_joined_on_its_own_network(string from) => OneThread.Run(async () =>
+    {
+        using var server = new ScriptedServer();
+        await using var app = new TestApp(server.Config()) { Server = server };
+        _ = app.Network.ConnectAsync();
+        await server.Accept();
+        await app.Until(() => app.Network.IsConnected, "connected");
+        var other = app.App.AddNetwork(new NetworkConfig { Name = "Other", Host = "127.0.0.1", Nick = "me" });
+        var chat = app.Network.OpenChat("ann");
+        app.App.Current = chat;
+        var window = new TestWindow(app.App);
+        using var actions = new ChatActions(app.App, window);
+        var line = Line(app, "ann", from == "list" ? "come to #dogs or #cats" : "come to #cats");
+        chat.Lines.Add(window.Selected = line);
+
+        if (from == "menu")
+        {
+            var button = actions.MessageMenu(line).Single(m => m.Title == "Open #cats");
+            app.App.Current = other.Server;
+            button.Run!();
+        }
+        else if (from == "view")
+        {
+            actions.View(line);
+            app.App.Current = other.Server;
+            await Assert.Single(window.Opened).All[0].Tabs[0].Fields.OfType<ButtonsField>().Single().Buttons.Single(b => b.Label == "Open _link").Run();
+        }
+        else
+        {
+            window.Next.Enqueue(dialog =>
+            {
+                app.App.Current = other.Server;
+                dialog.All[0].Tabs[0].Fields.OfType<ListField>().Single().Selected = 1;
+                return true;
+            });
+            Assert.True(actions.Press(Keys("Ctrl+L")));
+        }
+
+        Assert.Same(other.Server, app.App.Current);
+        Assert.Contains("JOIN #cats", await server.Rest(app));
+    });
+
+    [Theory]
     [InlineData("Ctrl+K")]
     [InlineData("Ctrl+Shift+J")]
     public void A_choice_of_color_or_emoji_cannot_change_another_buffer(string key) => OneThread.Run(async () =>

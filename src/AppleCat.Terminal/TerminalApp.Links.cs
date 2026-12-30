@@ -88,7 +88,7 @@ internal sealed partial class TerminalApp
     private List<string> LinksIn(ChatLine line) => [.. _app.LinksOf(line, ChatApp.HomeOf(Here, line).Network.Rules).Select(l => l.Target).Distinct()];
 
     /// <summary>A link of the message that the user is on, or else of the newest that has one. They choose when it has several.</summary>
-    private async Task<(ChatLine Line, string Target)?> ChooseLinkAsync(string what)
+    private async Task<(ChatNetwork Network, string Target)?> ChooseLinkAsync(string what)
     {
         var line = Chosen ?? _shown!.Lines.LastOrDefault(l => l.IsChat && LinksIn(l).Count > 0);
         var links = line is null ? [] : LinksIn(line);
@@ -98,17 +98,24 @@ internal sealed partial class TerminalApp
             return null;
         }
 
+        return await ChooseLinkAsync(line, links, what, () => Here, question => _questions.AskAsync(question, "Number: "));
+    }
+
+    internal static async Task<(ChatNetwork Network, string Target)?> ChooseLinkAsync(ChatLine line, List<string> links, string what,
+        Func<Conversation> here, Func<string, Task<string?>> ask)
+    {
+        var network = ChatApp.HomeOf(here(), line).Network;
         if (links.Count == 1)
         {
-            return (line, links[0]);
+            return (network, links[0]);
         }
 
         var question = string.Join('\n', links.Select((l, i) => $"{i + 1}. {l}")) + $"\n{what} Type its number, or nothing for none.";
-        while (await _questions.AskAsync(question, "Number: ") is { } answer && answer.Trim() is { Length: > 0 } number)
+        while (await ask(question) is { } answer && answer.Trim() is { Length: > 0 } number)
         {
             if (LinkAt(links, number) is { } picked)
             {
-                return (line, picked);
+                return (network, picked);
             }
 
             question = $"Type a number from 1 to {links.Count}, or nothing for none.";
@@ -127,7 +134,7 @@ internal sealed partial class TerminalApp
             return;
         }
 
-        var network = ChatApp.HomeOf(Here, link.Line).Network;
+        var network = link.Network;
         if (network.Rules.IsChannel(link.Target))
         {
             await _app.JoinAsync(network, link.Target);
