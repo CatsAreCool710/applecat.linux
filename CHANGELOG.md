@@ -295,6 +295,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Fixed
 
+- `/script test` keeps what it found when the computer is too busy to finish, and says that not everything was tried
 - Lines that were there before a channel was put into a buffer with others name their channel too, with the network when there are several
 - Choosing a channel link still joins it on its own network after switching buffers
 - Desktop: Show picture lets you choose from all the pictures below a message
