@@ -200,6 +200,44 @@ public sealed class SystemTests : IDisposable
     public void A_browser_needs_a_desktop_or_no_terminal(string set, bool hasPlace) =>
         Assert.Equal(hasPlace, Programs.HasPlaceForBrowser(n => set.Split('=') is [var name, var value] && name == n ? value : null));
 
+    [Theory]
+    [InlineData("new", true, false)]
+    [InlineData("old", true, true)]
+    [InlineData("neither", false, true)]
+    [InlineData("outside", false, true)]
+    public async Task Copying_in_tmux_gives_the_text_to_tmux_first(string kind, bool copied, bool sent)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var program = Path.Combine(_folder, "tmux");
+        var arguments = Path.Combine(_folder, "arguments");
+        var got = Path.Combine(_folder, "got");
+        var script = $"#!/bin/sh\nprintf '%s|' \"$@\" >>'{arguments}'\ncat >'{got}'\n"
+            + (kind == "new" ? "exit 0" : kind == "old" ? "test \"$4\" != -w" : "exit 1");
+        await File.WriteAllTextAsync(program, script, token);
+        File.SetUnixFileMode(program, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        string? Variable(string name) => name switch
+        {
+            "TMUX" when kind != "outside" => "/tmp/a socket,42,0",
+            "TERM" => kind == "outside" ? "xterm" : "tmux-256color",
+            "PATH" => _folder,
+            _ => null,
+        };
+        var can = AppleCat.Terminal.Abilities.Of(Variable, null);
+        const string Text = "two lines\nwith é";
+        List<string> codes = [];
+        var answer = await AppleCat.Terminal.TerminalApp.CopyToTerminalAsync(Text, can, codes.Add, Variable);
+        Assert.Equal(copied, answer?.Contains("Copied to tmux", StringComparison.Ordinal));
+        Assert.Equal(sent ? [can.Copy(Text)] : Array.Empty<string>(), codes);
+        if (kind == "outside")
+        {
+            Assert.False(File.Exists(got));
+            return;
+        }
+        const string First = "-S|/tmp/a socket|load-buffer|-w|-|";
+        Assert.Equal(kind == "new" ? First : First + "-S|/tmp/a socket|load-buffer|-|", await File.ReadAllTextAsync(arguments, token));
+        Assert.Equal(Text, await File.ReadAllTextAsync(got, token));
+    }
+
     [Fact]
     public async Task Text_is_only_copied_when_the_program_took_it()
     {

@@ -165,6 +165,22 @@ internal sealed partial class TerminalApp
 
     private static bool Has(string variable) => Environment.GetEnvironmentVariable(variable) is { Length: > 0 };
 
+    internal static async Task<string?> CopyToTerminalAsync(string text, Abilities can, Action<string> send, Func<string, string?> variable)
+    {
+        var (copied, forwarded) = can.Inside == Multiplexer.Tmux
+            ? await Programs.CopyToTmuxAsync(text, variable("TMUX"), variable("PATH")) : default;
+        if (!forwarded && can.Copy(text) is { Length: > 0 } code)
+        {
+            send(code);
+            if (!copied)
+            {
+                return "Sent to the terminal, which copies it if it can";
+            }
+        }
+
+        return copied ? "Copied to tmux, and to your clipboard if the terminal allows it" : null;
+    }
+
     private async Task CopyAsync(string text)
     {
         var paste = "";
@@ -180,11 +196,9 @@ internal sealed partial class TerminalApp
                 Tell("Not copied, because a text console has no clipboard: " + text);
                 return;
             }
-            else if (Screen.Copy(text) is { Length: > 0 } code)
+            else if (await CopyToTerminalAsync(text, Abilities.Now, Display.Send, Environment.GetEnvironmentVariable) is { } answer)
             {
-                // The terminal can do it, also over SSH, where it is on the computer that the user sits at.
-                Display.Send(code);
-                Tell("Sent to the terminal, which copies it if it can: " + text + _app.CopyNotice(text));
+                Tell(answer + ": " + text + _app.CopyNotice(text));
                 return;
             }
             else

@@ -20,6 +20,8 @@ AppleCat goes on there when you detach, and is as you left it when you come back
 - When AppleCat is in a window that you don't see, it speaks through your screen reader. [With a screen reader](screen-readers) has more.
 - For 24-bit colors, GNU Screen or tmux has to pass them on. If yours does, type `/terminal_colors all`.
 
+In tmux, `/copy` can keep the text in a tmux buffer. Press the tmux prefix (usually Ctrl+B), then `]` to paste it. The tmux option `set-clipboard` controls whether tmux also asks your terminal to put the text on your clipboard. The terminal must allow it too.
+
 ## Over SSH
 
 All of it works the same. What you copy goes to the computer that you sit at, if its terminal allows that. Sounds and speech are those of the computer that AppleCat runs on. If the connection is lost, AppleCat closes, unless it runs in GNU Screen or tmux.

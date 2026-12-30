@@ -27,7 +27,9 @@ namespace AppleCat.Linux;
 public static class Programs
 {
     /// <summary>Where a program is, or null when it isn't installed.</summary>
-    public static string? Find(string name) => (Environment.GetEnvironmentVariable("PATH") ?? "").Split(':', StringSplitOptions.RemoveEmptyEntries)
+    public static string? Find(string name) => Find(name, Environment.GetEnvironmentVariable("PATH"));
+
+    private static string? Find(string name, string? path) => (path ?? "").Split(':', StringSplitOptions.RemoveEmptyEntries)
         .Select(folder => Path.Combine(folder, name)).FirstOrDefault(File.Exists);
 
     /// <summary>Asks a desktop program a question. It may be missing, busy or no longer runnable.</summary>
@@ -195,6 +197,31 @@ public static class Programs
         }
 
         return false;
+    }
+
+    /// <summary>Keep a copy in this tmux server. Older versions cannot send it on to the terminal.</summary>
+    public static async Task<(bool Copied, bool Forwarded)> CopyToTmuxAsync(string text, string? tmux, string? path)
+    {
+        // TMUX ends in the process and session numbers. The socket name can itself have a comma.
+        var last = tmux?.LastIndexOf(',') ?? -1;
+        var end = last > 0 ? tmux!.LastIndexOf(',', last - 1) : -1;
+        if (end <= 0)
+        {
+            return default;
+        }
+
+        var socket = tmux![..end];
+        if (!Path.IsPathFullyQualified(socket) || Find("tmux", path) is not { } program)
+        {
+            return default;
+        }
+
+        if (await CopyAsync(text, program, ["-S", socket, "load-buffer", "-w", "-"]).ConfigureAwait(false))
+        {
+            return (true, true);
+        }
+
+        return (await CopyAsync(text, program, ["-S", socket, "load-buffer", "-"]).ConfigureAwait(false), false);
     }
 
     /// <summary>All of them take the text, leave a part of themselves behind that keeps it, and end.</summary>
