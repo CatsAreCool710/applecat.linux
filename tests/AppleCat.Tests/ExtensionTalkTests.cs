@@ -117,6 +117,33 @@ public sealed class ExtensionTalkTests : IDisposable
     });
 
     [Fact]
+    public void Cleaning_up_says_that_passwords_are_not_counted() => OneThread.Run(async () =>
+    {
+        await using var app = new TestApp(folder: Path.Combine(_folder, "data"), web: _site, secrets: new Locked());
+        Put(app, "greet");
+        Assert.Null(app.App.Extensions.Remove("greet", isPlugin: false));
+        _answers.Enqueue("all");
+        _agrees.Enqueue(true);
+        await Type(Talk(app), app, "/script cleanup")!;
+        const string Uncounted = "Their passwords and keys aren't counted here, because saved passwords can't be read now: the keyring is locked";
+        Assert.StartsWith(Uncounted + ". 1 removed script left something behind", _asked[0], StringComparison.Ordinal);
+        Assert.Equal("Deleted what greet left behind. No removed script left settings or files behind now. " + Uncounted, Assert.Single(_told));
+    });
+
+    private sealed class Locked : ISecretStore
+    {
+        public IReadOnlyCollection<string> Names => [];
+
+        public string? Problem => "the keyring is locked";
+
+        public string? Find(string name) => null;
+
+        public void Keep(string name, string? value)
+        {
+        }
+    }
+
+    [Fact]
     public void Cleaning_up_lists_what_is_left_and_deletes_by_number() => OneThread.Run(async () =>
     {
         await using var app = App();

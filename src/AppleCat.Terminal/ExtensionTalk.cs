@@ -109,10 +109,11 @@ internal sealed class ExtensionTalk(ChatApp app, Func<string, string, Cancellati
     private async Task<bool> CleanUpAsync(bool isPlugin)
     {
         var kind = isPlugin ? "plugin" : "script";
-        var said = LeftBehindPages.Uncounted(app);
+        var found = app.Extensions.LeftBehind();
+        var said = found.Uncounted ?? "";
         while (true)
         {
-            if (app.Extensions.LeftBehind().Problem is { } problem)
+            if (found is { Problem: { } problem, Uncounted: null })
             {
                 tell(problem);
                 return false;
@@ -121,7 +122,8 @@ internal sealed class ExtensionTalk(ChatApp app, Func<string, string, Cancellati
             var left = Left(isPlugin);
             if (left.Count == 0)
             {
-                tell($"{(said.Length > 0 ? said + ". " : "")}No removed {kind} left anything behind now");
+                tell($"{(said.Length > 0 ? said + ". " : "")}"
+                    + (found.Uncounted is { } uncounted ? $"No removed {kind} left settings or files behind now. {uncounted}" : $"No removed {kind} left anything behind now"));
                 return true;
             }
 
@@ -158,6 +160,7 @@ internal sealed class ExtensionTalk(ChatApp app, Func<string, string, Cancellati
             var (what, words) = LeftBehindPages.WordsOf(which);
             said = !await agrees($"Delete {what}?\n{words}.\nThis can't be undone. A backup from before still has it.") ? Kept
                 : app.Extensions.DeleteLeft(which) ?? $"Deleted {what}";
+            found = app.Extensions.LeftBehind();
         }
     }
 
