@@ -41,7 +41,7 @@ Alt+Shift+Left and Alt+Shift+Right go to the messages of the person who wrote th
 `/copy` copies the last message, and `/copy 3` the third last. `-words` copies only what was said, `-time` puts the time before it, and `/copy -last 5` copies the last five.
 
 - **On the desktop,** AppleCat uses `wl-copy` with Wayland, and `xclip` or `xsel` with X11. Without them, and over SSH, it sends the text to your terminal, which puts it on the clipboard of the computer you sit at. Some terminals don't allow that, or only when you turn it on, and none of them says whether it did.
-- **On a text console,** which has no clipboard, it goes on Fenrir's, and Fenrir+V pastes it. Several lines become one there.
+- **On a text console,** which has no clipboard, it goes on Fenrir's, and Fenrir+V pastes it.
 
 ## Links
 

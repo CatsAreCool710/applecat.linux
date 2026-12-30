@@ -139,21 +139,20 @@ public sealed partial class Fenrir : IDisposable
     }
 
     /// <summary>
-    /// Puts text on the clipboard that Fenrir has of its own. Returns whether it is there. Several lines become one, as
-    /// Fenrir may take each line that it gets for a command.
+    /// Puts text on the clipboard that Fenrir has of its own. Returns whether it is there. Fenrir
+    /// takes all that comes with a connection for one command, so the lines stay as they are.
     /// </summary>
     public async Task<bool> CopyAsync(string text)
     {
-        var command = "command clipboard " + OneLine(text);
+        var command = "command clipboard " + WithoutSigns(text);
         return IsThere && Encoding.UTF8.GetByteCount(command) <= MostBytes && await AskReaderAsync(command) is "";
     }
 
-    /// <summary>A text with a space in place of each line end, and without other characters that aren't text.</summary>
-    internal static string OneLine(string text)
+    /// <summary>A text without the characters that aren't text, except for line ends and tabs.</summary>
+    internal static string WithoutSigns(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
-        var line = text.ReplaceLineEndings("\n").Trim('\n').Replace('\n', ' ').Replace('\t', ' ');
-        return line.Any(char.IsControl) ? string.Concat(line.Where(c => !char.IsControl(c))) : line;
+        return string.Concat(text.ReplaceLineEndings("\n").Trim('\n').Where(c => c is '\n' or '\t' || !char.IsControl(c)));
     }
 
     public void Dispose()
