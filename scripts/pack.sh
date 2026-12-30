@@ -65,11 +65,15 @@ for name in "$@"; do
         # shellcheck disable=SC2086 # Several options.
         dotnet publish "$project" --configuration Release --no-restore --output "$program" "-p:Version=$version" -p:DebugType=none $quiet
     else
-        # Everything is compared with the lock files first. The other ones are for .NET itself.
+        # Everything is compared with the lock files first. For one kind of processor, .NET is taken in
+        # addition, which those files don't have, so this needs others, and the libraries are compared again.
         dotnet restore "$project" --locked-mode -verbosity:quiet
+        dotnet restore "$project" --runtime "$runtime" -p:SelfContained=true -p:NuGetLockFilePath=obj/linux.lock.json \
+            -p:RestoreLockedMode=false -verbosity:quiet
+        python3 scripts/packages.py applecat.core/src/AppleCat.Core src/AppleCat.Forms src/AppleCat.Linux "$project"
         # shellcheck disable=SC2086 # Several options.
-        dotnet publish "$project" --configuration Release --runtime "$runtime" --self-contained --output "$program" \
-            "-p:Version=$version" -p:DebugType=none -p:NuGetLockFilePath=obj/linux.lock.json $quiet
+        dotnet publish "$project" --configuration Release --no-restore --runtime "$runtime" --self-contained \
+            --output "$program" "-p:Version=$version" -p:DebugType=none $quiet
         # Only for tracing .NET itself, with a library that hardly anyone has.
         rm -f "$program/libcoreclrtraceptprovider.so"
     fi
