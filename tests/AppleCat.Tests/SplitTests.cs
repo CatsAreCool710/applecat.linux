@@ -53,6 +53,34 @@ public sealed class SplitTests
     });
 
     [Fact]
+    public void Older_lines_that_come_in_under_the_date_leave_no_one_behind_at_the_top() => OneThread.Run(async () =>
+    {
+        await using var t = new TestApp();
+        var now = DateTimeOffset.Now;
+        ChatLine Line(LineKind kind, string text) => t.Network.NewLine(kind, Levels.None, text, now);
+        var (date, first, second) = (Line(LineKind.Day, "Today"), Line(LineKind.Message, "First"), Line(LineKind.Message, "Second"));
+        List<ChatLine> lines = [date, first, second];
+        for (var i = 1; i <= 3; i++)
+        {
+            // They come one by one, each below the one before.
+            lines.Insert(i, Line(LineKind.Message, "Older " + i));
+            var under = i == 1;
+            Assert.Equal(under ? first : date, TerminalApp.StayingBelow(lines, date, i, 1));
+            Assert.Equal(under ? first : null, TerminalApp.StayingBelow(lines, null, i, 1));
+            Assert.Equal(first, TerminalApp.StayingBelow(lines, first, i, 1));
+        }
+
+        // Of a day before, everything comes above the date, which is a good place then.
+        lines.Insert(0, Line(LineKind.Message, "Yesterday"));
+        Assert.Equal(date, TerminalApp.StayingBelow(lines, date, 0, 1));
+
+        // Something new at the end moves nobody.
+        lines = [date, first];
+        Assert.Equal(date, TerminalApp.StayingBelow(lines, date, 1, 1));
+        Assert.Null(TerminalApp.StayingBelow(lines, null, 1, 1));
+    });
+
+    [Fact]
     public void News_preserves_the_place_and_only_an_answer_goes_to_the_end()
     {
         var pane = new Pane { Top = (null, 7) };

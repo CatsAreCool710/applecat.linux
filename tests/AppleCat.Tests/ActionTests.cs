@@ -95,6 +95,8 @@ internal sealed class TestWindow(ChatApp app) : Answers, IChatWindow
 
     public void GoToLine(ChatLine line) => Selected = line;
 
+    public void LoadOlder() => Did.Add("load older");
+
     public void Insert(string text) => Input += text;
 
     public void InsertAsIs(string text) => Input += text;
@@ -193,6 +195,8 @@ public sealed class ActionTests
         Assert.Contains(window.Did, d => d.StartsWith("copy", StringComparison.Ordinal));
         Assert.True(actions.Press(Keys("Ctrl+B")));
         Assert.Contains("format Bold", window.Did);
+        Assert.True(actions.Press(Keys("Ctrl+Shift+O")));
+        Assert.Contains("load older", window.Did);
         Assert.False(actions.Press(Keys("Ctrl+Shift+F12")));
         Assert.True(actions.Press(Keys("Ctrl+Slash")));
         Assert.Contains(window.Opened[^1].All.SelectMany(p => p.Tabs[0].Fields).OfType<ListField>().SelectMany(l => l.Rows), r => r.Contains("Ctrl+Shift+Tab", StringComparison.Ordinal));

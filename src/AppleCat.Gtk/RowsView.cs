@@ -534,6 +534,30 @@ internal sealed partial class RowsView<T>
         }
     }
 
+    /// <summary>Scrolls so far that the row of this is at a height on the screen.</summary>
+    public void KeepAt(T item, double top)
+    {
+        ScrollTo(_items.IndexOf(item));
+
+        // Only after the next picture is drawn, GTK knows where the row is.
+        var pictures = 0;
+        View.AddTickCallback((_, _) =>
+        {
+            if (++pictures < 2)
+            {
+                return true;
+            }
+
+            if (PlaceIn(_items.IndexOf(item)) is var (now, _))
+            {
+                var bar = Widget.GetVadjustment()!;
+                bar.SetValue(bar.GetValue() + now - top);
+            }
+
+            return false;
+        });
+    }
+
     /// <summary>
     /// Shows a row, and makes it the one that Tab goes to. Otherwise that is one the list chose long
     /// ago, which can be far out of sight. For when the keyboard is elsewhere.

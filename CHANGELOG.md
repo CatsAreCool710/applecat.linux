@@ -299,6 +299,9 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Fixed
 
+- Desktop: Up Arrow at the date above the first message goes to the messages before it, one by one. It loaded hundreds more each time without reading any
+- Terminal: Page up goes on from the first message on the screen when it loads older ones. It left out most of them
+- Terminal: In the plain layout, Page up and Alt+O go on past the first messages that were loaded, and Alt+O writes 50 lines at a time there too
 - Going away on every network, or by itself, leaves out the bouncer's own connection, which counted as one more network, even when hidden
 - `/script test` keeps what it found when the computer is too busy to finish, and says that not everything was tried
 - Lines that were there before a channel was put into a buffer with others name their channel too, with the network when there are several

@@ -391,6 +391,8 @@ internal sealed partial class MainWindow
         areas[at < 0 ? areas.FindIndex(a => a.Area == _box.View) : (at + by + areas.Count) % areas.Count].Focus();
     }
 
+    public void LoadOlder() => _messages.AskForOlder();
+
     private async Task LoadOlderAsync(ChatPane pane, bool isAsked)
     {
         if (pane.IsLoadingOlder || pane.Shown is not { } shown)
@@ -401,8 +403,9 @@ internal sealed partial class MainWindow
         pane.IsLoadingOlder = true;
         try
         {
-            // The list itself keeps what is on the screen where it is.
+            var stay = pane.Messages.Staying();
             await Commands.LoadOlderAsync(_app, shown, says: isAsked);
+            stay();
         }
         finally
         {

@@ -38,6 +38,9 @@ internal sealed class MessageList
     /// <summary>Something went to a line, or to another conversation, since <see cref="Answering"/>.</summary>
     private bool _hasMoved;
     private bool _isScrollWaiting;
+
+    /// <summary>The rows don't have all lines yet.</summary>
+    private bool _isBehind;
     private bool _isCheckWaiting;
     private ChatLine? _visited;
     private double _height;
@@ -46,24 +49,24 @@ internal sealed class MessageList
     public MessageList(Func<MessageLook> look)
     {
         _rows = new RowsView<ChatLine>("Messages", PicturePages.SpokenOf, () => new MessageRow(look), takesSeveral: true) { Divides = l => l.IsSeparator };
-        _rows.Widget.AddCssClass("messages");
-        _rows.SelectionChanged += OnSelected;
-        _rows.Chosen += line => Chosen?.Invoke(line);
+        Rows.Widget.AddCssClass("messages");
+        Rows.SelectionChanged += OnSelected;
+        Rows.Chosen += line => Chosen?.Invoke(line);
         var focus = Gtk.EventControllerFocus.New();
         focus.OnEnter += (_, _) =>
         {
             // Tab only goes to a row, which is the newest for whoever wasn't reading. Commands, and going on
             // from there, need it to be selected.
-            if (!_isReading || _rows.Index < 0)
+            if (!_isReading || Rows.Index < 0)
             {
-                _rows.Select(_rows.Items.Count - 1, scrolls: false);
+                Rows.Select(Rows.Items.Count - 1, scrolls: false);
             }
 
             _isReading = true;
         };
         focus.OnLeave += (_, _) =>
         {
-            if (_rows.Index == _rows.Items.Count - 1)
+            if (Rows.Index == Rows.Items.Count - 1)
             {
                 _isReading = false;
             }
@@ -71,20 +74,20 @@ internal sealed class MessageList
             // What came while the keyboard was here can be further down. A menu gives it back.
             Widgets.Later(() =>
             {
-                if (_isFollowing && !HasFocus && (_rows.View.GetRoot() as Gtk.Window)?.GetFocus()?.GetAncestor(Gtk.Popover.GetGType()) is null)
+                if (_isFollowing && !HasFocus && (Rows.View.GetRoot() as Gtk.Window)?.GetFocus()?.GetAncestor(Gtk.Popover.GetGType()) is null)
                 {
                     ScrollToEnd();
                 }
             });
         };
-        _rows.View.AddController(focus);
-        var bar = _rows.Widget.GetVadjustment()!;
+        Rows.View.AddController(focus);
+        var bar = Rows.Widget.GetVadjustment()!;
         bar.OnValueChanged += (_, _) =>
         {
             // GTK guesses how high rows are that it hasn't shown yet, and corrects itself as it goes. So
             // only going up, with the height as it was, is the user leaving the end.
             var (value, upper) = (bar.GetValue(), bar.GetUpper());
-            if (ScrollRules.IsAtEnd(_rows.RowsIn(upper - value - bar.GetPageSize())))
+            if (ScrollRules.IsAtEnd(Rows.RowsIn(upper - value - bar.GetPageSize())))
             {
                 _isFollowing = true;
             }
@@ -106,7 +109,7 @@ internal sealed class MessageList
 
             CheckSoon();
         };
-        _rows.Widget.OnEdgeReached += (_, e) =>
+        Rows.Widget.OnEdgeReached += (_, e) =>
         {
             // When everything fits, nobody scrolled: the messages were cleared, and shouldn't come back.
             if (e.Pos == Gtk.PositionType.Top && !HasFocus && bar.GetUpper() > bar.GetPageSize())
@@ -116,21 +119,45 @@ internal sealed class MessageList
         };
     }
 
-    public RowsView<ChatLine> Rows => _rows;
+    /// <summary>
+    /// The rows. Older lines come one by one, hundreds in a row, and each would have the list work out
+    /// everything again. So they are put in together, before anyone looks at the rows.
+    /// </summary>
+    public RowsView<ChatLine> Rows
+    {
+        get
+        {
+            CatchUp();
+            return _rows;
+        }
+    }
 
-    public bool HasFocus => _rows.HasFocus;
+    private void CatchUp()
+    {
+        if (_isBehind)
+        {
+            _isBehind = false;
+            _rows.Fill([.. _conversation?.Lines ?? []]);
+            if (_isFollowing)
+            {
+                ScrollToEnd();
+            }
+        }
+    }
+
+    public bool HasFocus => Rows.HasFocus;
 
     /// <summary>The line that commands are about, or null when the user isn't at any.</summary>
-    public ChatLine? Selected => _isReading ? _rows.Selected : null;
+    public ChatLine? Selected => _isReading ? Rows.Selected : null;
 
     /// <summary>What is selected when it is more than one message, without what only divides them.</summary>
-    public IReadOnlyList<ChatLine> Several => _isReading && _rows.AllSelected.Where(l => !l.IsSeparator).ToList() is { Count: > 1 } several ? several : [];
+    public IReadOnlyList<ChatLine> Several => _isReading && Rows.AllSelected.Where(l => !l.IsSeparator).ToList() is { Count: > 1 } several ? several : [];
 
     /// <summary>The user is at the first line, and wants to go on from there.</summary>
-    public bool IsAtTop => _rows.Index <= 0;
+    public bool IsAtTop => Rows.Index <= 0;
 
     /// <summary>The user is at the newest message.</summary>
-    public bool IsAtNewest => _rows.Items.Count > 0 && _rows.Index == _rows.Items.Count - 1;
+    public bool IsAtNewest => Rows.Items.Count > 0 && Rows.Index == Rows.Items.Count - 1;
 
     public event Action<ChatLine>? Chosen;
 
@@ -153,14 +180,14 @@ internal sealed class MessageList
     public void CheckPlace()
     {
         var (isFar, isAway) = (false, false);
-        var bar = _rows.Widget.GetVadjustment()!;
-        if (_conversation is { } here && _rows.Items.Count > 0 && bar.GetUpper() > 0 && bar.GetPageSize() > 0)
+        var bar = Rows.Widget.GetVadjustment()!;
+        if (_conversation is { } here && Rows.Items.Count > 0 && bar.GetUpper() > 0 && bar.GetPageSize() > 0)
         {
-            var (below, visible) = _rows.Seen;
+            var (below, visible) = Rows.Seen;
             isFar = visible > 0 && ScrollRules.ShowsLatest(here.Network.App.Preferences, below, visible);
             if (here.Network.App.Preferences.JumpsToUnread && here.FirstUnread is { } first && first != _visited && here.Lines.Contains(first))
             {
-                var isInView = _rows.IsInView(first);
+                var isInView = Rows.IsInView(first);
 
                 // Behind other windows, nobody sees it.
                 if (Selected == first || (isInView && here.Network.App.IsReading(here)))
@@ -184,7 +211,38 @@ internal sealed class MessageList
 
     public void AskForOlder() => OlderWanted?.Invoke(true);
 
-    public bool IsReadingAbove(Conversation conversation) => conversation == _conversation && (!_isFollowing || (HasFocus && _rows.Index < _rows.Items.Count - 1));
+    /// <summary>
+    /// To be called before older messages come in above. What it gives is to be done when they are
+    /// there. The list keeps a message where it is, but a date stays at the top while older ones of
+    /// its day come in under it. So whoever is at the date goes on at the message that was below it.
+    /// </summary>
+    public Action Staying()
+    {
+        var (here, at, seen) = (_conversation, Selected, Rows.RowAt(1)?.Item);
+        var (line, top) = (here?.StayingAt(at), here?.StayingAt(seen));
+        var place = top is null || top == seen ? null : Rows.PlaceIn(Rows.Items.ToList().IndexOf(top));
+        var from = place is null && line == at ? -1 : (here?.Lines.Count ?? 0);
+        return () =>
+        {
+            // Whoever moved on in the meantime stays where they are now.
+            if (from < 0 || here is null || here != _conversation || at != Selected || here.Lines.Count <= from)
+            {
+                return;
+            }
+
+            if (line is not null && line != at)
+            {
+                Rows.Select(line, HasFocus);
+            }
+
+            if (place is var (height, _) && !_isFollowing)
+            {
+                Rows.KeepAt(top!, height);
+            }
+        };
+    }
+
+    public bool IsReadingAbove(Conversation conversation) => conversation == _conversation && (!_isFollowing || (HasFocus && Rows.Index < Rows.Items.Count - 1));
 
     /// <summary>What it shows now.</summary>
     public Conversation? Shown => _conversation;
@@ -196,7 +254,7 @@ internal sealed class MessageList
         {
             old.Lines.CollectionChanged -= OnLinesChanged;
             _above.Remove(old);
-            if (Selected is not null && _rows.Index < _rows.Items.Count - 1)
+            if (Selected is not null && Rows.Index < Rows.Items.Count - 1)
             {
                 _above[old] = _isFollowing;
             }
@@ -206,7 +264,7 @@ internal sealed class MessageList
         var hadFocus = HasFocus;
         _conversation = conversation;
         _isReading = false;
-        _rows.Swap(conversation is null ? [] : [.. conversation.Lines]);
+        Rows.Swap(conversation is null ? [] : [.. conversation.Lines]);
         if (conversation is null)
         {
             return;
@@ -214,8 +272,8 @@ internal sealed class MessageList
 
         ShowName();
         conversation.Lines.CollectionChanged += OnLinesChanged;
-        var place = conversation.Place is { } line ? _rows.Items.ToList().IndexOf(line) : -1;
-        _rows.Select(place, scrolls: false);
+        var place = conversation.Place is { } line ? Rows.Items.ToList().IndexOf(line) : -1;
+        Rows.Select(place, scrolls: false);
         if (_above.Remove(conversation, out var wasFollowing) && place >= 0)
         {
             // Whoever only read a few lines back goes on following the newest, with that line still selected.
@@ -227,7 +285,7 @@ internal sealed class MessageList
             }
             else
             {
-                _rows.ScrollTo(place);
+                Rows.ScrollTo(place);
             }
         }
         else if (conversation.Network.App.Preferences.OpensAtUnread && conversation.FirstUnread is { } unread && conversation.Lines.Contains(unread))
@@ -256,7 +314,7 @@ internal sealed class MessageList
         }
     } = "";
 
-    public void ShowName() => Widgets.SetName(_rows.View, $"{(Called.Length > 0 ? Called : _conversation?.Title)} messages");
+    public void ShowName() => Widgets.SetName(Rows.View, $"{(Called.Length > 0 ? Called : _conversation?.Title)} messages");
 
     public void GoToEnd()
     {
@@ -288,9 +346,9 @@ internal sealed class MessageList
     /// </summary>
     private ChatLine StepTo(int at)
     {
-        var line = _rows.Items[at];
+        var line = Rows.Items[at];
         GoTo(line);
-        _isFollowing = ScrollRules.StillFollows(_rows.Items.Count - 1 - at, _rows.Seen.Visible);
+        _isFollowing = ScrollRules.StillFollows(Rows.Items.Count - 1 - at, Rows.Seen.Visible);
         return line;
     }
 
@@ -299,34 +357,34 @@ internal sealed class MessageList
         _hasMoved = true;
         _isFollowing = false;
         _isReading = true;
-        _rows.Select(line, focuses || HasFocus);
+        Rows.Select(line, focuses || HasFocus);
     }
 
     /// <summary>Goes so many lines on, and gives the line that is now selected. From nowhere, one step is to the newest.</summary>
     public ChatLine? Move(int by)
     {
-        var count = _rows.Items.Count;
+        var count = Rows.Items.Count;
         if (count == 0)
         {
             return null;
         }
 
-        var isNowhere = !_isReading || _rows.Index < 0;
-        var at = isNowhere && Math.Abs(by) == 1 ? count - 1 : Math.Clamp((isNowhere ? count - 1 : _rows.Index) + by, 0, count - 1);
+        var isNowhere = !_isReading || Rows.Index < 0;
+        var at = isNowhere && Math.Abs(by) == 1 ? count - 1 : Math.Clamp((isNowhere ? count - 1 : Rows.Index) + by, 0, count - 1);
         return StepTo(at);
     }
 
     /// <summary>Goes to the nearest message of a kind, from where the user is reading. Without one, it is what to say.</summary>
     public (ChatLine? Line, string Problem) MoveTo(Conversation where, StepTo to, bool isBack)
     {
-        var (at, problem) = Stepping.Find(where, _rows.Items, _isReading && _rows.Index >= 0 ? _rows.Index : _rows.Items.Count, isBack, to);
+        var (at, problem) = Stepping.Find(where, Rows.Items, _isReading && Rows.Index >= 0 ? Rows.Index : Rows.Items.Count, isBack, to);
         return at < 0 ? (null, problem) : (StepTo(at), "");
     }
 
     /// <summary>Scrolls a page or half of one, and leaves the selection and the keyboard where they are.</summary>
     public void Page(int step, bool isHalf)
     {
-        var bar = _rows.Widget.GetVadjustment()!;
+        var bar = Rows.Widget.GetVadjustment()!;
         var before = bar.GetValue();
         if (step < 0 && before > 0)
         {
@@ -343,24 +401,24 @@ internal sealed class MessageList
     }
 
     /// <summary>Goes half as many lines on as are in sight.</summary>
-    public void MoveHalfPage(int step) => Move(step * Math.Max(1, _rows.CountInView() / 2));
+    public void MoveHalfPage(int step) => Move(step * Math.Max(1, Rows.CountInView() / 2));
 
     /// <summary>Goes into the list, to the last place there or the newest message.</summary>
     public void Focus()
     {
-        var isAtNewest = (!_isReading && _conversation?.Network.App.Preferences.ListStartsAtNewest == true) || _rows.Index < 0;
+        var isAtNewest = (!_isReading && _conversation?.Network.App.Preferences.ListStartsAtNewest == true) || Rows.Index < 0;
         _isReading = true;
         if (isAtNewest)
         {
-            _rows.Select(_rows.Items.Count - 1, focuses: true);
-            if (_rows.Items.Count == 0)
+            Rows.Select(Rows.Items.Count - 1, focuses: true);
+            if (Rows.Items.Count == 0)
             {
-                _rows.View.GrabFocus();
+                Rows.View.GrabFocus();
             }
         }
         else
         {
-            _rows.Focus();
+            Rows.Focus();
         }
     }
 
@@ -380,7 +438,7 @@ internal sealed class MessageList
     private void OnSelected()
     {
         CheckSoon();
-        if (_conversation is { } here && _rows.Selected is { } line)
+        if (_conversation is { } here && Rows.Selected is { } line)
         {
             here.Place = line;
         }
@@ -388,6 +446,18 @@ internal sealed class MessageList
 
     private void OnLinesChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
+        if (_isBehind)
+        {
+            return;
+        }
+
+        if (e.Action == NotifyCollectionChangedAction.Add && ((ChatLine)e.NewItems![0]!).IsHistory)
+        {
+            _isBehind = true;
+            Widgets.Later(CatchUp);
+            return;
+        }
+
         switch (e.Action)
         {
             case NotifyCollectionChangedAction.Add:
@@ -414,15 +484,15 @@ internal sealed class MessageList
     /// <summary>With the keyboard in the list, only as far as its row stays on the screen.</summary>
     private bool MayMove()
     {
-        if (!HasFocus || _rows.Index < 0)
+        if (!HasFocus || Rows.Index < 0)
         {
             return true;
         }
 
         // What comes can be higher than all the rows that go by the rule, so it also goes by where the row would be.
-        var bar = _rows.Widget.GetVadjustment()!;
+        var bar = Rows.Widget.GetVadjustment()!;
         var moves = bar.GetUpper() - bar.GetPageSize() - bar.GetValue();
-        return ScrollRules.MayMove(true, _rows.Items.Count - 1 - _rows.Index, _rows.Seen.Visible) && _rows.PlaceIn(_rows.Index) is var (top, _) && top >= moves;
+        return ScrollRules.MayMove(true, Rows.Items.Count - 1 - Rows.Index, Rows.Seen.Visible) && Rows.PlaceIn(Rows.Index) is var (top, _) && top >= moves;
     }
 
     /// <summary>Once for however many lines came. With focus in the list, only while that stays on the screen.</summary>
@@ -437,14 +507,14 @@ internal sealed class MessageList
         Widgets.Later(() =>
         {
             _isScrollWaiting = false;
-            var newest = _rows.Items.Count - 1;
+            var newest = Rows.Items.Count - 1;
             if (_isFollowing && !HasFocus && !_isReading)
             {
-                _rows.StartAt(newest);
+                Rows.StartAt(newest);
             }
             else if (_isFollowing && MayMove())
             {
-                _rows.ScrollTo(newest);
+                Rows.ScrollTo(newest);
                 if (HasFocus)
                 {
                     Widgets.Later(KeepInSight);
@@ -456,9 +526,9 @@ internal sealed class MessageList
     /// <summary>GTK only guessed how high the new rows are. When they turn out higher, the one with the keyboard comes back.</summary>
     private void KeepInSight()
     {
-        if (HasFocus && _rows.Selected is { } line && !_rows.IsInView(line))
+        if (HasFocus && Rows.Selected is { } line && !Rows.IsInView(line))
         {
-            _rows.ScrollTo(_rows.Index);
+            Rows.ScrollTo(Rows.Index);
         }
     }
 }

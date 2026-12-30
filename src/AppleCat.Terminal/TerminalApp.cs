@@ -1001,6 +1001,11 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
             return;
         }
 
+        if (_shown is { } shown && e is { Action: NotifyCollectionChangedAction.Add, NewItems.Count: var count })
+        {
+            StayBelow(shown, e.NewStartingIndex, count);
+        }
+
         if (_isLoading || _shown is not { } here || e is not { Action: NotifyCollectionChangedAction.Add, NewItems: { } added })
         {
             return;
@@ -1034,6 +1039,45 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
             at++;
         }
     }
+
+    /// <summary>Has what the user reached go on from the message below a date, when older ones come in between the two.</summary>
+    private void StayBelow(Conversation where, int at, int count)
+    {
+        ChatLine Stay(ChatLine line) => StayingBelow(where.Lines, line, at, count)!;
+        if (_written.TryGetValue(where, out var seen))
+        {
+            _written.AddOrUpdate(where, seen with { First = Stay(seen.First) });
+        }
+
+        if (_page is { } page)
+        {
+            _page = (Stay(page.First), page.Last);
+        }
+
+        _reading = _reading is { } read ? Stay(read) : null;
+        foreach (var pane in _splits.All.Where(p => p.Shown == where))
+        {
+            if (pane.Top is var (top, _) && StayingBelow(where.Lines, top, at, count) is { } newTop && newTop != top)
+            {
+                pane.Top = (newTop, 0);
+            }
+
+            if (StayingBelow(where.Lines, pane.Drawn.Line, at, count) is { } drawn && drawn != pane.Drawn.Line)
+            {
+                pane.Drawn = (drawn, 0);
+            }
+        }
+    }
+
+    /// <summary>
+    /// A date at the top stays there while older lines of its day come in under it. So whoever is at the
+    /// date goes on at the message that was below it, and so does whoever is above the first line, which
+    /// is null here. Everything else stays where it is.
+    /// </summary>
+    /// <param name="at">Where lines came in just now, and how many.</param>
+    internal static ChatLine? StayingBelow(IList<ChatLine> lines, ChatLine? line, int at, int count) =>
+        (line is null || (line.IsSeparator && lines.IndexOf(line) is var place && place >= 0 && place < at)) && lines.Take(at).All(l => l.IsSeparator)
+            ? lines.Skip(at + count).FirstOrDefault(l => !l.IsSeparator) ?? line : line;
 
     private void WriteOlder()
     {
