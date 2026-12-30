@@ -40,8 +40,29 @@ internal sealed partial class TerminalApp
     private readonly ConditionalWeakTable<Conversation, Notes> _notes = [];
     private Splits _splits = new();
 
-    private sealed class Notes
+    internal sealed class Notes
     {
+        private sealed record Wrapped(LineLayout Layout, int Width, int Count, List<string> Rows);
+
+        private readonly ConditionalWeakTable<List<string>, Wrapped> _wrapped = [];
+
+        public List<string> Rows(ChatLine? line, LineLayout layout, int width)
+        {
+            var notes = Of(line);
+            if (notes.Count == 0)
+            {
+                return [];
+            }
+
+            if (!_wrapped.TryGetValue(notes, out var saved) || saved.Layout != layout || saved.Width != width || saved.Count != notes.Count)
+            {
+                saved = new(layout, width, notes.Count, [.. notes.SelectMany(n => n.Split('\n')).SelectMany(n => layout.Rows(n.TrimEnd('\r'), width))]);
+                _wrapped.AddOrUpdate(notes, saved);
+            }
+
+            return saved.Rows;
+        }
+
         public List<string> First { get; } = [];
 
         public ConditionalWeakTable<ChatLine, List<string>> After { get; } = [];
@@ -685,7 +706,7 @@ internal sealed partial class TerminalApp
 
         if (_notes.TryGetValue(where, out var notes))
         {
-            rows.AddRange(notes.Of(line).SelectMany(n => _layout.Rows(n, width)));
+            rows.AddRange(notes.Rows(line, _layout, width));
         }
 
         return rows;

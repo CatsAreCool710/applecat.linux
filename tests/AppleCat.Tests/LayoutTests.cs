@@ -24,6 +24,27 @@ namespace AppleCat.Tests;
 /// <summary>What messages look like, by the settings that a window goes by too.</summary>
 public sealed class LayoutTests
 {
+    [Fact]
+    public void A_long_answer_is_laid_out_once_at_the_size_in_use()
+    {
+        var paint = new Paint(ColorDepth.None, hasLinks: false);
+        var layout = new LineLayout(new Preferences(), paint, Rgb.Black);
+        var notes = new TerminalApp.Notes();
+        notes.First.AddRange(Enumerable.Repeat("a line", 1000));
+        var rows = notes.Rows(null, layout, 80);
+        for (var i = 0; i < 100; i++)
+        {
+            Assert.Same(rows, notes.Rows(null, layout, 80));
+        }
+
+        var narrow = notes.Rows(null, layout, 40);
+        Assert.NotSame(rows, narrow);
+        var next = new LineLayout(new Preferences(), paint, Rgb.Black);
+        Assert.NotSame(narrow, notes.Rows(null, next, 40));
+        notes.First.Add("one more");
+        Assert.Equal(1001, notes.Rows(null, next, 40).Count);
+    }
+
     private static void With(Action<Preferences> change, Action<Func<string[]>, Conversation> test, int width = 60) => OneThread.Run(async () =>
     {
         using var server = new ScriptedServer();
