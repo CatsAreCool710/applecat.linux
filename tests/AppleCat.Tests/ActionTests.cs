@@ -519,6 +519,45 @@ public sealed class ActionTests
         Assert.Empty(actions.PeopleMenu(cats, []));
     });
 
+    [Theory]
+    [InlineData("link")]
+    [InlineData("menu")]
+    [InlineData("unfold")]
+    public void Pressing_a_message_uses_that_one_even_when_the_box_has_focus(string what) => OneThread.Run(async () =>
+    {
+        await using var app = new TestApp();
+        var window = new TestWindow(app.App);
+        var actions = new ChatActions(app.App, window);
+        var chat = app.Network.OpenChat("ann");
+        app.App.Current = chat;
+        app.App.Preferences.FoldsMessagesAt = 100;
+        var first = Line(app, "ann", what switch
+        {
+            "link" => "see https://example.org/first",
+            "menu" => "come to #cats",
+            _ => string.Join(' ', Enumerable.Repeat("apple", 40)),
+        });
+        chat.Lines.Add(first);
+        chat.Lines.Add(Line(app, "ann", "see https://example.org/last"));
+        Assert.Null(window.Selected);
+        Assert.Equal(what == "unfold", first.IsFolded);
+        actions.ChooseMessage(first);
+        if (what == "link")
+        {
+            Assert.Equal("browse https://example.org/first", Assert.Single(window.Did));
+        }
+        else if (what == "menu")
+        {
+            Assert.Equal("menu", Assert.Single(window.Did));
+            Assert.Same(first, window.Selected);
+        }
+        else
+        {
+            Assert.False(first.IsFolded);
+            Assert.Empty(window.Did);
+        }
+    });
+
     [Fact]
     public void Enter_opens_the_link_of_a_message_and_never_joins() => OneThread.Run(async () =>
     {

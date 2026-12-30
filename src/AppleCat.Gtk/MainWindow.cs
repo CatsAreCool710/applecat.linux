@@ -758,7 +758,11 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
         var pane = _pane;
         _box.Moved += () => In(pane, ShowPreview);
         _messages.PlaceChanged += () => In(pane, ShowJumps);
-        _messages.Chosen += _ => _actions.ChooseMessage();
+        _messages.Chosen += line =>
+        {
+            Enter(pane);
+            _actions.ChooseMessage(line);
+        };
         _messages.OlderWanted += isAsked => _ = RunAsync(LoadOlderAsync(pane, isAsked));
         _box.Writing.Sending += _messages.Answering;
         _box.Writing.Sent += _messages.Answered;

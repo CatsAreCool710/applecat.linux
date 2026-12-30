@@ -1644,19 +1644,25 @@ public sealed partial class ChatActions : IClientActions, IDisposable
     /// Enter on a message: its link, a list when it has more, and its menu when it has none. A
     /// channel's name only counts in the menu, since a slip of the finger would join it.
     /// </summary>
-    public void ChooseMessage()
+    public void ChooseMessage(ChatLine? chosen = null)
     {
-        if (Message is { } closed && Unfold(closed))
+        var line = chosen ?? Message;
+        if (line is not null && Unfold(line))
         {
             return;
         }
 
-        if (Message is { } line && Shown is { } shown && LinksOf(line).Where(l => !ChatApp.HomeOf(shown, line).Network.Rules.IsChannel(l)).ToList() is { Count: > 0 } links)
+        if (line is not null && Shown is { } shown && LinksOf(line).Where(l => !ChatApp.HomeOf(shown, line).Network.Rules.IsChannel(l)).ToList() is { Count: > 0 } links)
         {
             _ = OpenOneOfAsync(links, line);
         }
         else
         {
+            if (chosen is not null && _window.Selected != chosen)
+            {
+                _window.GoToLine(chosen);
+            }
+
             _window.ShowMessageMenu();
         }
     }
