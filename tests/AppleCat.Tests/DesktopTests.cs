@@ -40,6 +40,50 @@ public sealed class DesktopTests
         Assert.Equal(expected, KeyNames.From(name, modifiers)?.ToString());
 
     [Theory]
+    [InlineData("Insert", "Shift+Insert", KeyModifiers.Shift)]
+    [InlineData("KP_Insert", "Shift+Insert", KeyModifiers.Shift)]
+    [InlineData("KP_Up", "Up", KeyModifiers.None)]
+    [InlineData("KP_Down", "Down", KeyModifiers.None)]
+    [InlineData("KP_Left", "Left", KeyModifiers.None)]
+    [InlineData("KP_Right", "Right", KeyModifiers.None)]
+    [InlineData("KP_Home", "Home", KeyModifiers.None)]
+    [InlineData("KP_End", "End", KeyModifiers.None)]
+    [InlineData("KP_Delete", "Delete", KeyModifiers.None)]
+    [InlineData("KP_Page_Up", "Page up", KeyModifiers.None)]
+    [InlineData("KP_Page_Down", "Ctrl+Page down", KeyModifiers.Ctrl)]
+    [InlineData("KP_Prior", "Page up", KeyModifiers.None)]
+    [InlineData("KP_Next", "Ctrl+Page down", KeyModifiers.Ctrl)]
+    [InlineData("KP_1", "Ctrl+1", KeyModifiers.Ctrl)]
+    [InlineData("KP_0", "0", KeyModifiers.None)]
+    [InlineData("colon", "Ctrl+Shift+Semicolon", KeyModifiers.Ctrl | KeyModifiers.Shift)]
+    public void More_keys_on_the_keyboard_reach_their_shortcuts(string name, string expected, KeyModifiers modifiers) =>
+        Assert.Equal(expected, KeyNames.From(name, modifiers)?.ToString());
+
+    [Theory]
+    [InlineData("Pause", true)]
+    [InlineData("eacute", true)]
+    [InlineData("Shift_L", false)]
+    [InlineData("Control_R", false)]
+    [InlineData("Alt_L", false)]
+    [InlineData("Super_R", false)]
+    [InlineData("a", true, Gdk.ModifierType.SuperMask)]
+    public void Keys_the_shortcut_window_cannot_use_get_an_answer(string name, bool tells, Gdk.ModifierType state = 0)
+    {
+        var replies = 0;
+        Assert.Null(KeyNames.From(name, 0, state, () => replies++));
+        Assert.Equal(tells ? 1 : 0, replies);
+    }
+
+    [Fact]
+    public void Insert_is_for_the_reader_and_shift_plus_is_plus()
+    {
+        Assert.False(new KeyChord("Insert", KeyModifiers.None).IsUsable);
+        Assert.False(new KeyChord("Insert", KeyModifiers.Ctrl).IsUsable);
+        Assert.Equal(KeyChord.Parse("Ctrl+Plus"), KeyChord.Parse("Ctrl+Shift+Plus"));
+        Assert.Equal("Ctrl+Plus", KeyChord.Sequence("Ctrl+Shift+Plus"));
+    }
+
+    [Theory]
     [InlineData("exclam", "Ctrl+Shift+1", 10, "1")]
     [InlineData("less", "Ctrl+Shift+Comma", 59, "comma")]
     [InlineData("Cyrillic_ES", "Ctrl+Shift+C", 54, "Cyrillic_es", "c")]

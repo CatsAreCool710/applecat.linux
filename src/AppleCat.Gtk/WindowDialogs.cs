@@ -155,6 +155,12 @@ internal class WindowDialogs(Func<Gtk.Window> owner, Action<string> say) : IDial
             window.Destroy();
         }
 
+        void Explain(string problem)
+        {
+            text.SetText(problem + ". Press other keys, or Escape to cancel.");
+            say(problem);
+        }
+
         window.OnKey(keys =>
         {
             if (keys == new KeyChord("Escape", KeyModifiers.None))
@@ -167,13 +173,11 @@ internal class WindowDialogs(Func<Gtk.Window> owner, Action<string> say) : IDial
             }
             else if (keys.Key != "Tab" || keys.Modifiers != KeyModifiers.None)
             {
-                var problem = keys.Problem!;
-                text.SetText(problem + ". Press other keys, or Escape to cancel.");
-                say(problem);
+                Explain(keys.Problem!);
             }
 
             return true;
-        });
+        }, () => Explain("That key can't be a shortcut"));
         window.OnCloseRequest += (_, _) =>
         {
             answer.TrySetResult(null);

@@ -232,14 +232,14 @@ internal static partial class Widgets
     public static event Action? Used;
 
     /// <summary>Calls something for every key, before the control itself gets it. True when it is done with.</summary>
-    public static void OnKey(this Gtk.Widget widget, Func<Forms.KeyChord, bool> pressed)
+    public static void OnKey(this Gtk.Widget widget, Func<Forms.KeyChord, bool> pressed, Action? unknown = null)
     {
         var keys = Gtk.EventControllerKey.New();
         keys.SetPropagationPhase(Gtk.PropagationPhase.Capture);
         keys.OnKeyPressed += (_, e) =>
         {
             Used?.Invoke();
-            return KeyNames.From(e.Keyval, e.Keycode, e.State) is { } chord && pressed(chord);
+            return KeyNames.From(Gdk.Functions.KeyvalName(e.Keyval), e.Keycode, e.State, unknown) is { } chord && pressed(chord);
         };
         widget.Watch(keys);
     }
