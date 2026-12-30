@@ -149,6 +149,17 @@ public sealed class SystemTests : IDisposable
     }
 
     [Fact]
+    public void The_folder_for_downloads_uses_an_absolute_configuration_path()
+    {
+        var config = Directory.CreateDirectory(Path.Combine(_folder, ".config")).FullName;
+        var chosen = Directory.CreateDirectory(Path.Combine(_folder, "chosen")).FullName;
+        File.WriteAllText(Path.Combine(config, "user-dirs.dirs"), "XDG_DOWNLOAD_DIR=\"$HOME/Here\"");
+        File.WriteAllText(Path.Combine(chosen, "user-dirs.dirs"), "XDG_DOWNLOAD_DIR=\"$HOME/There\"");
+        Assert.Equal(Path.Combine(_folder, "There"), Programs.Downloads(_folder, chosen));
+        Assert.Equal(Path.Combine(_folder, "Here"), Programs.Downloads(_folder, Path.GetRelativePath(Environment.CurrentDirectory, chosen)));
+    }
+
+    [Fact]
     public void What_it_was_started_with_is_read()
     {
         Assert.Equal(new Start("/tmp/cats", null), Start.Read(["--data", "/tmp/cats"]));

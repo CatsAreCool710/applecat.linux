@@ -96,10 +96,12 @@ public static class Programs
         new(name, arguments) { StartDetached = true, StandardInputHandle = input, StandardOutputHandle = nothing, StandardErrorHandle = nothing };
 
     /// <summary>The user's folder for downloads, which can have another name or place.</summary>
-    public static string Downloads()
+    public static string Downloads() =>
+        Downloads(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), Environment.GetEnvironmentVariable("XDG_CONFIG_HOME"));
+
+    internal static string Downloads(string home, string? place)
     {
-        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        var config = Environment.GetEnvironmentVariable("XDG_CONFIG_HOME") is { Length: > 0 } set ? set : Path.Combine(home, ".config");
+        var config = Path.IsPathFullyQualified(place ?? "") ? place! : Path.Combine(home, ".config");
         try
         {
             const string Name = "XDG_DOWNLOAD_DIR=";
