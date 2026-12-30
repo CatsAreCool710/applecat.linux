@@ -14,7 +14,6 @@
 // this program. If not, see <https://www.gnu.org/licenses/>.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
-using AppleCat.Core;
 using Tmds.DBus.Protocol;
 
 namespace AppleCat.Linux;
@@ -28,76 +27,76 @@ public sealed class ActiveProgram : IDisposable
 {
     private const string Events = "org.a11y.atspi.Event.Window";
     private const string Registry = "org.a11y.atspi.Registry";
-    private readonly string? _address;
-    private DBusConnection? _bus;
+    private readonly BusWatch _watch;
     private string _sender = "";
 
     /// <param name="address">The bus to use instead of the session's, for tests.</param>
-    public ActiveProgram(string? address = null) => _address = address ?? SessionBus.Address;
+    public ActiveProgram(string? address = null)
+    {
+        _watch = new(address);
+        _watch.Lost += () =>
+        {
+            _sender = "";
+            Process = null;
+        };
+    }
 
     /// <summary>The number of its process, or null when that isn't known.</summary>
     public int? Process { get; private set; }
 
     /// <summary>Starts to listen. Without such a system nothing happens, and it isn't started for this.</summary>
-    public async Task WatchAsync()
+    public Task WatchAsync() => _watch.WatchAsync(ListenAsync, now: true, FindAsync);
+
+    public Task TickAsync() => _watch.WatchAsync(ListenAsync, find: FindAsync);
+
+    private static async Task<string?> FindAsync(string address)
     {
-        if (_address is null)
+        using var session = new DBusConnection(address);
+        await BusWatch.ConnectAsync(session).WaitAsync(BusWatch.Limit).ConfigureAwait(false);
+        if (!(await session.ListServicesAsync().WaitAsync(BusWatch.Limit).ConfigureAwait(false)).Contains("org.a11y.Bus"))
         {
-            return;
+            return null;
         }
 
-        try
+        return await session.CallMethodAsync(AskAddress(session), static (Message m, object? _) => m.GetBodyReader().ReadString()).WaitAsync(BusWatch.Limit).ConfigureAwait(false);
+    }
+
+    private async Task ListenAsync(DBusConnection bus)
+    {
+        foreach (var isActive in new[] { true, false })
         {
-            string address;
-            using (var session = new DBusConnection(_address))
-            {
-                await session.ConnectAsync().ConfigureAwait(false);
-                if (!(await session.ListServicesAsync().ConfigureAwait(false)).Contains("org.a11y.Bus"))
+            await bus.AddMatchAsync(
+                new MatchRule { Type = MessageType.Signal, Interface = Events, Member = isActive ? "Activate" : "Deactivate" },
+                static (m, _) => m.SenderAsString ?? "",
+                new Action<Notification<string>>(n =>
                 {
-                    return;
-                }
-
-                address = await session.CallMethodAsync(AskAddress(session), static (Message m, object? _) => m.GetBodyReader().ReadString()).ConfigureAwait(false);
-            }
-
-            var bus = new DBusConnection(address);
-            _bus = bus;
-            await bus.ConnectAsync().ConfigureAwait(false);
-            foreach (var isActive in new[] { true, false })
-            {
-                await bus.AddMatchAsync(
-                    new MatchRule { Type = MessageType.Signal, Interface = Events, Member = isActive ? "Activate" : "Deactivate" },
-                    static (m, _) => m.SenderAsString ?? "",
-                    new Action<Notification<string>>(n =>
+                    if (bus == _watch.Current && n.HasValue)
                     {
-                        if (n.HasValue)
-                        {
-                            _ = ChangedAsync(bus, n.Value, isActive);
-                        }
-                    }),
-                    false, ObserverFlags.None, null).ConfigureAwait(false);
-            }
-
-            // Programs only tell what someone wants to know.
-            foreach (var one in new[] { "window:activate", "window:deactivate" })
-            {
-                await bus.CallMethodAsync(Want(bus, one)).ConfigureAwait(false);
-            }
+                        _ = ChangedAsync(bus, n.Value, isActive);
+                    }
+                }),
+                false, ObserverFlags.None, null).ConfigureAwait(false);
         }
-        catch (Exception e) when (e is DBusExceptionBase or InvalidOperationException or IOException)
+
+        // Programs only tell what someone wants to know.
+        foreach (var one in new[] { "window:activate", "window:deactivate" })
         {
-            ErrorLog.Write(e);
+            await bus.CallMethodAsync(Want(bus, one)).ConfigureAwait(false);
         }
     }
 
-    public void Dispose() => _bus?.Dispose();
+    public void Dispose() => _watch.Dispose();
 
     private async Task ChangedAsync(DBusConnection bus, string sender, bool isActive)
     {
         if (!isActive)
         {
             // The next one can have told already.
-            Process = sender == _sender ? null : Process;
+            if (sender == _sender)
+            {
+                _sender = "";
+                Process = null;
+            }
             return;
         }
 
@@ -105,12 +104,18 @@ public sealed class ActiveProgram : IDisposable
         try
         {
             var process = (int)await bus.CallMethodAsync(AskProcess(bus, sender), static (Message m, object? _) => m.GetBodyReader().ReadUInt32()).ConfigureAwait(false);
-            Process = sender == _sender ? process : Process;
+            if (bus == _watch.Current && sender == _sender)
+            {
+                Process = process;
+            }
         }
         catch (Exception e) when (e is DBusExceptionBase or InvalidOperationException or IOException)
         {
             // It ended just now.
-            Process = null;
+            if (bus == _watch.Current && sender == _sender)
+            {
+                Process = null;
+            }
         }
     }
 

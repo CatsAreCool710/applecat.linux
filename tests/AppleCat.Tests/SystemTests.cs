@@ -229,6 +229,112 @@ public sealed class SystemTests : IDisposable
         Assert.Equal(lines[0].Split(' ')[0], lines[0].Split(' ')[1]);
     }
 
+    private static Alert Reaction(TestApp test, string nick = "ann")
+    {
+        var where = test.Network.OpenChat(nick);
+        test.App.Current = test.Network.Server;
+        return new(AlertKind.Reaction, where, new ChatLine(test.App.Wording) { Time = DateTimeOffset.UtcNow, Kind = LineKind.Message, Text = "cats", Sender = nick }, IsSeen: false);
+    }
+
+    [Fact]
+    public void A_new_desktop_does_not_know_the_old_notification_numbers() => OneThread.Run(async () =>
+    {
+        await using var test = new TestApp();
+        using var bus = new PrivateBus(_folder);
+        await bus.StartAsync();
+        using var notices = new Notifications(bus.Address);
+        var alert = Reaction(test);
+        using (var first = new PrivateBus.Service(bus, "org.freedesktop.Notifications", "First"))
+        {
+            await first.StartAsync();
+            await notices.ShowAsync(alert, false);
+            Assert.Equal("First", notices.Program);
+            Assert.Equal(0u, Assert.Single(first.Replaced));
+        }
+
+        using var next = new PrivateBus.Service(bus, "org.freedesktop.Notifications", "Next");
+        await next.StartAsync();
+        await PrivateBus.WaitAsync(() => notices.Program is null);
+        await notices.ShowAsync(alert, false);
+        Assert.Equal("Next", notices.Program);
+        Assert.Equal(0u, Assert.Single(next.Replaced));
+    });
+
+    [Fact]
+    public void A_dismissed_notification_is_no_longer_replaced() => OneThread.Run(async () =>
+    {
+        await using var test = new TestApp();
+        using var bus = new PrivateBus(_folder);
+        await bus.StartAsync();
+        using var desktop = new PrivateBus.Service(bus, "org.freedesktop.Notifications");
+        await desktop.StartAsync();
+        using var notices = new Notifications(bus.Address);
+        var alert = Reaction(test);
+        var other = Reaction(test, "bob");
+        await notices.ShowAsync(alert, false);
+        await notices.ShowAsync(other, false);
+        var chosen = new TaskCompletionSource<Alert>(TaskCreationOptions.RunContinuationsAsynchronously);
+        notices.Chosen += (a, _, _) => chosen.TrySetResult(a);
+        desktop.Dismiss();
+
+        // This signal on the same bus comes after the dismissal.
+        desktop.Choose(2);
+        Assert.Equal(other, await chosen.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+        await notices.ShowAsync(alert, false);
+        Assert.Equal([0u, 0u, 0u], desktop.Replaced);
+    });
+
+    [Fact]
+    public void Closing_a_chat_takes_its_notification_away() => OneThread.Run(async () =>
+    {
+        await using var test = new TestApp();
+        using var bus = new PrivateBus(_folder);
+        await bus.StartAsync();
+        using var desktop = new PrivateBus.Service(bus, "org.freedesktop.Notifications");
+        await desktop.StartAsync();
+        using var notices = new Notifications(bus.Address);
+        var alert = Reaction(test);
+        await notices.ShowAsync(alert, false);
+        Assert.Equal(0u, Assert.Single(desktop.Replaced));
+        Assert.False(alert.IsOver);
+        await test.Network.CloseAsync(alert.Conversation);
+        Assert.True(alert.IsOver);
+        notices.Clean(isActive: false);
+        await PrivateBus.WaitAsync(() => !desktop.Closed.IsEmpty);
+        Assert.Equal(1u, Assert.Single(desktop.Closed));
+    });
+
+    [Fact]
+    public void One_notification_without_an_answer_does_not_hold_up_the_rest() => OneThread.Run(async () =>
+    {
+        await using var test = new TestApp();
+        using var bus = new PrivateBus(_folder);
+        await bus.StartAsync();
+        using var desktop = new PrivateBus.Service(bus, "org.freedesktop.Notifications");
+        await desktop.StartAsync();
+        var clock = new Microsoft.Extensions.Time.Testing.FakeTimeProvider();
+        using var notices = new Notifications(bus.Address, clock);
+        await notices.LookAsync();
+        var alert = Reaction(test);
+        var wait = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        desktop.Delay = wait.Task;
+        try
+        {
+            var first = notices.ShowAsync(alert, false);
+            await PrivateBus.WaitAsync(() => !desktop.Replaced.IsEmpty);
+            Assert.False(first.IsCompleted);
+            desktop.Delay = null;
+            var next = notices.ShowAsync(alert, false);
+            clock.Advance(TimeSpan.FromSeconds(5));
+            await Task.WhenAll(first, next).WaitAsync(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken);
+            Assert.Equal([0u, 0u], desktop.Replaced);
+        }
+        finally
+        {
+            wait.TrySetResult();
+        }
+    });
+
     [Fact]
     public void Notifications_are_looked_for_again() => OneThread.Run(async () =>
     {

@@ -35,6 +35,51 @@ public sealed class ScreenReaderTests : IDisposable
 
     public void Dispose() => Directory.Delete(_folder, recursive: true);
 
+    [Theory]
+    [InlineData("org.gnome.Orca.Service", false)]
+    [InlineData("org.stormux.Cthulhu.Service", true)]
+    public void A_screen_reader_can_come_back_with_the_desktop(string name, bool startsLater) => OneThread.Run(async () =>
+    {
+        using var bus = new PrivateBus(_folder);
+        using var desktop = new Orca(bus.Address, _clock);
+        using var readers = new ScreenReaders(false, desktop, new Fenrir(_folder, "", _clock), new Seat(Path.Combine(_folder, "active"), "unix:path=/nonexistent"));
+        if (startsLater)
+        {
+            await readers.WatchAsync();
+            Assert.False(desktop.IsThere);
+        }
+
+        await bus.StartAsync();
+        using (var first = new PrivateBus.Service(bus, name))
+        {
+            await first.StartAsync();
+            if (startsLater)
+            {
+                await readers.TickAsync();
+                Assert.False(desktop.IsThere);
+                _clock.Advance(TimeSpan.FromMinutes(1));
+                await readers.TickAsync();
+            }
+            else
+            {
+                await readers.WatchAsync();
+            }
+
+            Assert.True(desktop.Say("first"));
+            await PrivateBus.WaitAsync(() => first.Heard.TryPeek(out var text) && text == "first");
+            bus.Stop();
+            await PrivateBus.WaitAsync(() => !desktop.IsThere);
+        }
+
+        await bus.StartAsync();
+        using var next = new PrivateBus.Service(bus, name);
+        await next.StartAsync();
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        await readers.TickAsync();
+        Assert.True(desktop.Say("second"));
+        await PrivateBus.WaitAsync(() => next.Heard.TryPeek(out var text) && text == "second");
+    });
+
     [Fact]
     public void The_fallback_voice_is_off_until_it_is_turned_on()
     {

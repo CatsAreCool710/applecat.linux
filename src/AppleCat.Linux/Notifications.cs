@@ -33,14 +33,22 @@ public sealed class Notifications : IDisposable
 
     private readonly Dictionary<Conversation, (uint Id, Alert Alert)> _shown = [];
     private readonly SemaphoreSlim _turn = new(1);
-    private readonly string? _address;
+    private readonly BusWatch _watch;
     private readonly TimeProvider _clock;
-    private Task<Desktop?>? _desktop;
-    private long _askedAt;
+    private Desktop? _desktop;
     private string? _token;
 
     /// <param name="address">The bus to use instead of the session's, for tests.</param>
-    public Notifications(string? address = null, TimeProvider? clock = null) => (_address, _clock) = (address ?? SessionBus.Address, clock ?? TimeProvider.System);
+    public Notifications(string? address = null, TimeProvider? clock = null)
+    {
+        _clock = clock ?? TimeProvider.System;
+        _watch = new(address, _clock);
+        _watch.Lost += () =>
+        {
+            _shown.Clear();
+            (_desktop, Program, _token) = (null, null, null);
+        };
+    }
 
     /// <summary>What shows them, by its name, or null while that isn't known or there is none.</summary>
     public string? Program { get; private set; }
@@ -65,7 +73,10 @@ public sealed class Notifications : IDisposable
             {
                 var before = _shown.TryGetValue(alert.Conversation, out var shown) ? shown.Id : 0;
                 var id = await desktop.Bus.CallMethodAsync(Write(desktop, alert, hasSeveralNetworks, before, isQuiet), static (Message m, object? _) => m.GetBodyReader().ReadUInt32());
-                _shown[alert.Conversation] = (id, alert);
+                if (desktop == _desktop)
+                {
+                    _shown[alert.Conversation] = (id, alert);
+                }
             }
         });
     }
@@ -76,36 +87,22 @@ public sealed class Notifications : IDisposable
 
     private async Task SendAsync(Func<Desktop, Task> send)
     {
-
         // One after the other. The next one of a conversation takes the place of the last, which has to have its number by then.
         await _turn.WaitAsync();
         try
         {
-            if (_desktop is { IsCompletedSuccessfully: true, Result: null } && _clock.GetElapsedTime(_askedAt) >= TimeSpan.FromMinutes(1))
+            await _watch.WatchAsync(ConnectAsync);
+            if (_desktop is { } desktop)
             {
-                // It may have started later than AppleCat.
-                _desktop = null;
-            }
-
-            if (_desktop is null)
-            {
-                (_desktop, _askedAt) = (ConnectAsync(), _clock.GetTimestamp());
-            }
-
-            if (await _desktop is { } desktop)
-            {
-                await send(desktop);
-            }
-        }
-        catch (Exception e) when (e is DBusExceptionBase or InvalidOperationException)
-        {
-            ErrorLog.Write(e);
-            if (e is DBusConnectionException or ObjectDisposedException && _desktop is { IsCompletedSuccessfully: true, Result: { } lost })
-            {
-                // What was there went away with it.
-                lost.Bus.Dispose();
-                _shown.Clear();
-                (_desktop, Program) = (Task.FromResult<Desktop?>(null), null);
+                try
+                {
+                    await send(desktop).WaitAsync(BusWatch.Limit, _clock);
+                }
+                catch (Exception e) when (e is DBusExceptionBase or InvalidOperationException or IOException or TimeoutException)
+                {
+                    ErrorLog.Write(e);
+                    _watch.Forget(desktop.Bus, again: true);
+                }
             }
         }
         finally
@@ -119,12 +116,7 @@ public sealed class Notifications : IDisposable
     {
         foreach (var (where, (id, alert)) in _shown.ToList())
         {
-            if (alert.Kind == AlertKind.Test)
-            {
-                continue;
-            }
-
-            if (where.IsTalk ? (where.Unread == 0 && alert.Kind != AlertKind.Reaction) || (isActive && where == where.Network.App.Current) : isActive)
+            if (alert.IsOver)
             {
                 _shown.Remove(where);
                 Close(id);
@@ -139,54 +131,60 @@ public sealed class Notifications : IDisposable
             Close(id);
         }
 
-        _shown.Clear();
-        if (_desktop is { IsCompletedSuccessfully: true, Result: { } desktop })
-        {
-            desktop.Bus.Dispose();
-        }
+        _watch.Dispose();
     }
 
-    private async Task<Desktop?> ConnectAsync()
+    private async Task ConnectAsync(DBusConnection bus)
     {
-        if (_address is null)
-        {
-            return null;
-        }
-
-        var bus = new DBusConnection(_address);
-        try
-        {
-            await bus.ConnectAsync();
-            var able = await bus.CallMethodAsync(Call(bus, "GetCapabilities"), static (Message m, object? _) => m.GetBodyReader().ReadArrayOfString());
-            var program = await bus.CallMethodAsync(Call(bus, "GetServerInformation"), static (Message m, object? _) => m.GetBodyReader().ReadString());
-
-            // This one comes before the others.
-            await WatchAsync(bus, "ActivationToken", (id, token) =>
+        await bus.WatchSignalAsync(
+            "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameOwnerChanged",
+            static (m, _) =>
             {
-                if (_shown.Values.Any(s => s.Id == id))
+                var reader = m.GetBodyReader();
+                return reader.ReadString() == Service && reader.ReadString().Length > 0;
+            },
+            new Action<Notification<bool>>(n =>
+            {
+                if (n is { HasValue: true, Value: true })
                 {
-                    _token = token;
+                    _watch.Forget(bus, again: true);
                 }
-            });
-            await WatchAsync(bus, "ActionInvoked", (id, what) => Used(id, what == "default" ? "open" : what, ""));
-            await WatchAsync(bus, "NotificationReplied", (id, text) => Used(id, "reply", text));
-            Program = program;
-            return new(bus, able.Contains("body-markup"), able.Contains("actions"), able.Contains("inline-reply"), KeepsQuietly(program));
-        }
-        catch (Exception e) when (e is DBusExceptionBase or InvalidOperationException or IOException)
-        {
-            // No desktop, or one without notifications.
-            if (e is not DBusErrorReplyException { ErrorName: "org.freedesktop.DBus.Error.ServiceUnknown" })
-            {
-                ErrorLog.Write(e);
-            }
+            }),
+            SynchronizationContext.Current, ObserverFlags.None, null);
 
-            bus.Dispose();
-            return null;
+        var (owner, able) = await bus.CallMethodAsync(Call(bus, "GetCapabilities"), static (Message m, object? _) =>
+            (m.SenderAsString ?? Service, m.GetBodyReader().ReadArrayOfString()));
+        var program = await bus.CallMethodAsync(Call(bus, "GetServerInformation"), static (Message m, object? _) => m.GetBodyReader().ReadString());
+
+        // This one comes before the others.
+        await WatchAsync(bus, "ActivationToken", (id, token) =>
+        {
+            if (_shown.Values.Any(s => s.Id == id))
+            {
+                _token = token;
+            }
+        });
+        await WatchAsync(bus, "ActionInvoked", (id, what) => Used(id, what == "default" ? "open" : what, ""));
+        await WatchAsync(bus, "NotificationReplied", (id, text) => Used(id, "reply", text));
+        await bus.WatchSignalAsync(
+            Service, Path, Service, "NotificationClosed",
+            static (m, _) => m.GetBodyReader().ReadUInt32(),
+            new Action<Notification<uint>>(n =>
+            {
+                if (bus == _watch.Current && n.HasValue && _shown.FirstOrDefault(s => s.Value.Id == n.Value).Key is { } where)
+                {
+                    _shown.Remove(where);
+                }
+            }),
+            SynchronizationContext.Current, ObserverFlags.None, null);
+        if (bus == _watch.Current)
+        {
+            Program = program;
+            _desktop = new(bus, owner, able.Contains("body-markup"), able.Contains("actions"), able.Contains("inline-reply"), KeepsQuietly(program));
         }
     }
 
-    private static ValueTask<IDisposable> WatchAsync(DBusConnection bus, string signal, Action<uint, string> used) => bus.WatchSignalAsync(
+    private ValueTask<IDisposable> WatchAsync(DBusConnection bus, string signal, Action<uint, string> used) => bus.WatchSignalAsync(
         Service, Path, Service, signal,
         static (m, _) =>
         {
@@ -195,7 +193,7 @@ public sealed class Notifications : IDisposable
         },
         new Action<Notification<(uint Id, string Text)>>(n =>
         {
-            if (n.HasValue)
+            if (bus == _watch.Current && n.HasValue)
             {
                 used(n.Value.Id, n.Value.Text);
             }
@@ -214,12 +212,19 @@ public sealed class Notifications : IDisposable
 
     private void Close(uint id)
     {
-        if (_desktop is { IsCompletedSuccessfully: true, Result: { } desktop })
+        if (_desktop is { } desktop)
         {
-            using var writer = desktop.Bus.GetMessageWriter();
-            writer.WriteMethodCallHeader(Service, Path, Service, "CloseNotification", "u", MessageFlags.NoReplyExpected);
-            writer.WriteUInt32(id);
-            desktop.Bus.TrySendMessage(writer.CreateMessage());
+            try
+            {
+                using var writer = desktop.Bus.GetMessageWriter();
+                writer.WriteMethodCallHeader(desktop.Owner, Path, Service, "CloseNotification", "u", MessageFlags.NoReplyExpected);
+                writer.WriteUInt32(id);
+                desktop.Bus.TrySendMessage(writer.CreateMessage());
+            }
+            catch (Exception e) when (e is DBusExceptionBase or InvalidOperationException)
+            {
+                // The owner already went away.
+            }
         }
     }
 
@@ -263,7 +268,7 @@ public sealed class Notifications : IDisposable
     private static MessageBuffer Write(Desktop desktop, string title, string text, List<string> actions, uint before, bool isQuiet)
     {
         using var writer = desktop.Bus.GetMessageWriter();
-        writer.WriteMethodCallHeader(Service, Path, Service, "Notify", "susssasa{sv}i", MessageFlags.None);
+        writer.WriteMethodCallHeader(desktop.Owner, Path, Service, "Notify", "susssasa{sv}i", MessageFlags.None);
         writer.WriteString("AppleCat");
         writer.WriteUInt32(before);
         writer.WriteString(Registration.Id);
@@ -286,5 +291,5 @@ public sealed class Notifications : IDisposable
         return writer.CreateMessage();
     }
 
-    private sealed record Desktop(DBusConnection Bus, bool HasMarkup, bool HasActions, bool HasReply, bool CanBeQuiet);
+    private sealed record Desktop(DBusConnection Bus, string Owner, bool HasMarkup, bool HasActions, bool HasReply, bool CanBeQuiet);
 }

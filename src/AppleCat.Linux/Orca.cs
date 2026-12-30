@@ -38,13 +38,24 @@ public sealed class Orca : IDisposable
     private const string Status = "org.a11y.Status";
     private const string StatusName = "org.a11y.Bus";
     private const string StatusPath = "/org/a11y/bus";
-    private readonly string? _address;
+    private readonly BusWatch _watch;
     private readonly Lock _lock = new();
-    private DBusConnection? _bus;
     private ImmutableHashSet<string> _there = [];
 
     /// <param name="address">The bus to use instead of the session's, for tests.</param>
-    public Orca(string? address = null) => _address = address ?? SessionBus.Address;
+    public Orca(string? address = null) : this(address, TimeProvider.System)
+    {
+    }
+
+    internal Orca(string? address, TimeProvider clock)
+    {
+        _watch = new(address, clock);
+        _watch.Lost += () =>
+        {
+            _there = [];
+            IsReaderOn = false;
+        };
+    }
 
     /// <summary>One of them is running, and takes text.</summary>
     public bool IsThere => !_there.IsEmpty;
@@ -58,68 +69,66 @@ public sealed class Orca : IDisposable
     public bool Has(SpeechThrough reader) => NameOf(reader) is not null;
 
     /// <summary>Starts to look out for them, as they can come and go.</summary>
-    public async Task WatchAsync()
+    public Task WatchAsync() => _watch.WatchAsync(ListenAsync, now: true);
+
+    internal Task TickAsync() => _watch.WatchAsync(ListenAsync);
+
+    private async Task ListenAsync(DBusConnection bus)
     {
-        if (_address is null)
+        await bus.WatchSignalAsync(
+            "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameOwnerChanged",
+            static (m, _) =>
+            {
+                var reader = m.GetBodyReader();
+                var name = reader.ReadString();
+                reader.ReadString();
+                return (Name: name, Owner: reader.ReadString());
+            },
+            new Action<Notification<(string Name, string Owner)>>(n =>
+            {
+                if (bus == _watch.Current && n.HasValue && _names.Contains(n.Value.Name))
+                {
+                    ImmutableInterlocked.Update(ref _there, (all, one) => one.Owner.Length > 0 ? all.Add(one.Name) : all.Remove(one.Name), n.Value);
+                }
+            }),
+            ObserverFlags.None, false, null).ConfigureAwait(false);
+        var there = await bus.ListServicesAsync().ConfigureAwait(false);
+        if (bus != _watch.Current)
         {
             return;
         }
 
-        var bus = new DBusConnection(_address);
-        try
-        {
-            await bus.ConnectAsync().ConfigureAwait(false);
-            await bus.WatchSignalAsync(
-                "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameOwnerChanged",
-                static (m, _) =>
+        ImmutableInterlocked.Update(ref _there, (all, found) => all.Union(found), _names.Where(there.Contains));
+        await bus.WatchSignalAsync(
+            StatusName, StatusPath, "org.freedesktop.DBus.Properties", "PropertiesChanged",
+            static (m, _) => m.GetBodyReader().ReadString() == Status,
+            new Action<Notification<bool>>(n =>
+            {
+                if (bus == _watch.Current && n is { HasValue: true, Value: true })
                 {
-                    var reader = m.GetBodyReader();
-                    var name = reader.ReadString();
-                    reader.ReadString();
-                    return (Name: name, Owner: reader.ReadString());
-                },
-                new Action<Notification<(string Name, string Owner)>>(n =>
-                {
-                    if (n.HasValue && _names.Contains(n.Value.Name))
-                    {
-                        ImmutableInterlocked.Update(ref _there, (all, one) => one.Owner.Length > 0 ? all.Add(one.Name) : all.Remove(one.Name), n.Value);
-                    }
-                }),
-                ObserverFlags.None, false, null).ConfigureAwait(false);
-            var there = await bus.ListServicesAsync().ConfigureAwait(false);
-            ImmutableInterlocked.Update(ref _there, (all, found) => all.Union(found), _names.Where(there.Contains));
-            _bus = bus;
-            await bus.WatchSignalAsync(
-                StatusName, StatusPath, "org.freedesktop.DBus.Properties", "PropertiesChanged",
-                static (m, _) => m.GetBodyReader().ReadString() == Status,
-                new Action<Notification<bool>>(n =>
-                {
-                    if (n is { HasValue: true, Value: true })
-                    {
-                        _ = LookAtStatusAsync(bus);
-                    }
-                }),
-                ObserverFlags.None, false, null).ConfigureAwait(false);
-            await LookAtStatusAsync(bus).ConfigureAwait(false);
-        }
-        catch (Exception e) when (e is DBusExceptionBase or InvalidOperationException or IOException)
-        {
-            // No session bus, such as over SSH.
-            ErrorLog.Write(e);
-            bus.Dispose();
-        }
+                    _ = LookAtStatusAsync(bus);
+                }
+            }),
+            ObserverFlags.None, false, null).ConfigureAwait(false);
+        await LookAtStatusAsync(bus).ConfigureAwait(false);
     }
 
     private async Task LookAtStatusAsync(DBusConnection bus)
     {
+        bool on;
         try
         {
-            IsReaderOn = await bus.CallMethodAsync(Ask(bus), static (m, _) => m.GetBodyReader().ReadVariantValue().GetBool(), null).ConfigureAwait(false);
+            on = await bus.CallMethodAsync(Ask(bus), static (m, _) => m.GetBodyReader().ReadVariantValue().GetBool(), null).WaitAsync(BusWatch.Limit).ConfigureAwait(false);
         }
-        catch (Exception e) when (e is DBusExceptionBase or InvalidOperationException or IOException)
+        catch (Exception e) when (e is DBusExceptionBase or InvalidOperationException or IOException or TimeoutException)
         {
             // A desktop without it.
-            IsReaderOn = false;
+            on = false;
+        }
+
+        if (bus == _watch.Current)
+        {
+            IsReaderOn = on;
         }
 
         static MessageBuffer Ask(DBusConnection bus)
@@ -165,7 +174,7 @@ public sealed class Orca : IDisposable
         }
     }
 
-    public void Dispose() => _bus?.Dispose();
+    public void Dispose() => _watch.Dispose();
 
     private delegate void Fill(ref MessageWriter writer);
 
@@ -180,24 +189,37 @@ public sealed class Orca : IDisposable
 
     private bool Call(string name, string path, string type, string method, string? takes, Fill? fill)
     {
-        if (_bus is not { } bus)
+        if (_watch.Current is not { } bus)
         {
             return false;
         }
 
-        lock (_lock)
+        try
         {
-            var writer = bus.GetMessageWriter();
-            try
+            lock (_lock)
             {
-                writer.WriteMethodCallHeader(name, path, type, method, takes, MessageFlags.NoReplyExpected);
-                fill?.Invoke(ref writer);
-                return bus.TrySendMessage(writer.CreateMessage());
-            }
-            finally
-            {
-                writer.Dispose();
+                var writer = bus.GetMessageWriter();
+                try
+                {
+                    writer.WriteMethodCallHeader(name, path, type, method, takes, MessageFlags.NoReplyExpected);
+                    fill?.Invoke(ref writer);
+                    if (bus.TrySendMessage(writer.CreateMessage()))
+                    {
+                        return true;
+                    }
+                }
+                finally
+                {
+                    writer.Dispose();
+                }
             }
         }
+        catch (Exception e) when (e is DBusExceptionBase or InvalidOperationException or IOException)
+        {
+            // The desktop went away before the reader could take it.
+        }
+
+        _watch.Forget(bus);
+        return false;
     }
 }

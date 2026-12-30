@@ -850,6 +850,8 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
         _app.Tick();
         _watch.Tick();
         _ = _idle.TickAsync();
+        _ = _tray?.WatchAsync();
+        _ = _desktop.WatchAsync();
         _ = _speaker.TickAsync();
         _outside.Clean();
         ShowWaiting();

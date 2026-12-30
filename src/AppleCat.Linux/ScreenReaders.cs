@@ -93,7 +93,7 @@ public sealed class ScreenReaders : IDisposable
     public Task WatchAsync() => _desktop.WatchAsync();
 
     /// <summary>Call this now and then.</summary>
-    public Task TickAsync() => Task.WhenAll(_seat.TickAsync(), _fenrir.TickAsync());
+    public Task TickAsync() => Task.WhenAll(_seat.TickAsync(), _fenrir.TickAsync(), _desktop.TickAsync());
 
     /// <summary>What speaks while the user is somewhere else.</summary>
     public SpeechBehind Behind { get; set; }

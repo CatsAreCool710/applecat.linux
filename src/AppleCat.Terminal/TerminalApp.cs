@@ -65,6 +65,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
     private readonly Queue<CertificateQuestion> _certificates = new();
     private readonly ChannelLists _channelLists;
     private readonly DetachedAway _detached;
+    private bool _wasAttached = true;
 
     /// <summary>The first and last line of each conversation that were written, to go on from there.</summary>
     private readonly System.Runtime.CompilerServices.ConditionalWeakTable<Conversation, WrittenLines> _written = [];
@@ -1163,7 +1164,15 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         _ = _readers.TickAsync();
         Readline.HasLongCodes = _readers.IsThere;
         _ = _sight.TickAsync();
-        _detached.Tick(_sight.IsAttached, TerminalOptions.DetachedAway.IsOn(_app.Preferences));
+        var attached = _sight.IsAttached;
+        if (attached && !_wasAttached)
+        {
+            _ = _readers.WatchAsync();
+            _ = _where.WatchAsync();
+        }
+
+        _wasAttached = attached;
+        _detached.Tick(attached, TerminalOptions.DetachedAway.IsOn(_app.Preferences));
         _ = LookAgainAsync();
         _outside.Clean();
         if (_typing == TypingState.Active && Stopwatch.GetElapsedTime(_lastKeyAt) > TimeSpan.FromSeconds(5))
