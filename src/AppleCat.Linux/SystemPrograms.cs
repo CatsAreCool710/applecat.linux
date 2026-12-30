@@ -124,7 +124,7 @@ public static class SystemPrograms
         {
             using var nothing = File.OpenNullHandle();
             using var process = Process.Start(Apart(program, [target], nothing, nothing))!;
-            return await HasEndedAsync(process, limit ?? TimeSpan.FromSeconds(10)).ConfigureAwait(false) && process.ExitCode != 0 ? "No browser opened it" : null;
+            return await HasEndedAsync(process, limit ?? TimeSpan.FromSeconds(10)).ConfigureAwait(false) && process.ExitCode != 0 ? target.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? "No browser opened it" : "No program opened it" : null;
         }
         catch (Win32Exception e)
         {

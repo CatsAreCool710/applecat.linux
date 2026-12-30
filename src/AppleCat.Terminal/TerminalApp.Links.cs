@@ -132,13 +132,9 @@ internal sealed partial class TerminalApp
         {
             await _app.JoinAsync(network, link.Target);
         }
-        else if (IrcLink.Parse(link.Target) is null)
+        else
         {
             await BrowseAsync(link.Target);
-        }
-        else if (await IsTrustedAsync(link.Target))
-        {
-            await OpenLinkAsync(link.Target);
         }
     }
 
@@ -191,27 +187,5 @@ internal sealed partial class TerminalApp
         _app.OwnSound(SoundEvent.Copied);
     }
 
-    /// <summary>One that may be fake is asked about first.</summary>
-    private async Task<bool> IsTrustedAsync(string address) => _app.WarningAbout(address) is not { } warning
-        || await _questions.AgreesAsync(warning.Question.Replace("\n\n", "\n", StringComparison.Ordinal), isRisky: true);
-
-    private async Task BrowseAsync(string address)
-    {
-        if (!await IsTrustedAsync(address))
-        {
-            return;
-        }
-
-        if (!SystemPrograms.HasPlaceForBrowser())
-        {
-            Tell("Not opened, because there is no desktop here for a browser: " + address);
-            return;
-        }
-
-        Tell("Opening " + address);
-        if (await SystemPrograms.BrowseAsync(address) is { } problem)
-        {
-            Tell($"{problem}: {address}");
-        }
-    }
+    private Task BrowseAsync(string address) => _links.OpenAsync(address);
 }

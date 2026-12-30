@@ -57,6 +57,8 @@ Some links pretend to go to another site, with a letter of another alphabet that
 
     /set -add link_trusted example.org
 
+A web page opens in your browser, and a link to a chat server in AppleCat. An ftp or gemini link opens in whatever program your computer has for it, so AppleCat always asks first and says which site it goes to. It doesn't ask for the sites in `link_trusted`. A link to an e-mail address opens your mail program with only the address.
+
 ## Bookmarks
 
 `/bookmark 3 the recipe` keeps the third newest message for later, with a note. `/bookmarks` lists them with numbers, `/bookmarks goto 2` goes to one, and `/bookmarks remove 2` removes it.

@@ -189,6 +189,7 @@ public sealed class SystemTests : IDisposable
         const string Link = "https://example.org/a;touch%20b?c=$(d)&e";
         Assert.Null(await SystemPrograms.BrowseAsync(Link, "true"));
         Assert.Equal("No browser opened it", await SystemPrograms.BrowseAsync(Link, "false"));
+        Assert.Equal("No program opened it", await SystemPrograms.BrowseAsync("gemini://example.org/", "false"));
         Assert.Contains("isn't installed", await SystemPrograms.BrowseAsync(Link, "no-such-program"), StringComparison.Ordinal);
 
         // It gets the whole link as one word. A browser that stays open isn't waited for.
