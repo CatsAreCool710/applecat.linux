@@ -559,6 +559,31 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         _readers.Silence();
     }
 
+    /// <summary>The words to read and, below, what the formatting says about them.</summary>
+    internal static string ForReading(ChatLine line)
+    {
+        var text = Wording.Viewed(line).Text;
+        if (line.IsChat && !line.IsDeleted && line.Group.IsEmpty)
+        {
+            Add(line.ShownText, "Formatting");
+            if (line.RepliesTo is { IsDeleted: false } reply)
+            {
+                Add(reply.ShownText, "Reply to " + reply.Sender);
+            }
+        }
+
+        return text;
+
+        void Add(string words, string title)
+        {
+            var marked = Wording.DescribeFormatting(words);
+            if (marked != AppleCat.Irc.Text.FormattedText.Strip(words))
+            {
+                text += $"\n\n{title}: {marked}";
+            }
+        }
+    }
+
     /// <summary>Something to know at once, whatever is on or off.</summary>
     private void Tell(string text, bool isAnswer = true)
     {
@@ -1316,7 +1341,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
                 // Everything is text here, that can be gone through by letter as it is.
                 if (RecentMessages.At(where, int.Parse(text, CultureInfo.InvariantCulture)) is { } line)
                 {
-                    Tell(Wording.Viewed(line).Text);
+                    Tell(ForReading(line));
                 }
 
                 break;

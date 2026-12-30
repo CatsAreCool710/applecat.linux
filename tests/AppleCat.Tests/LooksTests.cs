@@ -28,6 +28,27 @@ namespace AppleCat.Tests;
 /// <summary>What is known about terminals, and what each of them is sent.</summary>
 public sealed class LooksTests
 {
+    [Fact]
+    public void Viewing_a_message_explains_which_words_are_marked() => OneThread.Run(async () =>
+    {
+        await using var t = new TestApp();
+        t.App.Preferences.SpokenFormatting = SpeechFormatting.None;
+        ChatLine Line(string text) => new(t.App.Wording) { Time = DateTimeOffset.UtcNow, Kind = LineKind.Message, Sender = "ann", Text = text };
+        var first = Line("when?");
+        var answer = Line("at \u001efive\u001e \u0002six");
+        Assert.Equal(Wording.Viewed(first).Text, TerminalApp.ForReading(first));
+        answer.RepliesTo = first;
+        var text = TerminalApp.ForReading(answer);
+        Assert.StartsWith(Wording.Viewed(answer).Text, text, StringComparison.Ordinal);
+        Assert.EndsWith("at five struck out six bold", text, StringComparison.Ordinal);
+        answer.RepliesTo = Line("\u001dwhen?");
+        Assert.EndsWith("Reply to ann: when? italic", TerminalApp.ForReading(answer), StringComparison.Ordinal);
+        answer.RepliesTo.Delete();
+        Assert.DoesNotContain("when?", TerminalApp.ForReading(answer), StringComparison.Ordinal);
+        answer.Delete();
+        Assert.DoesNotContain("five", TerminalApp.ForReading(answer), StringComparison.Ordinal);
+    });
+
     private static Abilities Of(string term, params (string Name, string Value)[] others)
     {
         string? Variable(string name) => name == "TERM" ? term : others.FirstOrDefault(o => o.Name == name).Value;

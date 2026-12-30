@@ -73,6 +73,8 @@ If Speech Dispatcher is unavailable, AppleCat tries again with the next sentence
 
 ## Reading messages
 
+`/view` shows the last message. Below the text it tells you which words are bold, struck out or colored. `/view 3` does the same for the third message back.
+
 While you read back in the layout with windows, the screen keeps your place. A count tells you when new messages arrive, then at most once every ten seconds as more come. You still get mentions and private messages in full. Alt+S tells you if there is more below. Press Ctrl+End to catch up, or Page down to read on through a long answer.
 
 - **Alt+Up and Alt+Down** read message by message, and Alt+Home and Alt+End the first and last one.
