@@ -76,6 +76,31 @@ public sealed class SpellingTests : IDisposable
     });
 
     [Fact]
+    public void Dictionaries_in_the_user_and_system_data_folders_come_first()
+    {
+        var user = Path.Combine(_folder, "user");
+        var store = Path.Combine(_folder, "store");
+        var other = Path.Combine(_folder, "other");
+        var paths = Spelling.FoldersIn(_folder, user, $"{store}:relative:{other}");
+        Assert.Equal(
+            [Path.Combine(user, "hunspell"), Path.Combine(user, "myspell"), Path.Combine(store, "hunspell"),
+                Path.Combine(store, "myspell"), Path.Combine(other, "hunspell"), Path.Combine(other, "myspell")],
+            paths.Take(6));
+        Assert.Contains("/usr/share/myspell/dicts", paths);
+        Assert.DoesNotContain("relative/hunspell", paths);
+        foreach (var folder in new[] { paths[0], paths[3] })
+        {
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(Path.Combine(folder, "yo_BE.aff"), "");
+            File.WriteAllText(Path.Combine(folder, "yo_BE.dic"), "0");
+        }
+
+        Assert.Equal(Path.Combine(paths[0], "yo_BE.dic"), Spelling.Find("yo-BE", true, paths.Take(6).ToList()));
+        Assert.Equal(Path.Combine(paths[3], "yo_BE.dic"), Spelling.Find("yo-BE", true, paths.Skip(2).Take(4).ToList()));
+        Assert.Equal(Path.Combine(_folder, ".local/share/hunspell"), Spelling.FoldersIn(_folder, "relative", null)[0]);
+    }
+
+    [Fact]
     public void A_dictionary_is_found_by_its_language()
     {
         foreach (var name in new[] { "de_AT", "de_DE", "en_GB", "en_US", "es_MX", "eo" })
