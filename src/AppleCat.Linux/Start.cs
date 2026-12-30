@@ -184,9 +184,9 @@ public sealed record Start(string Folder, string? Link, bool TakesOver = false, 
         }
 
         var store = new SettingsStore(folder);
-        var settings = store.Load();
+        var (settings, promises) = store.LoadForStartAsync().GetAwaiter().GetResult();
         var secrets = LinuxSecrets.Open(folder);
-        var app = new ChatApp(settings, store, secrets, new PromiseStore(folder), new HistoryStore(Path.Combine(folder, "history.db")), speaker)
+        var app = new ChatApp(settings, store, secrets, promises, new HistoryStore(Path.Combine(folder, "history.db")), speaker)
         {
             DataFolder = folder,
             SystemSettings = LinuxSettings.All,
@@ -197,10 +197,9 @@ public sealed record Start(string Folder, string? Link, bool TakesOver = false, 
         };
         app.Files.UsualFolder = Programs.Downloads();
         app.Failed += ErrorLog.Write;
-        if (store.Problem is { } unread)
+        if (store.ReadingProblem is { } unread)
         {
-            problem = $"Your settings couldn't be read\n\nAppleCat starts with {(store.IsOlder ? "the ones saved before" : "the defaults")}. A copy of the file is in {folder}. {unread}"
-                + (problem is null ? "" : "\n" + problem);
+            problem = unread + (problem is null ? "" : "\n" + problem);
         }
 
         return new(app, problem);
