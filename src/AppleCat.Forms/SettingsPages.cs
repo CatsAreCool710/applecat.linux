@@ -122,6 +122,7 @@ public enum WindowTraits
 public sealed record VoiceChoice(IReadOnlyList<string> Names, Action<string, int, int, int> Try)
 {
     public const string Example = "ann: hello, this is how messages sound";
+    public Task<IReadOnlyList<string>>? More { get; init; }
 }
 
 /// <summary>Everything the user can choose. Nothing changes until it is accepted.</summary>
@@ -839,6 +840,22 @@ public sealed class SettingsPages
         string[] names = ["Default", .. voice.Names.Append(_p.Voice).Where(n => n.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)];
         string Named(int at) => at <= 0 ? "" : names[at];
         var which = f.Choice("_Voice", names, Array.FindIndex(names, n => n.Equals(_p.Voice, StringComparison.OrdinalIgnoreCase)), v => _p.Voice = Named(v));
+        if (voice.More is { } more)
+        {
+            _ = FillAsync(more);
+        }
+
+        async Task FillAsync(Task<IReadOnlyList<string>> pending)
+        {
+            var found = await pending;
+            if (!_pages.IsClosed && found.Count > 0)
+            {
+                var picked = Named(which.Value);
+                names = ["Default", .. found.Append(_p.Voice).Append(picked).Where(n => n.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)];
+                which.Fill(names, Math.Max(0, Array.FindIndex(names, 1, n => n.Equals(picked, StringComparison.OrdinalIgnoreCase))));
+            }
+        }
+
         int[] steps = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
         var speed = Amount(f, "_Speed", steps, Percentage, _p.VoiceSpeed, v => _p.VoiceSpeed = v, out var speeds);
         var volume = Amount(f, "V_olume", steps, Percentage, _p.VoiceVolume, v => _p.VoiceVolume = v, out var volumes);

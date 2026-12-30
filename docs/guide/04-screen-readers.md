@@ -27,6 +27,8 @@ So what is spoken as it comes, and how a message reads in the list, are two thin
 
 With no screen reader running, AppleCat is silent. The fallback voice, which comes from Speech Dispatcher, can speak then, if you turn it on under Accessibility, Fallback voice, or with `/set speech_fallback_voice on`. It speaks whenever AppleCat reaches neither Orca, Cthulhu nor Fenrir directly. So leave it off with another screen reader or an older Orca, or both speak.
 
+If Speech Dispatcher is unavailable, AppleCat tries again with the next sentence after 30 seconds. To try again sooner, turn the fallback voice off and on. You can also use Try the voice in Settings.
+
 ## The message list
 
 Each message is one item, read in one go: who, what, and whatever else you chose. Reactions and what it replies to can be part of it.

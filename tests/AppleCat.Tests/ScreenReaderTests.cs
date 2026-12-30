@@ -80,6 +80,175 @@ public sealed class ScreenReaderTests : IDisposable
         await PrivateBus.WaitAsync(() => next.Heard.TryPeek(out var text) && text == "second");
     });
 
+    private sealed class Voice : SystemVoice.IVoice
+    {
+        public int Opened;
+        public bool IsReady { get; set; }
+        public bool IsLost { get; set; }
+        public Task? Delay { get; set; }
+        public Task? HoldsCancel { get; init; }
+        public TaskCompletionSource Canceling { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Closed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public ConcurrentQueue<string> Said { get; } = [];
+        public ConcurrentQueue<string> Tried { get; } = [];
+        public TaskCompletionSource Reading { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public nint Open(string name, int speed, int volume, int pitch)
+        {
+            Interlocked.Increment(ref Opened);
+            return IsReady ? 1 : 0;
+        }
+
+        public bool Say(nint connection, string text)
+        {
+            var delay = Delay;
+            Tried.Enqueue(text);
+            delay?.GetAwaiter().GetResult();
+            if (IsLost)
+            {
+                IsLost = false;
+                return false;
+            }
+
+            Said.Enqueue(text);
+            return true;
+        }
+
+        public IReadOnlyList<string> Names(nint connection)
+        {
+            var delay = Delay;
+            Reading.TrySetResult();
+            delay?.GetAwaiter().GetResult();
+            return ["Anna"];
+        }
+
+        public void Cancel(nint connection)
+        {
+            Canceling.TrySetResult();
+            HoldsCancel?.GetAwaiter().GetResult();
+        }
+
+        public void Close(nint connection) => Closed.TrySetResult();
+    }
+
+    [Fact]
+    public async Task The_fallback_voice_can_start_after_AppleCat()
+    {
+        var service = new Voice();
+        using var voice = new SystemVoice(service, _clock);
+        voice.Say("first", false);
+        Assert.Empty(await voice.NamesAsync());
+        Assert.Equal(1, service.Opened);
+        service.IsReady = true;
+        _clock.Advance(TimeSpan.FromSeconds(29));
+        voice.Say("too soon", false);
+        Assert.Empty(await voice.NamesAsync());
+        Assert.Equal(1, service.Opened);
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        voice.Say("now", false);
+        Assert.Equal(["Anna"], await voice.NamesAsync());
+        Assert.Equal(["now"], service.Said);
+    }
+
+    [Fact]
+    public async Task A_changed_voice_can_try_again_at_once()
+    {
+        var service = new Voice();
+        using var voice = new SystemVoice(service, _clock);
+        Assert.Empty(await voice.NamesAsync());
+        service.IsReady = true;
+        voice.Use("Anna", 50, 100, 50);
+        Assert.Equal(["Anna"], await voice.NamesAsync());
+    }
+
+    [Fact]
+    public async Task The_voice_repeats_only_the_sentence_the_service_lost()
+    {
+        var service = new Voice { IsReady = true, IsLost = true };
+        using var voice = new SystemVoice(service, _clock);
+        voice.Say("first", false);
+        voice.Say("second", false);
+        Assert.Equal(["Anna"], await voice.NamesAsync());
+        Assert.Equal(2, service.Opened);
+        Assert.Equal(["first", "first", "second"], service.Tried);
+        Assert.Equal(["first", "second"], service.Said);
+    }
+
+    [Fact]
+    public async Task Interrupting_drops_what_is_still_waiting_for_the_voice()
+    {
+        var wait = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var service = new Voice { IsReady = true, Delay = wait.Task };
+        using var voice = new SystemVoice(service, _clock);
+        try
+        {
+            var sent = Task.Run(() => voice.Say("in progress", false), TestContext.Current.CancellationToken);
+            await PrivateBus.WaitAsync(() => !service.Tried.IsEmpty);
+            Assert.True(await sent.WaitAsync(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken));
+            voice.Say("waiting", false);
+            voice.Say("instead", true);
+        }
+        finally
+        {
+            wait.TrySetResult();
+        }
+
+        Assert.Equal(["Anna"], await voice.NamesAsync());
+        Assert.Equal(["in progress", "instead"], service.Said);
+    }
+
+    [Fact]
+    public async Task Voice_names_and_later_speech_do_not_wait_for_a_stuck_service()
+    {
+        var wait = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var service = new Voice { IsReady = true, Delay = wait.Task };
+        using var voice = new SystemVoice(service, _clock);
+        var limit = TimeSpan.FromSeconds(2);
+        var stop = TestContext.Current.CancellationToken;
+        try
+        {
+            var names = Task.Run(voice.NamesAsync, stop);
+            await service.Reading.Task.WaitAsync(limit, stop);
+            _clock.Advance(TimeSpan.FromSeconds(3));
+            Assert.Empty(await names.WaitAsync(limit, stop));
+            _clock.Advance(TimeSpan.FromSeconds(2));
+            Assert.False(voice.Say("too soon", false));
+            service.Delay = null;
+            _clock.Advance(TimeSpan.FromSeconds(30));
+            voice.Say("again", false);
+            Assert.Equal(["Anna"], await voice.NamesAsync().WaitAsync(limit, stop));
+            Assert.Equal(["again"], service.Said);
+        }
+        finally
+        {
+            wait.TrySetResult();
+        }
+    }
+
+    [Fact]
+    public async Task A_stuck_voice_does_not_start_an_old_sentence_when_it_wakes_up()
+    {
+        var wait = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var service = new Voice { IsReady = true, HoldsCancel = wait.Task };
+        using var voice = new SystemVoice(service, _clock);
+        var stop = TestContext.Current.CancellationToken;
+        try
+        {
+            voice.Say("old", true);
+            await service.Canceling.Task.WaitAsync(TimeSpan.FromSeconds(2), stop);
+            _clock.Advance(TimeSpan.FromSeconds(5));
+            _clock.Advance(TimeSpan.FromSeconds(30));
+            Assert.Equal(["Anna"], await voice.NamesAsync().WaitAsync(TimeSpan.FromSeconds(2), stop));
+        }
+        finally
+        {
+            wait.TrySetResult();
+        }
+
+        await service.Closed.Task.WaitAsync(TimeSpan.FromSeconds(2), stop);
+        Assert.Empty(service.Tried);
+    }
+
     [Fact]
     public void The_fallback_voice_is_off_until_it_is_turned_on()
     {

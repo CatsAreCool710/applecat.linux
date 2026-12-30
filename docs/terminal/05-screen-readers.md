@@ -69,6 +69,8 @@ The terminal says whether it is in front, or else the desktop does. In GNU Scree
 
 With no screen reader running, AppleCat is silent. `/set speech_fallback_voice on` turns on a voice for that, which also speaks what is on the screen. It comes from Speech Dispatcher, and is off at first. It speaks whenever AppleCat reaches neither Fenrir, Orca nor Cthulhu directly, so leave it off with another screen reader or an older Orca, or both speak. `voice`, `voice_speed`, `voice_pitch` and `voice_volume` say how it sounds.
 
+If Speech Dispatcher is unavailable, AppleCat tries again with the next sentence after 30 seconds. To try again sooner, turn the fallback voice off and on.
+
 ## Reading messages
 
 While you read back in the layout with windows, the screen keeps your place. A count tells you when new messages arrive, then at most once every ten seconds as more come. You still get mentions and private messages in full. Alt+S tells you if there is more below. Press Ctrl+End to catch up, or Page down to read on through a long answer.

@@ -44,11 +44,12 @@ internal sealed class Speaker : ISpeaker, IDisposable
     public Func<Preferences?> Preferences { get; set; } = static () => null;
 
     /// <summary>For choosing a voice.</summary>
-    public VoiceChoice Voices => new(_voice.Names(), (name, speed, volume, pitch) =>
+    public VoiceChoice Voices => new([], (name, speed, volume, pitch) =>
     {
-        _voice.Use(name, speed, volume, pitch);
+        _voice.Use(name, speed, volume, pitch, preview: true);
         _voice.Say(VoiceChoice.Example, interrupts: true);
-    });
+    })
+    { More = _voice.NamesAsync() };
 
     /// <summary>The one that the program has.</summary>
     public static Speaker? Now { get; private set; }
@@ -71,6 +72,7 @@ internal sealed class Speaker : ISpeaker, IDisposable
     public void Use(Preferences preferences)
     {
         _readers.Use(preferences);
+        _voice.Enable(preferences.UsesWindowsVoice);
         Delivery.Use(preferences);
     }
 

@@ -1083,6 +1083,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
     {
         var p = _app.Preferences;
         _readers.Use(p);
+        _voice.Enable(p.UsesWindowsVoice);
         _delivery.Use(p);
         _where.How = Enum.Parse<DetectFront>(TerminalOptions.Front.Read(p), ignoreCase: true);
         LookAround();

@@ -348,6 +348,32 @@ public sealed class FormTests
         Assert.Equal(["cat", "dog"], p.MentionWords);
     });
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Voices_arrive_after_Settings_open_without_changing_the_choice(bool changes) => OneThread.Run(async () =>
+    {
+        await using var app = new TestApp();
+        app.App.Preferences.Voice = "Bea";
+        var found = new TaskCompletionSource<IReadOnlyList<string>>();
+        var host = new SettingsHost(app.App, []) { Voice = new([], (_, _, _, _) => { }) { More = found.Task } };
+        var pages = SettingsPages.Make(host, new Answers());
+        var voice = Find<ChoiceField>(pages, "Voice");
+        Assert.Equal(["Default", "Bea"], voice.Choices);
+        Assert.Equal(1, voice.Value);
+        if (changes)
+        {
+            voice.Value = 0;
+        }
+
+        found.SetResult(["Anna", "Bea"]);
+        await Task.Yield();
+        Assert.Equal(["Default", "Anna", "Bea"], voice.Choices);
+        Assert.Equal(changes ? 0 : 2, voice.Value);
+        pages.Accept();
+        Assert.Equal(changes ? "" : "Bea", app.App.Preferences.Voice);
+    });
+
     [Fact]
     public void A_person_gets_a_sound_that_was_imported() => OneThread.Run(async () =>
     {
