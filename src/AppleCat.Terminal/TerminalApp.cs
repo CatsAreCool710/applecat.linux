@@ -127,6 +127,15 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         _app.IsActive = true;
         _app.Client = this;
         FollowPosition(_app, _status, () => _splits, () => IsFull, () => _reading);
+        _app.Written = () => _questions.Written;
+        _questions.Asking = asking =>
+        {
+            _app.HasDialog = asking;
+            if (!asking)
+            {
+                _app.LookedAgain();
+            }
+        };
         _app.MayOpen = () => !_questions.IsAsking && _questions.Written.Trim().Length == 0;
         _app.PropertyChanged += (_, e) =>
         {

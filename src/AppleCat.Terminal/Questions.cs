@@ -34,6 +34,8 @@ internal sealed class Questions(Display display, Action<string> say, Func<string
 
     public bool IsAsking => _answer is not null;
 
+    public Action<bool>? Asking { get; set; }
+
     /// <summary>What is typed must not appear anywhere.</summary>
     public bool IsSecret => IsAsking && _isSecret;
 
@@ -130,6 +132,7 @@ internal sealed class Questions(Display display, Action<string> say, Func<string
         _before = (_line.Now, Readline.Caret);
         try
         {
+            Asking?.Invoke(true);
             shows?.Invoke();
             say(question);
             var answer = _answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -150,6 +153,7 @@ internal sealed class Questions(Display display, Action<string> say, Func<string
             display.Prompt(prompt());
             Readline.Draw();
             _turn.Release();
+            Asking?.Invoke(false);
         }
     }
 

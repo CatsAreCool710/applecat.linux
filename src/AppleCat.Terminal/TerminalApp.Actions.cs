@@ -537,13 +537,14 @@ internal sealed partial class TerminalApp : IClientActions
             $"{(found.Length == Most ? "The newest " : "")}{Wording.Count(found.Length, "message", "messages")} found. Type the number of one to go there, or press Enter.", "Go to: ");
         if (int.TryParse(answer, NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number >= 1 && number <= found.Length)
         {
-            if (await _app.OpenAsync(found[number - 1]) is { } line && _app.Current is { } there)
-            {
-                await ShowFromAsync(there, line);
-            }
-            else
+            var place = await _app.OpenAsync(found[number - 1], _app.Ask());
+            if (place is null)
             {
                 Tell("That message isn't there any more");
+            }
+            else if (place is { Went: true } opened)
+            {
+                await ShowFromAsync(opened.Where, opened.Line);
             }
         }
     }
