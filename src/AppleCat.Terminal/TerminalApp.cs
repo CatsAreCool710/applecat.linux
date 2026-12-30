@@ -331,6 +331,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         }
 
         _isLeaving = true;
+        _questions.Scripts.End();
         Tell(why);
         _display.Flush();
         KeepDraft();

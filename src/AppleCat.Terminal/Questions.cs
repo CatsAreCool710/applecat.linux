@@ -32,6 +32,60 @@ internal sealed class Questions(Display display, Action<string> say, Func<string
     private bool _isSecret;
     private (WrittenText Text, int Caret) _before = (WrittenText.None, 0);
 
+    public ScriptQueue Scripts { get; } = new();
+
+    /// <summary>Wait for the user to finish a message before asking a script's question.</summary>
+    internal sealed class ScriptQueue
+    {
+        private const int Most = 16;
+        private bool _ended;
+        private int _waiting;
+        private TaskCompletionSource? _changed;
+
+        public async Task<bool> WaitAsync(Func<bool> isBusy, Action tell)
+        {
+            if (_ended || _waiting >= Most)
+            {
+                return false;
+            }
+
+            _waiting++;
+            try
+            {
+                var told = false;
+                while (!_ended && isBusy())
+                {
+                    var changed = _changed ??= new(TaskCreationOptions.RunContinuationsAsynchronously);
+                    if (!told)
+                    {
+                        told = true;
+                        tell();
+                    }
+
+                    await changed.Task;
+                }
+
+                return !_ended;
+            }
+            finally
+            {
+                _waiting--;
+            }
+        }
+
+        public void Changed()
+        {
+            _changed?.TrySetResult();
+            _changed = null;
+        }
+
+        public void End()
+        {
+            _ended = true;
+            Changed();
+        }
+    }
+
     public bool IsAsking => _answer is not null;
 
     public Action<bool>? Asking { get; set; }
@@ -105,7 +159,14 @@ internal sealed class Questions(Display display, Action<string> say, Func<string
     public void Took(byte[] key) => _line.Take(Readline.Text, key is [>= 0x20 and not 0x7F, ..] ? Encoding.UTF8.GetString(key) : "");
 
     /// <summary>To be called after AppleCat itself changed the line.</summary>
-    public void Follow() => _line.Follow(Readline.Text);
+    public void Follow()
+    {
+        _line.Follow(Readline.Text);
+        if (!IsAsking && Written.Length == 0)
+        {
+            Scripts.Changed();
+        }
+    }
 
     private void Put(WrittenText text, int? caret = null)
     {
@@ -226,5 +287,9 @@ internal sealed class Questions(Display display, Action<string> say, Func<string
 
     public void PasteSecret(string text) => _secret.Append(text.TrimEnd('\n'));
 
-    public void Dispose() => _turn.Dispose();
+    public void Dispose()
+    {
+        Scripts.End();
+        _turn.Dispose();
+    }
 }

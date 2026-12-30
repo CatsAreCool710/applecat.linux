@@ -112,6 +112,11 @@ internal sealed partial class TerminalApp
         if (!_questions.IsAsking)
         {
             var text = Readline.Text;
+            if (text.Length == 0)
+            {
+                _questions.Scripts.Changed();
+            }
+
             TellTyping(text.Length == 0 || IsCommand(text) ? TypingState.Done : TypingState.Active);
         }
     }

@@ -514,6 +514,17 @@ internal sealed partial class TerminalApp : IClientActions
         Tell(string.Join('\n', lines));
     }
 
+    internal static Task<WrittenText?> AskWithRowsAsync(int count, Func<int, string> text, Action<string> write,
+        Func<Action?, Task<WrittenText?>> ask, Action? about = null) => ask(() =>
+    {
+        // Only when it is this list's turn. The first row comes last, right above the question.
+        about?.Invoke();
+        for (var i = count; i > 0; i--)
+        {
+            write($"{i}. {text(i - 1)}");
+        }
+    });
+
     private async Task SearchAsync(Conversation where, string text)
     {
         if (text.Length == 0)
@@ -540,16 +551,15 @@ internal sealed partial class TerminalApp : IClientActions
             return;
         }
 
-        // The newest is last, right above the question.
-        for (var i = found.Length; i > 0; i--)
+        string Row(int i)
         {
-            var one = found[i - 1];
+            var one = found[i];
             var network = _app.Networks.Count > 1 ? _app.Networks.FirstOrDefault(n => n.Config.Id == one.NetworkId)?.Title : null;
-            Write($"{i}. {one.Conversation}{(network is null ? "" : " on " + network)}, {one.Line.Sender}{(one.Line.Kind == LineKind.Action ? " " : ": ")}{FormattedText.Strip(one.Line.Text)}, {Wording.Moment(one.Line.Time)}");
+            return $"{one.Conversation}{(network is null ? "" : " on " + network)}, {one.Line.Sender}{(one.Line.Kind == LineKind.Action ? " " : ": ")}{FormattedText.Strip(one.Line.Text)}, {Wording.Moment(one.Line.Time)}";
         }
 
-        var answer = await _questions.AskAsync(
-            $"{(found.Length == Most ? "The newest " : "")}{Wording.Count(found.Length, "message", "messages")} found. Type the number of one to go there, or press Enter.", "Go to: ");
+        var answer = (await AskWithRowsAsync(found.Length, Row, row => Write(row), shows => _questions.AnswerAsync(
+            $"{(found.Length == Most ? "The newest " : "")}{Wording.Count(found.Length, "message", "messages")} found. Type the number of one to go there, or press Enter.", "Go to: ", shows: shows)))?.Text;
         if (int.TryParse(answer, NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number >= 1 && number <= found.Length)
         {
             var place = await _app.OpenAsync(found[number - 1], _app.Ask());

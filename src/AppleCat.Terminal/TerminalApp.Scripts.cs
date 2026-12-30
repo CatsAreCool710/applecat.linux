@@ -67,6 +67,12 @@ internal sealed partial class TerminalApp
     async Task<IReadOnlyList<string>?> IClientActions.AskAsync(Question question)
     {
         await _loop.YieldAsync();
+        if (!await _questions.Scripts.WaitAsync(() => _questions.IsAsking || _questions.Written.Length > 0,
+            () => Tell($"{question.Title} needs an answer. It is asked when your line is empty.", isAnswer: false)))
+        {
+            return null;
+        }
+
         if (question.Fields.Count == 0)
         {
             return await _questions.AgreesAsync(ScriptPages.WordsOf(question), isRisky: true) ? [] : null;
@@ -129,26 +135,18 @@ internal sealed partial class TerminalApp
         try
         {
             await _loop.YieldAsync();
-            if (list.About.Length > 0)
-            {
-                Tell($"{list.Title}\n{list.About}");
-            }
-
+            Action? about = list.About.Length > 0 ? () => Tell($"{list.Title}\n{list.About}") : null;
             while (!closing.IsCancellationRequested)
             {
                 var rows = list.Matching(words);
-                for (var i = Math.Min(rows.Count, MostRows); i > 0; i--)
-                {
-                    Write($"{i}. {rows[i - 1].Text}");
-                }
-
                 var whole = list.Buttons.Where(b => !b.NeedsRow).ToList();
                 var count = list.Rows.Count == 0 ? list.Empty : rows.Count == 0 ? "Nothing found"
                     : Wording.Count(rows.Count, "row", "rows") + (rows.Count > MostRows ? $", the first {MostRows} listed" : "");
                 var help = (rows.Count > 0 && list.Buttons.Any(b => b.NeedsRow) ? "the number of one, " : "") + (list.Rows.Count > 0 ? "words to look for, " : "")
                     + string.Concat(whole.Select(b => Name(b.Title) + ", "));
-                var written = (await _questions.AnswerAsync(
-                    $"{list.Title}: {count}. {(help.Length > 0 ? $"Type {help}or press Enter to close the list" : "Press Enter to close the list")}.", "List: ", cancel: closing.Token))?.Trimmed();
+                var written = (await AskWithRowsAsync(Math.Min(rows.Count, MostRows), i => rows[i].Text, row => Write(row), shows => _questions.AnswerAsync(
+                    $"{list.Title}: {count}. {(help.Length > 0 ? $"Type {help}or press Enter to close the list" : "Press Enter to close the list")}.", "List: ", shows: shows, cancel: closing.Token), about))?.Trimmed();
+                about = null;
                 if (written is not { Text: { Length: > 0 } answer } || IsCommand(answer))
                 {
                     command = written;

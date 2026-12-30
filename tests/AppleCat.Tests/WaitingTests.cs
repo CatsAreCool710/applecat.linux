@@ -25,6 +25,73 @@ namespace AppleCat.Tests;
 /// <summary>What the terminal waits for from servers, which answer when and in what order they like.</summary>
 public sealed class WaitingTests
 {
+    [Fact]
+    public void A_script_waits_for_the_rest_of_a_message() => OneThread.Run(async () =>
+    {
+        using var server = new ScriptedServer();
+        await using var app = new TestApp(server.Config()) { Server = server };
+        _ = app.Network.ConnectAsync();
+        await server.Accept();
+        await app.Until(() => app.Network.IsConnected, "connected");
+        var chat = app.Network.OpenChat("ann");
+        var pending = new Questions.ScriptQueue();
+        var line = "hello everyone, I am ";
+        var notices = 0;
+        var ask = pending.WaitAsync(() => line.Length > 0, () => notices++);
+        Assert.False(ask.IsCompleted);
+        line += "back again";
+        pending.Changed();
+        Assert.False(ask.IsCompleted);
+        Assert.True(await Commands.TypedAsync(app.App, chat, line));
+        await server.Expect("PRIVMSG ann :hello everyone, I am back again");
+        line = "";
+        pending.Changed();
+        Assert.True(await ask.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
+        Assert.Equal(1, notices);
+        Assert.True(pending.WaitAsync(() => false, () => notices++).IsCompletedSuccessfully);
+        Assert.Equal(1, notices);
+    });
+
+    [Fact]
+    public async Task Leaving_cancels_script_questions_waiting_for_an_empty_line()
+    {
+        var pending = new Questions.ScriptQueue();
+        var tasks = Enumerable.Range(0, 20).Select(_ => pending.WaitAsync(() => true, () => { })).ToList();
+        Assert.Equal(16, tasks.Count(t => !t.IsCompleted));
+        pending.End();
+        Assert.All(await Task.WhenAll(tasks).WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken), result => Assert.False(result));
+        Assert.False(await pending.WaitAsync(() => false, () => { }));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_rows_come_only_with_the_question_that_uses_them(bool hasTitle)
+    {
+        var first = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var shown = new List<string>();
+        async Task<WrittenText?> AskAsync(Action? shows)
+        {
+            await first.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+            shows?.Invoke();
+            shown.Add("Which?");
+            return new("1");
+        }
+
+        var waiting = TerminalApp.AskWithRowsAsync(2, i => i == 0 ? "new" : "old", shown.Add, AskAsync, hasTitle ? () => shown.Add("My list") : null);
+        try
+        {
+            Assert.Empty(shown);
+        }
+        finally
+        {
+            first.SetResult();
+        }
+
+        Assert.Equal("1", (await waiting.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken))?.Text);
+        Assert.Equal(hasTitle ? ["My list", "2. old", "1. new", "Which?"] : new[] { "2. old", "1. new", "Which?" }, shown);
+    }
+
     private static async Task<ChatNetwork> ConnectAsync(TestApp app, ScriptedServer server, bool isBouncer = false)
     {
         var config = server.Config();
