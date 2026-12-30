@@ -16,6 +16,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 using System.Collections.Specialized;
+using System.Runtime.CompilerServices;
 using AppleCat.Core;
 using AppleCat.Forms;
 
@@ -30,7 +31,9 @@ internal sealed class MessageList
     private readonly RowsView<ChatLine> _rows;
 
     /// <summary>Those that were left while reading further up, and whether new messages were still followed there.</summary>
-    private readonly Dictionary<Conversation, bool> _above = [];
+    private readonly ConditionalWeakTable<Conversation, Place> _above = new();
+
+    private sealed record Place(bool WasFollowing);
     private Conversation? _conversation;
     private bool _isFollowing = true;
     private bool _isReading;
@@ -198,7 +201,7 @@ internal sealed class MessageList
             _above.Remove(old);
             if (Selected is not null && _rows.Index < _rows.Items.Count - 1)
             {
-                _above[old] = _isFollowing;
+                _above.Add(old, new(_isFollowing));
             }
         }
 
@@ -216,12 +219,12 @@ internal sealed class MessageList
         conversation.Lines.CollectionChanged += OnLinesChanged;
         var place = conversation.Place is { } line ? _rows.Items.ToList().IndexOf(line) : -1;
         _rows.Select(place, scrolls: false);
-        if (_above.Remove(conversation, out var wasFollowing) && place >= 0)
+        if (_above.Remove(conversation, out var previous) && place >= 0)
         {
             // Whoever only read a few lines back goes on following the newest, with that line still selected.
             _isReading = true;
-            _isFollowing = wasFollowing;
-            if (wasFollowing)
+            _isFollowing = previous.WasFollowing;
+            if (_isFollowing)
             {
                 ScrollToEnd();
             }

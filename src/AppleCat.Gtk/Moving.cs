@@ -53,7 +53,7 @@ internal sealed class MovingPlace
         var mouse = Gtk.EventControllerMotion.New();
         mouse.OnEnter += (_, _) => Point(true);
         mouse.OnLeave += (_, _) => Point(false);
-        widget.AddController(mouse);
+        widget.Watch(mouse);
     }
 
     /// <summary>The message that it is in is selected.</summary>

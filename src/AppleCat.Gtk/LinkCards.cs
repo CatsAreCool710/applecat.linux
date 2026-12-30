@@ -29,45 +29,18 @@ internal static class LinkCards
     private const int Width = 320;
 
     /// <param name="what">The message that has the link, and where that is.</param>
-    public static void AddTo(Gtk.Label label, Func<(Conversation Where, ChatLine Line)?> what)
-    {
-        // A label is used for one message after the other.
-        (ChatLine Line, string Target)? asked = null;
-        Gtk.Widget? card = null;
-        label.HasTooltip = true;
-        label.OnQueryTooltip += (sender, e) =>
+    public static HoverCard AddTo(Gtk.Label label, Func<(Conversation Where, ChatLine Line)?> what) =>
+        new(label, (_, _) =>
         {
             if (label.GetCurrentUri() is not { Length: > 0 } target || target == LineComposer.More || what() is not var (where, line)
                 || !where.Network.App.Preferences.ShowsLinkCards)
             {
-                return false;
+                return null;
             }
 
-            if (asked != (line, target))
-            {
-                (asked, card) = ((line, target), null);
-                _ = AskAsync(where, line, target);
-            }
-
-            if (card is null)
-            {
-                return false;
-            }
-
-            e.Tooltip.SetCustom(card);
-            return true;
-        };
-
-        async Task AskAsync(Conversation where, ChatLine line, string target)
-        {
-            // The mouse may be somewhere else by the time that it is there.
-            if (await where.Network.App.LinkPreviews.CardAsync(where, line, target) is { } found && asked == (line, target))
-            {
-                card = Make(found, target);
-                label.TriggerTooltipQuery();
-            }
-        }
-    }
+            return ((line, target), async () =>
+                await where.Network.App.LinkPreviews.CardAsync(where, line, target) is { } found ? Make(found, target) : null);
+        });
 
     private static Gtk.Box Make(LinkPreview found, string target)
     {

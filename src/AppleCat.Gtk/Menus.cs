@@ -130,13 +130,21 @@ internal static class Menus
         var before = (box.GetRoot() as Gtk.Window)?.GetFocus();
         popover.OnClosed += (_, _) => Widgets.Later(() =>
         {
+            popover.InsertActionGroup("menu", null);
+            foreach (var name in group.ListActions())
+            {
+                group.RemoveAction(name);
+            }
+
             popover.Unparent();
             if (before?.GetMapped() == true)
             {
                 before.GrabFocus();
             }
 
-            chosen?.Invoke();
+            var run = chosen;
+            chosen = null;
+            run?.Invoke();
         });
         popover.Popup();
     }

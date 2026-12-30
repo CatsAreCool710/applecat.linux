@@ -39,7 +39,7 @@ internal static class ThemeExample
             name.MarginStart = i == 0 ? 0 : 12;
             return name;
         }).ToArray();
-        MessageRow[] messages = [.. SampleLines.ForColors(field.Look).Select(_ => new MessageRow(() => look!))];
+        MessageRow[] messages = [.. SampleLines.ForColors(field.Look).Select(_ => new MessageRow(() => look!, isExample: true))];
         var list = Widgets.Column(0, names).Styled("example-list");
         var middle = Widgets.Column(0, [.. messages.Select(m => m.Widget)]).Styled("example-messages");
         middle.Hexpand = middle.Vexpand = true;

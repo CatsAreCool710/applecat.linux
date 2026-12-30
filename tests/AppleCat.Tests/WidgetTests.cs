@@ -1,0 +1,339 @@
+// AppleCat, an accessible IRC client for Linux
+// Copyright (C) 2026 Jeremiah Ticket
+//
+// This program is free software: you can redistribute it and/or modify it under
+// the terms of the GNU General Public License as published by the Free Software
+// Foundation, either version 3 of the License, or (at your option) any later
+// version.
+//
+// This program is distributed in the hope that it will be useful, but WITHOUT ANY
+// WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+// PARTICULAR PURPOSE. See the GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License along with
+// this program. If not, see <https://www.gnu.org/licenses/>.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+using System.Diagnostics;
+using System.Runtime.CompilerServices;
+using AppleCat.Core;
+using AppleCat.Core.Tests;
+using AppleCat.Desktop;
+using AppleCat.Forms;
+
+namespace AppleCat.Tests;
+
+/// <summary>Real rows and windows, in a test process with its own display that nobody sees.</summary>
+public sealed class WidgetTests(ITestOutputHelper output)
+{
+    private const string Worker = "APPLECAT_TEST_WIDGETS";
+
+    [Fact]
+    public async Task Rows_menus_and_windows_can_go_away()
+    {
+        if (Environment.GetEnvironmentVariable(Worker) is "yes")
+        {
+            Assert.Equal("broadway", Environment.GetEnvironmentVariable("GDK_BACKEND"));
+            Assert.Null(Environment.GetEnvironmentVariable("DISPLAY"));
+            Assert.Null(Environment.GetEnvironmentVariable("WAYLAND_DISPLAY"));
+            OneThread.Run(MeasureAsync);
+            return;
+        }
+
+        var program = new[] { "/usr/bin/gtk4-broadwayd", "/usr/sbin/gtk4-broadwayd" }.FirstOrDefault(File.Exists);
+        Assert.SkipWhen(program is null, "GTK's off-screen display isn't installed");
+        var folder = Directory.CreateTempSubdirectory("applecat-widgets-");
+        try
+        {
+            ProcessStartInfo Start(string path)
+            {
+                var start = new ProcessStartInfo(path) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
+                start.Environment.Remove("DISPLAY");
+                start.Environment.Remove("WAYLAND_DISPLAY");
+                foreach (var name in new[] { "HOME", "XDG_RUNTIME_DIR", "XDG_CACHE_HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME" })
+                {
+                    start.Environment[name] = folder.FullName;
+                }
+
+                start.Environment["GDK_BACKEND"] = "broadway";
+                start.Environment["GSK_RENDERER"] = "broadway";
+                start.Environment["GTK_A11Y"] = "none";
+                start.Environment["GSETTINGS_BACKEND"] = "memory";
+                start.Environment["DBUS_SESSION_BUS_ADDRESS"] = "unix:path=/nonexistent";
+                start.Environment["PULSE_SERVER"] = "unix:/nonexistent";
+                start.Environment["PIPEWIRE_REMOTE"] = "/nonexistent";
+                return start;
+            }
+
+            var socket = Path.Combine(folder.FullName, "display");
+            var name = $":{Environment.ProcessId}";
+            var display = Start(program!);
+            display.ArgumentList.Add("--unixsocket=" + socket);
+            display.ArgumentList.Add(name);
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+            limit.CancelAfter(TimeSpan.FromSeconds(120));
+            using var server = Process.Start(display)!;
+            try
+            {
+                while (!File.Exists(socket))
+                {
+                    Assert.False(server.HasExited, "The off-screen display didn't start");
+                    await Task.Delay(20, limit.Token);
+                }
+
+                var start = Start(Environment.ProcessPath!);
+                if (Path.GetFileName(start.FileName) == "dotnet")
+                {
+                    start.ArgumentList.Add(typeof(WidgetTests).Assembly.Location);
+                }
+
+                start.ArgumentList.Add("-method");
+                start.ArgumentList.Add($"{typeof(WidgetTests).FullName}.{nameof(Rows_menus_and_windows_can_go_away)}");
+                start.ArgumentList.Add("-noColor");
+                start.ArgumentList.Add("-maxThreads");
+                start.ArgumentList.Add("1");
+                start.Environment["BROADWAY_DISPLAY"] = name;
+                start.Environment[Worker] = "yes";
+                using var test = Process.Start(start)!;
+                try
+                {
+                    var read = test.StandardOutput.ReadToEndAsync(limit.Token);
+                    var errors = test.StandardError.ReadToEndAsync(limit.Token);
+                    await test.WaitForExitAsync(limit.Token);
+                    var result = await read + await errors;
+                    output.WriteLine(result);
+                    Assert.True(test.ExitCode == 0, result);
+                }
+                finally
+                {
+                    Stop(test);
+                }
+            }
+            finally
+            {
+                Stop(server);
+            }
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+            Assert.False(Directory.Exists(folder.FullName));
+        }
+    }
+
+    private static void Stop(Process child)
+    {
+        if (!child.HasExited)
+        {
+            child.Kill();
+            Assert.True(child.WaitForExit(5000));
+        }
+    }
+
+    private static async Task MeasureAsync()
+    {
+        Gtk.Module.Initialize();
+        var errors = new List<Exception>();
+        GLib.UnhandledException.SetHandler(errors.Add);
+        Assert.True(Gtk.Functions.InitCheck(), "GTK couldn't open the private display");
+        var loop = GLib.MainContext.Default();
+        Assert.True(loop.Acquire());
+        try
+        {
+            await using var test = new TestApp();
+            var owner = Gtk.Window.New();
+            new Theme(owner.GetDisplay()).Use(test.App.Preferences);
+            owner.SetDefaultSize(640, 480);
+            var box = Gtk.Box.New(Gtk.Orientation.Vertical, 0);
+            owner.SetChild(box);
+            owner.Present();
+            Settle(loop);
+
+            var look = new MessageLook(test.App.Preferences, WindowColors.Of(test.App.Preferences, false), _ => null, (_, _) => false);
+            var list = new MessageList(() => look);
+            var above = CloseWhileReading(test, list);
+            Settle(loop);
+            var rows = ChangeBuffers(test, loop, box, look);
+            var menu = CloseMenu(box, loop);
+            var text = Read(owner, loop);
+            var settings = Settings(test, owner, loop);
+            Settle(loop);
+            owner.SetChild(null);
+            owner.Destroy();
+            Settle(loop);
+
+            Assert.Empty(errors);
+            var made = rows.Count;
+            var kept = rows.Count(r => r.IsAlive);
+            var dialogs = settings.Count(r => r.IsAlive);
+            var result = $"Made {made} rows, kept {kept}, settings kept {dialogs}, menu {menu.IsAlive}, text {text.IsAlive}, closed buffer {above.IsAlive}";
+            Console.WriteLine(result);
+            Assert.True(made <= 40 && kept == 0 && settings.Count == 21 && dialogs == 0 && !menu.IsAlive && !text.IsAlive && !above.IsAlive, result);
+            GC.KeepAlive(list);
+        }
+        finally
+        {
+            loop.Release();
+        }
+    }
+
+    private static void Run(GLib.MainContext loop)
+    {
+        for (var at = 0; at < 1000 && loop.Pending(); at++)
+        {
+            loop.Iteration(false);
+        }
+    }
+
+    private static void Settle(GLib.MainContext loop)
+    {
+        for (var at = 0; at < 5; at++)
+        {
+            Run(loop);
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
+
+        Run(loop);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference CloseWhileReading(TestApp test, MessageList list)
+    {
+        var where = new Conversation(test.Network, "old", ConversationKind.Chat);
+        where.Lines.Add(Line(test, "first"));
+        where.Lines.Add(Line(test, "second"));
+        list.Show(where);
+        list.GoTo(where.Lines[0]);
+        Assert.Same(where.Lines[0], list.Selected);
+        list.Show(null);
+        return new(where);
+    }
+
+    private static ChatLine Line(TestApp test, string text) => new(test.App.Wording)
+    {
+        Time = DateTimeOffset.Now,
+        Kind = LineKind.Message,
+        Sender = "ann",
+        Text = text,
+    };
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static List<WeakReference> ChangeBuffers(TestApp test, GLib.MainContext loop, Gtk.Box box, MessageLook look)
+    {
+        var made = new List<WeakReference>();
+        var items = new RowsView<ChatLine>("Messages", line => line.Text, () =>
+        {
+            var row = new MessageRow(() => look);
+            made.Add(new(row));
+            return row;
+        }, takesSeveral: true);
+        box.Append(items.Widget);
+        var chats = Enumerable.Range(0, 30).Select(n => Enumerable.Range(0, 12).Select(i => Line(test, $"Message {i} in {n}")).ToArray()).ToArray();
+        items.Swap(chats[^1]);
+        items.Select(0, scrolls: false);
+        Assert.Same(chats[^1][0], items.Selected);
+        Settle(loop);
+        var before = Environment.WorkingSet;
+        for (var at = 0; at < 200; at++)
+        {
+            items.Swap(chats[at % chats.Length]);
+            Run(loop);
+            if (at == 0)
+            {
+                Assert.Null(items.Selected);
+                Assert.Contains(Inside(items.Widget).OfType<Gtk.Label>(), label => label.GetText().Contains(chats[0][0].Text, StringComparison.Ordinal));
+            }
+
+            if (made.Count > 300)
+            {
+                break;
+            }
+        }
+
+        Settle(loop);
+        Console.WriteLine($"Buffer changes used {Environment.WorkingSet - before:N0} bytes");
+        Assert.NotEmpty(made);
+        items.Swap([]);
+        box.Remove(items.Widget);
+        return made;
+    }
+
+    private static IEnumerable<Gtk.Widget> Inside(Gtk.Widget widget)
+    {
+        for (var child = widget.GetFirstChild(); child is not null; child = child.GetNextSibling())
+        {
+            yield return child;
+            foreach (var part in Inside(child))
+            {
+                yield return part;
+            }
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference CloseMenu(Gtk.Box box, GLib.MainContext loop)
+    {
+        var owner = new object();
+        Menus.Show(box, 1, 1, [new MenuEntry("Run", () => GC.KeepAlive(owner))]);
+        Run(loop);
+        var menu = Assert.IsAssignableFrom<Gtk.Popover>(box.GetLastChild());
+        menu.Popdown();
+        Run(loop);
+        return new(owner);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference Read(Gtk.Window owner, GLib.MainContext loop)
+    {
+        var text = new TextWindow(owner, "Words", "Hello", false);
+        text.Window.Present();
+        Run(loop);
+        text.Window.Close();
+        Run(loop);
+        return new(text);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference OpenSettings(TestApp test, Gtk.Window owner, GLib.MainContext loop, List<WeakReference>? texts)
+    {
+        var dialog = new DialogWindow(owner, _ => { }, dialogs => SettingsPages.Make(new(test.App, []), dialogs), isModal: false);
+        dialog.Window.Present();
+        Run(loop);
+        if (texts is not null)
+        {
+            // A text buffer's callbacks can keep its view alive even after the dialog itself goes away.
+            texts.AddRange(Inside(dialog.Window).OfType<Gtk.TextView>().Select(t => new WeakReference(t)));
+        }
+
+        dialog.Window.Close();
+        return new(dialog);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static List<WeakReference> Settings(TestApp test, Gtk.Window owner, GLib.MainContext loop)
+    {
+        List<WeakReference> made = [];
+        var texts = new List<WeakReference>();
+        made.Add(OpenSettings(test, owner, loop, texts));
+        Settle(loop);
+        var before = Environment.WorkingSet;
+        for (var at = 0; at < 20; at++)
+        {
+            made.Add(OpenSettings(test, owner, loop, null));
+            Settle(loop);
+
+            // Don't let a broken version fill the computer's memory.
+            if (made.Count(r => r.IsAlive) > 2)
+            {
+                break;
+            }
+        }
+
+        Console.WriteLine($"Settings used {Environment.WorkingSet - before:N0} bytes");
+        Assert.NotEmpty(texts);
+        Assert.All(texts, text => Assert.False(text.IsAlive));
+        return made;
+    }
+}

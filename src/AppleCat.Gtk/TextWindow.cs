@@ -38,7 +38,12 @@ internal sealed class TextWindow
         buffer.SetText(text, -1);
         buffer.GetBounds(out var start, out var end);
         buffer.PlaceCursor(startsAtEnd ? end : start);
-        var close = Widgets.Button("_Close", Window.Destroy);
+        var close = Widgets.Button("_Close", Window.Close);
+        Window.OnCloseRequest += (_, _) =>
+        {
+            Window.Empty();
+            return false;
+        };
         close.Halign = Gtk.Align.End;
         Window.SetChild(Widgets.Column(0, Widgets.Scrolled(view), close.Margin(12, 8)));
         view.GetParent()!.Vexpand = true;
@@ -49,7 +54,7 @@ internal sealed class TextWindow
                 return false;
             }
 
-            Window.Destroy();
+            Window.Close();
             return true;
         });
         Activity.Watch(Window);

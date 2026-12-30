@@ -92,9 +92,15 @@ internal sealed partial class MainWindow
     {
         _idle.Used();
         _isByMouse = false;
+        var chord = KeyNames.From(value, place, state);
+        if (chord?.ToString() == "Escape" && HoverCard.Escape(_window))
+        {
+            return true;
+        }
+
         if (_window.GetFocus() is { } focus && IsInPopover(focus))
         {
-            if (focus.GetAncestor(Gtk.Popover.GetGType()) is null && KeyNames.From(value, place, state)?.ToString() == "Escape")
+            if (focus.GetAncestor(Gtk.Popover.GetGType()) is null && chord?.ToString() == "Escape")
             {
                 // It is in the menu bar with no menu open, and GTK has no way out of there.
                 LeaveMenus();
@@ -104,7 +110,7 @@ internal sealed partial class MainWindow
             return false;
         }
 
-        if (KeyNames.From(value, place, state) is not { } keys)
+        if (chord is not { } keys)
         {
             return GoOnInBox(value, state);
         }

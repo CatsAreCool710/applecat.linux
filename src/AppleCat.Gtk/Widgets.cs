@@ -241,7 +241,91 @@ internal static partial class Widgets
             Used?.Invoke();
             return KeyNames.From(e.Keyval, e.Keycode, e.State) is { } chord && pressed(chord);
         };
-        widget.AddController(keys);
+        widget.Watch(keys);
+    }
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Gtk.Widget, List<Gtk.EventController>> _controllers = [];
+
+    /// <summary>An observer that should come away when its window closes.</summary>
+    public static void Watch(this Gtk.Widget widget, Gtk.EventController controller)
+    {
+        _controllers.GetOrCreateValue(widget).Add(controller);
+        widget.AddController(controller);
+    }
+
+    /// <summary>Let go of our widgets before GTK destroys the window. A child can otherwise
+    /// keep its parent alive through a signal as long as the parent holds that child.</summary>
+    public static void Empty(this Gtk.Window window)
+    {
+        Activity.Forget(window);
+        window.SetFocus(null);
+        window.SetDefaultWidget(null);
+        var contents = window.GetChild();
+        window.SetChild(null);
+        RemoveControllers(window);
+        TakeApart(contents);
+    }
+
+    private static void RemoveControllers(Gtk.Widget widget)
+    {
+        if (_controllers.Remove(widget, out var controllers))
+        {
+            controllers.ForEach(widget.RemoveController);
+        }
+    }
+
+    public static void TakeApart(Gtk.Widget? widget)
+    {
+        if (widget is null)
+        {
+            return;
+        }
+
+        RemoveControllers(widget);
+        switch (widget)
+        {
+            case Gtk.Box box:
+                while (box.GetFirstChild() is { } part)
+                {
+                    box.Remove(part);
+                    TakeApart(part);
+                }
+
+                break;
+            case Gtk.Stack stack:
+                while (stack.GetFirstChild() is { } page)
+                {
+                    stack.Remove(page);
+                    TakeApart(page);
+                }
+
+                break;
+            case Gtk.ScrolledWindow scroll:
+                var child = scroll.GetChild();
+                TakeApart(child);
+                scroll.SetChild(null);
+                break;
+            case Gtk.Viewport port:
+                var inside = port.GetChild();
+                port.SetChild(null);
+                TakeApart(inside);
+                break;
+            case Gtk.StackSwitcher switcher:
+                switcher.SetStack(null);
+                break;
+            case Gtk.TextView text:
+                // Its buffer still knows the field and, through that, the view.
+                text.SetBuffer(null);
+                break;
+            case Gtk.ListView list:
+                list.SetModel(null);
+                list.SetFactory(null);
+                break;
+            case Gtk.DropDown choices:
+                choices.SetListFactory(null);
+                choices.SetFactory(null);
+                break;
+        }
     }
 
     /// <summary>Calls something when a property is new.</summary>

@@ -28,6 +28,11 @@ internal interface IRow<in T>
 
     void Show(T item);
 
+    /// <summary>The list is through with the row and won't use it again.</summary>
+    void End()
+    {
+    }
+
     /// <summary>The row is selected, or no longer.</summary>
     void Select(bool isSelected)
     {
@@ -97,7 +102,7 @@ internal sealed partial class RowsView<T>
             var bound = new Bound(this, item, row);
             _bound[item.Handle.DangerousGetHandle()] = bound;
             item.SetChild(row.Widget);
-            item.OnNew("selected", () => row.Select(item.Selected));
+            item.OnNotify += bound.Changed;
 
             // The row itself has a name that says all of it, so its parts aren't read once more.
             Widgets.HideFromScreenReaders(row.Widget);
@@ -115,7 +120,13 @@ internal sealed partial class RowsView<T>
             }
         };
         factory.OnUnbind += (_, e) => BoundOf(e.Object)?.Unbind();
-        factory.OnTeardown += (_, e) => _bound.Remove(e.Object.Handle.DangerousGetHandle());
+        factory.OnTeardown += (_, e) =>
+        {
+            if (_bound.Remove(e.Object.Handle.DangerousGetHandle(), out var bound))
+            {
+                bound.End();
+            }
+        };
         View = Gtk.ListView.New((Gtk.SelectionModel?)_several ?? _one!, factory).Named(name);
         View.TabBehavior = Gtk.ListTabBehavior.Item;
         View.OnActivate += (_, e) =>
@@ -166,7 +177,7 @@ internal sealed partial class RowsView<T>
                 ScrollTo(_items.IndexOf(item));
             }
         });
-        View.AddController(focus);
+        View.Watch(focus);
         Widget = Widgets.Scrolled(View);
         if (opensOnClick)
         {
@@ -225,7 +236,7 @@ internal sealed partial class RowsView<T>
             bar.SetValue(bar.GetValue() + (e.Dy * 60));
             return true;
         };
-        Widget.AddController(wheel);
+        Widget.Watch(wheel);
     }
 
     public Gtk.ListView View { get; }
@@ -251,7 +262,7 @@ internal sealed partial class RowsView<T>
             field = value;
             var keys = Gtk.EventControllerKey.New();
             keys.OnKeyPressed += (_, e) => Find(e.Keyval, e.State);
-            View.AddController(keys);
+            View.Watch(keys);
         }
     }
 
@@ -371,7 +382,26 @@ internal sealed partial class RowsView<T>
         _isChanging = true;
         _lost.Clear();
         _lead = null;
-        Splice(0, _items.Count, items);
+        Select(-1, scrolls: false);
+        var shared = Math.Min(_items.Count, items.Count);
+        var count = _items.Count;
+        _items.Clear();
+        _items.AddRange(items);
+        Number();
+        if (count != items.Count)
+        {
+            _model.Splice((uint)shared, (uint)(count - shared), [.. Enumerable.Repeat("", items.Count - shared)]);
+        }
+
+        // The model only has places. Keep the ones that fit, and give each row everything of its new item.
+        foreach (var bound in _bound.Values)
+        {
+            if ((uint)bound.At < shared)
+            {
+                bound.Bind();
+            }
+        }
+
         _isChanging = false;
     }
 
@@ -673,7 +703,7 @@ internal sealed partial class RowsView<T>
                 MenuWanted?.Invoke(x, y);
             }
         };
-        bound.Row.Widget.AddController(right);
+        bound.Listen(right);
         var middle = Gtk.GestureClick.New();
         middle.SetButton(2);
         middle.OnReleased += (_, _) =>
@@ -683,7 +713,7 @@ internal sealed partial class RowsView<T>
                 MiddleClicked?.Invoke(item);
             }
         };
-        bound.Row.Widget.AddController(middle);
+        bound.Listen(middle);
         if (opensOnClick)
         {
             var left = Gtk.GestureClick.New();
@@ -695,14 +725,39 @@ internal sealed partial class RowsView<T>
                     Chosen?.Invoke(item);
                 }
             };
-            bound.Row.Widget.AddController(left);
+            bound.Listen(left);
         }
     }
 
     /// <summary>A row on the screen, and what it shows now.</summary>
     private sealed class Bound(RowsView<T> list, Gtk.ListItem item, IRow<T> row)
     {
+        private readonly List<Gtk.EventController> _controllers = [];
+
         public IRow<T> Row { get; } = row;
+
+        public void Listen(Gtk.EventController controller)
+        {
+            _controllers.Add(controller);
+            Row.Widget.AddController(controller);
+        }
+
+        public void Changed(GObject.Object sender, GObject.Object.NotifySignalArgs e)
+        {
+            if (e.Pspec.GetName() == "selected")
+            {
+                Row.Select(item.Selected);
+            }
+        }
+
+        public void End()
+        {
+            Unbind();
+            item.OnNotify -= Changed;
+            item.SetChild(null);
+            _controllers.ForEach(Row.Widget.RemoveController);
+            Row.End();
+        }
 
         public T? Item { get; private set; }
 

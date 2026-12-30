@@ -166,7 +166,7 @@ internal sealed class DialogWindow
         Window.OnKey(OnKey);
         if (_pages.Dropped is { } dropped)
         {
-            Window.AddController(Files.WhenDropped(dropped));
+            Window.Watch(Files.WhenDropped(dropped));
         }
 
         Window.OnCloseRequest += (_, _) =>
@@ -181,6 +181,7 @@ internal sealed class DialogWindow
             // GTK tells that a window is gone only once nothing holds it any more, which can be much later.
             _pages.OnClosed();
             _answer.TrySetResult(false);
+            Window.Empty();
             return false;
         };
         Window.OnDestroy += (_, _) =>
@@ -215,11 +216,12 @@ internal sealed class DialogWindow
         _usual = usual;
 
         // By then the desktop has given it the size that it opens with.
+        var weak = new WeakReference<DialogWindow>(this);
         Window.OnMap += (_, _) => GLib.Functions.TimeoutAdd(GLib.Constants.PRIORITY_DEFAULT, 400, () =>
         {
-            if (Window.GetWidth() > 0)
+            if (weak.TryGetTarget(out var dialog) && !dialog._answer.Task.IsCompleted && dialog.Window.GetWidth() > 0)
             {
-                _opened ??= (Window.GetWidth(), Window.GetHeight());
+                dialog._opened ??= (dialog.Window.GetWidth(), dialog.Window.GetHeight());
             }
 
             return false;
@@ -305,7 +307,7 @@ internal sealed class DialogWindow
 
     private void FindOpenForm()
     {
-        if (int.TryParse(_stack.GetVisibleChildName(), out var page))
+        if (!_answer.Task.IsCompleted && int.TryParse(_stack.GetVisibleChildName(), out var page))
         {
             var tabs = _pages.All[page].Tabs;
             _pages.OpenForm = tabs[TabOf(page)];
@@ -472,6 +474,7 @@ internal sealed class DialogWindow
     {
         _answer.TrySetResult(isAgreed);
         KeepSizeNow();
+        Window.Empty();
         Window.Destroy();
         _pages.OnClosed();
     }

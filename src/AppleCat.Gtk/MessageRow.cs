@@ -73,13 +73,14 @@ internal sealed class MessageRow : IRow<ChatLine>
     /// <summary>The title and the pictures of links, only made for messages that have any.</summary>
     private Gtk.Box? _below;
     private readonly List<MovingPlace> _moving = [];
+    private readonly List<HoverCard> _cards = [];
     private bool _isSelected;
     private ChatLine? _line;
 
     /// <summary>Which label has the nick, and between which bytes of its text.</summary>
     private (Gtk.Label? Label, int Start, int End) _nick;
 
-    public MessageRow(Func<MessageLook> look)
+    public MessageRow(Func<MessageLook> look, bool isExample = false)
     {
         _look = look;
         _time.Valign = Gtk.Align.Start;
@@ -96,13 +97,31 @@ internal sealed class MessageRow : IRow<ChatLine>
         {
             // Links open with the mouse. By keyboard, Enter opens those of the message, so that Tab doesn't stop at each.
             label.CanFocus = false;
-            label.OnActivateLink += (_, e) => _line is { } line && _look().Open(e.Uri, line);
-            LinkCards.AddTo(label, () => _line is { } line && _look().Home(line) is { } home ? (home, line) : null);
-            NickCards.AddTo(label, (x, y) => _line is { } line && IsAtNick(label, x, y) && _look().Home(line) is { } home ? (home, line.Sender) : null);
+            if (isExample)
+            {
+                // An example in Settings has no links or people to ask about.
+                label.CanTarget = false;
+                continue;
+            }
+
+            label.OnActivateLink += Open;
+            _cards.Add(LinkCards.AddTo(label, () => _line is { } line && _look().Home(line) is { } home ? (home, line) : null));
+            _cards.Add(NickCards.AddTo(label, (x, y) => _line is { } line && IsAtNick(label, x, y) && _look().Home(line) is { } home ? (home, line.Sender) : null));
         }
     }
 
     public Gtk.Widget Widget => _whole;
+
+    private bool Open(Gtk.Label sender, Gtk.Label.ActivateLinkSignalArgs e) => _line is { } line && _look().Open(e.Uri, line);
+
+    public void End()
+    {
+        _cards.ForEach(c => c.End());
+        _text.OnActivateLink -= Open;
+        _head.OnActivateLink -= Open;
+        RemovePictures();
+        Widgets.TakeApart(_whole);
+    }
 
     public void Select(bool isSelected)
     {
@@ -113,6 +132,11 @@ internal sealed class MessageRow : IRow<ChatLine>
 
     public void Show(ChatLine line)
     {
+        if (_line != line)
+        {
+            _cards.ForEach(c => c.Close());
+        }
+
         _line = line;
         var look = _look();
         var p = look.Preferences;
@@ -157,16 +181,21 @@ internal sealed class MessageRow : IRow<ChatLine>
         ShowBelow(line, look);
     }
 
-    private void ShowBelow(ChatLine line, MessageLook look)
+    private void RemovePictures()
     {
         _moving.ForEach(m => m.Stop());
         _moving.Clear();
         if (_below is not null)
         {
             _whole.Remove(_below);
+            Widgets.TakeApart(_below);
             _below = null;
         }
+    }
 
+    private void ShowBelow(ChatLine line, MessageLook look)
+    {
+        RemovePictures();
         var title = look.ComposerFor(line).TitleBelow(line);
         var most = look.Preferences.LinkPictureWidth;
         var pictures = PicturePages.Below(line).Select(p => (Link: p, Texture: Pictures.ReadBelow(p, most))).Where(p => p.Texture is not null).ToList();
@@ -194,7 +223,7 @@ internal sealed class MessageRow : IRow<ChatLine>
             picture.SetCursorFromName("pointer");
             var click = Gtk.GestureClick.New();
             click.OnReleased += (_, _) => _look().Enlarge?.Invoke(link);
-            picture.AddController(click);
+            picture.Watch(click);
             _below.Append(picture);
             var moving = new MovingPlace(picture) { IsSelected = _isSelected };
             var still = picture.GetPaintable();

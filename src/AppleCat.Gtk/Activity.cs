@@ -29,6 +29,8 @@ internal static class Activity
     /// <summary>The window of ours that is in front, or was last.</summary>
     public static Gtk.Window? Front => Windows.LastOrDefault();
 
+    public static void Forget(Gtk.Window window) => Windows.Remove(window);
+
     public static void Watch(Gtk.Window window)
     {
         Windows.Insert(0, window);

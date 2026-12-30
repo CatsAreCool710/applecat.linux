@@ -683,7 +683,7 @@ internal sealed class FormView
     private static Gtk.Box Preview(PreviewField field)
     {
         MessageLook? look = null;
-        MessageRow[] rows = [.. SampleLines.For(field.Look).Select(_ => new MessageRow(() => look!))];
+        MessageRow[] rows = [.. SampleLines.For(field.Look).Select(_ => new MessageRow(() => look!, isExample: true))];
         var box = Widgets.Column(0, [.. rows.Select(r => r.Widget)]).Styled(Theme.PreviewClass);
         void Show()
         {

@@ -670,7 +670,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
                 FillSoon();
             }
         };
-        _conversationBox.AddController(listFocus);
+        _conversationBox.Watch(listFocus);
         _conversations.MiddleClicked += c => Widgets.Later(() => _actions.MiddleClick(c));
         _tabs.Chosen += c => Go(c, focusesBox: true);
         _tabs.MiddleClicked += c => Widgets.Later(() => _actions.MiddleClick(c));
@@ -683,7 +683,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
             // Moving through them only looks. Whoever leaves finds the open one there the next time.
             var focus = Gtk.EventControllerFocus.New();
             focus.OnLeave += (_, _) => Widgets.Later(SelectShown);
-            list.AddController(focus);
+            list.Watch(focus);
         }
 
         _people.Chosen += p => _actions.ChooseNick(p.Nick);
@@ -694,14 +694,14 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
         keys.SetPropagationPhase(Gtk.PropagationPhase.Capture);
         keys.OnKeyPressed += (_, e) => OnKey(e.Keyval, e.Keycode, e.State);
         keys.OnKeyReleased += (_, _) => _down = null;
-        _window.AddController(keys);
+        _window.Watch(keys);
         var wheel = Gtk.EventControllerScroll.New(Gtk.EventControllerScrollFlags.Vertical | Gtk.EventControllerScrollFlags.Discrete);
         wheel.SetPropagationPhase(Gtk.PropagationPhase.Capture);
         wheel.OnScroll += (_, e) => e.Dy != 0 && wheel.GetCurrentEventState().HasFlag(Gdk.ModifierType.ControlMask) && _actions.Zoom(e.Dy < 0);
-        _window.AddController(wheel);
+        _window.Watch(wheel);
         var mouse = Gtk.EventControllerMotion.New();
         mouse.OnMotion += (_, _) => _idle.Used();
-        _window.AddController(mouse);
+        _window.Watch(mouse);
         var click = Gtk.GestureClick.New();
         click.SetButton(0);
         click.SetPropagationPhase(Gtk.PropagationPhase.Capture);
@@ -713,7 +713,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
                 Go(_app.GoingBack());
             }
         };
-        _window.AddController(click);
+        _window.Watch(click);
         _window.OnNew("focus-widget", () =>
         {
             if (_window.GetFocus() is { } focus && !IsInPopover(focus))
@@ -751,7 +751,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
         });
 
         // What is dropped on the message box itself comes here too.
-        _window.AddController(Files.WhenDropped(files => _ = RunAsync(_actions.OfferAsync(files)), EnterAt));
+        _window.Watch(Files.WhenDropped(files => _ = RunAsync(_actions.OfferAsync(files)), EnterAt));
     }
 
     /// <summary>What a pane tells of, while it is the one that is being made.</summary>
