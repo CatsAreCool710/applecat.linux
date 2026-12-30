@@ -65,6 +65,7 @@ internal static class Program
             {
                 Start.Make(start.Folder);
                 ErrorLog.Path = Path.Combine(start.Folder, "errors.log");
+                Start.NoteOpen(start.Folder);
                 instance = SingleInstance.Start(start.Folder, out other);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)

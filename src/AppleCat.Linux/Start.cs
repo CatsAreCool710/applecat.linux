@@ -81,14 +81,52 @@ public sealed record Start(string Folder, string? Link, bool TakesOver = false, 
     /// <summary>The folder that the user's logs go to when no other was chosen.</summary>
     public static string LogFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments, Environment.SpecialFolderOption.DoNotVerify), "AppleCat logs");
 
-    /// <summary>Makes the folder, which only the user can look into.</summary>
-    public static void Make(string folder)
+    private const UnixFileMode OnlyUser = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
+
+    /// <summary>Makes the folder, which only the user can look into. The usual one is closed to others when it was there before.</summary>
+    public static void Make(string folder) => Make(folder, Unusual(folder) is null);
+
+    internal static void Make(string folder, bool isUsual)
     {
         if (!Directory.Exists(folder))
         {
-            Directory.CreateDirectory(folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            Directory.CreateDirectory(folder, OnlyUser);
+        }
+        else if (isUsual && IsOpen(folder))
+        {
+            try
+            {
+                File.SetUnixFileMode(folder, OnlyUser);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // It belongs to someone else, or its disk knows no rights. What is secret is closed file by file anyway.
+            }
         }
     }
+
+    /// <summary>
+    /// Writes in the error log, once, that others can look into a folder that the user named. It stays so, as they can
+    /// share it on purpose. To be called when there is a log.
+    /// </summary>
+    public static void NoteOpen(string folder)
+    {
+        const string Words = "Other users of this computer can look into the data folder. To close it, type: chmod 700 ";
+        try
+        {
+            if (Unusual(folder) is not null && IsOpen(folder) && ErrorLog.Path is { } log && !(File.Exists(log) && File.ReadLines(log).Any(l => l.Contains(Words, StringComparison.Ordinal))))
+            {
+                ErrorLog.Write(Words + folder);
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // Then there is no log to write in either.
+        }
+    }
+
+    /// <summary>Others than the user have any right to it.</summary>
+    private static bool IsOpen(string folder) => (File.GetUnixFileMode(folder) & (UnixFileMode)0b111_111) != 0;
 
     /// <summary>Opens what is in a data folder. Its settings, passwords and history are read, but nothing is connected to yet.</summary>
     /// <param name="bouncerPlace">Where the bouncer is in the menus, for hints about it.</param>

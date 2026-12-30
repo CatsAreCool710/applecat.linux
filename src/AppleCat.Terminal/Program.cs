@@ -64,6 +64,7 @@ internal static class Program
             Readline.Load();
             Start.Make(start.Folder);
             ErrorLog.Path = Path.Combine(start.Folder, "errors.log");
+            Start.NoteOpen(start.Folder);
             using var instance = SingleInstance.Start(start.Folder, out var other, waits: () => Say(1, "Waiting for the AppleCat that is running", 0)) ?? TakeOver(start, other!);
             if (instance is null)
             {

@@ -82,7 +82,16 @@ public sealed class SystemTests : IDisposable
     {
         var data = Path.Combine(_folder, "data");
         Start.Make(data);
-        Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute, File.GetUnixFileMode(data));
+        const UnixFileMode Closed = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
+        Assert.Equal(Closed, File.GetUnixFileMode(data));
+
+        // One that was there before is closed too, and one that the user named stays as it is.
+        const UnixFileMode Open = Closed | UnixFileMode.GroupRead | UnixFileMode.GroupExecute | UnixFileMode.OtherRead | UnixFileMode.OtherExecute;
+        File.SetUnixFileMode(data, Open);
+        Start.Make(data);
+        Assert.Equal(Open, File.GetUnixFileMode(data));
+        Start.Make(data, isUsual: true);
+        Assert.Equal(Closed, File.GetUnixFileMode(data));
     }
 
     [Fact]
