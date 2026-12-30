@@ -135,7 +135,8 @@ internal static class Program
     /// <summary>Runs until the user leaves. Gives whether to start again.</summary>
     private static bool Run(Start start, SingleInstance instance)
     {
-        var loop = new Loop();
+        using var output = new TerminalOutput(1);
+        using var loop = new Loop(output: output);
         SynchronizationContext.SetSynchronizationContext(loop);
         using var app = new TerminalApp(loop, start.Folder);
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
@@ -146,6 +147,7 @@ internal static class Program
             }
 
             app.GiveBack();
+            output.Finish();
         };
 
         PosixSignalRegistration On(PosixSignal signal, Action action) => PosixSignalRegistration.Create(signal, context =>
@@ -163,6 +165,7 @@ internal static class Program
         using var hangUp = On(PosixSignal.SIGHUP, () => _ = app.LeaveAsync());
         using var quit = On(PosixSignal.SIGQUIT, () => _ = app.LeaveAsync());
 
+        Native.Output = output;
         loop.Post(() =>
         {
             app.Begin(start.Link, instance.Networks);
@@ -175,6 +178,8 @@ internal static class Program
         finally
         {
             app.GiveBack();
+            output.Finish();
+            Native.Output = null;
         }
 
         return app.StartsAgain;

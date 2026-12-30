@@ -67,6 +67,62 @@ public sealed class ScreenTests
     }
 
     [Fact]
+    public void Held_lines_and_prompt_wait_through_two_resizes()
+    {
+        var output = new List<string>();
+        var width = 32;
+        var display = new Display(output.Add, () => (5, width), () => output.Add("clear"), prompt => output.Add("typing " + prompt));
+        display.Measure(5, width);
+        display.IsHeld = true;
+        display.Add(["one two three"]);
+        width = 19;
+        display.Resized();
+        display.Prompt("#dogs");
+        width = 10;
+        display.Resized();
+        display.Prompt("#cats");
+        Assert.Equal(width, display.Width);
+        Assert.Empty(output);
+
+        display.IsHeld = false;
+        display.IsHeld = false;
+        Assert.Equal(["typing #cats"], output.Where(w => w.StartsWith("typing ", StringComparison.Ordinal)));
+        var screen = new SmallTerminal(width, 5);
+        foreach (var written in output.Where(w => w.Contains('\e')))
+        {
+            screen.Write(written);
+        }
+
+        Assert.Equal(["one", "two", "three"], string.Join(' ', screen.Rows).Split(' ', StringSplitOptions.RemoveEmptyEntries));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(3000)]
+    [InlineData(100_000)]
+    public void Only_the_newest_thousand_held_rows_come_back_with_a_count(int alreadyWaiting)
+    {
+        var output = new List<string>();
+        var display = new Display(output.Add, () => (6, 80), () => { }, _ => { });
+        display.Measure(6, 80);
+        var rowsToWrite = Enumerable.Range(1, 100_000).Select(i => "row " + i.ToString(CultureInfo.InvariantCulture));
+        display.Add(rowsToWrite.Take(alreadyWaiting));
+        display.IsHeld = true;
+        display.Add(rowsToWrite.Skip(alreadyWaiting));
+        display.Flush();
+        Assert.Empty(output);
+        display.IsHeld = false;
+        display.Flush();
+        var screen = new SmallTerminal(80, 6);
+        screen.Write(Screen.ToBottom + Assert.Single(output));
+        var rows = screen.Scrollback.Concat(screen.Rows).Where(line => line.Length > 0).ToList();
+        Assert.Equal(1001, rows.Count);
+        Assert.Equal("99,000 older lines were left out here. Page up has them", rows[0]);
+        Assert.Equal("row 99001", rows[1]);
+        Assert.Equal("row 100000", rows[^1]);
+    }
+
+    [Fact]
     public void New_rows_go_above_the_line_that_is_typed_in()
     {
         var screen = new SmallTerminal(20, 5);

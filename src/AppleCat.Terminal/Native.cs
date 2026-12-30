@@ -17,6 +17,7 @@
 
 using System.Runtime.InteropServices;
 using System.Text;
+using Microsoft.Win32.SafeHandles;
 
 namespace AppleCat.Terminal;
 
@@ -37,6 +38,45 @@ internal static unsafe partial class Native
     }
 
     public const short CanRead = 1;
+    public const short CanWrite = 4;
+
+    public static TerminalOutput? Output { get; set; }
+
+    [LibraryImport(C, StringMarshalling = StringMarshalling.Utf8, SetLastError = true)]
+    private static partial int open(string name, int flags);
+
+    /// <summary>Use a separate handle. Making the shell's own output nonblocking would affect its other programs.</summary>
+    public static SafeFileHandle OpenOutput(int file)
+    {
+        const int WriteOnly = 1, NoControllingTerminal = 0x100, Nonblocking = 0x800, CloseOnExec = 0x80000;
+        var name = Marshal.PtrToStringUTF8(ttyname(file));
+        var handle = name is not null && Path.IsPathFullyQualified(name)
+            ? open(name, WriteOnly | NoControllingTerminal | Nonblocking | CloseOnExec)
+            : -1;
+        if (handle < 0)
+        {
+            throw new IOException("The terminal can't be opened for writing");
+        }
+
+        return new(handle, ownsHandle: true);
+    }
+
+    /// <summary>1 for ready, 0 to wait, -1 for gone.</summary>
+    public static int Writable(int file, int wait)
+    {
+        var next = new Watched { File = file, Wanted = CanWrite };
+        var result = poll(&next, 1, wait);
+        return result == 0 || (result < 0 && Marshal.GetLastPInvokeError() == Interrupted) ? 0 : (next.Got & CanWrite) != 0 ? 1 : -1;
+    }
+
+    public static int SendPart(int file, ReadOnlySpan<byte> bytes)
+    {
+        fixed (byte* data = bytes)
+        {
+            var count = write(file, data, (nuint)Math.Min(4096, bytes.Length));
+            return count >= 0 ? (int)count : Marshal.GetLastPInvokeError() is Interrupted or Again ? 0 : -1;
+        }
+    }
 
     [LibraryImport(C, SetLastError = true)]
     public static partial int poll(Watched* files, nuint count, int milliseconds);
@@ -151,7 +191,15 @@ internal static unsafe partial class Native
     {
         if (text.Length > 0)
         {
-            Write(file, Charset.Now.Bytes(text));
+            var bytes = Charset.Now.Bytes(text);
+            if (file == 1 && Output is { } output)
+            {
+                output.Send(bytes);
+            }
+            else
+            {
+                Write(file, bytes);
+            }
         }
     }
 

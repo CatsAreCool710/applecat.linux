@@ -19,27 +19,42 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using AppleCat.Core;
+using Microsoft.Win32.SafeHandles;
 
 namespace AppleCat.Terminal;
 
 /// <summary>Runs everything on one thread: what is typed, what comes from servers, and the clock.</summary>
-internal sealed unsafe class Loop : SynchronizationContext
+internal sealed unsafe class Loop : SynchronizationContext, IDisposable
 {
     private readonly ConcurrentQueue<(SendOrPostCallback Action, object? State)> _work = new();
-    private readonly int _wakeRead;
-    private readonly int _wakeWrite;
+    private readonly SafeFileHandle _wakeRead;
+    private readonly SafeFileHandle _wakeWrite;
+    private readonly int _keyboard;
+    private readonly TerminalOutput? _output;
+    private readonly Lock _posts = new();
     private int _isAwake;
     private bool _isEnding;
 
-    public Loop()
+    public Loop(int keyboard = 0, TerminalOutput? output = null)
     {
+        _keyboard = keyboard;
+        _output = output;
         var ends = stackalloc int[2];
         if (Native.pipe(ends) != 0)
         {
             throw new IOException("The system has no more files to give");
         }
 
-        (_wakeRead, _wakeWrite) = (ends[0], ends[1]);
+        (_wakeRead, _wakeWrite) = (new(ends[0], true), new(ends[1], true));
+    }
+
+    public void Dispose()
+    {
+        lock (_posts)
+        {
+            _wakeRead.Dispose();
+            _wakeWrite.Dispose();
+        }
     }
 
     /// <summary>Something was typed. Null when the terminal is gone.</summary>
@@ -69,10 +84,16 @@ internal sealed unsafe class Loop : SynchronizationContext
 
     public override void Post(SendOrPostCallback d, object? state)
     {
-        _work.Enqueue((d, state));
-        if (Interlocked.Exchange(ref _isAwake, 1) == 0)
+        lock (_posts)
         {
-            Native.Write(_wakeWrite, [1]);
+            if (!_wakeWrite.IsClosed)
+            {
+                _work.Enqueue((d, state));
+                if (Interlocked.Exchange(ref _isAwake, 1) == 0)
+                {
+                    Native.Write((int)_wakeWrite.DangerousGetHandle(), [1]);
+                }
+            }
         }
     }
 
@@ -84,12 +105,17 @@ internal sealed unsafe class Loop : SynchronizationContext
     {
         SetSynchronizationContext(this);
         var tick = Stopwatch.GetTimestamp();
-        var files = stackalloc Native.Watched[2];
-        files[0] = new() { File = 0, Wanted = Native.CanRead };
-        files[1] = new() { File = _wakeRead, Wanted = Native.CanRead };
+        var files = stackalloc Native.Watched[3];
+        files[0] = new() { File = _keyboard, Wanted = Native.CanRead };
+        files[1] = new() { File = (int)_wakeRead.DangerousGetHandle(), Wanted = Native.CanRead };
         while (!_isEnding)
         {
-            Try(() => Idle?.Invoke());
+            if (_output is null || _output.Ready())
+            {
+                Try(() => Idle?.Invoke());
+            }
+
+            files[2] = new() { File = _output?.Waiting ?? -1, Wanted = Native.CanWrite };
             var wait = 1000 - (int)Stopwatch.GetElapsedTime(tick).TotalMilliseconds;
             if (WaitsUntil is { } until)
             {
@@ -97,10 +123,10 @@ internal sealed unsafe class Loop : SynchronizationContext
             }
 
             files[0].Got = files[1].Got = 0;
-            _ = Native.poll(files, 2, Math.Max(0, wait));
+            _ = Native.poll(files, 3, Math.Max(0, wait));
             if (files[1].Got != 0)
             {
-                _ = Native.Read(_wakeRead);
+                _ = Native.Read(files[1].File);
                 Interlocked.Exchange(ref _isAwake, 0);
             }
 
@@ -108,7 +134,7 @@ internal sealed unsafe class Loop : SynchronizationContext
             if (files[0].Got != 0)
             {
                 WaitsUntil = null;
-                var typed = Native.Read(0);
+                var typed = Native.Read(_keyboard);
                 Try(() => Typed?.Invoke(typed));
                 if (typed is null)
                 {
@@ -128,7 +154,7 @@ internal sealed unsafe class Loop : SynchronizationContext
 
             if (!_work.IsEmpty && Interlocked.Exchange(ref _isAwake, 1) == 0)
             {
-                Native.Write(_wakeWrite, [1]);
+                Native.Write((int)_wakeWrite.DangerousGetHandle(), [1]);
             }
 
             if (Stopwatch.GetElapsedTime(tick) >= TimeSpan.FromSeconds(1))
