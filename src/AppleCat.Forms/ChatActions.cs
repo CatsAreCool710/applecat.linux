@@ -1235,35 +1235,44 @@ public sealed partial class ChatActions : IClientActions, IDisposable
     }
 
     /// <summary>Asks about files that were dropped or pasted, and sends them. It asks as anyone with the link can see them.</summary>
-    public async Task OfferAsync(IReadOnlyList<string> files)
+    public Task OfferAsync(IReadOnlyList<string> files) => OfferAsync(Shown, files);
+
+    /// <summary>The place that was open before waiting for the clipboard.</summary>
+    public async Task OfferAsync(Conversation? where, IReadOnlyList<string> files)
     {
         ArgumentNullException.ThrowIfNull(files);
-        var where = Shown;
+        if (files.Any(Directory.Exists))
+        {
+            _window.Say("Folders can't be sent");
+        }
+
         List<string> there = [.. files.Where(File.Exists)];
-        if (there.Count > 0 && await MaySendAsync(there.Count == 1 ? Path.GetFileName(there[0]) : $"{there.Count} files"))
+        if (where is not null && there.Count > 0 && await MaySendAsync(where, there.Count == 1 ? Path.GetFileName(there[0]) : $"{there.Count} files"))
         {
             foreach (var file in there)
             {
-                _ = _app.Uploads.SendFileAsync(where!, file);
+                _ = _app.Uploads.SendFileAsync(where, file);
             }
         }
     }
 
     /// <summary>The same for a picture that was copied, as a PNG file.</summary>
-    public async Task OfferPictureAsync(byte[] picture)
+    public Task OfferPictureAsync(byte[] picture) => OfferPictureAsync(Shown, picture);
+
+    public async Task OfferPictureAsync(Conversation? where, byte[] picture)
     {
         ArgumentNullException.ThrowIfNull(picture);
-        var where = Shown;
-        if (await MaySendAsync($"the picture, {Uploads.Size(picture.Length)},"))
+        if (where is not null && await MaySendAsync(where, $"the picture, {Uploads.Size(picture.Length)},"))
         {
-            await _app.Uploads.SendPictureAsync(where!, picture, "picture.png");
+            await _app.Uploads.SendPictureAsync(where, picture, "picture.png");
         }
     }
 
-    private async Task<bool> MaySendAsync(string what)
+    private bool CanSendTo(Conversation where)
     {
-        if (Shown is not { } where)
+        if (where.IsClosed)
         {
+            _window.Say("The buffer closed, so nothing was sent");
             return false;
         }
 
@@ -1273,8 +1282,12 @@ public sealed partial class ChatActions : IClientActions, IDisposable
             return false;
         }
 
-        return await _window.AgreesAsync($"Send {what} to {_app.Uploads.Place(where.Network)}?\n\nAnyone who has the link can see it.") && Shown == where;
+        return true;
     }
+
+    private async Task<bool> MaySendAsync(Conversation where, string what) =>
+        CanSendTo(where) && await _window.AgreesAsync($"Send {what} to {where.Title} through {_app.Uploads.Place(where.Network)}?\n\nAnyone who has the link can see it.")
+        && CanSendTo(where);
 
     private async Task ChangeNickAsync()
     {
