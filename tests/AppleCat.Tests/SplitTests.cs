@@ -483,19 +483,19 @@ public sealed class SplitTests
     }
 
     [Fact]
-    public void Terminal_settings_replace_the_previous_file_once_they_are_complete()
+    public async Task Terminal_settings_replace_the_previous_file_once_they_are_complete()
     {
         var folder = Directory.CreateTempSubdirectory("applecat-test-");
         try
         {
             var settings = TerminalSettings.Load(folder.FullName);
             settings.Splits = new() { Name = StatusWindow.Name };
-            settings.Save();
+            Assert.Null(await settings.SaveAsync());
             var path = Path.Combine(folder.FullName, "terminal.json");
             var first = File.ReadAllText(path);
             using var before = new StreamReader(File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
             settings.WasAskedForReader = true;
-            settings.Save();
+            Assert.Null(await settings.SaveAsync());
             var loaded = TerminalSettings.Load(folder.FullName);
             Assert.Equal(("", StatusWindow.Name), Splits.Load(loaded.Splits).Active.Awaited);
             Assert.True(loaded.WasAskedForReader);

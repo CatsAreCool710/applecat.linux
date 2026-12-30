@@ -58,6 +58,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
     private readonly ChatApp _app;
     private readonly StatusWindow _status;
     private readonly TerminalSettings _own;
+    private readonly Task<string?> _migration;
     private readonly Opened _opened;
     private readonly Outside _outside;
     private readonly ConnectionWatch _watch;
@@ -101,11 +102,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         _app.Kind = ClientKind.Cli;
         _app.SystemSettings = LinuxSettings.OfTerminal.AddRange(TerminalOptions.All);
         _own = TerminalSettings.Load(folder);
-        if (_own.MoveTo(_app.Preferences))
-        {
-            _app.SaveNow();
-            _own.Save();
-        }
+        _migration = _own.MoveAsync(_app.Preferences, _app.SaveNowAsync);
 
         _splits = Splits.Load(_own.Splits);
         _status = new(_app);
@@ -218,6 +215,17 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         if (_opened.Problem is { } problem)
         {
             Tell(problem.Replace("\n\n", ". ", StringComparison.Ordinal));
+        }
+
+        var failure = await _migration;
+        if (_isLeaving)
+        {
+            return;
+        }
+
+        if (failure is not null)
+        {
+            Tell("Settings couldn't be saved: " + failure);
         }
 
         var isFirst = !_app.Settings.IsSetUp && _app.Networks.All(n => n.Config.Nick.Length == 0);
@@ -349,7 +357,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         try
         {
             // Saying goodbye takes a moment, but a server that doesn't answer isn't waited for.
-            await _app.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(10));
+            await Task.WhenAll(_migration, _own.Saved, _app.DisposeAsync().AsTask()).WaitAsync(TimeSpan.FromSeconds(10));
         }
 #pragma warning disable CA1031 // Whatever goes wrong, the user gets the terminal back.
         catch (Exception e)

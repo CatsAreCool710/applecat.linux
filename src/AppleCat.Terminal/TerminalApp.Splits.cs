@@ -258,7 +258,15 @@ internal sealed partial class TerminalApp
         if (saved is not null || _own.Splits is not null)
         {
             _own.Splits = saved;
-            _own.Save();
+            Watch(SaveOwnAsync());
+        }
+    }
+
+    private async Task SaveOwnAsync()
+    {
+        if (await _own.SaveAsync() is { } problem)
+        {
+            Tell("Terminal settings couldn't be saved: " + problem);
         }
     }
 

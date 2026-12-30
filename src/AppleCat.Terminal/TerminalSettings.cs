@@ -58,39 +58,64 @@ internal sealed partial class TerminalSettings
         return found;
     }
 
-    /// <summary>Puts what an earlier version kept here where it is now. Says whether there was any.</summary>
-    public bool MoveTo(Preferences preferences)
+    /// <summary>Apply the earlier choices before the first screen, but keep them until the shared file has them.</summary>
+    public async Task<string?> MoveAsync(Preferences preferences, Func<Task<string?>> save)
     {
-        var isMoved = false;
+        if (ShowsStatusBar is null && HasTopLineAgain)
+        {
+            return null;
+        }
+
         if (ShowsStatusBar is { } shows)
         {
             _ = TerminalOptions.StatusBar.Write(preferences, shows ? "on" : "off");
-            ShowsStatusBar = null;
-            isMoved = true;
         }
 
-        if (!HasTopLineAgain)
+        if (!HasTopLineAgain && TerminalOptions.ScreenReader.IsOn(preferences))
         {
-            HasTopLineAgain = isMoved = true;
-            if (TerminalOptions.ScreenReader.IsOn(preferences))
-            {
-                _ = TerminalOptions.TopicBar.Write(preferences, "on");
-            }
+            _ = TerminalOptions.TopicBar.Write(preferences, "on");
         }
 
-        return isMoved;
+        if (await save() is { } problem)
+        {
+            return problem;
+        }
+
+        ShowsStatusBar = null;
+        HasTopLineAgain = true;
+        return await SaveAsync();
     }
 
-    public void Save()
+    internal Task<string?> Saved { get; private set; } = Task.FromResult<string?>(null);
+
+    // Capture the settings on the loop. Each write waits for the one before it, even while leaving.
+    public Task<string?> SaveAsync(Action<byte[]>? write = null)
     {
-        try
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(this, TerminalJson.Default.TerminalSettings);
+        var before = Saved;
+        Saved = Task.Run(async () =>
         {
-            CompleteFile.Write(_path, file => JsonSerializer.Serialize(file, this, TerminalJson.Default.TerminalSettings));
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            ErrorLog.Write(e);
-        }
+            await before;
+            try
+            {
+                if (write is null)
+                {
+                    CompleteFile.Write(_path, file => file.Write(bytes));
+                }
+                else
+                {
+                    write(bytes);
+                }
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                ErrorLog.Write(e);
+                return e.Message;
+            }
+
+            return null;
+        });
+        return Saved;
     }
 
     [JsonSerializable(typeof(TerminalSettings))]

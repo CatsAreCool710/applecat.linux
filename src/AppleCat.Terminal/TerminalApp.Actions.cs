@@ -762,7 +762,7 @@ internal sealed partial class TerminalApp : IClientActions
         if (command is null)
         {
             _own.WasAskedForReader = true;
-            _own.Save();
+            await SaveOwnAsync();
         }
 
         if (isWhole)

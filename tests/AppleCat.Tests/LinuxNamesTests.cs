@@ -96,10 +96,84 @@ public sealed class LinuxNamesTests
         }
     }
 
+    [Fact]
+    public void A_later_terminal_setting_is_saved_after_the_busy_drive_is_free() => OneThread.Run(async () =>
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        using var release = new ManualResetEventSlim();
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var cancellation = TestContext.Current.CancellationToken;
+        var own = TerminalSettings.Load(folder.FullName);
+        var caller = Environment.CurrentManagedThreadId;
+        var synchronous = false;
+        try
+        {
+            var first = own.SaveAsync(bytes =>
+            {
+                synchronous = Environment.CurrentManagedThreadId == caller;
+                started.SetResult();
+                if (!synchronous && release.Wait(TimeSpan.FromSeconds(5), cancellation))
+                {
+                    File.WriteAllBytes(Path.Combine(folder.FullName, "terminal.json"), bytes);
+                }
+            });
+            await started.Task.WaitAsync(TimeSpan.FromSeconds(5), cancellation);
+            own.WasAskedForReader = true;
+            var next = own.SaveAsync();
+            own.WasAskedForReader = false;
+            Assert.False(synchronous);
+            Assert.False(first.IsCompleted);
+            Assert.False(next.IsCompleted);
+            Assert.Same(next, own.Saved);
+            release.Set();
+            Assert.Null(await next.WaitAsync(TimeSpan.FromSeconds(5), cancellation));
+            Assert.True(TerminalSettings.Load(folder.FullName).WasAskedForReader);
+        }
+        finally
+        {
+            release.Set();
+            await own.Saved.WaitAsync(TimeSpan.FromSeconds(5), cancellation);
+            folder.Delete(recursive: true);
+        }
+    });
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("Drive full")]
+    public async Task The_old_status_bar_setting_stays_until_the_new_one_is_saved(string? failure)
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            File.WriteAllText(Path.Combine(folder.FullName, "terminal.json"), """{ "ShowsStatusBar": false }""");
+            var preferences = new Preferences();
+            var own = TerminalSettings.Load(folder.FullName);
+            var save = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var moving = own.MoveAsync(preferences, () => save.Task);
+            Assert.Equal("off", TerminalOptions.StatusBar.Read(preferences));
+            Assert.False(moving.IsCompleted);
+
+            // Saving a new split while the shared file is busy mustn't lose the old choice either.
+            Assert.Null(await own.SaveAsync());
+            var during = TerminalSettings.Load(folder.FullName);
+            save.SetResult(failure);
+            Assert.Equal(failure, await moving.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+            Assert.False(during.ShowsStatusBar);
+            Assert.False(during.HasTopLineAgain);
+            var after = TerminalSettings.Load(folder.FullName);
+            Assert.Equal(failure is null ? (bool?)null : false, after.ShowsStatusBar);
+            Assert.Equal(failure is null, after.HasTopLineAgain);
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
     [Theory]
     [InlineData("true", "on")]
     [InlineData("false", "off")]
-    public void The_status_bar_stays_as_it_was_before_it_was_a_setting(string saved, string expected)
+    public async Task The_status_bar_stays_as_it_was_before_it_was_a_setting(string saved, string expected)
     {
         var folder = Directory.CreateTempSubdirectory();
         try
@@ -107,12 +181,17 @@ public sealed class LinuxNamesTests
             File.WriteAllText(Path.Combine(folder.FullName, "terminal.json"), $$"""{ "ShowsStatusBar": {{saved}} }""");
             var preferences = new Preferences();
             var own = TerminalSettings.Load(folder.FullName);
-            Assert.True(own.MoveTo(preferences));
+            var savedOnce = false;
+            Assert.Null(await own.MoveAsync(preferences, () =>
+            {
+                savedOnce = true;
+                return Task.FromResult<string?>(null);
+            }));
+            Assert.True(savedOnce);
             Assert.Equal(expected, TerminalOptions.StatusBar.Read(preferences));
 
             // Once is enough. What the user chooses after that stays.
-            own.Save();
-            Assert.False(TerminalSettings.Load(folder.FullName).MoveTo(preferences));
+            Assert.Null(await TerminalSettings.Load(folder.FullName).MoveAsync(preferences, () => throw new InvalidOperationException("Saved twice")));
         }
         finally
         {
@@ -123,7 +202,7 @@ public sealed class LinuxNamesTests
     [Theory]
     [InlineData("on", "on")]
     [InlineData("off", "off")]
-    public void The_top_line_comes_back_once_where_a_screen_reader_had_turned_it_off(string reader, string expected)
+    public async Task The_top_line_comes_back_once_where_a_screen_reader_had_turned_it_off(string reader, string expected)
     {
         var folder = Directory.CreateTempSubdirectory();
         try
@@ -132,12 +211,17 @@ public sealed class LinuxNamesTests
             Assert.Null(TerminalOptions.ScreenReader.Write(preferences, reader));
             Assert.Null(TerminalOptions.TopicBar.Write(preferences, "off"));
             var own = TerminalSettings.Load(folder.FullName);
-            Assert.True(own.MoveTo(preferences));
+            var savedOnce = false;
+            Assert.Null(await own.MoveAsync(preferences, () =>
+            {
+                savedOnce = true;
+                return Task.FromResult<string?>(null);
+            }));
+            Assert.True(savedOnce);
             Assert.Equal(expected, TerminalOptions.TopicBar.Read(preferences));
-            own.Save();
 
             Assert.Null(TerminalOptions.TopicBar.Write(preferences, "off"));
-            Assert.False(TerminalSettings.Load(folder.FullName).MoveTo(preferences));
+            Assert.Null(await TerminalSettings.Load(folder.FullName).MoveAsync(preferences, () => throw new InvalidOperationException("Saved twice")));
             Assert.Equal("off", TerminalOptions.TopicBar.Read(preferences));
         }
         finally
