@@ -52,6 +52,20 @@ public sealed class StatusWindowTests
     }
 
     [Fact]
+    public void The_list_says_when_its_description_changes()
+    {
+        List<string> said = [];
+        var list = new ListContent("Files");
+        var stop = TerminalApp.WatchAbout(list, said.Add);
+        list.About = "Two of four";
+        list.Set([new("a", "A"), new("b", "B")]);
+        list.About = "All four";
+        stop();
+        list.About = "Five";
+        Assert.Equal(["Files\nTwo of four", "Files\nAll four"], said);
+    }
+
+    [Fact]
     public void The_terminal_takes_only_free_keys_once() => OneThread.Run(async () =>
     {
         await using var t = new TestApp();

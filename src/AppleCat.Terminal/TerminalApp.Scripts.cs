@@ -126,16 +126,37 @@ internal sealed partial class TerminalApp
         return answers;
     }
 
+    internal static Action WatchAbout(ListContent list, Action<string> tell)
+    {
+        var last = "";
+        void Changed()
+        {
+            if (last != list.About)
+            {
+                last = list.About;
+                if (last.Length > 0)
+                {
+                    tell($"{list.Title}\n{last}");
+                }
+            }
+        }
+
+        Changed();
+        list.Changed += Changed;
+        return () => list.Changed -= Changed;
+    }
+
     private async Task ShowListAsync(ListContent list)
     {
         list.Opened();
         using var closing = new CancellationTokenSource();
         list.Closing += closing.Cancel;
         var (words, command) = ("", (WrittenText?)null);
+        Action? stop = null;
         try
         {
             await _loop.YieldAsync();
-            Action? about = list.About.Length > 0 ? () => Tell($"{list.Title}\n{list.About}") : null;
+            Action? about = () => stop = WatchAbout(list, text => Tell(text));
             while (!closing.IsCancellationRequested)
             {
                 var rows = list.Matching(words);
@@ -174,6 +195,7 @@ internal sealed partial class TerminalApp
         }
         finally
         {
+            stop?.Invoke();
             list.Closing -= closing.Cancel;
             list.WasClosed();
         }
