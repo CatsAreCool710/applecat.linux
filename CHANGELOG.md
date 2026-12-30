@@ -233,6 +233,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Changed
 
+- Desktop: Empty lists show why they are empty, such as No timers running, and more of them say it to screen readers
 - Desktop: Tab passes by the buttons for formatting, color and emoji. They are for the mouse, as everything they do has a key and is in the menus
 - `/set password_storage` is now called `/set secret_storage`, as it is about more than passwords: keys of scripts and plugins, channel keys and encryption keys are kept with them
 - Without a keyring or systemd, AppleCat asks where to save passwords, once, instead of forgetting them

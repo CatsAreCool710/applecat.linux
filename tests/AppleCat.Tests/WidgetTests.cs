@@ -183,6 +183,7 @@ public sealed class WidgetTests(ITestOutputHelper output)
             CheckNarrow(owner, loop);
             CheckAnswer(owner, loop);
             CheckEmptyList(box, loop);
+            CheckWhyEmpty(box, loop);
             var above = CloseWhileReading(test, list);
             Settle(loop);
             var rows = ChangeBuffers(test, loop, box, look);
@@ -440,6 +441,27 @@ public sealed class WidgetTests(ITestOutputHelper output)
         Assert.True(Assert.Single(Reached(window, all, 1, loop)).IsAncestor(empty.View));
         box.Remove(all);
         Widgets.TakeApart(all);
+    }
+
+    /// <summary>Why a list is empty is there for the eye too, and only as long as it is empty.</summary>
+    private static void CheckWhyEmpty(Gtk.Box box, GLib.MainContext loop)
+    {
+        var form = new Form();
+        var field = form.Add(new ListField("_Timers") { Empty = "No timers running" });
+        var view = new FormView(form, () => { }, _ => Task.CompletedTask);
+        box.Append(view.Widget);
+        Settle(loop);
+        Gtk.Label? Why() => Inside(view.Widget).OfType<Gtk.Label>().SingleOrDefault(l => l.GetMapped() && l.GetText() == field.Empty);
+        Assert.Equal(Gtk.AccessibleRole.Presentation, Why()?.AccessibleRole);
+        field.Fill(["one"], 0);
+        Settle(loop);
+        Assert.Null(Why());
+        field.Fill([], 0);
+        field.Empty = "None left";
+        Settle(loop);
+        Assert.NotNull(Why());
+        box.Remove(view.Widget);
+        Widgets.TakeApart(view.Widget);
     }
 
     /// <summary>Everything that has the keyboard on the way, when Tab is pressed so many times.</summary>

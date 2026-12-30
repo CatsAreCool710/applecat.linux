@@ -343,6 +343,17 @@ internal static partial class Widgets
                 }
 
                 break;
+            case Gtk.Overlay over:
+                var under = over.GetChild();
+                over.SetChild(null);
+                TakeApart(under);
+                while (over.GetFirstChild() is { } above)
+                {
+                    over.RemoveOverlay(above);
+                    TakeApart(above);
+                }
+
+                break;
             case Gtk.ScrolledWindow scroll:
                 var child = scroll.GetChild();
                 TakeApart(child);

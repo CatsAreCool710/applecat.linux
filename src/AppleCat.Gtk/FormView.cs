@@ -560,8 +560,18 @@ internal sealed class FormView
             isFilling = false;
         }
 
-        // There is no row to read in an empty list, so the list itself says why.
-        void TellEmpty() => Widgets.SetDescription(rows.View, field.Rows.Count == 0 ? field.Empty : "");
+        // There is no row to read in an empty list, so the list itself says why, and for the eye it is in the list.
+        var why = Widgets.Text("").Styled("dim").Margin(12, 8);
+        (why.Halign, why.Valign, why.Justify, why.CanTarget) = (Gtk.Align.Center, Gtk.Align.Center, Gtk.Justification.Center, false);
+        Widgets.HideFromScreenReaders(why);
+        void TellEmpty()
+        {
+            var reason = field.Rows.Count == 0 ? field.Empty : "";
+            Widgets.SetDescription(rows.View, reason);
+            why.SetText(reason);
+            why.Visible = reason.Length > 0;
+        }
+
         Fill(focuses: false);
         TellEmpty();
         field.Filled += Fill;
@@ -611,7 +621,10 @@ internal sealed class FormView
         rows.Widget.HasFrame = true;
         rows.Widget.HeightRequest = field.IsShort ? 110 : 200;
         rows.Widget.Vexpand = !field.IsShort;
-        var box = Labeled(field, rows.View, rows.Widget);
+        var place = Gtk.Overlay.New();
+        place.SetChild(rows.Widget);
+        place.AddOverlay(why);
+        var box = Labeled(field, rows.View, place);
         box.Vexpand = !field.IsShort;
         rows.MenuWanted += (x, y) => ShowMenu(box, x, y, field);
         rows.View.OnKey(keys =>
