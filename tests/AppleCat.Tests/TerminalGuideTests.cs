@@ -17,6 +17,7 @@
 
 using System.Text.RegularExpressions;
 using AppleCat.Core;
+using AppleCat.Core.Extensions;
 using AppleCat.Core.Tests;
 using AppleCat.Terminal;
 
@@ -25,11 +26,16 @@ namespace AppleCat.Tests;
 /// <summary>The guide of the terminal version, against what is there.</summary>
 public sealed partial class TerminalGuideTests
 {
-    /// <summary>Pages that only the website has, with the lists that AppleCat has as commands.</summary>
-    private static readonly string[] _onTheWeb = ["commands", "settings", "variables", "scripting", "games", "plugins"];
-
     /// <summary>Two are of a plugin, as examples.</summary>
     private static readonly string[] _others = ["roomtemp"];
+
+    [Fact]
+    public void Pages_on_the_website_have_their_terminal_addresses()
+    {
+        var text = string.Join('\n', Guide.Chapters.Select(c => c.Text));
+        foreach (var page in new[] { "scripting", "games", "plugins" })
+            Assert.Contains($"({Catalog.Site}terminal/{page}/)", text, StringComparison.Ordinal);
+    }
 
     [Fact]
     public void The_help_channel_has_its_address_in_the_text()
@@ -43,7 +49,7 @@ public sealed partial class TerminalGuideTests
     {
         Assert.InRange(Guide.Chapters.Count, 10, 30);
         Assert.Distinct(Guide.Chapters.Select(c => c.Title));
-        Assert.Equal("", string.Join('\n', Guide.Chapters.SelectMany(c => c.Links.Where(l => !l.Target.StartsWith("https://", StringComparison.Ordinal) && !_onTheWeb.Contains(l.Target)
+        Assert.Equal("", string.Join('\n', Guide.Chapters.SelectMany(c => c.Links.Where(l => !l.Target.StartsWith("https://", StringComparison.Ordinal)
             && Guide.Chapters.All(o => o.Name != l.Target)).Select(l => $"{c.Name}: {l.Target}"))));
     }
 

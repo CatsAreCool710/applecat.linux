@@ -28,7 +28,8 @@ internal static partial class Guide
     public const int Most = 20;
 
     /// <summary>The chapters in their order. A link outside the guide has its address after it, as there is nothing to press.</summary>
-    public static IReadOnlyList<GuideChapter> Chapters => field ??= GuidePages.ReadAll(Assembly.GetExecutingAssembly(), t => WebLink().Replace(t, "$1 ($2)"));
+    public static IReadOnlyList<GuideChapter> Chapters => field ??= GuidePages.ReadAll(Assembly.GetExecutingAssembly(),
+        t => WebLink().Replace(GuidePages.OnTheWeb(t, "terminal"), "$1 ($2)"));
 
     /// <summary>The chapter with a name, a title or a number. The number counts when it is in the list that was shown.</summary>
     public static GuideChapter? Named(string words) =>
