@@ -63,4 +63,6 @@ You can see several buffers at once, below or beside each other.
 - `/buffer stick` keeps a buffer in its place while you open others.
 - `/buffer unsplit` takes this one away, and `/buffer unsplit all` all the others.
 
+With the mouse on, click a line between buffers or beside a list, then click where you want the line to go. Between buffers one above the other, click the title of the upper one. You can also drag the line. On the line, one step of the wheel moves it one column or row. Scroll up to move left or up, down to move right or down.
+
 The next start has them again. Splits are for the layout that takes the whole screen, so `/buffer split` turns that on when you use the plain one.

@@ -347,6 +347,82 @@ public sealed class SplitTests
     }
 
     [Fact]
+    public void A_click_opens_only_the_row_where_it_began()
+    {
+        var name = "ann";
+        var opened = new List<string>();
+        TerminalApp.MouseRow? Row(int x, int y) =>
+            x < 10 ? new(y == 1 ? name : "ben", () => opened.Add(y == 1 ? name : "ben")) : null;
+        var mouse = new TerminalApp.SplitMouse((_, _) => null, Row, () => { });
+        mouse.Take(0, 1, 1, false);
+        Assert.Empty(opened);
+        mouse.Take(0, 1, 2, true);
+        Assert.Empty(opened);
+        mouse.Take(0, 1, 1, false);
+        name = "cat";
+        mouse.Take(0, 1, 1, true);
+        Assert.Empty(opened);
+        mouse.Take(0, 1, 1, false);
+        mouse.Cancel();
+        mouse.Take(0, 1, 1, true);
+        Assert.Empty(opened);
+        mouse.Take(0, 1, 1, false);
+        mouse.Take(0, 5, 1, true);
+        Assert.Equal(["cat"], opened);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void The_wheel_on_a_line_moves_it_one_cell(bool beside)
+    {
+        var splits = new Splits();
+        splits.Split(beside);
+        var area = new Area(0, 0, 81, 20);
+        Assert.True(splits.Arrange(area));
+        var kept = 0;
+        var mouse = new TerminalApp.SplitMouse(splits.Grip, (_, _) => null, () => kept++);
+        Assert.True(mouse.Take(65, 40, 9, false));
+        Assert.True(splits.Arrange(area));
+        Assert.Equal(beside ? 41 : 11, beside ? splits.All[0].Place.Width : splits.All[0].Place.Height);
+        Assert.True(mouse.Take(64, beside ? 41 : 40, beside ? 9 : 10, false));
+        Assert.True(splits.Arrange(area));
+        Assert.Equal(beside ? 40 : 10, beside ? splits.All[0].Place.Width : splits.All[0].Place.Height);
+        Assert.False(mouse.Take(65, 3, 3, false));
+        Assert.Equal(2, kept);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_line_can_be_dragged_or_moved_with_two_clicks(bool drag)
+    {
+        var splits = new Splits();
+        splits.Split(isBeside: true);
+        var area = new Area(0, 0, 81, 20);
+        Assert.True(splits.Arrange(area));
+        var opened = 0;
+        var kept = 0;
+        var mouse = new TerminalApp.SplitMouse(splits.Grip, (_, _) => new("ann", () => opened++), () => kept++);
+        mouse.Take(0, 40, 1, false);
+        if (drag)
+        {
+            mouse.Take(32, 50, 1, false);
+        }
+        else
+        {
+            mouse.Take(0, 40, 1, true);
+            mouse.Take(0, 50, 1, false);
+        }
+
+        mouse.Take(0, 50, 1, true);
+        Assert.True(splits.Arrange(area));
+        Assert.Equal(50, splits.All[0].Place.Width);
+        Assert.Equal(0, opened);
+        Assert.Equal(1, kept);
+    }
+
+    [Fact]
     public void A_divider_disappears_while_the_mouse_is_holding_it()
     {
         var splits = new Splits();

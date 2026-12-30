@@ -498,21 +498,103 @@ internal sealed partial class TerminalApp
 
     // ---- The mouse.
 
-    /// <summary>What the mouse has hold of, until its button is let go: it takes that to a column and row.</summary>
-    private Action<int, int>? _drags;
-    private bool _wasDragged;
-    private (int X, int Y) _pressedAt;
+    internal sealed record MouseRow(object Item, Action Open);
+
+    internal sealed class SplitMouse(Func<int, int, Action<int, int>?> gripAt, Func<int, int, MouseRow?> rowAt, Action keep)
+    {
+        private Action<int, int>? _drags;
+        private bool _wasDragged;
+        private bool _held;
+        private (int X, int Y) _pressedAt;
+        private object? _pressed;
+
+        /// <summary>False for the wheel away from a line, which scrolls as usual.</summary>
+        public bool Take(int button, int x, int y, bool isLetGo)
+        {
+            const int moving = 32;
+            if (button is not (0 or moving))
+            {
+                Cancel();
+                if (!isLetGo && button is 64 or 65 && gripAt(x, y) is { } move)
+                {
+                    var step = button == 64 ? -1 : 1;
+                    move(x + step, y + step);
+                    keep();
+                    return true;
+                }
+
+                return isLetGo;
+            }
+
+            if (_drags is { } drags)
+            {
+                if (_held && !isLetGo && button == 0)
+                {
+                    _wasDragged = true;
+                }
+
+                if (_wasDragged || (x, y) != _pressedAt)
+                {
+                    _wasDragged = true;
+                    drags(x, y);
+                    if (isLetGo)
+                    {
+                        Cancel();
+                    }
+                }
+                else if (isLetGo)
+                {
+                    _held = true;
+                }
+
+                return true;
+            }
+
+            if (isLetGo)
+            {
+                var pressed = _pressed;
+                _pressed = null;
+                if (pressed is not null && y == _pressedAt.Y && rowAt(x, y) is { } row && Equals(pressed, row.Item))
+                {
+                    row.Open();
+                }
+            }
+            else if (button == 0)
+            {
+                _pressedAt = (x, y);
+                _drags = gripAt(x, y);
+                _pressed = _drags is null ? rowAt(x, y)?.Item : null;
+            }
+
+            return true;
+        }
+
+        public void Cancel()
+        {
+            _pressed = null;
+            _drags = null;
+            _held = false;
+            if (_wasDragged)
+            {
+                _wasDragged = false;
+                keep();
+            }
+        }
+    }
+
+    private SplitMouse? _mouse;
 
     /// <summary>A click, a move with the button down, or the wheel, as in ESC [ &lt; 0 ; 12 ; 5 M. False for any other key.</summary>
     private bool TakeMouse(byte[] key)
     {
         if (key is not [0x1B, (byte)'[', (byte)'<', .., (byte)'M' or (byte)'m'])
         {
+            _mouse?.Cancel();
             return false;
         }
 
         var numbers = System.Text.Encoding.ASCII.GetString(key.AsSpan(3, key.Length - 4)).Split(';');
-        if (IsFull && numbers.Length == 3 && int.TryParse(numbers[0], out var button) && int.TryParse(numbers[1], out var x) && int.TryParse(numbers[2], out var y))
+        if (IsFull && _display.HasRoom && numbers.Length == 3 && int.TryParse(numbers[0], out var button) && int.TryParse(numbers[1], out var x) && int.TryParse(numbers[2], out var y))
         {
             Mouse(button, x - 1, y - 1, isLetGo: key[^1] == 'm');
         }
@@ -520,88 +602,64 @@ internal sealed partial class TerminalApp
         return true;
     }
 
-    private void Mouse(int button, int x, int y, bool isLetGo)
+    private MouseRow? RowAt(int x, int y)
     {
-        const int isMoving = 32;
-        if (_drags is { } drags)
-        {
-            if (isLetGo || button == isMoving)
-            {
-                _wasDragged |= (x, y) != _pressedAt;
-                if (_wasDragged)
-                {
-                    drags(x, y);
-                }
-            }
-
-            if (button == isMoving && !isLetGo)
-            {
-                return;
-            }
-
-            var wasClick = !_wasDragged;
-            EndDrag();
-            if (isLetGo)
-            {
-                if (wasClick && _splits.All.FirstOrDefault(p => p.Place.Has(x, y)) is { } clicked)
-                {
-                    GoToPane(clicked);
-                }
-
-                return;
-            }
-        }
-
-        if (isLetGo || (button & isMoving) != 0)
-        {
-            return;
-        }
-
-        if (button == 0 && (_drags = GripAt(x, y)) is not null)
-        {
-            _pressedAt = (x, y);
-            return;
-        }
-
         if (_buffersPlace.Has(x, y))
         {
-            switch (button)
-            {
-                case 0 when _status.Numbered.ElementAtOrDefault(_firstBuffer + y - _buffersPlace.Y) is { } there:
-                    Go(there, "");
-                    break;
-                case 64 or 65:
-                    _firstBuffer = Math.Clamp(_firstBuffer + (button == 64 ? -3 : 3), 0, Math.Max(0, _status.Numbered.Count - _buffersPlace.Height));
-                    break;
-            }
-
-            return;
+            return _status.Numbered.ElementAtOrDefault(_firstBuffer + y - _buffersPlace.Y) is { } there
+                ? new(there, () => Go(there, "")) : null;
         }
 
         if (_splits.All.FirstOrDefault(p => p.Place.Has(x, y)) is not { } pane)
         {
-            return;
+            return null;
         }
 
-        var isInNicks = NickWidthOf(pane) is > 0 and var nicks && x >= pane.Place.X + pane.Place.Width - nicks && y < pane.Place.Y + pane.Rows;
-        switch (button)
+        if (InNicks(pane, x, y) && TalkIn(pane) is { } channel && channel.People.ElementAtOrDefault(pane.FirstNick + y - pane.Place.Y) is { } person
+            && !channel.Network.Names.Equals(person.Nick, channel.Network.Nick))
         {
-            case 0 when isInNicks && TalkIn(pane) is { } channel && channel.People.ElementAtOrDefault(pane.FirstNick + y - pane.Place.Y) is { } person && !channel.Network.Names.Equals(person.Nick, channel.Network.Nick):
+            return new((pane, channel, person, person.Nick), () =>
+            {
                 if (GoToPane(pane))
                 {
                     Go(channel.Network.OpenChat(person.Nick), "");
                 }
+            });
+        }
 
-                break;
-            case 0:
-                GoToPane(pane);
-                break;
-            case 64 or 65 when isInNicks:
-                pane.FirstNick = Math.Clamp(pane.FirstNick + (button == 64 ? -3 : 3), 0, Math.Max(0, TalkIn(pane)!.People.Count - pane.Rows));
-                break;
-            case 64 or 65:
-                Scroll(pane, button == 64 ? -3 : 3);
-                break;
+        return new(pane, () => GoToPane(pane));
+    }
+
+    private bool InNicks(Pane pane, int x, int y) => NickWidthOf(pane) is > 0 and var nicks
+        && x >= pane.Place.X + pane.Place.Width - nicks && y < pane.Place.Y + pane.Rows;
+
+    private void Mouse(int button, int x, int y, bool isLetGo)
+    {
+        _mouse ??= new(GripAt, RowAt, () =>
+        {
+            KeepSplits();
+            _app.ApplyPreferences();
+        });
+        if (_mouse.Take(button, x, y, isLetGo) || button is not (64 or 65))
+        {
+            return;
+        }
+
+        var rows = button == 64 ? -3 : 3;
+        if (_buffersPlace.Has(x, y))
+        {
+            _firstBuffer = Math.Clamp(_firstBuffer + rows, 0, Math.Max(0, _status.Numbered.Count - _buffersPlace.Height));
+        }
+        else if (_splits.All.FirstOrDefault(p => p.Place.Has(x, y)) is { } pane)
+        {
+            if (InNicks(pane, x, y))
+            {
+                pane.FirstNick = Math.Clamp(pane.FirstNick + rows, 0, Math.Max(0, TalkIn(pane)!.People.Count - pane.Rows));
+            }
+            else
+            {
+                Scroll(pane, rows);
+            }
         }
     }
 
@@ -620,18 +678,6 @@ internal sealed partial class TerminalApp
         }
 
         return _splits.Grip(x, y);
-    }
-
-    /// <summary>The button was let go, or something else came. What was dragged is kept.</summary>
-    private void EndDrag()
-    {
-        _drags = null;
-        if (_wasDragged)
-        {
-            _wasDragged = false;
-            KeepSplits();
-            _app.ApplyPreferences();
-        }
     }
 
     // ---- The lists at the sides.

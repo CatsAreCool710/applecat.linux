@@ -286,6 +286,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
 
     public void Resized()
     {
+        _mouse?.Cancel();
         var hadRoom = _display.HasRoom;
         _display.Resized();
         if (!hadRoom && _display.HasRoom)
