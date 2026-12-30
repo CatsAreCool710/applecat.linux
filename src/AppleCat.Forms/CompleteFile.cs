@@ -35,7 +35,16 @@ public static class CompleteFile
                 file.Flush(flushToDisk: true);
             }
 
-            File.Move(temporary, target, overwrite: true);
+            if (OperatingSystem.IsWindows() && File.Exists(target))
+            {
+                // On Windows, Move can't replace a picture that another window is still reading.
+                File.Replace(temporary, target, null);
+            }
+            else
+            {
+                File.Move(temporary, target, overwrite: true);
+            }
+
             created = false;
         }
         finally
