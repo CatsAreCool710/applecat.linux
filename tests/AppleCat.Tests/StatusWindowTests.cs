@@ -25,6 +25,95 @@ namespace AppleCat.Tests;
 [Collection(nameof(StatusWindowTests))]
 public sealed class StatusWindowTests
 {
+    private sealed class KeysForTest(ChatApp app) : IClientActions
+    {
+        private static List<TerminalApp.Doing> Usual =>
+        [
+            new("guide", "Guide", "F1", () => true),
+            new("close", "Close", "Ctrl+W", () => true),
+            new("next_conversation", "Next buffer", "Alt+Right", () => true) { Also = "Ctrl+N" },
+        ];
+
+        public TerminalApp.KeyBindings Bindings { get; } = new(app, Usual);
+
+        public IReadOnlyList<ClientAction> Actions => [.. Usual.Select(Bindings.AsClient)];
+
+        public string Input { get; set; } = "";
+
+        public string? Bind(string action, string? keys) => Bindings.Bind(action, keys);
+
+        public string? BindCommand(string keys, string? command) => Bindings.BindCommand(keys, command);
+
+        public string? KeyOf(string text) => TerminalApp.KeyBindings.KeyOf(text);
+
+        public ClientAction? ActionWith(string keys) => Bindings.ActionWith(keys);
+
+        public ClientAction? ResetKeys(string keys) => Bindings.ResetKeys(keys);
+    }
+
+    [Fact]
+    public void The_terminal_takes_only_free_keys_once() => OneThread.Run(async () =>
+    {
+        await using var t = new TestApp();
+        var p = t.App.Preferences;
+        p.CommandKeys["F1"] = "/echo desktop";
+        p.CommandKeys["Ctrl+N"] = "/echo already used";
+        p.CommandKeys["F8"] = "/echo either";
+        p.CommandKeys["Shift+Tab"] = "/echo never";
+        p.CommandKeys["F1, C"] = "/echo guide";
+        var keys = new KeysForTest(t.App);
+        var first = keys.Bindings.Commands();
+        Assert.Equal("F8", Assert.Single(first).Key);
+        Assert.Equal("/echo either", first["F8"]);
+        Assert.Equal("guide", keys.ActionWith("F1")?.Name);
+        Assert.Null(keys.BindCommand("F8", "/echo terminal"));
+        p.CommandKeys["F10"] = "/echo later";
+        Assert.Equal("/echo desktop", p.CommandKeys["F1"]);
+        Assert.Equal("/echo either", p.CommandKeys["F8"]);
+        Assert.Equal("/echo terminal", Assert.Single(keys.Bindings.Commands()).Value);
+        Assert.NotNull(keys.BindCommand("Shift+Tab", "/echo never"));
+    });
+
+    [Theory]
+    [InlineData("F8")]
+    [InlineData("F8, C")]
+    public void A_terminal_action_can_take_the_first_key_of_an_old_command(string name) => OneThread.Run(async () =>
+    {
+        await using var t = new TestApp();
+        t.App.Preferences.CommandKeys[name] = "/echo old";
+        var keys = new KeysForTest(t.App);
+        Assert.Equal("/echo old", keys.Bindings.Commands()[name]);
+        Assert.Null(keys.Bind("close", "F8"));
+        Assert.Equal("close", keys.ActionWith("F8")?.Name);
+        Assert.Empty(keys.Bindings.Commands());
+        Assert.Equal("/echo old", t.App.Preferences.CommandKeys[name]);
+    });
+
+    [Fact]
+    public void The_terminal_resets_a_changed_key_and_leaves_the_desktop_alone() => OneThread.Run(async () =>
+    {
+        await using var t = new TestApp();
+        var keys = new KeysForTest(t.App);
+        (t.App.Kind, t.App.Client) = (ClientKind.Cli, keys);
+        var p = t.App.Preferences;
+        p.Keys["guide"] = "F9";
+        p.CommandKeys["F1"] = "/echo desktop";
+        _ = keys.Bindings.Commands();
+        async Task Bind(string text) => Assert.True(await Commands.TypedAsync(t.App, t.Network.Server, "/bind " + text));
+        await Bind("close F9");
+        await Bind("-reset F9");
+        Assert.Null(keys.ActionWith("F9"));
+        Assert.Equal("close", keys.ActionWith("Ctrl+W")?.Name);
+        await Bind("guide F8");
+        await Bind("F1 /echo terminal");
+        await Bind("-reset -all -yes");
+        Assert.Equal("F9", p.Keys["guide"]);
+        Assert.Equal("/echo desktop", p.CommandKeys["F1"]);
+        Assert.Equal("/echo terminal", keys.Bindings.Commands()["F1"]);
+        Assert.Null(keys.ActionWith("F8"));
+        Assert.Null(keys.ActionWith("F1"));
+    });
+
     [Fact]
     public void A_background_problem_is_told_and_in_the_log() => OneThread.Run(async () =>
     {

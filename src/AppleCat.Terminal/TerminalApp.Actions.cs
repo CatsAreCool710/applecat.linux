@@ -30,7 +30,7 @@ namespace AppleCat.Terminal;
 internal sealed partial class TerminalApp : IClientActions
 {
     /// <summary>The window has other keys for actions of the same names, and both use the same settings.</summary>
-    private const string OwnKeys = "terminal/";
+    private const string OwnKeys = Shortcuts.TerminalPrefix;
 
     private const string NotAKey = "isn't a shortcut that a terminal can send. Type it as in Alt+A, Ctrl+T or F9";
 
@@ -42,7 +42,7 @@ internal sealed partial class TerminalApp : IClientActions
     private bool _isBinding;
 
     /// <summary>Something that can be done.</summary>
-    private sealed record Doing(string Id, string About, string Usual, Func<bool> Run)
+    internal sealed record Doing(string Id, string About, string Usual, Func<bool> Run)
     {
         public bool IsAdded { get; init; }
 
@@ -55,7 +55,7 @@ internal sealed partial class TerminalApp : IClientActions
         get
         {
             MakeActions();
-            return [.. _actions.Select(AsClient)];
+            return [.. _actions.Select(Bindings.AsClient)];
         }
     }
 
@@ -88,113 +88,168 @@ internal sealed partial class TerminalApp : IClientActions
         Type(text);
     }
 
-    string? IClientActions.Bind(string action, string? keys)
+    private KeyBindings Bindings => new(_app, _actions);
+
+    string? IClientActions.Bind(string action, string? keys) => Bindings.Bind(action, keys);
+
+    string? IClientActions.BindCommand(string keys, string? command) => Bindings.BindCommand(keys, command);
+
+    string? IClientActions.KeyOf(string text) => KeyBindings.KeyOf(text);
+
+    ClientAction? IClientActions.ActionWith(string keys) => Bindings.ActionWith(keys);
+
+    ClientAction? IClientActions.ResetKeys(string keys) => Bindings.ResetKeys(keys);
+
+    /// <summary>The user's keys before giving them to Readline.</summary>
+    internal sealed class KeyBindings(ChatApp app, List<Doing> actions)
     {
-        var changed = _app.Preferences.Keys;
-        if (keys is null)
+        public Dictionary<string, string> Commands()
         {
-            changed.Remove(OwnKeys + action);
+            Shortcuts.StartTerminal(app.Preferences, Free);
+            return Shortcuts.CommandsFor(app.Preferences, ClientKind.Cli);
         }
-        else if (keys.Length == 0)
+
+        // The old list was shared. Give even an action's second choice priority on the first start.
+        private string? Free(string keys)
         {
-            changed[OwnKeys + action] = "";
-        }
-        else if (TerminalKey.Parse(keys) is not { } key)
-        {
-            return $"{keys} {NotAKey}";
-        }
-        else if (key.IsReserved)
-        {
-            return $"{key.Name} is reserved";
-        }
-        else
-        {
-            // Whatever had it has none now.
-            foreach (var other in _actions.Where(a => a.Id != action && KeyOf(a)?.Name == key.Name).ToList())
+            if (KeyOf(keys) is not { } name)
             {
-                changed[OwnKeys + other.Id] = "";
+                return null;
             }
 
-            changed[OwnKeys + action] = key.Name;
+            var first = Shortcuts.Split(name)[0];
+            return actions.Exists(a => KeyOf(a)?.Name == first ||
+                (a.Also.Length > 0 && !app.Preferences.Keys.ContainsKey(OwnKeys + a.Id) && TerminalKey.Parse(a.Also)?.Name == first)) ? null : name;
         }
 
-        _app.ApplyPreferences();
-        return null;
-    }
-
-    string? IClientActions.BindCommand(string keys, string? command)
-    {
-        if (TerminalKey.ParseAll(keys) is not { } key)
+        public string? Bind(string action, string? keys)
         {
-            return $"{keys} {NotAKey}";
-        }
-
-        if (key.IsReserved)
-        {
-            return $"{key.Name} is reserved";
-        }
-
-        var commands = _app.Preferences.CommandKeys;
-        if (command is null)
-        {
-            commands.Remove(key.Name);
-        }
-        else
-        {
-            // Whatever had them has none now, and so has what would come in the way of a second key.
-            var first = Shortcuts.Split(key.Name)[0];
-            foreach (var other in _actions.Where(a => KeyOf(a)?.Name == first).ToList())
+            var changed = app.Preferences.Keys;
+            if (keys is null)
             {
-                _app.Preferences.Keys[OwnKeys + other.Id] = "";
+                changed.Remove(OwnKeys + action);
+            }
+            else if (keys.Length == 0)
+            {
+                changed[OwnKeys + action] = "";
+            }
+            else if (TerminalKey.Parse(keys) is not { } key)
+            {
+                return $"{keys} {NotAKey}";
+            }
+            else if (key.IsReserved)
+            {
+                return $"{key.Name} is reserved";
+            }
+            else
+            {
+                // Whatever had it has none now.
+                foreach (var other in actions.Where(a => a.Id != action && KeyOf(a)?.Name == key.Name).ToList())
+                {
+                    changed[OwnKeys + other.Id] = "";
+                }
+
+                // Commands are bound last, so free this key even when it begins a longer shortcut.
+                var commands = Commands();
+                foreach (var other in commands.Keys.Where(k => Shortcuts.Split(k)[0] == key.Name).ToList())
+                {
+                    commands.Remove(other);
+                }
+
+                Shortcuts.SetCommands(app.Preferences, ClientKind.Cli, commands);
+                changed[OwnKeys + action] = key.Name;
             }
 
-            foreach (var gone in commands.Keys.Where(k => Shortcuts.IsStart(k, key.Name) || Shortcuts.IsStart(key.Name, k)).ToList())
-            {
-                commands.Remove(gone);
-            }
-
-            commands[key.Name] = command;
-        }
-
-        _app.ApplyPreferences();
-        return null;
-    }
-
-    string? IClientActions.KeyOf(string text) => TerminalKey.ParseAll(text) is { IsReserved: false } key ? key.Name : null;
-
-    ClientAction? IClientActions.ActionWith(string keys) =>
-        TerminalKey.Parse(keys) is { } key && _actions.Find(a => KeyOf(a)?.Name == key.Name) is { } action ? AsClient(action) : null;
-
-    ClientAction? IClientActions.ResetKeys(string keys)
-    {
-        if (TerminalKey.Parse(keys) is not { } key || _actions.Find(a => TerminalKey.Parse(a.Usual)?.Name == key.Name) is not { } usual)
-        {
+            app.ApplyPreferences();
             return null;
         }
 
-        foreach (var other in _actions.Where(a => a != usual && KeyOf(a)?.Name == key.Name).ToList())
+        public string? BindCommand(string keys, string? command)
         {
-            _app.Preferences.Keys[OwnKeys + other.Id] = "";
+            if (TerminalKey.ParseAll(keys) is not { } key)
+            {
+                return $"{keys} {NotAKey}";
+            }
+
+            if (key.IsReserved)
+            {
+                return $"{key.Name} is reserved";
+            }
+
+            var commands = Commands();
+            if (command is null)
+            {
+                commands.Remove(key.Name);
+            }
+            else
+            {
+                // Whatever had them has none now, and so has what would come in the way of a second key.
+                var first = Shortcuts.Split(key.Name)[0];
+                foreach (var other in actions.Where(a => KeyOf(a)?.Name == first).ToList())
+                {
+                    app.Preferences.Keys[OwnKeys + other.Id] = "";
+                }
+
+                foreach (var gone in commands.Keys.Where(k => Shortcuts.IsStart(k, key.Name) || Shortcuts.IsStart(key.Name, k)).ToList())
+                {
+                    commands.Remove(gone);
+                }
+
+                commands[key.Name] = command;
+            }
+
+            Shortcuts.SetCommands(app.Preferences, ClientKind.Cli, commands);
+            app.ApplyPreferences();
+            return null;
         }
 
-        _app.Preferences.Keys.Remove(OwnKeys + usual.Id);
-        _app.ApplyPreferences();
-        return AsClient(usual);
-    }
+        public static string? KeyOf(string text) => TerminalKey.ParseAll(text) is { IsReserved: false } key ? key.Name : null;
 
-    private ClientAction AsClient(Doing action) => new(action.Id, action.About, KeyOf(action)?.Name ?? "", action.Run);
+        public ClientAction? ActionWith(string keys) =>
+            TerminalKey.Parse(keys) is { } key && actions.Find(a => KeyOf(a)?.Name == key.Name) is { } action ? AsClient(action) : null;
+
+        public ClientAction? ResetKeys(string keys)
+        {
+            if (TerminalKey.Parse(keys) is not { } key)
+            {
+                return null;
+            }
+
+            var commands = Commands();
+            if (commands.Remove(key.Name))
+            {
+                Shortcuts.SetCommands(app.Preferences, ClientKind.Cli, commands);
+            }
+
+            var usual = actions.Find(a => TerminalKey.Parse(a.Usual)?.Name == key.Name);
+            foreach (var other in actions.Where(a => a != usual && KeyOf(a)?.Name == key.Name).ToList())
+            {
+                app.Preferences.Keys.Remove(OwnKeys + other.Id);
+            }
+
+            if (usual is not null)
+            {
+                app.Preferences.Keys.Remove(OwnKeys + usual.Id);
+            }
+
+            app.ApplyPreferences();
+            return usual is null ? null : AsClient(usual);
+        }
+
+        public ClientAction AsClient(Doing action) => new(action.Id, action.About, KeyOf(action)?.Name ?? "", action.Run);
+
+        public TerminalKey? KeyOf(Doing action)
+        {
+            var keys = app.Preferences.Keys.GetValueOrDefault(OwnKeys + action.Id) ?? action.Usual;
+            return keys.Length == 0 ? null : TerminalKey.Parse(keys);
+        }
+    }
 
     async Task<string?> IClientActions.PickFileAsync(string title, IReadOnlyList<string> types)
     {
         // Not inside the script that asks, which would count the time until something is chosen.
         await _loop.YieldAsync();
         return await AskFileAsync(title + (types.Count > 0 ? $" ({string.Join(", ", types)})" : ""));
-    }
-
-    private TerminalKey? KeyOf(Doing action)
-    {
-        var keys = _app.Preferences.Keys.GetValueOrDefault(OwnKeys + action.Id) ?? action.Usual;
-        return keys.Length == 0 ? null : TerminalKey.Parse(keys);
     }
 
     private void MakeActions()
@@ -362,18 +417,25 @@ internal sealed partial class TerminalApp : IClientActions
             }
         }
 
+        var bindings = Bindings;
+        var commands = bindings.Commands();
         foreach (var action in _actions)
         {
-            Bind(KeyOf(action), action.Id, action.About, () => action.Run());
+            Bind(bindings.KeyOf(action), action.Id, action.About, () => action.Run());
             if (action.Also.Length > 0 && !_app.Preferences.Keys.ContainsKey(OwnKeys + action.Id)
-                && TerminalKey.Parse(action.Also) is { } also && !_app.Preferences.CommandKeys.ContainsKey(also.Name) && !_actions.Exists(a => KeyOf(a)?.Name == also.Name))
+                && TerminalKey.Parse(action.Also) is { } also && !commands.ContainsKey(also.Name) && !_actions.Exists(a => bindings.KeyOf(a)?.Name == also.Name))
             {
                 Bind(also, action.Id, action.About, () => action.Run());
             }
         }
 
-        foreach (var (keys, command) in _app.Preferences.CommandKeys)
+        foreach (var (keys, command) in commands)
         {
+            if (TerminalKey.ParseAll(keys) is not { IsReserved: false })
+            {
+                continue;
+            }
+
             Bind(TerminalKey.ParseAll(keys), "", Commands.HasSecret(command) ? "A command with a password in it" : command, () => _ = DoAsync(command, isKey: true));
         }
 

@@ -532,6 +532,15 @@ public sealed class TypingTests
     public void What_a_terminal_cant_send_is_no_key(string text) => Assert.Null(TerminalKey.Parse(text));
 
     [Fact]
+    public void Shift_tab_always_completes_the_previous_match()
+    {
+        var tab = TerminalKey.Parse("Shift+Tab");
+        Assert.NotNull(tab);
+        Assert.True(tab.IsReserved);
+        Assert.Null(TerminalKey.ParseAll("Shift+Tab, C"));
+    }
+
+    [Fact]
     public void A_shortcut_can_be_two_keys()
     {
         var key = TerminalKey.ParseAll("Alt+G, W");

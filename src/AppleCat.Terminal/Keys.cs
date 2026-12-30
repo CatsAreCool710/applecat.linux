@@ -33,7 +33,7 @@ internal sealed record TerminalKey(string Name, IReadOnlyList<string> Sequences)
     ];
 
     /// <summary>Those that Readline or the terminal itself needs.</summary>
-    private static readonly string[] _reserved = ["Ctrl+C", "Ctrl+Z", "Ctrl+M", "Ctrl+J", "Ctrl+I", "Ctrl+Q", "Ctrl+S", "Ctrl+[", "Up", "Down", "Left", "Right", "Home", "End", "Delete"];
+    private static readonly string[] _reserved = ["Shift+Tab", "Ctrl+C", "Ctrl+Z", "Ctrl+M", "Ctrl+J", "Ctrl+I", "Ctrl+Q", "Ctrl+S", "Ctrl+[", "Up", "Down", "Left", "Right", "Home", "End", "Delete"];
 
     public bool IsReserved => _reserved.Contains(Name);
 
