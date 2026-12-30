@@ -15,6 +15,7 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+using System.Globalization;
 using AppleCat.Core;
 using AppleCat.Core.Extensions;
 using AppleCat.Irc.Net;
@@ -28,6 +29,57 @@ namespace AppleCat.Linux;
 /// <param name="SwitchesQuiet">Do not disturb is turned on or off, here or in the one that is running.</param>
 public sealed record Start(string Folder, string? Link, bool TakesOver = false, bool IsQuiet = false, bool SwitchesQuiet = false)
 {
+    /// <summary>Use the system's choice of dates and times on the main thread and its workers.</summary>
+    public static void UseLocalTime()
+    {
+        var local = TimeCulture(CultureInfo.CurrentCulture, Environment.GetEnvironmentVariable);
+        CultureInfo.CurrentCulture = local;
+        CultureInfo.DefaultThreadCurrentCulture = local;
+    }
+
+    private static readonly string[] TimeLocales = ["LC_ALL", "LC_TIME", "LANG"];
+
+    internal static CultureInfo TimeCulture(CultureInfo present, Func<string, string?> value)
+    {
+        var locale = TimeLocales.Select(value).FirstOrDefault(s => !string.IsNullOrWhiteSpace(s));
+        if (locale is null)
+        {
+            return present;
+        }
+
+        var name = locale.Split('.', '@')[0].Replace('_', '-');
+        DateTimeFormatInfo format;
+        try
+        {
+            format = (name is "C" or "POSIX" ? CultureInfo.InvariantCulture : CultureInfo.GetCultureInfo(name)).DateTimeFormat;
+        }
+        catch (CultureNotFoundException)
+        {
+            return present;
+        }
+
+        // Keep the calendar, even when the places chosen for the language and the clock use different ones.
+        var copy = (CultureInfo)present.Clone();
+        var dates = copy.DateTimeFormat;
+        if (dates.Calendar.GetType() == format.Calendar.GetType())
+        {
+            copy.DateTimeFormat = (DateTimeFormatInfo)format.Clone();
+        }
+        else
+        {
+            dates.ShortTimePattern = format.ShortTimePattern;
+            dates.LongTimePattern = format.LongTimePattern;
+            dates.TimeSeparator = format.TimeSeparator;
+            dates.AMDesignator = format.AMDesignator;
+            dates.PMDesignator = format.PMDesignator;
+            dates.ShortDatePattern = format.ShortDatePattern;
+            dates.LongDatePattern = format.LongDatePattern;
+            dates.DateSeparator = format.DateSeparator;
+        }
+
+        return copy;
+    }
+
     /// <summary>
     /// Reads <c>--data FOLDER</c>, <c>--take-over</c>, <c>--quiet</c>, <c>--do-not-disturb</c> and an irc: link or a package. Without a folder, it is
     /// the usual place for the user's data.

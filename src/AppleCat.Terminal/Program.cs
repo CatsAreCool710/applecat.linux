@@ -41,6 +41,7 @@ internal static class Program
 
     private static int Main(string[] args)
     {
+        Start.UseLocalTime();
         if (args.Contains("--help") || args.Contains("-h"))
         {
             return Say(1, Usage, 0);

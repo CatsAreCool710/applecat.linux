@@ -21,7 +21,7 @@ using AppleCat.Linux;
 
 namespace AppleCat.Desktop;
 
-internal static class Program
+internal static partial class Program
 {
     private const string Usage = """
         Usage: applecat [--data FOLDER] [--take-over] [--quiet] [--do-not-disturb]
@@ -41,8 +41,28 @@ internal static class Program
         applecat-cli is AppleCat for the terminal.
         """;
 
+    [LibraryImport("libc", StringMarshalling = StringMarshalling.Utf8)]
+    private static partial nint setlocale(int category, string name);
+
+    [LibraryImport("libgtk-4.so.1")]
+    private static partial void gtk_disable_setlocale();
+
+    internal static void LanguageOfControls(Func<int, string, bool> choose)
+    {
+        const int All = 6;
+        const int Messages = 5;
+
+        // As GTK would do, but let a screen reader know the controls are in English.
+        _ = choose(All, "");
+        if (!choose(Messages, "en_US.UTF-8"))
+        {
+            _ = choose(Messages, "C.UTF-8");
+        }
+    }
+
     private static int Main(string[] args)
     {
+        Start.UseLocalTime();
         if (args.Contains("--help") || args.Contains("-h"))
         {
             Console.WriteLine(Usage);
@@ -118,6 +138,8 @@ internal static class Program
     /// <param name="problem">Why AppleCat can't start, which is all that is shown then.</param>
     private static bool? Run(Start start, ref SingleInstance? ours, RunningCopy? other, string? problem)
     {
+        gtk_disable_setlocale();
+        LanguageOfControls((category, name) => setlocale(category, name) != 0);
         Renderer.Choose(start.Folder);
         FontLoader.AddTo();
 

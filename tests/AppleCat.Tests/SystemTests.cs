@@ -15,6 +15,7 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+using System.Globalization;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using AppleCat.Core;
@@ -52,6 +53,54 @@ public sealed class SystemTests : IDisposable
             .WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         Assert.Equal("last one", Assert.Single(lines).Text);
     });
+
+    [Theory]
+    [InlineData("", "de_DE.UTF-8", "en_US", "17:05")]
+    [InlineData(null, null, "de_DE@euro", "17:05")]
+    [InlineData("C", "en_US", "en_US", "17:05")]
+    [InlineData(null, "POSIX", "en_US", "17:05")]
+    [InlineData("en_US.UTF-8", "de_DE", "de_DE", "en-US")]
+    [InlineData(null, "bad!locale", "de_DE", "en-US")]
+    [InlineData(null, null, null, "en-US")]
+    public void Times_follow_the_locale_for_times_only(string? all, string? time, string? language, string expected)
+    {
+        var present = CultureInfo.GetCultureInfo("en-US");
+        var culture = Start.TimeCulture(present, name => name switch
+        {
+            "LC_ALL" => all,
+            "LC_TIME" => time,
+            "LANG" => language,
+            _ => null,
+        });
+        var when = new TimeOnly(17, 5);
+        Assert.Equal(expected == "en-US" ? when.ToString("t", present) : expected, when.ToString("t", culture));
+        Assert.Equal(present.Name, culture.Name);
+        Assert.Equal(present.NumberFormat.NumberDecimalSeparator, culture.NumberFormat.NumberDecimalSeparator);
+        Assert.Equal(present.DateTimeFormat.Calendar.GetType(), culture.DateTimeFormat.Calendar.GetType());
+    }
+
+    [Fact]
+    public void The_calendar_stays_when_the_time_format_changes()
+    {
+        var present = CultureInfo.GetCultureInfo("en-US");
+        var culture = Start.TimeCulture(present, name => name == "LC_TIME" ? "th_TH.UTF-8" : null);
+        Assert.Equal("2026", new DateOnly(2026, 6, 1).ToString("yyyy", culture));
+        Assert.Equal(CultureInfo.GetCultureInfo("th-TH").DateTimeFormat.ShortTimePattern, culture.DateTimeFormat.ShortTimePattern);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Only_the_controls_ask_for_English(bool installed)
+    {
+        List<(int Category, string Name)> calls = [];
+        AppleCat.Desktop.Program.LanguageOfControls((category, name) =>
+        {
+            calls.Add((category, name));
+            return installed || name != "en_US.UTF-8";
+        });
+        Assert.Equal(installed ? [(6, ""), (5, "en_US.UTF-8")] : new[] { (6, ""), (5, "en_US.UTF-8"), (5, "C.UTF-8") }, calls);
+    }
 
     [Fact]
     public void What_it_was_started_with_is_read()
