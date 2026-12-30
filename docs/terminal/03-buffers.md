@@ -45,8 +45,8 @@ To go message by message, use Alt+Up and Alt+Down, and Alt+Home and Alt+End for 
 
 `/buffer new pets #cats #dogs` makes a buffer that shows both, and each message says where it is from. What you type goes to one of them, which the start of the line names.
 
-- Ctrl+X goes to the next one to type to, and `/buffer talk #dogs` to one of your choice.
-- `/buffer add #birds` and `/buffer remove #birds` change what is in it.
+- Ctrl+X goes to the next one to type to, and `/buffer talk #dogs` to one of your choice. When two names are the same, the prompt gives the network too. `/buffer talk #dogs on Example` chooses the one on Example.
+- `/buffer add #birds` and `/buffer remove #birds` change what is in it. If several networks have a #birds, `/buffer add -network Example #birds` chooses the one on Example. Put quotes around a network name with spaces. Without `-network`, AppleCat looks first for a channel outside this buffer. It tries the network you type to, then the one you were on before.
 - `/buffer name animals` gives it another name.
 - `/buffer close` closes it. Its channels stay joined, and have places of their own again.
 
