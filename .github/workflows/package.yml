@@ -11,7 +11,7 @@ on:
         type: string
         default: ''
   pull_request:
-    paths: ['packaging/**', 'scripts/pack.sh', '.github/workflows/package.yml']
+    paths: ['packaging/**', 'scripts/pack.sh', 'scripts/try-pack.sh', 'scripts/version.sh', '.github/workflows/package.yml']
 
 permissions:
   contents: read
