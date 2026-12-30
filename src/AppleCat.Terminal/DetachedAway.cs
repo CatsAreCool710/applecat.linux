@@ -40,11 +40,14 @@ internal sealed class DetachedAway(ChatApp app)
     /// <summary>Since when others are connected, while nobody is attached.</summary>
     private readonly Dictionary<ChatNetwork, long> _connected = [];
     private bool _wasAttached = true;
+    private bool _wanted;
 
     private sealed class Mark
     {
         /// <summary>The server said that we are away.</summary>
         public bool IsConfirmed { get; set; }
+
+        public bool IsPreparing { get; set; }
 
         /// <summary>The connection was lost after that, so it will be said once more.</summary>
         public bool WasLost { get; set; }
@@ -64,6 +67,7 @@ internal sealed class DetachedAway(ChatApp app)
         Look();
         var wasAttached = _wasAttached;
         _wasAttached = isAttached;
+        _wanted = isWanted;
         if (isAttached)
         {
             _told.Clear();
@@ -98,9 +102,32 @@ internal sealed class DetachedAway(ChatApp app)
             _told.Add(network);
             if (!network.IsAway || _marks.GetValueOrDefault(network) is { IsReturning: true })
             {
-                _marks[network] = new();
-                _ = network.GoAwayAsync(app.Preferences.AutoAwayMessage);
+                var mark = _marks[network] = new() { IsPreparing = true };
+                _ = PrepareAsync(network, mark, network.IsAway);
             }
+        }
+    }
+
+    private async Task PrepareAsync(ChatNetwork network, Mark mark, bool wasAway)
+    {
+        var message = await network.AutoAwayMessageAsync();
+        if (_marks.GetValueOrDefault(network) != mark)
+        {
+            return;
+        }
+
+        if (message is null || _wasAttached || !_wanted || (network.IsAway && !wasAway)
+            || (IsShared(network) && !app.Preferences.AutoAwayOnBouncers))
+        {
+            _marks.Remove(network);
+            _told.Remove(network);
+            return;
+        }
+
+        mark.IsPreparing = false;
+        if (!await network.GoAwayAsync(message) && _marks.GetValueOrDefault(network) == mark)
+        {
+            _marks.Remove(network);
         }
     }
 
@@ -146,6 +173,12 @@ internal sealed class DetachedAway(ChatApp app)
     {
         foreach (var (network, mark) in _marks.Where(m => m.Key.IsConnected && !m.Value.IsReturning).ToList())
         {
+            if (mark.IsPreparing)
+            {
+                _marks.Remove(network);
+                continue;
+            }
+
             if (network.IsAway || (!mark.IsConfirmed && !mark.WasLost))
             {
                 // Also when the server hasn't answered yet: it does one after the other, so this one counts.

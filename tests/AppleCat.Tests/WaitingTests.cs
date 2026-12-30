@@ -101,6 +101,20 @@ public sealed class WaitingTests
     });
 
     [Fact]
+    public void The_reason_for_being_away_while_detached_includes_the_song() => OneThread.Run(async () =>
+    {
+        using var server = new ScriptedServer();
+        await using var app = new TestApp { Server = server };
+        _ = await ConnectAsync(app, server);
+        app.App.AddVariable("song", "What is playing", () => "cats");
+        app.App.Preferences.AutoAwayMessage = "$song";
+        var away = new DetachedAway(app.App);
+        away.Tick(isAttached: false, isWanted: true);
+        Assert.Equal("AWAY cats", await server.Expect("AWAY"));
+        server.Hang();
+    });
+
+    [Fact]
     public void Whoever_attaches_again_is_back_even_before_the_server_said_away() => OneThread.Run(async () =>
     {
         using var server = new ScriptedServer();
