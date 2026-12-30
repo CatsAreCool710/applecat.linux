@@ -79,4 +79,25 @@ public sealed class PackageTests
         Assert.Equal(128, System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(head[16..]));
         Assert.Equal(128, System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(head[20..]));
     }
+
+    [Theory]
+    [InlineData("applecat", "Gtk")]
+    [InlineData("applecat-cli", "Terminal")]
+    public void The_manual_and_the_shells_know_the_options_in_help(string name, string project)
+    {
+        var source = File.ReadAllText(FileIn($"src/AppleCat.{project}/Program.cs"));
+        var help = source.Split("\"\"\"")[1];
+        var options = System.Text.RegularExpressions.Regex.Matches(help, @"--[a-z-]+").Select(m => m.Value).Distinct().ToList();
+        Assert.Contains("--data", options);
+        Assert.Contains("--version", options);
+        foreach (var file in new[] { name + ".1", name + ".bash", name + ".fish", "_" + name })
+        {
+            var text = File.ReadAllText(FileIn("packaging/" + file)).Replace(@"\-", "-", StringComparison.Ordinal);
+            Assert.All(options, option =>
+            {
+                var flag = file.EndsWith(".fish", StringComparison.Ordinal) ? $" -l {option[2..]} " : option;
+                Assert.Contains(flag, text, StringComparison.Ordinal);
+            });
+        }
+    }
 }

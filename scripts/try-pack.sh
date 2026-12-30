@@ -38,7 +38,8 @@ for file in artifacts/release/*.tar.gz; do
                   icons/hicolor/128x128/apps/$id.png icons/hicolor/256x256/apps/$id.png
                   icons/hicolor/scalable/apps/$id.svg icons/hicolor/symbolic/apps/$id-symbolic.svg" ;;
     esac
-    for its in "doc/$name/README.md" "doc/$name/CHANGELOG.md" "licenses/$name/" $files; do
+    for its in "doc/$name/README.md" "doc/$name/CHANGELOG.md" "licenses/$name/" "man/man1/$name.1" \
+        "bash-completion/completions/$name" "fish/vendor_completions.d/$name.fish" "zsh/site-functions/_$name" $files; do
         [ -r "$folder/usr/share/$its" ] || wrong "usr/share/$its isn't in $file"
     done
     others=$(find "$folder" ! -type l ! -perm -o+r)

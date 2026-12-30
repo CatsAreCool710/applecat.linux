@@ -80,6 +80,12 @@ for name in "$@"; do
     ln -s "../lib/$name/$name" "$folder/usr/bin/$name"
     ln -s "../../lib/$name/Licenses" "$folder/usr/share/licenses/$name"
     cp README.md CHANGELOG.md "$folder/usr/share/doc/$name/"
+    share=$folder/usr/share
+    mkdir -p "$share/man/man1" "$share/bash-completion/completions" "$share/fish/vendor_completions.d" "$share/zsh/site-functions"
+    cp "packaging/$name.1" "$share/man/man1/"
+    cp "packaging/$name.bash" "$share/bash-completion/completions/$name"
+    cp "packaging/$name.fish" "$share/fish/vendor_completions.d/"
+    cp "packaging/_$name" "$share/zsh/site-functions/"
     if [ "$name" = applecat ]; then
         id=io.github.applecat.AppleCat
         mkdir -p "$folder/usr/share/applications" "$folder/usr/share/mime/packages"
