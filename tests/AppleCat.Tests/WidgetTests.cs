@@ -154,6 +154,7 @@ public sealed class WidgetTests(ITestOutputHelper output)
             var list = new MessageList(() => look);
             await CheckTypingAsync(test);
             CheckArrow(test);
+            CheckTopic();
             var above = CloseWhileReading(test, list);
             Settle(loop);
             var rows = ChangeBuffers(test, loop, box, look);
@@ -204,6 +205,18 @@ public sealed class WidgetTests(ITestOutputHelper output)
             preferences.HasLargeTargets = normal;
             row.End();
         }
+    }
+
+    private static void CheckTopic()
+    {
+        var buffer = Gtk.TextView.New().GetBuffer();
+        MainWindow.PutTopic(buffer, "news");
+        buffer.GetEndIter(out var end);
+        buffer.PlaceCursor(end);
+        MainWindow.PutTopic(buffer, "news");
+        Assert.Equal(4, buffer.CursorPosition);
+        MainWindow.PutTopic(buffer, "other");
+        Assert.Equal(0, buffer.CursorPosition);
     }
 
     private static async Task CheckTypingAsync(TestApp test)

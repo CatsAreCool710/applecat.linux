@@ -1209,10 +1209,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
     private void ShowTopic()
     {
         var topic = FormattedText.Strip(_shown?.Topic ?? "");
-        var buffer = _topic.GetBuffer();
-        buffer.SetText(topic, -1);
-        buffer.GetStartIter(out var start);
-        buffer.PlaceCursor(start);
+        PutTopic(_topic.GetBuffer(), topic);
         if (_app.Preferences.ShowsTopic && topic.Length > 0)
         {
             _topicPart.Visible = true;
@@ -1221,6 +1218,19 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
         {
             Hide(_topicPart);
         }
+    }
+
+    internal static void PutTopic(Gtk.TextBuffer buffer, string topic)
+    {
+        buffer.GetBounds(out var first, out var last);
+        if (buffer.GetText(first, last, true) == topic)
+        {
+            return;
+        }
+
+        buffer.SetText(topic, -1);
+        buffer.GetStartIter(out var start);
+        buffer.PlaceCursor(start);
     }
 
     // Its line stays when it is empty, so that the messages don't jump.
