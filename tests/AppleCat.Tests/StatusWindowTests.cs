@@ -267,6 +267,23 @@ public sealed class StatusWindowTests
     public void A_nick_cannot_contain_a_control_character() => Assert.False(TerminalApp.CanBeNick("a\u0007b"));
 
     [Theory]
+    [InlineData("2", 1)]
+    [InlineData("0", null)]
+    [InlineData("3", null)]
+    [InlineData(null, null)]
+    public async Task The_terminal_numbers_networks_for_an_irc_link(string? answer, int? expected)
+    {
+        string? asked = null;
+        var selected = await TerminalApp.PickNetworkAsync("Open #cats?", ["One", "Net_two"], question =>
+        {
+            asked = question;
+            return Task.FromResult(answer);
+        }).WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        Assert.Equal(expected, selected);
+        Assert.Contains("1. One\n2. Net_two", asked, StringComparison.Ordinal);
+    }
+
+    [Theory]
     [InlineData("ann", "ann")]
     [InlineData("2ann.b c", "annbc")]
     [InlineData("Åsa", "sa")]

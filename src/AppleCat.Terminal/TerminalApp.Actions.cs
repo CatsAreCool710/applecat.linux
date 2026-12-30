@@ -806,6 +806,13 @@ internal sealed partial class TerminalApp : IClientActions
         }
     }
 
+    internal static async Task<int?> PickNetworkAsync(string question, IReadOnlyList<string> choices, Func<string, Task<string?>> ask)
+    {
+        var rows = string.Join('\n', choices.Select((name, i) => $"{i + 1}. {name}"));
+        var answer = await ask($"{question}\n{rows}\nType the number or press Enter to cancel.");
+        return Numbered(answer?.Trim(), choices.Count);
+    }
+
     // ---- Links and packages that AppleCat was started with.
 
     private async Task OpenLinkAsync(string text)
@@ -821,7 +828,12 @@ internal sealed partial class TerminalApp : IClientActions
             return;
         }
 
-        var plan = LinkPlan.For(_app, link);
+        if (await ChatActions.ChooseNetworkAsync(_app, link, (question, choices) =>
+            PickNetworkAsync(question, choices, text => _questions.AskAsync(text, "Network: "))) is not { } plan)
+        {
+            return;
+        }
+
         if (plan.Place is { } place)
         {
             _app.Current = place;
