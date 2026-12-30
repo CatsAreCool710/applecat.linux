@@ -158,9 +158,18 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
             _ = AskAboutCertificatesAsync();
         };
         _app.Uploads.Finished += OnUploaded;
+        _app.TextWaiting += where =>
+        {
+            if (_hasBegun && where == Writes)
+            {
+                TakeWaiting();
+            }
+        };
         _app.Failed += e => Tell("Something went wrong: " + e.Message);
         _app.Announcer.Answered += _unsaid.Add;
 
+        _input.Asking = () => _questions.IsAsking;
+        _input.UsesEscape = () => Readline.UsesEscape;
         _input.Key += OnKey;
         _input.Pasted += OnPasted;
         _input.Focused += isActive =>
@@ -714,7 +723,14 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         }
     }
 
-    private string Prompt() => $"[{Wording.Shorten(Screen.Plain(Writes?.Title ?? StatusWindow.Name), 24)}] " + TypingPart();
+    private string Prompt() => PromptFor(Writes) + TypingPart();
+
+    internal static string PromptFor(Conversation? writes)
+    {
+        var name = Screen.Plain(writes?.Title ?? StatusWindow.Name);
+        var network = writes is not null && writes.TalkName != writes.Title ? ", " + Screen.Plain(writes.Network.Title) : "";
+        return $"[{Wording.Shorten(name, Math.Max(4, 24 - network.Length))}{network}] ";
+    }
 
     private void KeepDraft()
     {
@@ -755,11 +771,20 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
     /// <summary>Something can wait for one of the channels in a buffer, such as the link of an upload. The text itself is kept with the buffer.</summary>
     private void TakeWaiting()
     {
-        if (_shown is { } shown && shown != _status.Window && Here is { } talk && talk != shown && talk.Draft is { Length: > 0 } waiting)
+        if (Writes is not { } talk)
         {
-            var written = _questions.Message;
-            _questions.Message = written.Changed(written.Text.Length == 0 ? waiting : $"{written.Text.TrimEnd()} {waiting}");
+            return;
+        }
+
+        if (talk != _shown && talk.Draft is { Length: > 0 } draft)
+        {
+            _questions.Append(draft);
             talk.Draft = "";
+        }
+
+        if (talk.TakeWaiting() is { Length: > 0 } waiting)
+        {
+            _questions.Append(waiting);
         }
     }
 
@@ -1171,16 +1196,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
 
     private void OnUploaded(Conversation where, string link)
     {
-        if (where == Here)
-        {
-            var text = _questions.Written;
-            _questions.Written = (text.Length == 0 ? "" : text.TrimEnd() + " ") + link + " ";
-        }
-        else
-        {
-            Writing.AddTo(where, link);
-        }
-
+        Writing.AddTo(where, link);
         Tell($"{link} is the link, and it is in the message{(where == _app.Current ? "" : " for " + where.Title)}");
     }
 

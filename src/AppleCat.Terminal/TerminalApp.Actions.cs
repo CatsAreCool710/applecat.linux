@@ -687,7 +687,7 @@ internal sealed partial class TerminalApp : IClientActions
 
     async Task<ClientAnswer> IClientActions.RestoreBackupAsync(string path, string password)
     {
-        await Backup.PrepareAsync(path, _folder, password, LinuxSecrets.Open);
+        await Backup.PrepareAsync(path, _folder, password, LinuxSecrets.Open, _app.Settings.AgreedLimits);
         StartsAgain = true;
         _ = LeaveSoonAsync();
         return new(true, "The backup is ready. AppleCat restarts to use it");
@@ -725,7 +725,7 @@ internal sealed partial class TerminalApp : IClientActions
                 }
 
                 Tell("Restoring");
-                await Backup.PrepareAsync(path, _folder, password, LinuxSecrets.Open);
+                await Backup.PrepareAsync(path, _folder, password, LinuxSecrets.Open, _app.Settings.AgreedLimits);
                 StartsAgain = true;
                 await LeaveAsync();
                 return;

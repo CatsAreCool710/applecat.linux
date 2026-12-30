@@ -16,7 +16,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 using System.Buffers;
-using System.Diagnostics;
 using System.Text;
 
 namespace AppleCat.Terminal;
@@ -52,6 +51,25 @@ internal sealed class Input
     private bool _marksPastes;
     private long? _pastedAt;
     private long _addedAt;
+    private EscapeUse _escape;
+
+    private enum EscapeUse
+    {
+        Prefix,
+        Question,
+        Editing,
+    }
+
+    private EscapeUse EscapeFor() => Asking?.Invoke() == true ? EscapeUse.Question
+        : UsesEscape?.Invoke() == false ? EscapeUse.Prefix : EscapeUse.Editing;
+
+    public long? WaitsUntil { get; private set; }
+
+    internal TimeProvider Clock { get; init; } = TimeProvider.System;
+
+    internal Func<bool>? Asking { get; set; }
+
+    internal Func<bool>? UsesEscape { get; set; }
 
     /// <summary>One key.</summary>
     public event Action<byte[], KeyKind>? Key;
@@ -69,7 +87,19 @@ internal sealed class Input
 
     public void Add(ReadOnlySpan<byte> bytes)
     {
-        _addedAt = Stopwatch.GetTimestamp();
+        // A key and the end of the wait can come to the loop together.
+        if (UsesEscape is not null)
+        {
+            Finish();
+        }
+
+        WaitsUntil = null;
+        if (bytes is [Escape, (byte)'[' or (byte)'O', _, ..] && !bytes.SequenceEqual(_pasteEnd) && LengthOf(bytes) == bytes.Length)
+        {
+            EndPaste();
+        }
+
+        _addedAt = Clock.GetTimestamp();
         _waiting.AddRange(ToUtf8(bytes));
         if (_waiting.Count == 0)
         {
@@ -78,7 +108,7 @@ internal sealed class Input
 
         if (_marksPastes || !TakeUnmarked())
         {
-            Work(isOver: false);
+            Work();
         }
     }
 
@@ -118,7 +148,7 @@ internal sealed class Input
         }
 
         // A long text comes in parts, of which the last can be one line.
-        var isMore = _pastedAt is { } last && Stopwatch.GetElapsedTime(last) < _together;
+        var isMore = _pastedAt is { } last && Clock.GetElapsedTime(last) < _together;
         if (!isMore && bytes.TrimEnd("\r\n"u8).IndexOfAny((byte)'\r', (byte)'\n') < 0)
         {
             return false;
@@ -137,7 +167,7 @@ internal sealed class Input
 
         var text = Encoding.UTF8.GetString(bytes[..end]);
         _waiting.RemoveRange(0, end);
-        _pastedAt = Stopwatch.GetTimestamp();
+        _pastedAt = Clock.GetTimestamp();
         if (text.Length > 0)
         {
             Pasted?.Invoke(text.ReplaceLineEndings("\n"));
@@ -153,7 +183,7 @@ internal sealed class Input
     public bool EndPaste()
     {
         // Signs in a text that is just coming in can look like a key for this.
-        if (!System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_waiting).StartsWith(_pasteStart) || Stopwatch.GetElapsedTime(_addedAt) < Stalled)
+        if (!System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_waiting).StartsWith(_pasteStart) || Clock.GetElapsedTime(_addedAt) < Stalled)
         {
             return false;
         }
@@ -167,10 +197,21 @@ internal sealed class Input
     /// <summary>After this long without more of it, a paste can be ended by hand.</summary>
     internal TimeSpan Stalled { get; init; } = TimeSpan.FromSeconds(1);
 
-    /// <summary>Nothing more came, so what there is was all: Escape by itself, for example.</summary>
-    public void Finish() => Work(isOver: true);
+    /// <summary>Only an Escape that has a meaning of its own can be used without the rest.</summary>
+    public void Finish()
+    {
+        if (WaitsUntil is { } due && (UsesEscape is null || Clock.GetTimestamp() >= due))
+        {
+            WaitsUntil = null;
+            _waiting.Clear();
+            if (_escape != EscapeUse.Prefix && _escape == EscapeFor())
+            {
+                Key?.Invoke([Escape], KeyKind.Other);
+            }
+        }
+    }
 
-    private void Work(bool isOver)
+    private void Work()
     {
         while (_waiting.Count > 0)
         {
@@ -181,13 +222,7 @@ internal sealed class Input
                 var end = bytes.IndexOf(_pasteEnd);
                 if (end < 0)
                 {
-                    if (!isOver || bytes.Length > _pasteStart.Length)
-                    {
-                        // The rest is still on its way, however long it is.
-                        return;
-                    }
-
-                    _waiting.Clear();
+                    // The rest is still on its way, even when only the mark has come.
                     return;
                 }
 
@@ -200,12 +235,12 @@ internal sealed class Input
             var length = LengthOf(bytes);
             if (length == 0)
             {
-                if (!isOver)
-                {
-                    return;
-                }
-
-                length = bytes.Length;
+                // Wait less when Escape does something on its own. With no editor, Finish
+                // marks the end of input at the caller's request.
+                _escape = bytes is [Escape] ? EscapeFor() : EscapeUse.Prefix;
+                var delay = _escape switch { EscapeUse.Question => 200, EscapeUse.Editing => 50, _ => 1000 };
+                WaitsUntil = _addedAt + (Clock.TimestampFrequency * delay / 1000);
+                return;
             }
 
             if (bytes[..length].StartsWith("\e[?2004;"u8) && bytes[length - 1] == 'y')
@@ -256,6 +291,11 @@ internal sealed class Input
         switch (bytes[1])
         {
             case (byte)'[':
+                if (bytes.SequenceEqual("\e[M"u8))
+                {
+                    return 0;
+                }
+
                 if (IsMouseInScreen(bytes))
                 {
                     var end = bytes[3..].IndexOfAnyExcept(_inNumbers);

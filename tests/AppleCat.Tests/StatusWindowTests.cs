@@ -23,6 +23,22 @@ namespace AppleCat.Tests;
 /// <summary>The window that is there before any network, and what is typed in it.</summary>
 public sealed class StatusWindowTests
 {
+    [Fact]
+    public void The_prompt_keeps_the_network_when_a_channel_name_is_long() => OneThread.Run(async () =>
+    {
+        await using var app = new TestApp();
+        var other = app.App.AddNetwork(new NetworkConfig { Name = "Other", Host = "irc.example.org", Nick = "me" });
+        const string Name = "#a-channel-with-a-very-long-name";
+        var first = app.Network.Open(Name, ConversationKind.Channel);
+        var second = other.Open(Name, ConversationKind.Channel);
+        var own = app.App.AddWindow("pets", Levels.None)!;
+        app.App.Hold(own, first);
+        app.App.Hold(own, second);
+        Assert.NotEqual(TerminalApp.PromptFor(first), TerminalApp.PromptFor(second));
+        Assert.Contains("Other", TerminalApp.PromptFor(second), StringComparison.Ordinal);
+        Assert.Equal("[#dogs] ", TerminalApp.PromptFor(other.Open("#dogs", ConversationKind.Channel)));
+    });
+
     /// <summary>
     /// The commands that work without a network. When the core has a new one, it goes in here or among
     /// those that need a network, or it would do something odd in the status buffer.

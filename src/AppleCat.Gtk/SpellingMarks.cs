@@ -35,9 +35,12 @@ internal sealed class SpellingMarks(ChatApp app, Speller speller, Func<Conversat
     private Gtk.TextBuffer _buffer = null!;
     private List<(int Start, int Length)> _marked = [];
 
+    private Func<MenuEntry> _send = null!;
+
     /// <summary>Starts with this text field.</summary>
-    public void Mark(Gtk.TextView view)
+    public void Mark(Gtk.TextView view, Func<MenuEntry> send)
     {
+        _send = send;
         (_view, _buffer) = (view, view.GetBuffer());
         _wrong.Underline = Pango.Underline.Error;
         _buffer.GetTagTable().Add(_wrong);
@@ -167,6 +170,12 @@ internal sealed class SpellingMarks(ChatApp app, Speller speller, Func<Conversat
             entries.Add(new("Why isn't _spelling checked?", () => tell(problem)));
         }
 
+        if (entries.Count > 0)
+        {
+            entries.Add(MenuEntry.Line);
+        }
+
+        entries.Add(_send());
         Menus.Extend(_view, entries);
     }
 

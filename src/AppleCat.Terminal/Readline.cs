@@ -51,6 +51,7 @@ internal static unsafe partial class Readline
     private static nint _library;
     private static nint _prompt;
     private static int _columns = 80;
+    private static bool _accepted;
 
     /// <summary>Something went wrong in what a key does. It can't go through Readline.</summary>
     public static event Action<Exception>? Failed;
@@ -81,6 +82,16 @@ internal static unsafe partial class Readline
         }
     }
 
+    internal static bool UsesEscape
+    {
+        get
+        {
+            const nuint Searching = 0x80;
+            const nuint Number = 0x400;
+            return *(int*)Global("rl_editing_mode") == 0 || (*(nuint*)Global("rl_readline_state") & (Searching | Number)) != 0;
+        }
+    }
+
     public static void Start(string prompt)
     {
         Load();
@@ -93,7 +104,22 @@ internal static unsafe partial class Readline
         *(int*)Global("rl_catch_signals") = 0;
         *(int*)Global("rl_catch_sigwinch") = 0;
         *(int*)Global("rl_change_environment") = 0;
-        Native.InUtf8(() => _ = rl_initialize());
+        _prompt = Marshal.StringToCoTaskMemUTF8(prompt);
+        Native.InUtf8(Install);
+        TakeUtf8();
+    }
+
+    // Every terminal's input has already been turned into UTF-8.
+    private static void TakeUtf8()
+    {
+        _ = rl_variable_bind("convert-meta", "off");
+        _ = rl_variable_bind("input-meta", "on");
+        _ = rl_variable_bind("output-meta", "on");
+    }
+
+    private static void Install()
+    {
+        _ = rl_initialize();
         _ = rl_variable_bind("horizontal-scroll-mode", "on");
         _ = rl_variable_bind("enable-bracketed-paste", "off");
         foreach (var name in _allMaps)
@@ -113,11 +139,67 @@ internal static unsafe partial class Readline
                 _ = rl_bind_keyseq_if_unbound_in_map("\\e[H", Global("rl_beg_of_line"), map);
                 _ = rl_bind_keyseq_if_unbound_in_map("\\e[F", Global("rl_end_of_line"), map);
                 _ = rl_bind_keyseq_if_unbound_in_map("\\e[3~", Global("rl_delete"), map);
+                BindEditing(map, "\e[D");
+                BindEditing(map, "\e[C");
+                BindEditing(map, "\u007f");
+                BindEditing(map, "\b");
+                BindEditing(map, "\e[3~");
             }
         }
 
-        _prompt = Marshal.StringToCoTaskMemUTF8(prompt);
         rl_callback_handler_install(_prompt, &Accepted);
+    }
+
+    // Bind the ordinary editing keys beneath /bind, leaving a different choice in .inputrc alone.
+    private static void BindEditing(nint map, string sequence)
+    {
+        var type = 0;
+        var before = rl_function_of_keyseq(sequence, map, &type);
+        var usual = sequence switch
+        {
+            "\e[D" => before == Global("rl_backward_char"),
+            "\e[C" => before == Global("rl_forward_char"),
+            "\e[3~" => before == Global("rl_delete") || before == Global("rl_vi_delete"),
+            _ => before == Global("rl_rubout") || before == Global("rl_vi_rubout"),
+        };
+        if (before == 0 || (type == 0 && usual))
+        {
+            _ = rl_bind_keyseq_in_map(Escaped(sequence), &Edit, map);
+        }
+    }
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+    private static int Edit(int count, int key)
+    {
+        Try(() =>
+        {
+            var deletes = key is 8 or 127 or '~';
+            var back = key is 8 or 127 or 'D';
+            var text = Text;
+            var caret = Caret;
+            var ends = new List<int> { 0 };
+            foreach (var letter in Letters.Of(text))
+            {
+                ends.Add(ends[^1] + letter.Length);
+            }
+
+            var from = ends.BinarySearch(caret);
+            if (from < 0)
+            {
+                from = ~from - (back ? 0 : 1);
+            }
+
+            var to = (int)Math.Clamp(from + (back ? -(long)count : count), 0, ends.Count - 1);
+            int Point(int index) => Encoding.UTF8.GetByteCount(text.AsSpan(0, ends[index]));
+            if (deletes)
+            {
+                _ = rl_delete_text(Point(Math.Min(from, to)), Point(Math.Max(from, to)));
+                to = Math.Min(from, to);
+            }
+
+            *(int*)Global("rl_point") = Point(to);
+        });
+        return 0;
     }
 
     public static void End() => rl_callback_handler_remove();
@@ -205,6 +287,13 @@ internal static unsafe partial class Readline
         while (_bytes.Count > 0)
         {
             rl_callback_read_char();
+            if (_accepted)
+            {
+                // Readline consults the locale again as it starts the next line, after Accepted.
+                _accepted = false;
+                Native.UseUtf8();
+                TakeUtf8();
+            }
         }
 
         if (*(nint*)Global("rl_last_func") == Global("rl_refresh_line"))
@@ -319,7 +408,8 @@ internal static unsafe partial class Readline
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static void Accepted(byte* line)
     {
-        // Enter is a key of ours, so Readline never ends a line.
+        NativeMemory.Free(line);
+        _accepted = true;
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
@@ -358,6 +448,9 @@ internal static unsafe partial class Readline
 
     [LibraryImport(Library)]
     private static partial int rl_initialize();
+
+    [LibraryImport(Library)]
+    private static partial int rl_delete_text(int start, int end);
 
     [LibraryImport(Library)]
     private static partial void rl_callback_handler_install(nint prompt, delegate* unmanaged[Cdecl]<byte*, void> accepted);

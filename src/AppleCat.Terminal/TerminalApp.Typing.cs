@@ -38,11 +38,7 @@ internal sealed partial class TerminalApp
         }
 
         _input.Add(bytes);
-        if (_input.IsWaiting)
-        {
-            // Escape by itself, or the beginning of a key. The rest follows at once, if there is any.
-            _loop.WaitsUntil = Stopwatch.GetTimestamp() + (Stopwatch.Frequency / 20);
-        }
+        _loop.WaitsUntil = _input.WaitsUntil;
     }
 
     private void OnKey(byte[] key, KeyKind kind)

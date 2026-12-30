@@ -107,9 +107,16 @@ internal static unsafe partial class Native
         const string All = "LC_ALL";
         if (NameOfUtf8() is { Length: > 0 } name)
         {
+            var usual = Environment.GetEnvironmentVariable(All);
             _ = setenv(All, name, 1);
-            action();
-            _ = Environment.GetEnvironmentVariable(All) is { } usual ? setenv(All, usual, 1) : unsetenv(All);
+            try
+            {
+                action();
+            }
+            finally
+            {
+                _ = usual is null ? unsetenv(All) : setenv(All, usual, 1);
+            }
         }
         else
         {

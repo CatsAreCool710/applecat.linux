@@ -54,7 +54,7 @@ internal sealed class WriteBox : ITextBox
         View.Margin(4);
         _buffer = View.GetBuffer();
         Writing = new Writing(app, dialogs, this);
-        speller.Mark(View);
+        speller.Mark(View, () => new("_Send", () => Send()) { CanRun = Text.Length > 0 });
         _buffer.OnChanged += (_, _) =>
         {
             var before = _letters;

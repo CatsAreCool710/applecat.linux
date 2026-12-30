@@ -226,8 +226,9 @@ internal sealed class ExtensionTalk(ChatApp app, Func<string, string, Cancellati
             return;
         }
 
-        tell(await WhileAsync($"Getting the {(needs.Count == 1 ? "library" : "libraries")} {Wording.Names(needs)} from AppleCat's site. To cancel, press Escape.",
-            stop => app.Catalog.InstallAsync(package, loads: true, replaces: why is not null, stop)) ?? $"{info.Name} installed{(all.Find(info.Name) is null ? "" : " and loaded")}");
+        // Only what comes from the site takes long enough to stop it.
+        Task<string?> Install(CancellationToken stop) => app.Catalog.InstallAsync(package, loads: true, replaces: why is not null, stop);
+        tell((needs.Count == 0 ? await Install(default) : await WhileAsync($"Getting the {(needs.Count == 1 ? "library" : "libraries")} {Wording.Names(needs)} from AppleCat's site. To cancel, press Escape.", Install)) ?? $"{info.Name} installed{(all.Find(info.Name) is null ? "" : " and loaded")}");
     }
 
     /// <summary>Does something that takes a while, and stops it when the user leaves the question that is open meanwhile.</summary>

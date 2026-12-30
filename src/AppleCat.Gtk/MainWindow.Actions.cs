@@ -412,6 +412,8 @@ internal sealed partial class MainWindow
 
     // ---- The message box.
 
+    public Task SendAsync() => RunAsync(_box.Writing.SendAsync());
+
     public void Insert(string text) => _box.Writing.InsertName(text);
 
     public void InsertAsIs(string text) => _box.Writing.GoOnWith(text);
@@ -443,16 +445,7 @@ internal sealed partial class MainWindow
 
     private void OnUploaded(Conversation where, string link)
     {
-        // Another channel of the same buffer can be the one that is typed to.
-        if (All.Select(w => w.PaneOf(where)).FirstOrDefault(p => p?.Shown == where) is { } pane)
-        {
-            pane.Box.Writing.InsertText(link);
-        }
-        else
-        {
-            Writing.AddTo(where, link);
-        }
-
+        Writing.AddTo(where, link);
         Say($"The link is in the message box{(where == _app.Current ? "" : " of " + where.Title)}");
     }
 
@@ -488,7 +481,7 @@ internal sealed partial class MainWindow
 
     public async Task RestoreAsync()
     {
-        if (await ScriptEditor.MayCloseAllAsync(this, static () => { }) && await MorePages.RestoreAsync(this, _folder, LinuxSecrets.Open))
+        if (await ScriptEditor.MayCloseAllAsync(this, static () => { }) && await MorePages.RestoreAsync(this, _folder, LinuxSecrets.Open, _app.Settings.AgreedLimits))
         {
             Main.StartsAgain = true;
             await LeaveAsync();
@@ -497,7 +490,7 @@ internal sealed partial class MainWindow
 
     public async Task RestoreAsync(string path, string password)
     {
-        await Backup.PrepareAsync(path, _folder, password, LinuxSecrets.Open);
+        await Backup.PrepareAsync(path, _folder, password, LinuxSecrets.Open, _app.Settings.AgreedLimits);
         Main.StartsAgain = true;
         Widgets.Later(() => _ = LeaveAsync());
     }

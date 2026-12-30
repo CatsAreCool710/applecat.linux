@@ -188,6 +188,7 @@ internal sealed class ChatPane : IDisposable
     /// <summary>Lets go of everything that it listens to.</summary>
     public void Dispose()
     {
+        Box.Writing.Stop();
         Around.Dispose();
         Marks.Dispose();
     }
