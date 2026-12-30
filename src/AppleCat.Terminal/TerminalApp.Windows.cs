@@ -334,6 +334,8 @@ internal sealed partial class TerminalApp
             case "guide":
                 _ = ReadGuideAsync(typed.Rest);
                 return Done();
+            case "script" or "plugin" when !typed.IsHushed && _extensions.Own(typed) is { } asked:
+                return asked;
             case "nick" when typed.Rest.Length == 0:
                 Tell("Your nick is " + (NetworkHere is { IsConnected: true } there ? there.Nick : UsualNick));
                 return Done();

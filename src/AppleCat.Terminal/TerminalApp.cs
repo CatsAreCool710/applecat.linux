@@ -65,6 +65,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
     private readonly Queue<CertificateQuestion> _certificates = new();
     private readonly ChannelLists _channelLists;
     private readonly DetachedAway _detached;
+    private readonly ExtensionTalk _extensions;
 
     /// <summary>The first and last line of each conversation that were written, to go on from there.</summary>
     private readonly System.Runtime.CompilerServices.ConditionalWeakTable<Conversation, WrittenLines> _written = [];
@@ -125,6 +126,8 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         _detached = new(_app);
         _app.IsActive = true;
         _app.Client = this;
+        _extensions = new(_app, (question, label, cancel) => _questions.AnswerAsync(question, label, cancel: cancel), question => _questions.AgreesAsync(question, isRisky: true), Tell, Write,
+            command => Commands.TypedAsync(_app, Here, command), DoAfterAsync);
         _app.MayOpen = () => !_questions.IsAsking && _questions.Written.Trim().Length == 0;
         _app.PropertyChanged += (_, e) =>
         {

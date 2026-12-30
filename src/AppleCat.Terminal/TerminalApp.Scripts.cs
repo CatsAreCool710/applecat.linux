@@ -302,6 +302,6 @@ internal sealed partial class TerminalApp
     private static string Choices(IEnumerable<string> titles) => string.Join('\n', titles.Select((t, i) => $"{i + 1}. {Name(t)}"));
 
     /// <summary>The place that a number stands for, or null.</summary>
-    private static int? Numbered(string? answer, int count) =>
+    internal static int? Numbered(string? answer, int count) =>
         int.TryParse(answer, NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number >= 1 && number <= count ? number - 1 : null;
 }

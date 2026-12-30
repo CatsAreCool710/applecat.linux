@@ -120,7 +120,7 @@ internal sealed class DialogWindow
         middle.Append(_stack);
         var buttons = Widgets.Row(6).Margin(12, 8);
         buttons.Halign = Gtk.Align.End;
-        var cancel = Widgets.Button(_pages.IsReading ? "_Close" : "Cancel", () => _ = CloseAsync());
+        var cancel = Widgets.Button(_pages.IsReading ? _pages.Leave : "Cancel", () => _ = CloseAsync());
         buttons.Append(cancel);
         foreach (var extra in Enumerable.Reverse(_pages.Extras))
         {

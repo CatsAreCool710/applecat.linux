@@ -796,50 +796,5 @@ internal sealed partial class TerminalApp : IClientActions
         }
     }
 
-    private async Task InstallAsync(string path)
-    {
-        ExtensionPackage package;
-        try
-        {
-            package = ExtensionPackage.Open(path);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
-        {
-            Tell(e.Message);
-            return;
-        }
-
-        var info = package.Info;
-        var problem = _app.Extensions.WhyNot(package);
-        Write($"{info.Name} {info.Version}, {info.Kind}. {info.About}");
-        Write($"Author: {(info.Author.Length > 0 ? info.Author : "not given")}. License: {(info.License.Length > 0 ? info.License : "not given")}");
-        Write("Uses: " + (info.IsPlugin ? "anything, as every plugin can" : package.Uses.Count == 0 ? "nothing outside AppleCat" : string.Join(", ", package.Uses)));
-        if (info.Places.Length > 0)
-        {
-            Write(info.Places);
-        }
-
-        foreach (var library in info.Libraries.Where(l => _app.Extensions.WhyNoLibrary(l) is not null))
-        {
-            Write($"Gets the library {library.Name} from AppleCat's site, which it needs");
-        }
-
-        foreach (var file in info.Files)
-        {
-            Write($"Comes with {file}");
-        }
-
-        if (problem is not null)
-        {
-            Tell($"It can't be installed: {problem}");
-            return;
-        }
-
-        if (!await _questions.AgreesAsync($"These details come from the package, and nobody has checked them. Only install what you trust. {(_app.Extensions.Has(package) ? "Replace the one you have with" : info.IsLibrary ? "Install" : "Install and load")} {info.Name}?", isRisky: true))
-        {
-            return;
-        }
-
-        Tell(await _app.Catalog.InstallAsync(package, loads: true) ?? $"{info.Name} installed{(_app.Extensions.Find(info.Name) is null ? "" : " and loaded")}");
-    }
+    private Task InstallAsync(string path) => _extensions.InstallAsync(path);
 }

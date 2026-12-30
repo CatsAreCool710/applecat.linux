@@ -9,7 +9,7 @@ AppleCat is updated the way you installed it. It doesn't replace itself.
 
 After an update, AppleCat shows what is new when it starts. What's new, in the Help menu, shows it at any time. Show what's new after an update, on the General page of Settings, turns off that it opens by itself.
 
-Scripts and plugins have a check of their own, on the Updates tab of the General page: never, when AppleCat starts, every day or every week. When some of yours have a newer version, you are told which. Update them in Scripts and plugins, or with `/script update` and `/plugin update`.
+Scripts and plugins have a check of their own, on the Updates tab of the General page: never, when AppleCat starts, every day or every week. When some of yours have a newer version, you are told which. Update them in Scripts and plugins, or with `/script update` and `/plugin update`. What you wrote yourself or changed stays as it is, unless you say otherwise for that one.
 
 Setup in the Help menu has the same check, once a day or never.
 

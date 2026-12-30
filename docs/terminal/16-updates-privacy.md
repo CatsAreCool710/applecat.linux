@@ -9,7 +9,7 @@ AppleCat is updated the way you installed it. It doesn't replace itself.
 
 After an update, AppleCat says what is new when it starts. `/whats_new` shows it at any time, and `/set show_whats_new off` turns off that it comes by itself. `/about` says which version you have.
 
-Scripts and plugins have a check of their own: `/set update_scripts` is `never`, `start`, `daily` or `weekly`. When some of yours have a newer version, you are told which. `/script update` and `/plugin update` update them.
+Scripts and plugins have a check of their own: `/set update_scripts` is `never`, `start`, `daily` or `weekly`. When some of yours have a newer version, you are told which. `/script update` and `/plugin update` update them. What you wrote yourself or changed stays as it is, unless you say otherwise for that one.
 
 ## What others can see
 

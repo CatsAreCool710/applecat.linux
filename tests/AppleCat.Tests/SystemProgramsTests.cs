@@ -23,7 +23,7 @@ namespace AppleCat.Tests;
 
 /// <summary>They change the current folder and PATH, which the whole program has.</summary>
 [CollectionDefinition(nameof(SystemProgramsTests), DisableParallelization = true)]
-public sealed class SystemProgramsCollection;
+public sealed class RunsPrograms;
 
 /// <summary>AppleCat uses the programs of the system, wherever it was started.</summary>
 [Collection(nameof(SystemProgramsTests))]
