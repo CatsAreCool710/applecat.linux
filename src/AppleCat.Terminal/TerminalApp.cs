@@ -717,7 +717,14 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         }
     }
 
-    private string Prompt() => $"[{Wording.Shorten(Screen.Plain(Writes?.Title ?? StatusWindow.Name), 24)}] " + TypingPart();
+    private string Prompt() => PromptFor(Writes) + TypingPart();
+
+    internal static string PromptFor(Conversation? writes)
+    {
+        var name = Screen.Plain(writes?.Title ?? StatusWindow.Name);
+        var network = writes is not null && writes.TalkName != writes.Title ? ", " + Screen.Plain(writes.Network.Title) : "";
+        return $"[{Wording.Shorten(name, Math.Max(4, 24 - network.Length))}{network}] ";
+    }
 
     private void KeepDraft()
     {
