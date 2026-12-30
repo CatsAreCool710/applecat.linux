@@ -702,6 +702,11 @@ internal sealed partial class TerminalApp : IClientActions
 
     async Task<ClientAnswer> IClientActions.RestoreBackupAsync(string path, string password)
     {
+        if (!await MayLeaveAsync())
+        {
+            return new(false, "AppleCat stays open");
+        }
+
         await Backup.PrepareAsync(path, _folder, password, LinuxSecrets.Open, _app.Settings.AgreedLimits);
         StartsAgain = true;
         _ = LeaveSoonAsync();
@@ -735,6 +740,11 @@ internal sealed partial class TerminalApp : IClientActions
                 var password = !contents.HasPasswords ? ""
                     : await _questions.AskAsync("Type the password of the backup, or press Enter to leave saved passwords as they are. It isn't shown.", "Password: ", isSecret: true);
                 if (password is null)
+                {
+                    return;
+                }
+
+                if (!await MayLeaveAsync())
                 {
                     return;
                 }

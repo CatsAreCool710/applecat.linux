@@ -518,7 +518,7 @@ internal sealed partial class MainWindow
 
     public async Task RestoreAsync()
     {
-        if (await ScriptEditor.MayCloseAllAsync(this, static () => { }) && await MorePages.RestoreAsync(this, _folder, LinuxSecrets.Open, _app.Settings.AgreedLimits))
+        if (await ScriptEditor.MayCloseAllAsync(this, static () => { }, _app) && await MorePages.RestoreAsync(this, _folder, LinuxSecrets.Open, _app.Settings.AgreedLimits))
         {
             Main.StartsAgain = true;
             await LeaveAsync();
@@ -722,7 +722,7 @@ internal sealed partial class MainWindow
                 }
             }
 
-            if (!await ScriptEditor.MayCloseAllAsync(this, Present))
+            if (!await ScriptEditor.MayCloseAllAsync(this, Present, _app))
             {
                 return;
             }

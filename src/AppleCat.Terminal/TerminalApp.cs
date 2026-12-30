@@ -248,12 +248,23 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
 
     public IReadOnlyList<string> Networks => Start.NetworksOf(_app);
 
-    public void GoOnIn(AppKind program) => _ = LeaveAsync(program switch
+    public void GoOnIn(AppKind program) => _ = ChangeProgramAsync(program);
+
+    private Task<bool> MayLeaveAsync() =>
+        Forms.Writing.MayLeaveAsync(_app, question => _questions.AgreesAsync(question, isRisky: true));
+
+    private async Task ChangeProgramAsync(AppKind program)
     {
-        AppKind.Desktop => "Going on in the desktop version",
-        AppKind.Terminal => "Going on in another terminal",
-        _ => "Going on in another AppleCat",
-    });
+        if (!_isLeaving && await MayLeaveAsync())
+        {
+            await LeaveAsync(program switch
+            {
+                AppKind.Desktop => "Going on in the desktop version",
+                AppKind.Terminal => "Going on in another terminal",
+                _ => "Going on in another AppleCat",
+            });
+        }
+    }
 
     public void SwitchQuiet()
     {

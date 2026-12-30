@@ -288,7 +288,7 @@ internal sealed partial class TerminalApp
                     isPasted |= written.IsCommandPasted;
                     break;
                 case (PasteChoice.Upload or PasteChoice.Site) and var where:
-                    if (!await (where == PasteChoice.Site ? _app.Uploads.PasteAsync(here, text) : _app.Uploads.SendTextAsync(here, text)))
+                    await Forms.Writing.SendLongAsync(here, text, where, () =>
                     {
                         if (!PutBack())
                         {
@@ -296,7 +296,7 @@ internal sealed partial class TerminalApp
                             _app.KeepUnsent(here, text);
                             RefreshHistory();
                         }
-                    }
+                    });
 
                     return;
             }
@@ -359,7 +359,7 @@ internal sealed partial class TerminalApp
             {
                 _questions.Message = written;
             }
-            else if (_shown != buffer && buffer.Draft.Length == 0)
+            else if (_shown != buffer && !buffer.IsClosed && buffer.Draft.Length == 0)
             {
                 KeepDraft(buffer, written);
             }

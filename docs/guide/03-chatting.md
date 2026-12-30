@@ -87,6 +87,8 @@ AppleCat has to be running and connected at that time. When it wasn't, and more 
 
 ## Long texts
 
+If you close AppleCat while a long text is still on its way to the site, it comes back as a draft the next time you start. Where AppleCat can't keep a draft, it asks before closing.
+
 When what you send would make five messages or more, AppleCat asks first. One very long line counts too, as it has to be broken into several messages, and so do commands such as `/me` with many lines after them. You can choose to:
 
 - upload it as a text file and send the link, when the server takes files or you have an upload site of your own. AppleCat says where it goes. This isn't offered in an encrypted chat, as everyone with the link could read it.

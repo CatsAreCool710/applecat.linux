@@ -26,6 +26,9 @@ namespace AppleCat.Tests;
 /// <summary>What the terminal sends for keys, and what a key is called.</summary>
 public sealed class TypingTests
 {
+    [Fact]
+    public void Text_being_uploaded_from_the_terminal_is_there_after_a_restart() => WritingTests.Reopen(terminal: true);
+
     private static List<string> Read(bool isOver, params string[] parts)
     {
         var all = new List<string>();

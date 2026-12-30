@@ -81,6 +81,8 @@ AppleCat has to be running and connected at that time. When it wasn't, and more 
 
 ## Long texts
 
+If you close AppleCat while a long text is still on its way to the site, it comes back as a draft the next time you start. Where AppleCat can't keep a draft, it asks before closing.
+
 Pasted lines go into the line you type in, and are only sent when you press Enter. When a text would make five messages or more, AppleCat asks what to do. Answer with a word, or its first letter:
 
 - **`upload`** puts it on the server as a file and sends the link, when the server takes files or you have an upload site of your own.

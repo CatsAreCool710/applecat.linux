@@ -452,7 +452,7 @@ internal sealed partial class TerminalApp
 
     private async Task<bool> QuitAsync(string reason)
     {
-        if (_app.Preferences.AsksBeforeExit && !await _questions.AgreesAsync("Leave AppleCat?"))
+        if ((_app.Preferences.AsksBeforeExit && !await _questions.AgreesAsync("Leave AppleCat?")) || !await MayLeaveAsync())
         {
             return true;
         }
