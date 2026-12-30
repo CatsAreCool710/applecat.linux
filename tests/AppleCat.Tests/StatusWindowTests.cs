@@ -52,6 +52,18 @@ public sealed class StatusWindowTests
     }
 
     [Fact]
+    public void A_terminal_shortcut_does_not_type_an_alias() => OneThread.Run(async () =>
+    {
+        await using var t = new TestApp();
+        var here = t.Network.Server;
+        t.App.Settings.Aliases["markread"] = "/echo typed";
+        Assert.True(await TerminalApp.ShortcutAsync(here, new("markread", "all"), _ => null));
+        Assert.DoesNotContain(here.Lines, l => l.PlainText.Contains("typed", StringComparison.Ordinal));
+        Assert.True(await Commands.TypedAsync(t.App, here, "/markread all"));
+        Assert.Contains(here.Lines, l => l.PlainText.Contains("typed", StringComparison.Ordinal));
+    });
+
+    [Fact]
     public void The_list_says_when_its_description_changes()
     {
         List<string> said = [];

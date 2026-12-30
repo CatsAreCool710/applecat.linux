@@ -129,7 +129,7 @@ internal sealed partial class TerminalApp
 
     private bool Turn(NamedSetting<Preferences> setting)
     {
-        Watch(DoAsync($"/toggle {setting.Name}"));
+        Watch(ShortcutAsync(Here, new("toggle", setting.Name), Own));
         return true;
     }
 

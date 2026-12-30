@@ -279,7 +279,8 @@ internal sealed partial class TerminalApp : IClientActions
         }));
 
         // What is a command of the core gets only a key.
-        void AddCommand(string id, string about, string keys, string command) => Add(id, about, keys, () => Watch(DoAsync(command)));
+        void AddCommand(string id, string about, string keys, string command, string rest = "") =>
+            Add(id, about, keys, () => Watch(ShortcutAsync(Here, new(command, rest), Own)));
 
         _actions.Add(new("next_conversation", "Next buffer", "Alt+Right", () => Go(_status.Neighbor(_shown!, 1), "")) { Also = "Ctrl+N" });
         _actions.Add(new("previous_conversation", "Previous buffer", "Alt+Left", () => Go(_status.Neighbor(_shown!, -1), "")) { Also = "Ctrl+P" });
@@ -339,8 +340,8 @@ internal sealed partial class TerminalApp : IClientActions
             Tell(to.ReplyingTo is null ? "No longer replying" : $"Replying to {line.Sender}: {Wording.Shorten(line.ShownPlainText)}");
         }, () => _shown is not null);
         AddLinks();
-        AddCommand("nick_list", "Nick list", "Alt+N", "/names");
-        AddCommand("say_topic", "Topic", "Alt+T", "/topic");
+        AddCommand("nick_list", "Nick list", "Alt+N", "names");
+        AddCommand("say_topic", "Topic", "Alt+T", "topic");
         Add("first_unread", "First unread message", "Alt+J", () =>
         {
             if (!_app.Finding.GoToFirstUnread(Here))
@@ -348,9 +349,9 @@ internal sealed partial class TerminalApp : IClientActions
                 Tell("Nothing unread here");
             }
         }, () => _shown is not null);
-        AddCommand("mark_all_read", "Mark all as read", "", "/markread all");
+        AddCommand("mark_all_read", "Mark all as read", "", "markread", "all");
         Add("older", "Older messages", "Alt+O", () => Watch(WriteEarlierAsync(_shown!)), () => _shown is not null);
-        AddCommand("say_lag", "Lag", "", "/lag");
+        AddCommand("say_lag", "Lag", "", "lag");
         Add("status", "Status", "Alt+S", TellStatus);
         Add("status_bar", "Status bar on or off", "", () => ShowStatusBar(!ShowsBar));
         AddLooks();
@@ -390,6 +391,9 @@ internal sealed partial class TerminalApp : IClientActions
         Add("about", "About AppleCat", "", () => Tell($"AppleCat {ChatApp.Version} for Linux, in the terminal. Free software under the GNU General Public License, version 3 or later. Your data is in {_folder}"));
         Add("exit", "Quit", "", () => Watch(QuitAsync("")));
     }
+
+    internal static Task<bool> ShortcutAsync(Conversation where, Typed command, Func<Typed, Task<bool>?> own) =>
+        own(command) ?? Commands.RunOwnAsync(where.Network.App, where, command.Name, command.Rest);
 
     private void BindKeys()
     {
