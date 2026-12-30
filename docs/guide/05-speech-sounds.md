@@ -62,7 +62,7 @@ A sound theme says what the sounds sound like, and goes with any profile. Sounds
 
 If your device is missing, Play sounds on says “not connected” beside its name. Say status tells you once. Sounds can go to the usual device until yours is back. AppleCat checks again when a sound plays, at most once every five seconds.
 
-When a lot happens at once, sounds are held back. Different ones can play together, up to four at once. The Flood protection tab has the numbers: the time between two of the same sound, and how many mentions in how many seconds are too many. On the When playing tab, you choose one sound, every sound or none for the mentions and private messages you missed.
+When a lot happens at once, sounds are held back. Different ones can play together, up to four at once. The Flood protection tab has the numbers: the time between two of the same sound, how many different ones may play together, and how many mentions in how many seconds are too many. On the When playing tab, you choose one sound, every sound or none for the mentions and private messages you missed.
 
 ## Notifications
 

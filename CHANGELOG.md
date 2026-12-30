@@ -6,6 +6,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Added
 
+- A setting for how many different sounds may play together. It is on the Flood protection tab under Sounds, and `/set sound_flood_together`. 1 is one sound at a time.
 - Manual pages and shell completion for applecat and applecat-cli
 - Desktop: A description for software centers and icons for different sizes and themes
 - Both guides give the public channel for help

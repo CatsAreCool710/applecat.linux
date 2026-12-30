@@ -40,7 +40,7 @@ If that device is missing, Alt+S tells you once. Sounds can go to the usual devi
 - `/soundtheme` is for what the sounds sound like. [Making a sound theme](sound-themes) has how to make one.
 - `/set sound_background off` plays none while AppleCat is in the background.
 
-When a lot happens at once, sounds are held back. Different ones can play together, up to four at once. `/set -section sound_flood` lists the settings for that.
+When a lot happens at once, sounds are held back. Different ones can play together, up to four at once, and `/set sound_flood_together` changes how many. `/set -section sound_flood` lists all settings for that.
 
 ### Sounds of people
 
