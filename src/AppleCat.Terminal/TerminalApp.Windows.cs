@@ -142,7 +142,7 @@ internal sealed partial class TerminalApp
     /// </summary>
     private void ShowStatus()
     {
-        if (_shown == _status.Window && _app.IsActive)
+        if (_shown == _status.Window && _app.IsActive && _app.IsEndShown())
         {
             _status.MarkRead();
         }

@@ -50,13 +50,59 @@ internal sealed class Pane
     /// The line at the top and how many of its rows are above that, when the user went back. Null at the end,
     /// where new lines come in. What comes before the first line has none.
     /// </summary>
-    public (ChatLine? Line, int Row)? Top { get; set; }
+    public (ChatLine? Line, int Row)? Top
+    {
+        get;
+        set
+        {
+            field = value;
+            if (value is null)
+            {
+                Answer = null;
+                Pending = null;
+                Notice = "";
+                _waiting = 0;
+                HintRows = 0;
+            }
+        }
+    }
 
     /// <summary>The same for what was drawn last, wherever the user is.</summary>
     public (ChatLine? Line, int Row) Drawn { get; set; }
 
     /// <summary>How many lines there are below those that were drawn.</summary>
     public int Below { get; set; }
+
+    public (ChatLine? Line, int Row)? Pending { get; set; }
+
+    /// <summary>The rows of a long answer in its block, up to but not including End.</summary>
+    public (ChatLine? Line, int First, int End)? Answer { get; set; }
+
+    public string Notice { get; set; } = "";
+
+    public int HintRows { get; set; }
+
+    private int _waiting;
+    private long _toldAt;
+
+    /// <summary>Keep the row still between reminders. A message for the user comes through at once.</summary>
+    public bool Arrived(TimeProvider clock, string urgent = "")
+    {
+        if (Top is null)
+        {
+            return false;
+        }
+
+        if (++_waiting > 1 && urgent.Length == 0 && clock.GetElapsedTime(_toldAt) < TimeSpan.FromSeconds(10))
+        {
+            return false;
+        }
+
+        _toldAt = clock.GetTimestamp();
+        Notice = $"{Wording.Count(_waiting, "new message", "new messages")} below, Ctrl+End goes there"
+            + (urgent.Length == 0 ? "" : ". " + urgent);
+        return true;
+    }
 
     /// <summary>How many rows of messages were drawn.</summary>
     public int Rows { get; set; } = 1;

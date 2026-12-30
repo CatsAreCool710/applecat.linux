@@ -43,7 +43,16 @@ internal class WindowDialogs(Func<Gtk.Window> owner, Action<string> say) : IDial
 
     public void Open(Func<IDialogs, Pages> make) => _ = ShowApartAsync(make);
 
-    private static async Task<T> AskAsync<T>(Func<Task<T>> ask)
+    internal static void Changed(ChatApp app, bool asking)
+    {
+        app.HasDialog = asking;
+        if (!asking)
+        {
+            app.LookedAgain();
+        }
+    }
+
+    internal static async Task<T> AskAsync<T>(Func<Task<T>> ask)
     {
         if (_questions++ == 0)
         {
@@ -96,7 +105,7 @@ internal class WindowDialogs(Func<Gtk.Window> owner, Action<string> say) : IDial
             dialog.SetFilters(filters);
         }
 
-        return await PickAsync(dialog.OpenAsync(owner()));
+        return await AskAsync(() => PickAsync(dialog.OpenAsync(owner())));
     }
 
     public async Task<IReadOnlyList<string>> OpenFilesAsync(string title)
@@ -104,7 +113,7 @@ internal class WindowDialogs(Func<Gtk.Window> owner, Action<string> say) : IDial
         using var dialog = Make(title);
         try
         {
-            var picked = await dialog.OpenMultipleAsync(owner());
+            var picked = await AskAsync(() => dialog.OpenMultipleAsync(owner()));
             return picked is null ? [] : [.. Enumerable.Range(0, (int)picked.GetNItems()).Select(i => (picked.GetObject((uint)i) as Gio.File)?.GetPath()).OfType<string>()];
         }
         catch (GLib.GException)
@@ -118,16 +127,16 @@ internal class WindowDialogs(Func<Gtk.Window> owner, Action<string> say) : IDial
     {
         using var dialog = Make(title);
         dialog.SetInitialName(name);
-        return await PickAsync(dialog.SaveAsync(owner()));
+        return await AskAsync(() => PickAsync(dialog.SaveAsync(owner())));
     }
 
     public async Task<string?> OpenFolderAsync(string title)
     {
         using var dialog = Make(title);
-        return await PickAsync(dialog.SelectFolderAsync(owner()));
+        return await AskAsync(() => PickAsync(dialog.SelectFolderAsync(owner())));
     }
 
-    public Task<KeyChord?> AskKeysAsync(string title)
+    public Task<KeyChord?> AskKeysAsync(string title) => AskAsync(() =>
     {
         var answer = new TaskCompletionSource<KeyChord?>(TaskCreationOptions.RunContinuationsAsynchronously);
         var window = Gtk.Window.New();
@@ -172,11 +181,11 @@ internal class WindowDialogs(Func<Gtk.Window> owner, Action<string> say) : IDial
         };
         window.Present();
         return answer.Task;
-    }
+    });
 
     public bool HasColorPicker => true;
 
-    public Task<Rgb?> AskColorAsync(string title, Rgb now) => ColorPicker.AskAsync(owner(), title, now);
+    public Task<Rgb?> AskColorAsync(string title, Rgb now) => AskAsync(() => ColorPicker.AskAsync(owner(), title, now));
 
     public void Say(string text) => say(text);
 

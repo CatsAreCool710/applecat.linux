@@ -40,8 +40,44 @@ internal sealed partial class TerminalApp
     private readonly ConditionalWeakTable<Conversation, Notes> _notes = [];
     private Splits _splits = new();
 
-    private sealed class Notes
+    internal sealed class Notes
     {
+        private sealed record Wrapped(LineLayout Layout, int Width, int Count, List<string> Rows);
+
+        private readonly ConditionalWeakTable<List<string>, Wrapped> _wrapped = [];
+
+        public List<string> Rows(ChatLine? line, LineLayout layout, int width)
+        {
+            var notes = Of(line);
+            if (notes.Count == 0)
+            {
+                return [];
+            }
+
+            if (!_wrapped.TryGetValue(notes, out var saved) || saved.Layout != layout || saved.Width != width || saved.Count != notes.Count)
+            {
+                saved = new(layout, width, notes.Count, [.. notes.SelectMany(n => n.Split('\n')).SelectMany(n => layout.Rows(n.TrimEnd('\r'), width))]);
+                _wrapped.AddOrUpdate(notes, saved);
+            }
+
+            return saved.Rows;
+        }
+
+        public void Add(Pane pane, string text, bool isAnswer, Func<int> height)
+        {
+            var all = pane.Shown?.Lines.LastOrDefault() is { } line ? After.GetOrCreateValue(line) : First;
+            if (all.Count >= 1000)
+            {
+                all.RemoveRange(0, 500);
+                _wrapped.Remove(all);
+            }
+
+            // An answer is one note, even when it fills many screens.
+            var first = isAnswer ? height() : 0;
+            all.Add(text);
+            AfterNote(pane, isAnswer, first, isAnswer ? height() - first : 0);
+        }
+
         public List<string> First { get; } = [];
 
         public ConditionalWeakTable<ChatLine, List<string>> After { get; } = [];
@@ -75,10 +111,11 @@ internal sealed partial class TerminalApp
             // What came in the meantime wasn't written there.
             _display.Add(_layout.Heading(SpokenOf(_shown), _display.Width));
             WriteNew(_shown);
+            _app.LookedAgain();
         }
     }
 
-    private void Note(string text)
+    private void Note(string text, bool isAnswer, bool urgent)
     {
         if (_shown is not { } where)
         {
@@ -86,18 +123,51 @@ internal sealed partial class TerminalApp
         }
 
         var notes = _notes.GetOrCreateValue(where);
-        var all = where.Lines.Count == 0 ? notes.First : notes.After.GetOrCreateValue(where.Lines[^1]);
-        all.Add(text);
-        if (all.Count > 1000)
+        var pane = _splits.Active;
+        var wasAbove = pane.Top is not null;
+        notes.Add(pane, text, isAnswer, () => BlockOf(where, where.Lines.Count - 1, WidthOf(pane)).Count);
+        if (!isAnswer)
         {
-            all.RemoveRange(0, 500);
+            Arrived(pane, urgent ? text : "");
+        }
+        else if (wasAbove && pane.Top is null)
+        {
+            _app.LookedAgain();
+        }
+    }
+
+    internal static void AfterNote(Pane pane, bool isAnswer, int first, int rows)
+    {
+        if (!isAnswer)
+        {
+            return;
         }
 
-        if (_splits.All.FirstOrDefault(p => p.Shown == where) is { } pane)
+        // A list and the question just after it are one answer until the screen is drawn.
+        var line = pane.Shown?.Lines.LastOrDefault();
+        if (pane.Pending is { } start && start.Line == line && start.Row <= first)
         {
-            // An answer is what the user waits for.
-            pane.Top = null;
+            rows += first - start.Row;
+            first = start.Row;
         }
+
+        pane.Top = null;
+        pane.Pending = (line, first);
+        if (rows > pane.Rows)
+        {
+            pane.Top = (line, first);
+            pane.Answer = (line, first, first + rows);
+        }
+    }
+
+    internal static void FollowPosition(ChatApp app, StatusWindow status, Func<Splits> splits, Func<bool> full, Func<ChatLine?> reading)
+    {
+        // When Current changes, the core looks before the terminal has changed panes.
+        bool Above(Conversation where) => splits().All.Any(p => p.Shown == where && p.Top is not null);
+        app.IsEndShown = () => !full() || !Above(status.ViewOf(app.Current));
+        app.IsBeingReadAbove = where => full()
+            ? Above(status.ViewOf(where))
+            : reading() is { } line && where.Lines.Contains(line);
     }
 
     // ---- What is where.
@@ -327,7 +397,8 @@ internal sealed partial class TerminalApp
     private async Task ScrollPageAsync(int step)
     {
         var (pane, where) = (_splits.Active, _shown!);
-        var rows = Math.Max(1, _app.Preferences.ScrollsHalfPages ? pane.Rows / 2 : pane.Rows - 1) * step;
+        var page = pane.Rows - Math.Max(1, pane.HintRows);
+        var rows = Math.Max(1, _app.Preferences.ScrollsHalfPages ? Math.Min(page, pane.Rows / 2) : page) * step;
         if (Scroll(pane, rows) || step > 0)
         {
             return;
@@ -344,7 +415,9 @@ internal sealed partial class TerminalApp
     }
 
     /// <summary>Moves what a pane shows by so many rows, down or, below 0, up. False when it is at the end of that already.</summary>
-    private bool Scroll(Pane pane, int rows)
+    private bool Scroll(Pane pane, int rows) => Scroll(pane, rows, at => BlockOf(pane.Shown!, at, WidthOf(pane)));
+
+    internal static bool Scroll(Pane pane, int rows, Func<int, List<string>> blockAt)
     {
         if (pane.Shown is not { } where || rows == 0)
         {
@@ -363,10 +436,10 @@ internal sealed partial class TerminalApp
         while (row < 0 && at >= 0)
         {
             at--;
-            row += BlockOf(where, at, WidthOf(pane)).Count;
+            row += blockAt(at).Count;
         }
 
-        for (; row > 0 && at < where.Lines.Count && BlockOf(where, at, WidthOf(pane)).Count is var count && row >= count; at++)
+        for (; row > 0 && at < where.Lines.Count && blockAt(at).Count is var count && row >= count; at++)
         {
             row -= count;
         }
@@ -406,7 +479,11 @@ internal sealed partial class TerminalApp
     {
         _splits.Active.Top = null;
         _marksReading = false;
-        if (!IsFull)
+        if (IsFull)
+        {
+            _app.LookedAgain();
+        }
+        else
         {
             Read(1_000_000);
         }
@@ -685,7 +762,7 @@ internal sealed partial class TerminalApp
 
         if (_notes.TryGetValue(where, out var notes))
         {
-            rows.AddRange(notes.Of(line).SelectMany(n => _layout.Rows(n, width)));
+            rows.AddRange(notes.Rows(line, _layout, width));
         }
 
         return rows;
@@ -761,7 +838,13 @@ internal sealed partial class TerminalApp
 
         pane.Rows = count;
         var (width, nicks) = (WidthOf(pane), NickWidthOf(pane));
-        var lines = LinesOf(pane, width, count);
+        var wasAbove = pane.Top is not null;
+        var lines = LinesOf(pane, count, at => BlockOf(pane.Shown!, at, width), text => _layout.Rows(text, width));
+        if (wasAbove && pane.Top is null && pane == _splits.Active)
+        {
+            _app.LookedAgain();
+        }
+
         for (var i = 0; i < count; i++)
         {
             rows[top + i].Add((place.X, lines[i], width));
@@ -799,8 +882,9 @@ internal sealed partial class TerminalApp
     private static string MoreOf(Pane pane) => pane.Below > 0 ? $"-- {Wording.Count(pane.Below, "line", "lines")} more --" : "-- more --";
 
     /// <summary>The rows of messages that a pane has room for. Those of a short conversation are at the bottom.</summary>
-    private List<string> LinesOf(Pane pane, int width, int count)
+    internal static List<string> LinesOf(Pane pane, int count, Func<int, List<string>> blockAt, Func<string, List<string>>? wrap = null)
     {
+        pane.Pending = null;
         var rows = new List<string>();
         if (pane.Shown is { } where)
         {
@@ -810,14 +894,17 @@ internal sealed partial class TerminalApp
                 var at = from;
                 for (; at < where.Lines.Count && rows.Count < count; at++)
                 {
-                    var block = BlockOf(where, at, width);
+                    var block = blockAt(at);
                     rows.AddRange(at == from ? block.Skip(Math.Min(top.Row, Math.Max(0, block.Count - 1))) : block);
                 }
 
                 if (at < where.Lines.Count || rows.Count > count)
                 {
                     (pane.Drawn, pane.Below) = (top, where.Lines.Count - at);
-                    rows.RemoveRange(count, rows.Count - count);
+                    var hints = Hints(pane, count, top, wrap ?? (text => [text]));
+                    pane.HintRows = hints.Count;
+                    rows.RemoveRange(count - hints.Count, rows.Count - count + hints.Count);
+                    rows.AddRange(hints);
                     return rows;
                 }
             }
@@ -829,7 +916,7 @@ internal sealed partial class TerminalApp
             while (rows.Count < count && first >= 0)
             {
                 first--;
-                rows.InsertRange(0, BlockOf(where, first, width));
+                rows.InsertRange(0, blockAt(first));
             }
 
             var above = Math.Max(0, rows.Count - count);
@@ -839,6 +926,33 @@ internal sealed partial class TerminalApp
 
         rows.InsertRange(0, Enumerable.Repeat("", count - rows.Count));
         return rows;
+    }
+
+    private static List<string> Hints(Pane pane, int count, (ChatLine? Line, int Row) top, Func<string, List<string>> wrap)
+    {
+        List<string> hints = [];
+        if (count < 2)
+        {
+            return hints;
+        }
+
+        // Leave at least the first row of the message in place, even in a very small split.
+        var answer = pane.Answer;
+        var left = answer is { } a && a.Line == top.Line && top.Row >= a.First ? a.End - top.Row : 0;
+        if (pane.Notice.Length > 0)
+        {
+            hints.AddRange(wrap(pane.Notice).Take(count - (left > count ? 2 : 1)));
+        }
+
+        if (left > count - hints.Count && count - hints.Count > 1)
+        {
+            var room = count - hints.Count;
+            List<string> More(int rows) => wrap($"{Wording.Count(left - room + rows, "more row", "more rows")}, Page down goes on");
+            var more = More(1);
+            hints.InsertRange(0, more.Count == 1 ? more : More(Math.Min(room - 1, more.Count)).Take(room - 1));
+        }
+
+        return hints;
     }
 
     // ---- The status bar and the top line.
@@ -858,7 +972,7 @@ internal sealed partial class TerminalApp
         }
 
         var (network, open, talk) = (NetworkHere, _shown!, Writes!);
-        foreach (var part in parts)
+        foreach (var part in parts.OrderByDescending(part => part == "more"))
         {
             switch (part)
             {

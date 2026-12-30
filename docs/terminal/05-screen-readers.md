@@ -40,7 +40,7 @@ If something reads badly with yours, that is a bug. [Troubleshooting](troublesho
 
 Mentions, private messages and whatever else you have notifications on for are told by the program that also keeps them, so you hear each one once and can read it again later. Which one that is depends on where you are:
 
-- **In AppleCat,** those in the open buffer are on the screen. Those from other buffers go to Fenrir, if it runs in this terminal or on this console.
+- **In AppleCat,** messages at the end of the open buffer are on the screen when you're there. Those below the screen or in other buffers go to Fenrir, if it runs in this terminal or on this console.
 - **In another window of tmux or GNU Screen,** they go to Fenrir if it runs in this terminal, and otherwise to the notifications of the desktop.
 - **In another window of the desktop,** they are notifications of the desktop, which Orca and Cthulhu read.
 - **On a text console,** they go to Fenrir.
@@ -70,6 +70,8 @@ The terminal says whether it is in front, or else the desktop does. In GNU Scree
 With no screen reader running, AppleCat is silent. `/set speech_fallback_voice on` turns on a voice for that, which also speaks what is on the screen. It comes from Speech Dispatcher, and is off at first. It speaks whenever AppleCat reaches neither Fenrir, Orca nor Cthulhu directly, so leave it off with another screen reader or an older Orca, or both speak. `voice`, `voice_speed`, `voice_pitch` and `voice_volume` say how it sounds.
 
 ## Reading messages
+
+While you read back in the layout with windows, the screen keeps your place. A count tells you when new messages arrive, then at most once every ten seconds as more come. You still get mentions and private messages in full. Alt+S tells you if there is more below. Press Ctrl+End to catch up, or Page down to read on through a long answer.
 
 - **Alt+Up and Alt+Down** read message by message, and Alt+Home and Alt+End the first and last one.
 - **Alt+Shift+Up and Alt+Shift+Down** read the mentions of you, **Alt+Shift+Left and Alt+Shift+Right** the messages of the same person, and **Alt+Shift+Page up and Alt+Shift+Page down** those with a link.

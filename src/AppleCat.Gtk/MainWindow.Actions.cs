@@ -438,8 +438,9 @@ internal sealed partial class MainWindow
 
         async Task PasteAsync()
         {
+            var where = Shown;
             var (paths, picture) = await Files.ReadAsync(clipboard);
-            await (picture is null ? _actions.OfferAsync(paths) : _actions.OfferPictureAsync(picture));
+            await (picture is null ? _actions.OfferAsync(where, paths) : _actions.OfferPictureAsync(where, picture));
         }
     }
 

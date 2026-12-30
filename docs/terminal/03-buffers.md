@@ -19,6 +19,10 @@ You see the open buffer, and what is said about the others: mentions, private me
 
 Page up and Page down go back and forth in the messages, and load older ones at the beginning. Ctrl+End goes to the newest. Alt+J goes to the first message you haven't read. `/set scroll_half_pages on` makes a page half as long.
 
+In the layout with windows, new messages stay unread while you look back. The first one brings a count below the messages. As more come, the count changes at most once every ten seconds. Mentions and private messages come through in full. Alt+S tells you when there is more below. Page down to the end or press Ctrl+End to catch up. Sending a message takes you there too.
+
+A long answer starts at the top. The last row tells you how much is left. Use Page down to read on.
+
 To go message by message, use Alt+Up and Alt+Down, and Alt+Home and Alt+End for the first and last one. [History and logs](history) has searching.
 
 `/unread` says which buffers have something new, `/catchup` reads what you haven't read here, and `/markread` marks it as read. `/markread -all` does so everywhere.

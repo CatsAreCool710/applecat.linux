@@ -439,7 +439,8 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
         var pane = _pane;
         return new(_app.Preferences, WindowColors.Of(_app.Preferences, _theme.IsSystemDark), line => pane.Shown is null ? null : ChatApp.HomeOf(pane.Shown, line), (target, line) =>
         {
-            Widgets.Later(() => _ = RunAsync(_actions.OpenTargetAsync(target, line)));
+            var home = pane.Shown is { } shown ? ChatApp.HomeOf(shown, line) : null;
+            Widgets.Later(() => _ = RunAsync(_actions.OpenTargetAsync(target, line, home)));
             return true;
         }, picture => Widgets.Later(() => _actions.Enlarge(picture)), () => pane.Shown?.Found)
         { Width = () => pane.Messages.Rows.View.GetWidth() };
@@ -543,7 +544,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
     private void ListenToAll()
     {
         _app.Client = _actions;
-        _app.MayOpen = () => Front._box.Text.Trim().Length == 0;
+        _app.MayOpen = () => !IsAsking && Front._box.Text.Trim().Length == 0;
         _app.IsBeingReadAbove = c => All.Any(w => w._panes.Exists(p => p.Messages.IsReadingAbove(c)));
         _app.PropertyChanged += (_, e) =>
         {
@@ -572,7 +573,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
         // What is said in a dialog answers no command, so it isn't a line in the messages.
         Asking += isAsking =>
         {
-            _app.HasDialog = isAsking;
+            WindowDialogs.Changed(_app, isAsking);
             if (!isAsking && _toOpen.Count > 0)
             {
                 Widgets.Later(() => _ = RunAsync(OpenWaitingAsync()));
@@ -758,7 +759,11 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
         var pane = _pane;
         _box.Moved += () => In(pane, ShowPreview);
         _messages.PlaceChanged += () => In(pane, ShowJumps);
-        _messages.Chosen += _ => _actions.ChooseMessage();
+        _messages.Chosen += line =>
+        {
+            Enter(pane);
+            _actions.ChooseMessage(line);
+        };
         _messages.OlderWanted += isAsked => _ = RunAsync(LoadOlderAsync(pane, isAsked));
         _box.Writing.Sending += _messages.Answering;
         _box.Writing.Sent += _messages.Answered;
