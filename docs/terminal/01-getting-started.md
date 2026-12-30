@@ -4,7 +4,7 @@
 
 ## Installing
 
-On Arch Linux, there are packages for the terminal version alone, for the desktop version, and for both together. They are in [applecat-pkgbuilds](https://github.com/CatsAreCool710/applecat-pkgbuilds). For other systems, the [releases](https://github.com/CatsAreCool710/applecat.linux/releases) have an archive to unpack. Look under **Assets** for `applecat-cli`. The name ends in `x86_64.tar.gz` for x86-64 or `aarch64.tar.gz` for Arm64.
+On Arch Linux, there are packages for the terminal version alone, for the desktop version, and for both together. They are in [applecat-pkgbuilds](https://github.com/CatsAreCool710/applecat-pkgbuilds). For other systems, the [releases](https://github.com/CatsAreCool710/applecat.linux/releases) have an archive to unpack. Look under **Assets** for `applecat-cli`. The name ends in `x86_64.tar.gz` for x86-64 or `aarch64.tar.gz` for Arm64. The downloads need glibc 2.34 or later. For Alpine Linux or Void Linux with musl, use a build made for musl.
 
 If IRC itself is new to you, [IRC basics](irc-basics) explains the words and the few commands that everybody uses.
 

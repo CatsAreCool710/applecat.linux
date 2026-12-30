@@ -2,6 +2,8 @@
 
 A sound theme is a zip file with sounds in it, which anyone can add to AppleCat.
 
+`/soundtheme default` goes back to the sounds that come with AppleCat.
+
 ## The easy way
 
 1. Give events files of your own: `/set sound_file.mention ~/Sounds/bell.wav`. Do that for as many as you like.

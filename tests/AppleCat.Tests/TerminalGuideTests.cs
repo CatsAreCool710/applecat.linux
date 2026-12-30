@@ -59,6 +59,36 @@ public sealed partial class TerminalGuideTests
     }
 
     [Fact]
+    public void The_sections_named_in_the_guide_exist() => OneThread.Run(async () =>
+    {
+        await using var app = new TestApp();
+        app.App.Client = new Client();
+        app.App.SystemSettings = TerminalOptions.All;
+        var sections = SettingSections.In(app.App);
+        // In the rendered text, a word after the example /set -section alone looks like a section name.
+        var assembly = typeof(Guide).Assembly;
+        var chapters = assembly.GetManifestResourceNames().Where(n => n.StartsWith("Guide/", StringComparison.Ordinal)).ToArray();
+        Assert.Equal(Guide.Chapters.Count, chapters.Length);
+        foreach (var chapter in chapters)
+        {
+            using var reader = new StreamReader(assembly.GetManifestResourceStream(chapter)!);
+            var text = await reader.ReadToEndAsync(TestContext.Current.CancellationToken);
+            foreach (Match m in Section().Matches(text))
+                Assert.Contains(m.Groups[1].Value, sections);
+        }
+    });
+
+    [GeneratedRegex(@"/set -section ([a-z_]+)")]
+    private static partial Regex Section();
+
+    [Fact]
+    public void The_examples_turn_muting_off_and_restore_the_usual_sounds()
+    {
+        Assert.Contains("/chanset muted off", Guide.Named("buffers")!.Text, StringComparison.Ordinal);
+        Assert.Contains("/soundtheme default", Guide.Named("sound-themes")!.Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void The_help_channel_has_its_address_in_the_text()
     {
         var chapter = Assert.Single(Guide.Chapters, c => c.Name == "troubleshooting");

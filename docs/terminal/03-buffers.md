@@ -39,7 +39,7 @@ To go message by message, use Alt+Up and Alt+Down, and Alt+Home and Alt+End for 
 
 ## Settings of one buffer
 
-`/chanset` lists what can be different in the open buffer, and `/chanset muted on` changes one. `/chanset -default muted` puts it back.
+`/chanset` lists what can be different in the open buffer, and `/chanset muted on` changes one. `/chanset muted off` turns muting off.
 
 ## Several channels in one buffer
 
