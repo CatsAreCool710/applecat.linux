@@ -233,10 +233,13 @@ public sealed class DeliveryTests : IDisposable
     public void A_terminal_gets_a_notification_as_it_knows_it()
     {
         static string Notify(Multiplexer inside, string term) => Abilities.Notify("ann;\e", "hi; \nyou", inside, v => v == "TERM" ? term : null);
-        Assert.Equal("\e]9;ann;: hi; you\a", Notify(Multiplexer.None, "xterm-kitty"));
+        Assert.Equal("\e]9;AppleCat: ann;: hi; you\a", Notify(Multiplexer.None, "xterm-kitty"));
         Assert.Equal("\e]777;notify;ann,;hi; you\a", Notify(Multiplexer.None, "foot"));
-        Assert.Equal("\ePtmux;\e\e]9;ann;: hi; you\a\e\\", Notify(Multiplexer.Tmux, "tmux-256color"));
-        Assert.Equal("\eP\e]9;ann;: hi; you\a\e\\", Notify(Multiplexer.Screen, "screen"));
+        Assert.Equal("\ePtmux;\e\e]9;AppleCat: ann;: hi; you\a\e\\", Notify(Multiplexer.Tmux, "tmux-256color"));
+        Assert.Equal("\eP\e]9;AppleCat: ann;: hi; you\a\e\\", Notify(Multiplexer.Screen, "screen"));
+
+        // Whatever someone is called, it doesn't begin with a number.
+        Assert.All(["7;name", "4;1;50", "\e7;name"], nick => Assert.StartsWith("\e]9;AppleCat: ", Abilities.Notify(nick, "7;hi", Multiplexer.None, _ => null), StringComparison.Ordinal));
     }
 
     private static ChatLine Line(Levels level, bool isMention = false, bool isEncrypted = false) =>

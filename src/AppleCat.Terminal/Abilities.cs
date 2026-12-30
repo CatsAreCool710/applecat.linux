@@ -244,14 +244,15 @@ internal sealed record Abilities
 
     /// <summary>
     /// Has the terminal show a notification. There are two ways to say it, and each terminal knows one of them at
-    /// most. One that knows neither shows nothing.
+    /// most. One that knows neither shows nothing. The second way begins with AppleCat, since some terminals take a
+    /// number at its start for something else.
     /// </summary>
     public static string Notify(string title, string text, Multiplexer inside, Func<string, string?> variable)
     {
         static string Plain(string text) => new([.. text.Where(c => !char.IsControl(c))]);
         var term = variable("TERM") ?? "";
         var hasTitle = !string.IsNullOrEmpty(variable("VTE_VERSION")) || term.StartsWith("rxvt", StringComparison.Ordinal) || term.StartsWith("foot", StringComparison.Ordinal);
-        var code = hasTitle ? $"\e]777;notify;{Plain(title).Replace(';', ',')};{Plain(text)}\a" : $"\e]9;{Plain(title)}: {Plain(text)}\a";
+        var code = hasTitle ? $"\e]777;notify;{Plain(title).Replace(';', ',')};{Plain(text)}\a" : $"\e]9;AppleCat: {Plain(title)}: {Plain(text)}\a";
         return inside switch
         {
             Multiplexer.Screen => string.Concat(code.Chunk(200).Select(part => $"\eP{new string(part)}\e\\")),
