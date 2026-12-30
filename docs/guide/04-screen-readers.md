@@ -36,7 +36,7 @@ Each message is one item, read in one go: who, what, and whatever else you chose
 - Typing goes on in the message box, so you can start to answer from the list.
 - Enter opens a link in the message, or lets you choose when there are several. On a message without one, it opens the menu.
 - When new messages come while you read older ones, you stay where you are.
-- F4 opens the message as text, to go through by word and letter. Ctrl+Shift+Y opens all messages of the buffer that way.
+- F4 opens the message as text, to go through by word and letter. Ctrl+Shift+Y opens all messages of the buffer that way. Both keep the formatting, full links and emoji, even if you have chosen to hear less. Ask your screen reader for the attributes of a word to find out if it is bold, struck out or colored.
 
 ## Without leaving the message box
 

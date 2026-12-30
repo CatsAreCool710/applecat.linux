@@ -157,6 +157,7 @@ public sealed class WidgetTests(ITestOutputHelper output)
             CheckTopic();
             CheckSuggestions(test, box, loop);
             CheckButtons(look);
+            CheckReadings(test);
             var above = CloseWhileReading(test, list);
             Settle(loop);
             var rows = ChangeBuffers(test, loop, box, look);
@@ -271,6 +272,42 @@ public sealed class WidgetTests(ITestOutputHelper output)
         finally
         {
             Gtk.Widget.SetDefaultDirection(direction);
+        }
+    }
+
+    private static void CheckReadings(TestApp test)
+    {
+        var window = new TestWindow(test.App);
+        using var actions = new ChatActions(test.App, window);
+        var line = new ChatLine(test.App.Wording)
+        {
+            Kind = LineKind.Message,
+            Sender = "ann",
+            Time = test.App.Clock.GetUtcNow(),
+            Text = "\U0001F408 \u0002tea\u0002 at \u001efive\u001e \u000304six\u000f",
+        };
+        actions.View(line);
+        var form = Assert.Single(Assert.Single(Assert.Single(window.Opened).All).Tabs);
+        var view = new FormView(form, () => { }, task => task);
+        try
+        {
+            var buffer = Assert.Single(Inside(view.Widget).OfType<Gtk.TextView>()).GetBuffer();
+            var tags = new List<Gtk.TextTag>();
+            buffer.GetTagTable().Foreach(tags.Add);
+            bool Marked(int start, Func<Gtk.TextTag, bool> has)
+            {
+                buffer.GetIterAtOffset(out var at, start);
+                return tags.Any(t => has(t) && at.HasTag(t));
+            }
+
+            Assert.True(Marked(2, t => t.WeightSet));
+            Assert.False(Marked(5, t => t.WeightSet));
+            Assert.True(Marked(9, t => t.Strikethrough));
+            Assert.True(Marked(14, t => t.ForegroundSet && t.BackgroundSet));
+        }
+        finally
+        {
+            Widgets.TakeApart(view.Widget);
         }
     }
 

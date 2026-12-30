@@ -249,6 +249,7 @@ internal sealed class FormView
             buffer.SetText(field.Value, -1);
             if (field.IsReadOnly)
             {
+                TextWindow.Format(buffer, field.Parts);
                 buffer.GetStartIter(out var start);
                 buffer.PlaceCursor(start);
             }

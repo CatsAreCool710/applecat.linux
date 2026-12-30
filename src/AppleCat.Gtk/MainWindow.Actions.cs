@@ -495,9 +495,9 @@ internal sealed partial class MainWindow
 
     // ---- Other windows.
 
-    public void ShowText(string title, string text, bool startsAtEnd = false)
+    public void ShowText(string title, string text, bool startsAtEnd = false, IReadOnlyList<AppleCat.Irc.Text.TextSpan>? parts = null)
     {
-        var window = new TextWindow(_window, title, text, startsAtEnd).Window;
+        var window = new TextWindow(_window, title, text, startsAtEnd, parts).Window;
         if (Activity.IsAny)
         {
             window.Present();

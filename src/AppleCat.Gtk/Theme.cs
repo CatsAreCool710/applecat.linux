@@ -270,7 +270,15 @@ internal sealed partial class Theme
         rule("button:checked:focus:focus-visible, button.suggested-action:focus:focus-visible", $"outline-color: {Hex(c.AccentText)}; outline-offset: -4px;");
     }
 
-    private static string Hex(Rgb c) => string.Create(CultureInfo.InvariantCulture, $"#{c.R:x2}{c.G:x2}{c.B:x2}");
+    /// <summary>The colors and formatting of messages in a text field.</summary>
+    internal static (LineComposer Composer, WindowColors Colors) ForReading()
+    {
+        var p = Now?._rows?.Shown ?? new Preferences();
+        var colors = ColorsOf(p);
+        return (new(p, hasColors: true, colors.Back), colors);
+    }
+
+    internal static string Hex(Rgb c) => string.Create(CultureInfo.InvariantCulture, $"#{c.R:x2}{c.G:x2}{c.B:x2}");
 
     private static string Number(double value) => value.ToString("0.###", CultureInfo.InvariantCulture);
 
