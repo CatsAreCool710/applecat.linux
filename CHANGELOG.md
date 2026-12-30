@@ -286,6 +286,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Fixed
 
+- Lines that were there before a channel was put into a buffer with others name their channel too, with the network when there are several
 - Choosing a channel link still joins it on its own network after switching buffers
 - Desktop: Show picture lets you choose from all the pictures below a message
 - Desktop: An emoji or a color no longer goes into a chat that opened while you were choosing it
