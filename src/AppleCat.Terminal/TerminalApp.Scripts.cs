@@ -48,7 +48,7 @@ internal sealed partial class TerminalApp
     {
         if (!list.IsOpen)
         {
-            _ = ShowListAsync(list);
+            Watch(ShowListAsync(list));
         }
 
         return true;
@@ -58,7 +58,7 @@ internal sealed partial class TerminalApp
     {
         if (!screen.IsOpen)
         {
-            _ = ShowScreenAsync(screen);
+            Watch(ShowScreenAsync(screen));
         }
 
         return true;

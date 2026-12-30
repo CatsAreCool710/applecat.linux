@@ -156,7 +156,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         _app.Extensions.Changed += BindKeys;
         _app.WhoisArrived += (network, whois) => Tell(string.Join('\n', network.DescribeWhois(whois)));
         _app.WindowAsked += OnWindowAsked;
-        _app.LineAsked += (where, line) => _ = ShowFromAsync(where, line);
+        _app.LineAsked += (where, line) => Watch(ShowFromAsync(where, line));
         _app.RawLine += (network, line) => Write($"{network.Title} {(line.IsFromServer ? "received" : "sent")}: {line.Line}", isAnswer: false);
         _app.CertificateAsked += question =>
         {
@@ -213,8 +213,8 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
             Display.Send(Screen.AskBackground);
         }
 
-        _ = _readers.WatchAsync();
-        _ = _where.WatchAsync();
+        Watch(_readers.WatchAsync());
+        Watch(_where.WatchAsync());
         if (_opened.Problem is { } problem)
         {
             Tell(problem.Replace("\n\n", ". ", StringComparison.Ordinal));
@@ -258,7 +258,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
 
     public IReadOnlyList<string> Networks => Start.NetworksOf(_app);
 
-    public void GoOnIn(AppKind program) => _ = ChangeProgramAsync(program);
+    public void GoOnIn(AppKind program) => Watch(ChangeProgramAsync(program));
 
     private Task<bool> MayLeaveAsync() =>
         Forms.Writing.MayLeaveAsync(_app, question => _questions.AgreesAsync(question, isRisky: true));
@@ -365,6 +365,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
 
     public void Dispose()
     {
+        Readline.Failed -= OnFailed;
         _watch.Dispose();
         _awake.Dispose();
         _outside.Dispose();
@@ -782,7 +783,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         }
         else
         {
-            _ = ShowAsync(next);
+            Watch(ShowAsync(next));
         }
     }
 
@@ -1205,19 +1206,19 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         _app.Tick();
         _watch.Tick();
         _awake.Tick();
-        _ = _readers.TickAsync();
+        Watch(_readers.TickAsync());
         Readline.HasLongCodes = _readers.IsThere;
-        _ = _sight.TickAsync();
+        Watch(_sight.TickAsync());
         var attached = _sight.IsAttached;
         if (attached && !_wasAttached)
         {
-            _ = _readers.WatchAsync();
-            _ = _where.WatchAsync();
+            Watch(_readers.WatchAsync());
+            Watch(_where.WatchAsync());
         }
 
         _wasAttached = attached;
         _detached.Tick(attached, TerminalOptions.DetachedAway.IsOn(_app.Preferences));
-        _ = LookAgainAsync();
+        Watch(LookAgainAsync());
         _outside.Clean();
         if (_typing == TypingState.Active && Stopwatch.GetElapsedTime(_lastKeyAt) > TimeSpan.FromSeconds(5))
         {
@@ -1225,11 +1226,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         }
     }
 
-    private void OnFailed(Exception e)
-    {
-        ErrorLog.Write(e);
-        Tell("Something went wrong: " + e.Message, isAnswer: false);
-    }
+    internal void OnFailed(Exception e) => Report(e, text => Tell(text, isAnswer: false));
 
     // ---- Questions from the core.
 
@@ -1285,16 +1282,16 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
                 TellCommands();
                 break;
             case WindowRequest.Search:
-                _ = SearchAsync(where, text);
+                Watch(SearchAsync(where, text));
                 break;
             case WindowRequest.ChannelList:
-                _ = ListChannelsAsync(where.Network, text);
+                Watch(ListChannelsAsync(where.Network, text));
                 break;
             case WindowRequest.Browse:
                 _ = BrowseAsync(text);
                 break;
             case WindowRequest.Copy:
-                _ = CopyAsync(text);
+                Watch(CopyAsync(text));
                 break;
             case WindowRequest.Settings:
                 Tell($"Type /set to see and change the settings of {text}");

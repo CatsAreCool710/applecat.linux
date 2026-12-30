@@ -139,16 +139,41 @@ internal static class Program
         using var loop = new Loop(output: output);
         SynchronizationContext.SetSynchronizationContext(loop);
         using var app = new TerminalApp(loop, start.Folder);
-        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+        void LastChance(object? sender, UnhandledExceptionEventArgs e)
         {
-            if (e.ExceptionObject is Exception problem)
+            try
+            {
+                app.GiveBack();
+                output.Finish();
+            }
+#pragma warning disable CA1031 // The original problem still has to be recorded.
+            catch (Exception problem)
+#pragma warning restore CA1031
             {
                 ErrorLog.Write(problem);
             }
 
-            app.GiveBack();
-            output.Finish();
-        };
+            try
+            {
+                app.Rescue();
+            }
+            catch (AggregateException problem)
+            {
+                ErrorLog.Write(problem);
+            }
+
+            if (e.ExceptionObject is Exception failure)
+            {
+                ErrorLog.Write(failure);
+            }
+        }
+
+        void Unobserved(object? sender, UnobservedTaskExceptionEventArgs e)
+        {
+            e.SetObserved();
+            var problem = e.Exception.GetBaseException();
+            loop.Post(() => app.OnFailed(problem));
+        }
 
         PosixSignalRegistration On(PosixSignal signal, Action action) => PosixSignalRegistration.Create(signal, context =>
         {
@@ -161,15 +186,17 @@ internal static class Program
 
         // Left alone, .NET would set the terminal back to how it was at first.
         using var goOn = On(PosixSignal.SIGCONT, app.Resume);
-        using var terminate = On(PosixSignal.SIGTERM, () => _ = app.LeaveAsync());
-        using var hangUp = On(PosixSignal.SIGHUP, () => _ = app.LeaveAsync());
-        using var quit = On(PosixSignal.SIGQUIT, () => _ = app.LeaveAsync());
+        using var terminate = On(PosixSignal.SIGTERM, () => app.Watch(app.LeaveAsync()));
+        using var hangUp = On(PosixSignal.SIGHUP, () => app.Watch(app.LeaveAsync()));
+        using var quit = On(PosixSignal.SIGQUIT, () => app.Watch(app.LeaveAsync()));
 
         Native.Output = output;
+        AppDomain.CurrentDomain.UnhandledException += LastChance;
+        TaskScheduler.UnobservedTaskException += Unobserved;
         loop.Post(() =>
         {
             app.Begin(start.Link, instance.Networks);
-            _ = instance.ListenAsync(AppKind.Terminal, app);
+            app.Watch(instance.ListenAsync(AppKind.Terminal, app));
         });
         try
         {
@@ -177,6 +204,8 @@ internal static class Program
         }
         finally
         {
+            TaskScheduler.UnobservedTaskException -= Unobserved;
+            AppDomain.CurrentDomain.UnhandledException -= LastChance;
             app.GiveBack();
             output.Finish();
             Native.Output = null;

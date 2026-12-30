@@ -175,8 +175,14 @@ internal sealed unsafe class Loop : SynchronizationContext, IDisposable
         catch (Exception e)
 #pragma warning restore CA1031
         {
-            ErrorLog.Write(e);
-            Failed?.Invoke(e);
+            if (Failed is { } failed)
+            {
+                failed(e);
+            }
+            else
+            {
+                ErrorLog.Write(e);
+            }
         }
     }
 }

@@ -34,6 +34,26 @@ public sealed class SystemTests : IDisposable
     public void Dispose() => Directory.Delete(_folder, recursive: true);
 
     [Fact]
+    public void The_last_messages_reach_the_disk_when_the_terminal_stops() => OneThread.Run(async () =>
+    {
+        var path = Path.Combine(_folder, "history.db");
+        await using var app = new TestApp(history: new HistoryStore(path));
+        var history = app.App.History;
+        var when = app.App.Clock.GetUtcNow();
+        var network = app.Network.Config.Id;
+        history.Add(network, "#cats", new StoredLine(when, LineKind.Message, "ann", "last one"));
+        Terminal.TerminalApp.Rescue(app.App);
+
+        // The writer has shut down, even if another thread still tries to add a line.
+        history.Add(network, "#cats", new StoredLine(when.AddSeconds(1), LineKind.Message, "ann", "too late"));
+        await history.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        await using var reopened = new HistoryStore(path);
+        var lines = await reopened.LatestAsync(network, "#cats", 3)
+            .WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        Assert.Equal("last one", Assert.Single(lines).Text);
+    });
+
+    [Fact]
     public void What_it_was_started_with_is_read()
     {
         Assert.Equal(new Start("/tmp/cats", null), Start.Read(["--data", "/tmp/cats"]));

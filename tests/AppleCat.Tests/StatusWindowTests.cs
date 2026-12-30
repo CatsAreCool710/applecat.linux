@@ -21,8 +21,37 @@ using AppleCat.Terminal;
 namespace AppleCat.Tests;
 
 /// <summary>The window that is there before any network, and what is typed in it.</summary>
+[CollectionDefinition(nameof(StatusWindowTests), DisableParallelization = true)]
+[Collection(nameof(StatusWindowTests))]
 public sealed class StatusWindowTests
 {
+    [Fact]
+    public void A_background_problem_is_told_and_in_the_log() => OneThread.Run(async () =>
+    {
+        var folder = Directory.CreateTempSubdirectory("applecat-test-");
+        var before = ErrorLog.Path;
+        try
+        {
+            var path = ErrorLog.Path = Path.Combine(folder.FullName, "errors.log");
+            var answers = new List<string>();
+            static async Task SearchAsync()
+            {
+                await Task.Yield();
+                throw new IOException("The search stopped");
+            }
+
+            await TerminalApp.WatchAsync(SearchAsync(), e => TerminalApp.Report(e, answers.Add))
+                .WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+            Assert.Equal("Something went wrong: The search stopped", Assert.Single(answers));
+            Assert.Contains("The search stopped", File.ReadAllText(path), StringComparison.Ordinal);
+        }
+        finally
+        {
+            ErrorLog.Path = before;
+            folder.Delete(true);
+        }
+    });
+
     [Theory]
     [InlineData(null, null)]
     [InlineData("no", false)]

@@ -224,7 +224,7 @@ internal sealed partial class TerminalApp : IClientActions
         }));
 
         // What is a command of the core gets only a key.
-        void AddCommand(string id, string about, string keys, string command) => Add(id, about, keys, () => _ = DoAsync(command));
+        void AddCommand(string id, string about, string keys, string command) => Add(id, about, keys, () => Watch(DoAsync(command)));
 
         _actions.Add(new("next_conversation", "Next buffer", "Alt+Right", () => Go(_status.Neighbor(_shown!, 1), "")) { Also = "Ctrl+N" });
         _actions.Add(new("previous_conversation", "Previous buffer", "Alt+Left", () => Go(_status.Neighbor(_shown!, -1), "")) { Also = "Ctrl+P" });
@@ -247,8 +247,8 @@ internal sealed partial class TerminalApp : IClientActions
         }
 
         Add("conversations", "List buffers", "Alt+W", TellWindows);
-        Add("page_up", "The page of messages before", "Page up", () => _ = PageAsync(-1), () => _shown is not null);
-        Add("page_down", "The page of messages after", "Page down", () => _ = PageAsync(1), () => _shown is not null);
+        Add("page_up", "The page of messages before", "Page up", () => Watch(PageAsync(-1)), () => _shown is not null);
+        Add("page_down", "The page of messages after", "Page down", () => Watch(PageAsync(1)), () => _shown is not null);
         Add("next_split", "Next part of a split screen", "F6", () => GoToNextPane(1));
         Add("previous_split", "Previous part of a split screen", "Shift+F6", () => GoToNextPane(-1));
         Add("nicks_up", "Page up in the nicks at the side", "Alt+Page up", () => ScrollNicks(-1), () => IsFull);
@@ -294,7 +294,7 @@ internal sealed partial class TerminalApp : IClientActions
             }
         }, () => _shown is not null);
         AddCommand("mark_all_read", "Mark all as read", "", "/markread all");
-        Add("older", "Older messages", "Alt+O", () => _ = WriteEarlierAsync(_shown!), () => _shown is not null);
+        Add("older", "Older messages", "Alt+O", () => Watch(WriteEarlierAsync(_shown!)), () => _shown is not null);
         AddCommand("say_lag", "Lag", "", "/lag");
         Add("status", "Status", "Alt+S", TellStatus);
         Add("status_bar", "Status bar on or off", "", () => ShowStatusBar(!ShowsBar));
@@ -327,13 +327,13 @@ internal sealed partial class TerminalApp : IClientActions
         Add("networks", "List networks", "", TellNetworks);
         Add("commands_in_full", "List all commands with what they do", "", () => Write(string.Join('\n', Commands.Offered(_app).Select(c => $"/{c.Name} {c.Usage}".TrimEnd() + $". {c.About}"))));
         Add("shortcuts", "List keyboard shortcuts", "Alt+K", TellKeys);
-        Add("setup", "Setup", "", () => _ = SetUpAsync());
-        Add("backup", "Back up", "", () => _ = BackUpAsync());
-        Add("restore", "Restore a backup", "", () => _ = RestoreAsync());
-        Add("guide", "Guide", "F1", () => _ = ReadGuideAsync(""));
+        Add("setup", "Setup", "", () => Watch(SetUpAsync()));
+        Add("backup", "Back up", "", () => Watch(BackUpAsync()));
+        Add("restore", "Restore a backup", "", () => Watch(RestoreAsync()));
+        Add("guide", "Guide", "F1", () => Watch(ReadGuideAsync("")));
         Add("whats_new", "What's new in each version", "", () => Write(MorePages.TextOf(MorePages.WhatIsNew(_app))));
         Add("about", "About AppleCat", "", () => Tell($"AppleCat {ChatApp.Version} for Linux, in the terminal. Free software under the GNU General Public License, version 3 or later. Your data is in {_folder}"));
-        Add("exit", "Exit", "", () => _ = QuitAsync(""));
+        Add("exit", "Exit", "", () => Watch(QuitAsync("")));
     }
 
     private void BindKeys()
@@ -781,7 +781,7 @@ internal sealed partial class TerminalApp : IClientActions
 
         await Backup.PrepareAsync(path, _folder, password, LinuxSecrets.Open, _app.Settings.AgreedLimits);
         StartsAgain = true;
-        _ = LeaveSoonAsync();
+        Watch(LeaveSoonAsync());
         return new(true, "The backup is ready. AppleCat restarts to use it");
     }
 

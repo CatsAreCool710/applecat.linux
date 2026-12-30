@@ -33,7 +33,7 @@ internal sealed partial class TerminalApp
         if (bytes is null)
         {
             // The terminal was closed.
-            _ = LeaveAsync();
+            Watch(LeaveAsync());
             return;
         }
 
@@ -44,7 +44,7 @@ internal sealed partial class TerminalApp
     private void OnKey(byte[] key, KeyKind kind)
     {
         (_lastKey, _lastKeyAt) = (kind, Stopwatch.GetTimestamp());
-        _ = ComeBackAsync();
+        Watch(ComeBackAsync());
         FinishChoice();
         if (_isLeaving)
         {
@@ -199,7 +199,7 @@ internal sealed partial class TerminalApp
         }
 
         _typing = state;
-        _ = here.Network.TypingAsync(here, state);
+        Watch(here.Network.TypingAsync(here, state));
     }
 
     private bool IsCommand(string text) => Commands.IsCommand(text, _app.Preferences);
@@ -219,7 +219,7 @@ internal sealed partial class TerminalApp
         if (written.Text.Trim().Length > 0 && _shown is not null)
         {
             _questions.Message = WrittenText.None;
-            _ = SendAsync(written);
+            Watch(SendAsync(written));
         }
     }
 
