@@ -828,14 +828,19 @@ internal sealed partial class TerminalApp : IClientActions
         Tell("Backing up");
         try
         {
-            await Backup.CreateAsync(_app, path, hasHistory, password);
-            Tell($"Backup saved in {path}{(password.Length > 0 ? ", with your saved passwords" : ", without saved passwords")}");
+            Tell(await SaveBackupAsync(_app, path, hasHistory, password));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             ErrorLog.Write(e);
             Tell("The backup couldn't be made: " + e.Message);
         }
+    }
+
+    internal static async Task<string> SaveBackupAsync(ChatApp app, string path, bool hasHistory, string password)
+    {
+        var (_, leftOut) = await Backup.CreateWithReportAsync(app, path, hasHistory, password);
+        return $"Backup saved in {path}{(password.Length > 0 ? ", with your saved passwords" : ", without saved passwords")}{leftOut}";
     }
 
     async Task<ClientAnswer> IClientActions.RestoreBackupAsync(string path, string password)

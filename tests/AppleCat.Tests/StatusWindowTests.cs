@@ -199,6 +199,22 @@ public sealed class StatusWindowTests
         }
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void The_terminal_names_a_file_left_out_of_the_backup(bool busy) => OneThread.Run(async () =>
+    {
+        await using var app = new TestApp();
+        var folder = Directory.CreateDirectory(Path.Combine(app.App.DataFolder, "plugins"));
+        var path = Path.Combine(app.App.DataFolder, "saved.zip");
+        var file = Path.Combine(folder.FullName, "data.txt");
+        File.WriteAllText(file, "data");
+        using var writing = busy ? new FileStream(file, FileMode.Open, FileAccess.Write, FileShare.None) : null;
+        var missing = busy ? ". AppleCat couldn't read plugins/data.txt and left it out" : "";
+        var answer = await TerminalApp.SaveBackupAsync(app.App, path, false, "").WaitAsync(TimeSpan.FromSeconds(15), TestContext.Current.CancellationToken);
+        Assert.Equal($"Backup saved in {path}, without saved passwords{missing}", answer);
+    });
+
     [Fact]
     public void A_numbered_link_keeps_its_network_until_the_answer() => OneThread.Run(async () =>
     {
