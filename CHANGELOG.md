@@ -6,6 +6,9 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Added
 
+- Manual pages and shell completion for applecat and applecat-cli
+- Desktop: A description for software centers and icons for different sizes and themes
+- Both guides give the public channel for help
 - In a buffer with several channels, a quit or new nick of someone in more than one of them is one line. `/set show_joins_once on` does that for joins and parts too
 - Desktop: Ctrl+W closes a network's Status window until you open it again from the Go menu or with `/buffer status`, and errors come where you are meanwhile
 - Desktop: One Status window can have what the servers of all networks write. See Settings, Messages, Routing, or `/set use_status_window on`
@@ -107,7 +110,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - Desktop: `/set graphics_acceleration off` draws without the graphics card, from the next start, for when the window stays empty or looks broken.
 - `/set alternate_nick`, also on the General page of Settings, has the nicks to take when yours is in use, for networks that have none of their own.
 - Terminal: With `/set screen_reader on`, the system's own voice speaks what happens while AppleCat isn't on the screen, such as when it runs on a console and you are on the desktop, if neither Orca, Cthulhu nor Fenrir takes it.
-- Desktop: F1 opens AppleCat help, a guide to all of it, which Ctrl+F searches. The commands are on Ctrl+Shift+/ now.
+- Desktop: F1 opens AppleCat help, a guide to all of it, which Ctrl+F searches.
 - Desktop: The Edit menu has Undo, Redo, Cut, Copy, Copy link, Paste and Select all. In the message list, Copy and Select all are about messages.
 - Desktop: A long message that shows only its start ends with Show more, which a click opens.
 - Desktop: The buffer list is a tree. Left puts away the buffers of a network, Right shows them again, and screen readers say the level. What is unread in them is then counted at the network. Space opens a buffer, like Enter.
@@ -228,6 +231,19 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Changed
 
+- A script that you remove goes to the trash, so you can get it back. AppleCat says so. Without a trash it is still deleted at once
+- What's new, and what the pages of builds tell, are by development build with its number and date, and then by kind of change. After an update you only see the builds that you haven't had
+- Packages that use the system's .NET also use its SQLite
+- Terminal: The action for leaving is called Quit
+- Desktop: Alt+Shift+1 to Alt+Shift+0 replace Alt+Q to Alt+P for buffers 11 to 20. Alt+A to Alt+Semicolon also leave the letters free. Use Go to buffer or `/21` from 21 on. Your shortcuts stay. To get one back, type `/bind Alt+Q /11`
+- Desktop: Window order is now Buffer order, and the settings and missing number message say buffer
+- Desktop: Ctrl+? (Ctrl+Shift+Slash) now shows keyboard shortcuts and Ctrl+Slash shows commands. These used to be the other way around. Your own shortcuts stay as they are
+- The guides explain how to change keys that the system uses
+- Terminal: Help and the guide explain how to use a plain layout and make text easier to read
+- The downloads include the license and third-party notices for .NET
+- Each release page starts with links to the downloads
+- Terminal: Let go over a buffer or nick to open it. Two clicks or the wheel can move a dividing line
+- Terminal: Setup gives examples instead of listing all known networks
 - Sounds of your own and sound themes can be wav, mp3, flac, ogg or opus files, which play on every system. m4a files that you added before still play where the system can
 - Desktop: Settings opens faster: each page and tab is made only when you go to it, and fonts, voices and sound devices are looked for only on the pages that have them
 - Desktop: Settings that you didn't open stay as they are when you choose OK, also when a command changed them meanwhile
@@ -300,6 +316,124 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Fixed
 
+- Terminal: A question about a certificate waits until your line is empty, and no longer takes the rest of a message as its answer
+- The terminal and desktop versions can use the same shortcut for different commands, and resetting them in one leaves the other alone
+- Editing or saving a script leaves the drafts of others alone
+- The history is kept on a system without search for words
+- When a channel in a buffer of your own changes its name, you can still reply to its earlier messages
+- Removing a network on a bouncer waits until the bouncer says that it is gone
+- A late page of a channel list or history no longer replaces the one you asked for after it
+- A list of networks that your ZNC couldn't send is no longer taken for one that is empty
+- An IRC link no longer opens on a network whose address stopped matching while you answered a question
+- The answer after saving a backup now says what was left out
+- Menus and the usual shortcuts work even with an alias of the same name
+- An open list shows changes to its description
+- Desktop: Answers are shown in the dialog and stay in the main window until you type or send
+- Desktop: Dialogs fit better with large text and in narrow windows
+- Terminal: Viewing a message says which words are bold, struck out or colored
+- Desktop: View message and Read as text keep formatting, links and emoji
+- Desktop: The commands for a background picture tell you when it can't be read
+- Terminal: Moving settings from earlier versions waits for a successful save
+- Terminal: Lists of networks and settings give the count once
+- Desktop: The time on messages can show just the hour
+- Desktop: The import window can point to the file with the list of servers
+- The message at startup only mentions a saved copy of the settings when AppleCat could keep it
+- Desktop: Screen readers can find the message buttons and marks, and the buttons stay in place on a right-to-left desktop
+- Desktop: Screen readers can find the list of suggestions and the selected one
+- Desktop: Refreshing the window leaves your place in the channel topic alone
+- Desktop: Network arrows have a larger target and the menu can collapse and expand a network
+- Desktop: High contrast follows the desktop, selected rows have a bar and text stays readable on mentions and shaded rows
+- An update or log import still tells how it went when you close its window
+- A script or plugin that failed to load can be turned off
+- Reload when saved says what it does and shows the choice in the list
+- Desktop: Alt with a letter works in more menus and windows, and Alt+1 reaches Reset settings
+- Desktop: Closing a channel from the buffer list follows the setting for closing
+- Desktop: Adding a nick color no longer suggests leaving the color blank
+- Desktop: Settings reopens at the page and tab you last used
+- Desktop: Show the number waiting again when the dock restarts
+- Connections are checked on time after the clock changes
+- The Downloads folder is found when `XDG_CONFIG_HOME` isn't a whole path
+- Desktop: The desktop knows that AppleCat has notifications and one main window
+- Desktop: Connection and file notices have their own notification categories
+- Desktop: AppleCat asks before removing a layout, scheduled message, bookmark with a note or sound profile and before stopping a timer
+- Desktop: Your edits stay when a scheduled message cannot be changed
+- Desktop: Links follow the latest choice and a search leaves the keyboard where you are typing
+- Desktop: Lists such as bookmarks, layouts and timers say when they are empty
+- Desktop: Shift+Insert and keypad shortcuts work and choosing keys tells you which ones cannot be used
+- Desktop: Resetting a shortcut and giving an action new keys leave its old keys free
+- Terminal: The terminal keeps its own shortcuts, resets the keys you chose and leaves Shift+Tab for completion
+- Desktop: Actions that scripts and plugins add to nick and message menus can have shortcuts
+- Desktop: Operator tools no longer say Sent after losing the connection
+- Desktop: Adding a bouncer waits for a connection and offers its messages
+- Desktop: The bouncer window asks to remove the local network only after the bouncer removes its copy
+- A second start reaches AppleCat also when its data folder has a long name
+- AppleCat takes `--data=FOLDER`, and says what is wrong with an option it doesn't know
+- AppleCat starts again after restoring a backup, also when it was updated meanwhile
+- Dates and times follow the system's settings, and screen readers are told the language of the controls
+- Terminal: Copy to a tmux buffer even when the clipboard is unavailable
+- Terminal: `/names` shows who is away without colors and points to `/awaylist`
+- Terminal: Times and events stay readable on an unknown background
+- Desktop: The on-screen keyboard can offer the right keys for names, numbers and addresses
+- Desktop: The tray, notification and question about quitting say Quit too
+- The guides name the right tab for buffers and the commands for joining, muting and restoring sounds
+- Desktop: The menu and settings say Quit
+- Desktop: Questions use buttons such as Replace, Delete and Connect instead of Yes and No
+- Terminal: A failed search gives a reason. The last messages are saved if the program stops unexpectedly
+- Terminal: When output stops, the clock and typing keep working. Held lines wait through a resize and only the newest thousand are drawn
+- Terminal: Sound captions show the name of a sound in the status bar for five seconds
+- Terminal: The guide gives the addresses of the pages that are only on the website
+- Desktop: OK in Settings keeps changes made by commands while that window was open
+- Desktop: When removing a sound theme fails, it stays selected
+- Desktop: Resetting the accent to the default uses the color of the theme again
+- Desktop: You can choose how often to check for friends with notifications off
+- Desktop: Changing an alias with none selected says so, and removing one gives its name
+- Desktop: Settings shows the exact percentages for sizes between its usual choices
+- Desktop: Looking through Settings leaves missing and empty day and night color themes alone
+- Terminal: When the window gets very small, only the line you type in is shown
+- Terminal settings and pictures keep the old file if saving fails, and a broken buffer name no longer stops the terminal from starting
+- Terminal: Making a buffer wider could hide its neighbors, and a large number could make it narrower
+- Terminal: The guide gives the address of the channel where you can ask for help
+- Terminal: Script questions wait while you type and lists come with their questions
+- Terminal: Setup says when it turns off the lists at the sides
+- Terminal: Typing a nick or an answer replaces the suggestion
+- An IRC link asks which network to use when several match
+- Desktop: Removing a network tells you if AppleCat couldn't delete its history
+- Desktop: A semicolon in a bouncer command no longer splits it in two
+- Desktop: Changing the nick on a bouncer no longer sets a port you didn't choose
+- Desktop: Network settings include spoken levels and address choices for the first server
+- Desktop: Channel tools use the network's ban type and let anyone invite unless the channel restricts it
+- Desktop: Editing a network keeps friends and channels added while the window was open
+- Desktop: Looking at a network's settings leaves its choice of ban type alone
+- Desktop: A wrong port no longer drops a server when changing the order
+- Desktop: A wrong value in a field turned off no longer stops the other settings being saved
+- Setup changes your usual nick and asks before using one most networks refuse
+- Desktop: Refreshing the channel list no longer lets you join a channel from the old list
+- Desktop: Closed buffers and history tells when the file cannot be read and offers Repair history
+- Desktop: Deleting saved history keeps messages received while the question was open
+- Backup names use the same calendar even when the computer uses another one
+- If you start typing while a message loads, the result waits in its own buffer
+- Terminal: Escape at the first question about a backup cancels it
+- Desktop: A custom log name starts with the way you chose to split the files
+- Desktop: Escape and the function keys stay with the input method while composing text
+- Desktop: Spelling checks can use dictionaries in the XDG data folders
+- Desktop: Spelling checks do less work when many people are in a channel
+- AppleCat asks before leaving when a long text on its way to a site would be lost
+- Desktop: AppleCat asks once before quitting and waits at logout if a script draft could not be kept
+- Desktop: The script editor keeps unreadable drafts and asks which text to open when the script changed
+- Desktop: Closed pages of scripts no longer build up in memory
+- Terminal: In tmux and GNU Screen, AppleCat can tell where you are on terminals numbered above 255
+- AppleCat recognizes a desktop started on a text console when choosing the screen reader and where notifications go
+- Choosing no speech in the background works on the desktop and still lets the fallback voice speak in front
+- Desktop: Choosing the bell or terminal no longer turns off desktop notifications
+- Desktop: Starting at login and opening links follow an updated download. Both can be turned off in Settings
+- Terminal: Variables in the away message are filled in when leaving tmux or GNU Screen
+- Settings open while looking for devices and the handler for links. A headset connected later is used again
+- The fallback voice can speak again when Speech Dispatcher returns. A slow voice no longer holds up Settings or the terminal
+- Screen readers and notifications work again when the desktop restarts, and closing a chat clears its notification
+- Desktop: Pictures on later links are available even when the first has no preview
+- Desktop: Changing buffers and opening Settings use less memory. Nick and link cards stay open when you move the mouse onto them
+- Desktop: The speaker no longer holds the first window after it closes
+- Desktop: Scrolling a long list takes less work
 - When a sound file or all sounds can't be played, AppleCat names the library or package that is missing, already when you choose the file
 - Desktop: Up Arrow at the date above the first message goes to the messages before it, one by one. It loaded hundreds more each time without reading any
 - Terminal: Page up goes on from the first message on the screen when it loads older ones. It left out most of them

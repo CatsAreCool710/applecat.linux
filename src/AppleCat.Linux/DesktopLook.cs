@@ -30,11 +30,14 @@ public sealed class DesktopLook : IDisposable
     private const string Group = "org.freedesktop.appearance";
 
     private readonly Lock _lock = new();
-    private DBusConnection? _bus;
+    private BusWatch? _watch;
     private bool _isDisposed;
 
     /// <summary>True for dark, false for light, and null when the desktop doesn't say.</summary>
     public bool? IsDark { get; private set; }
+
+    /// <summary>The desktop asks for more contrast in all programs.</summary>
+    public bool HasHighContrast { get; private set; }
 
     /// <summary>Null when the desktop has none, or doesn't say.</summary>
     public Rgb? Accent { get; private set; }
@@ -42,59 +45,51 @@ public sealed class DesktopLook : IDisposable
     /// <summary>One of them is another now. It can come from any thread.</summary>
     public event Action? Changed;
 
-    /// <summary>Asks for both, and hears of changes from then on. Nothing happens where there is nothing to ask.</summary>
+    /// <summary>Asks for all three, and hears of changes from then on. Nothing happens where there is nothing to ask.</summary>
     /// <param name="address">The bus to use instead of the session's, for tests.</param>
-    public async Task WatchAsync(string? address = null)
+    public Task WatchAsync(string? address = null)
     {
-        if ((address ?? SessionBus.Address) is not { } at)
+        lock (_lock)
         {
-            return;
-        }
+            if (_isDisposed)
+            {
+                return Task.CompletedTask;
+            }
 
-        var bus = new DBusConnection(at);
-        try
+            _watch ??= new(address);
+            return _watch.WatchAsync(ListenAsync);
+        }
+    }
+
+    private async Task ListenAsync(DBusConnection bus)
+    {
+        await bus.WatchSignalAsync(
+            Portal, "/org/freedesktop/portal/desktop", Settings, "SettingChanged",
+            static (m, _) =>
+            {
+                var reader = m.GetBodyReader();
+                return (Group: reader.ReadString(), Key: reader.ReadString(), Value: reader.ReadVariantValue());
+            },
+            new Action<Notification<(string Group, string Key, VariantValue Value)>>(n =>
+            {
+                if (_watch?.Current == bus && n.HasValue && n.Value.Group == Group && Take(n.Value.Key, n.Value.Value))
+                {
+                    Changed?.Invoke();
+                }
+            }),
+            null, ObserverFlags.None, null).ConfigureAwait(false);
+        var isNew = false;
+        foreach (var (key, value) in await bus.CallMethodAsync(Ask(bus), static (m, _) => Read(m), null).WaitAsync(TimeSpan.FromSeconds(3)).ConfigureAwait(false))
         {
-            await bus.ConnectAsync().ConfigureAwait(false);
-            await bus.WatchSignalAsync(
-                Portal, "/org/freedesktop/portal/desktop", Settings, "SettingChanged",
-                static (m, _) =>
-                {
-                    var reader = m.GetBodyReader();
-                    return (Group: reader.ReadString(), Key: reader.ReadString(), Value: reader.ReadVariantValue());
-                },
-                new Action<Notification<(string Group, string Key, VariantValue Value)>>(n =>
-                {
-                    if (n.HasValue && n.Value.Group == Group && Take(n.Value.Key, n.Value.Value))
-                    {
-                        Changed?.Invoke();
-                    }
-                }),
-                null, ObserverFlags.None, null).ConfigureAwait(false);
-            var isNew = false;
-            foreach (var (key, value) in await bus.CallMethodAsync(Ask(bus), static (m, _) => Read(m), null).WaitAsync(TimeSpan.FromSeconds(3)).ConfigureAwait(false))
+            if (_watch?.Current == bus)
             {
                 isNew |= Take(key, value);
             }
-
-            lock (_lock)
-            {
-                if (_isDisposed)
-                {
-                    bus.Dispose();
-                    return;
-                }
-
-                _bus = bus;
-            }
-
-            if (isNew)
-            {
-                Changed?.Invoke();
-            }
         }
-        catch (Exception e) when (e is DBusExceptionBase or InvalidOperationException or IOException or TimeoutException)
+
+        if (isNew)
         {
-            bus.Dispose();
+            Changed?.Invoke();
         }
     }
 
@@ -103,8 +98,7 @@ public sealed class DesktopLook : IDisposable
         lock (_lock)
         {
             _isDisposed = true;
-            _bus?.Dispose();
-            _bus = null;
+            _watch?.Dispose();
         }
     }
 
@@ -141,21 +135,25 @@ public sealed class DesktopLook : IDisposable
     }
 
     /// <summary>Keeps one of them. True when it is another than before.</summary>
-    private bool Take(string key, VariantValue value)
+    internal bool Take(string key, VariantValue value)
     {
         lock (_lock)
         {
-            var before = (IsDark, Accent);
+            var before = (IsDark, Accent, HasHighContrast);
             if (key == "color-scheme" && value.Type == VariantValueType.UInt32)
             {
                 IsDark = value.GetUInt32() switch { 1 => true, 2 => false, _ => null };
+            }
+            else if (key == "contrast" && value.Type == VariantValueType.UInt32)
+            {
+                HasHighContrast = value.GetUInt32() == 1;
             }
             else if (key == "accent-color" && value is { Type: VariantValueType.Struct, Count: 3 } && value.GetItem(0).Type == VariantValueType.Double)
             {
                 Accent = ColorOf(value.GetItem(0).GetDouble(), value.GetItem(1).GetDouble(), value.GetItem(2).GetDouble());
             }
 
-            return before != (IsDark, Accent);
+            return before != (IsDark, Accent, HasHighContrast);
         }
     }
 }

@@ -75,6 +75,8 @@ Without a screen reader, nothing is spoken unless you type `/set speech_fallback
 
 **A file offered to you, or by you, doesn't start.** It goes straight from one computer to the other, so one of the two has to accept connections. `/set file_connection` can have the other side do that. If you are behind a router, choose a few ports with `/set file_ports` and open them in the router. When the server or your bouncer takes files, uploading is much easier.
 
+**A transfer won't continue.** If the sender doesn't answer within 15 seconds, AppleCat keeps the part you have. Ask for another offer. To start over in a separate file, type `/dcc get -new ann cat.jpg` with the sender's nick and the file name.
+
 ## Scripts and plugins
 
 If something odd started after you added one, turn it off and try again. `/debug errors` lists their mistakes. One that needs a newer AppleCat says so.
@@ -97,7 +99,9 @@ If something odd started after you added one, turn it off and try again. `/debug
 
 ## Reporting a problem
 
-Open an issue in [AppleCat for Linux](https://github.com/CatsAreCool710/applecat.linux) on GitHub. Issues are public. Say:
+Open an issue in [AppleCat for Linux](https://github.com/CatsAreCool710/applecat.linux/issues) on GitHub. Issues are public. You can also ask in [#applecat on irc.stormux.org](ircs://irc.stormux.org:6697/applecat). The channel is public. Don't post passwords there.
+
+When you report a problem, include as much of this as you can.
 
 - what you did, what you expected, and what happened
 - the version, from `/about`

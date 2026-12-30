@@ -114,6 +114,7 @@
 /set status_bar_parts network
 /set status_bar_parts nick
 /set status_bar_parts scripts
+/set status_bar_parts sound
 /set status_bar_parts time
 /set status_bar_parts typing
 /set status_bar_parts window

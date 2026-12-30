@@ -35,7 +35,7 @@ A wildcard stands for everyone who fits. More than six people need `-yes`, or wh
 
 `/invite ann` invites ann to this channel, and `/invite` alone lists who invited you. `/cycle` leaves a channel and joins it again.
 
-`/set -section channels` lists what happens when you join one, or are invited, such as `focus_joined`, `join_on_invite` and `names_on_join`. A channel that is joined on connecting is also joined when someone invites you to it. One that is unavailable for now, as after a netsplit, is tried again every five minutes. `/rmrejoins` stops that. `/set rejoin_after_kick on` joins once more after a kick.
+`/set -section joining` lists what happens when you join one, or are invited, such as `focus_joined`, `join_on_invite` and `names_on_join`. A channel that is joined on connecting is also joined when someone invites you to it. One that is unavailable for now, as after a netsplit, is tried again every five minutes. `/rmrejoins` stops that. `/set rejoin_after_kick on` joins once more after a kick.
 
 ## Leaving
 

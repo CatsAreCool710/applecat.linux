@@ -51,9 +51,11 @@ internal sealed partial class MainWindow
         _tray!.Show(
         [
             new("open", "_Open AppleCat", () => ComeForward(_tray?.TakeToken())), new("line", ""), .. own,
-            new("exit", "E_xit", () => _ = RunAsync(ExitAsync())),
+            QuitInTray(() => _ = RunAsync(ExitAsync())),
         ]);
     }
+
+    internal static IconEntry QuitInTray(Action quit) => new("exit", "_Quit", quit);
 
     /// <summary>The picture of AppleCat, for desktops where it isn't installed.</summary>
     private static TrayPicture? Icon()
@@ -153,7 +155,7 @@ internal sealed partial class MainWindow
             // Nothing on the screen would tell that it is there, or how to come back to it.
             const string how = "Start it again to come back to it";
             Say("AppleCat is still running. " + how);
-            _outside.Tell("AppleCat is still running", how + ". Exit in the AppleCat menu ends it.");
+            _outside.Tell("AppleCat is still running", how + ". Quit in the AppleCat menu ends it.");
         }
 
         _window.Visible = false;

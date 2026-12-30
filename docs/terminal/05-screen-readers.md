@@ -69,7 +69,11 @@ The terminal says whether it is in front, or else the desktop does. In GNU Scree
 
 With no screen reader running, AppleCat is silent. `/set speech_fallback_voice on` turns on a voice for that, which also speaks what is on the screen. It comes from Speech Dispatcher, and is off at first. It speaks whenever AppleCat reaches neither Fenrir, Orca nor Cthulhu directly, so leave it off with another screen reader or an older Orca, or both speak. `voice`, `voice_speed`, `voice_pitch` and `voice_volume` say how it sounds.
 
+If Speech Dispatcher is unavailable, AppleCat tries again with the next sentence after 30 seconds. To try again sooner, turn the fallback voice off and on.
+
 ## Reading messages
+
+`/view` shows the last message. Below the text it tells you which words are bold, struck out or colored. `/view 3` does the same for the third message back.
 
 While you read back in the layout with windows, the screen keeps your place. A count tells you when new messages arrive, then at most once every ten seconds as more come. You still get mentions and private messages in full. Alt+S tells you if there is more below. Press Ctrl+End to catch up, or Page down to read on through a long answer.
 
@@ -94,6 +98,14 @@ With `/set terminal_layout plain`, new messages are only written above the line 
 
 These are about what AppleCat itself says. What is on the screen is read by your screen reader in its own way.
 
+## Text size and colors
+
+[How it looks](look) explains how to change the size of letters, use stronger contrast and tell nicks apart without colors. Some terminals do not report their background color. If the text is hard to read, choose a light or dark theme there.
+
+[Troubleshooting](troubleshooting) says how to report a problem on GitHub. You can also ask in [#applecat on irc.stormux.org](ircs://irc.stormux.org:6697/applecat). The channel is public. Don't post passwords there.
+
 ## Keys that clash
+
+On a Linux text console, Alt+Left and Alt+Right can switch consoles, and the console can take Alt+Up too. If these keys don't reach AppleCat, use `/bind` to choose other keys for the previous and next buffer and the previous message.
 
 If a key does something in your screen reader, your terminal or your desktop, it may not reach AppleCat. The commands for the same things always work, and `/bind` changes every key. [Keyboard shortcuts](keys) has more.

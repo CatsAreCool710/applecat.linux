@@ -85,6 +85,7 @@ public sealed class DialogTests
         if (edits)
         {
             Assert.True(startsOnNo);
+            Assert.Equal("Replace", Assert.Single(window.Agreements));
             Assert.Contains("Cake", window.Asked[1], StringComparison.Ordinal);
         }
     });
@@ -193,7 +194,9 @@ public sealed class DialogTests
         var cats = app.Conversation("#cats");
         var dialogs = new Answers();
         var pages = ConversationPages.Make(dialogs, cats);
-        var (number, name) = (Find<TextField>(pages, "Window number"), Find<TextField>(pages, "Log file name pattern"));
+        var (number, name) = (Find<TextField>(pages, "Buffer number"), Find<TextField>(pages, "Log file name pattern"));
+        var notes = pages.All.SelectMany(g => g.Tabs).SelectMany(f => f.Fields).OfType<NoteField>();
+        Assert.Contains(notes, n => n.Text.Contains("/21", StringComparison.Ordinal));
         Assert.Equal("{network}/all", name.Value);
         pages.Accept();
         Assert.Null(cats.Config?.LogName);

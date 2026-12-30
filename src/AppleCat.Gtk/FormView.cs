@@ -51,6 +51,7 @@ internal sealed class FormView
     private Gtk.ScrolledWindow Scroll()
     {
         var scroll = Widgets.Scrolled(_box.Margin(_form.Fields.All(f => f is WebField) ? 0 : 12));
+        scroll.SetPolicy(Gtk.PolicyType.Automatic, Gtk.PolicyType.Automatic);
         scroll.Vexpand = scroll.Hexpand = true;
 
         // A window is as high as what is in it, up to this, and scrolls the rest.
@@ -118,7 +119,7 @@ internal sealed class FormView
         var box = Gtk.CheckButton.NewWithMnemonic(field.Label);
         if (box.GetLastChild() is Gtk.Label label)
         {
-            (label.Wrap, label.Xalign) = (true, 0);
+            (label.Wrap, label.WrapMode, label.Xalign) = (true, Pango.WrapMode.WordChar, 0);
         }
 
         box.Active = field.Value;
@@ -140,6 +141,7 @@ internal sealed class FormView
         var label = Gtk.Label.NewWithMnemonic(field.Label);
         label.Xalign = 0;
         label.Wrap = true;
+        label.WrapMode = Pango.WrapMode.WordChar;
         label.SetMnemonicWidget(control);
         _controls[field] = control;
         return Widgets.Column(3, label, around ?? control);
@@ -179,6 +181,14 @@ internal sealed class FormView
     private Gtk.Box Entry(TextField field)
     {
         var entry = Gtk.Entry.New();
+        entry.InputPurpose = field.Purpose switch
+        {
+            TextPurpose.UserName or TextPurpose.Name => Gtk.InputPurpose.Name,
+            TextPurpose.Email => Gtk.InputPurpose.Email,
+            TextPurpose.Number => Gtk.InputPurpose.Number,
+            TextPurpose.Url => Gtk.InputPurpose.Url,
+            _ => Gtk.InputPurpose.FreeForm,
+        };
         entry.SetText(field.Value);
         entry.Editable = !field.IsReadOnly;
         entry.ActivatesDefault = field.Entered is null;
@@ -241,6 +251,7 @@ internal sealed class FormView
             buffer.SetText(field.Value, -1);
             if (field.IsReadOnly)
             {
+                TextWindow.Format(buffer, field.Parts);
                 buffer.GetStartIter(out var start);
                 buffer.PlaceCursor(start);
             }
@@ -478,9 +489,9 @@ internal sealed class FormView
         return scroll;
     }
 
-    private Gtk.Box Buttons(ButtonsField field)
+    private Gtk.FlowBox Buttons(ButtonsField field)
     {
-        var row = Widgets.Row(6);
+        var row = Widgets.Buttons();
         foreach (var action in field.Buttons)
         {
             var button = Widgets.Button(action.Label, () => _ = _run(action.Run()));
@@ -512,7 +523,7 @@ internal sealed class FormView
                 button.TooltipText = keys.Shown;
             }
 
-            row.Append(button);
+            row.AddButton(button);
         }
 
         _controls[field] = row;
@@ -670,7 +681,7 @@ internal sealed class FormView
 
             for (var at = _controls[field].GetFirstChild(); at is not null; at = at.GetNextSibling())
             {
-                if (at is Gtk.Button { Sensitive: true } button)
+                if (at.GetFirstChild() is Gtk.Button { Sensitive: true } button)
                 {
                     stops.Add((button.Label ?? "", button));
                 }
@@ -683,11 +694,11 @@ internal sealed class FormView
     private static Gtk.Box Preview(PreviewField field)
     {
         MessageLook? look = null;
-        MessageRow[] rows = [.. SampleLines.For(field.Look).Select(_ => new MessageRow(() => look!))];
+        MessageRow[] rows = [.. SampleLines.For(field.Look).Select(_ => new MessageRow(() => look!, isExample: true))];
         var box = Widgets.Column(0, [.. rows.Select(r => r.Widget)]).Styled(Theme.PreviewClass);
         void Show()
         {
-            var preferences = field.Look;
+            var preferences = Theme.Shown(field.Look);
             var theme = Theme.Now!;
             theme.Preview(preferences);
             look = new(preferences, WindowColors.Of(preferences, theme.IsSystemDark), static _ => null, static (_, _) => true);
@@ -708,7 +719,11 @@ internal sealed class FormView
         var label = Widgets.Text("").Styled("messages").Styled("sample");
         label.Halign = Gtk.Align.Start;
         label.AccessibleRole = Gtk.AccessibleRole.Presentation;
-        void Show() => label.SetMarkup(Markup.Of(field.Pieces(new(field.Look, hasColors: true, WindowColors.Of(field.Look, Theme.Now!.IsSystemDark).Back))));
+        void Show()
+        {
+            var preferences = Theme.Shown(field.Look);
+            label.SetMarkup(Markup.Of(field.Pieces(new(preferences, hasColors: true, Theme.ColorsOf(preferences).Back))));
+        }
         field.Changed += Show;
         Show();
         return label;

@@ -111,14 +111,15 @@ internal static class ChoiceBox
     /// <summary>GTK opens the list at its first item, whatever is chosen, and loses the first arrow key.</summary>
     private static void OpenAtChoice(Gtk.DropDown box)
     {
-        if (Within<Gtk.Popover>(box) is not { } popover || Within<Gtk.ListView>(popover) is not { } list)
+        if (Within<Gtk.Popover>(box) is not { } menu)
         {
             return;
         }
 
-        popover.OnMap += (_, _) => GLib.Functions.IdleAdd(GLib.Constants.PRIORITY_DEFAULT_IDLE, () =>
+        menu.OnMap += static (popover, _) => GLib.Functions.IdleAdd(GLib.Constants.PRIORITY_DEFAULT_IDLE, () =>
         {
-            if (popover.GetMapped() && box.Selected != Gtk.Constants.INVALID_LIST_POSITION)
+            if (popover.GetMapped() && popover.GetAncestor(Gtk.DropDown.GetGType()) is Gtk.DropDown box
+                && box.Selected != Gtk.Constants.INVALID_LIST_POSITION && Within<Gtk.ListView>(popover) is { } list)
             {
                 list.ScrollTo(box.Selected, Gtk.ListScrollFlags.Focus | Gtk.ListScrollFlags.Select, null);
             }

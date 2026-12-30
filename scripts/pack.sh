@@ -24,7 +24,7 @@
 #   scripts/pack.sh [--system] [PROGRAM...]    applecat, applecat-cli, or both
 #
 # With --system, for those who make packages, there are only folders, artifacts/applecat and
-# artifacts/applecat-cli. The programs in them use the .NET of the system, and
+# artifacts/applecat-cli. The programs in them use the system's .NET and SQLite, and
 # "dotnet restore --locked-mode" has to be run before.
 set -eu
 cd "$(dirname "$0")/.."
@@ -49,6 +49,17 @@ quiet="${jobs:+-maxcpucount:$jobs} -p:UseSharedCompilation=false -verbosity:quie
 version=${APPLECAT_VERSION:-$(scripts/version.sh)}
 mkdir -p artifacts/release
 
+# What's new, by development build when this is one and git can tell.
+news=
+case $version in
+    *-dev.*)
+        if git rev-parse --quiet --verify HEAD >/dev/null 2>&1; then
+            news=$PWD/artifacts/news.md
+            python3 scripts/release.py news "$version" >"$news"
+        fi
+        ;;
+esac
+
 for name in "$@"; do
     case $name in
         applecat) project=src/AppleCat.Gtk ;;
@@ -63,7 +74,7 @@ for name in "$@"; do
     mkdir -p "$program" "$folder/usr/bin" "$folder/usr/share/doc/$name" "$folder/usr/share/licenses"
     if [ $kind = system ]; then
         # shellcheck disable=SC2086 # Several options.
-        dotnet publish "$project" --configuration Release --no-restore --output "$program" "-p:Version=$version" -p:DebugType=none $quiet
+        dotnet publish "$project" --configuration Release --no-restore -p:AppleCatSystemSqlite=programs --output "$program" "-p:Version=$version" ${news:+"-p:AppleCatNews=$news"} -p:DebugType=none $quiet
     else
         # Everything is compared with the lock files first. For one kind of processor, .NET is taken in
         # addition, which those files don't have, so this needs others, and the libraries are compared again.
@@ -75,9 +86,11 @@ for name in "$@"; do
         # source gets the same files.
         # shellcheck disable=SC2086 # Several options.
         dotnet publish "$project" --configuration Release --no-restore --runtime "$runtime" --self-contained \
-            --output "$program" "-p:Version=$version" -p:DebugType=none -p:ContinuousIntegrationBuild=true $quiet
+            --output "$program" "-p:Version=$version" ${news:+"-p:AppleCatNews=$news"} \
+            -p:DebugType=none -p:ContinuousIntegrationBuild=true $quiet
         # Only for tracing .NET itself, with a library that hardly anyone has.
         rm -f "$program/libcoreclrtraceptprovider.so"
+        rm -f "$program/libclrgc.so" "$program/libclrgcexp.so" "$program/libmscordaccore.so" "$program/libmscordbi.so" "$program/createdump"
     fi
 
     # The libraries' own documentation is for those who write programs with them.
@@ -85,28 +98,41 @@ for name in "$@"; do
     ln -s "../lib/$name/$name" "$folder/usr/bin/$name"
     ln -s "../../lib/$name/Licenses" "$folder/usr/share/licenses/$name"
     cp README.md CHANGELOG.md "$folder/usr/share/doc/$name/"
+    share=$folder/usr/share
+    mkdir -p "$share/man/man1" "$share/bash-completion/completions" "$share/fish/vendor_completions.d" "$share/zsh/site-functions"
+    cp "packaging/$name.1" "$share/man/man1/"
+    cp "packaging/$name.bash" "$share/bash-completion/completions/$name"
+    cp "packaging/$name.fish" "$share/fish/vendor_completions.d/"
+    cp "packaging/_$name" "$share/zsh/site-functions/"
     if [ "$name" = applecat ]; then
         id=io.github.applecat.AppleCat
         mkdir -p "$folder/usr/share/applications" "$folder/usr/share/mime/packages"
         cp "packaging/$id.desktop" "$folder/usr/share/applications/"
         cp "packaging/$id.xml" "$folder/usr/share/mime/packages/"
+        mkdir -p "$folder/usr/share/metainfo"
+        cp "packaging/$id.metainfo.xml" "$folder/usr/share/metainfo/"
         for icon in packaging/icons/*.png; do
             size=$(basename "$icon" .png)
             mkdir -p "$folder/usr/share/icons/hicolor/${size}x$size/apps"
             cp "$icon" "$folder/usr/share/icons/hicolor/${size}x$size/apps/$id.png"
         done
+        icons=$folder/usr/share/icons/hicolor
+        mkdir -p "$icons/scalable/apps" "$icons/symbolic/apps"
+        cp packaging/icons/applecat.svg "$icons/scalable/apps/$id.svg"
+        cp packaging/icons/applecat-symbolic.svg "$icons/symbolic/apps/$id-symbolic.svg"
     fi
 
     # Everyone can use it, whatever the rights are that this was started with.
     find "$folder" -type d -exec chmod 755 {} +
     find "$folder" -type f -exec chmod 644 {} +
     chmod 755 "$program/$name"
-    [ ! -f "$program/createdump" ] || chmod 755 "$program/createdump"
 
     if [ $kind = download ]; then
+        sh scripts/check-download.sh "$program"
         tar -C artifacts --sort=name --owner=0 --group=0 --numeric-owner "--mtime=@$(git log -1 --format=%ct)" \
             -czf "artifacts/release/$name-$version-linux-$processor.tar.gz" "$(basename "$folder")"
         rm -r "${folder:?}"
     fi
 done
+rm -f artifacts/news.md
 [ $kind = system ] || ls -l artifacts/release

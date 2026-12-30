@@ -41,7 +41,7 @@ public sealed class Tray : IDisposable
     private readonly SynchronizationContext? _context = SynchronizationContext.Current;
 
     /// <summary>For looking out. The icon has one of its own, since ending that takes the icon away everywhere.</summary>
-    private DBusConnection? _bus;
+    private readonly BusWatch _watch;
     private DBusConnection? _shown;
     private bool _isWanted;
     private bool _isSettling;
@@ -53,7 +53,20 @@ public sealed class Tray : IDisposable
     /// <param name="address">The bus to use instead of the session's, for tests.</param>
     public Tray(string name, bool hasIcon, TrayPicture? picture, Action open, string? address = null)
     {
-        _address = address ?? SessionBus.Address;
+        _address = address;
+        _watch = new(address);
+        _watch.Lost += () =>
+        {
+            Hide();
+            if (IsThere)
+            {
+                IsThere = false;
+                if (!_isDisposed)
+                {
+                    Changed?.Invoke();
+                }
+            }
+        };
         _item = new(name, hasIcon ? Registration.Id : "", picture);
         _item.Clicked += () => Here(open);
         _menu.Chosen += entry => Here(() => entry.Run?.Invoke());
@@ -105,44 +118,26 @@ public sealed class Tray : IDisposable
     public string? TakeToken() => _item.TakeToken();
 
     /// <summary>Starts to look out for a tray.</summary>
-    public async Task WatchAsync()
+    public Task WatchAsync() => _watch.WatchAsync(ListenAsync);
+
+    private async Task ListenAsync(DBusConnection bus)
     {
-        if (_address is null)
-        {
-            return;
-        }
-
-        var bus = new DBusConnection(_address);
-        try
-        {
-            await bus.ConnectAsync();
-            await bus.AddMatchAsync(
-                new MatchRule { Sender = "org.freedesktop.DBus", Interface = "org.freedesktop.DBus", Member = "NameOwnerChanged", Arg0 = Watcher },
-                n => Here(() =>
+        await bus.AddMatchAsync(
+            new MatchRule { Sender = "org.freedesktop.DBus", Interface = "org.freedesktop.DBus", Member = "NameOwnerChanged", Arg0 = Watcher },
+            n => Here(() =>
+            {
+                if (_watch.Current != bus)
                 {
-                    // A new one doesn't know the icon.
-                    Hide();
-                    _ = SettleAsync();
-                }), false, ObserverFlags.None, null);
-            foreach (var signal in new[] { "StatusNotifierHostRegistered", "StatusNotifierHostUnregistered" })
-            {
-                await bus.AddMatchAsync(new MatchRule { Interface = Watcher, Path = WatcherPath, Member = signal }, n => Here(() => _ = SettleAsync()), false, ObserverFlags.None, null);
-            }
+                    return;
+                }
 
-            if (_isDisposed)
-            {
-                bus.Dispose();
-                return;
-            }
-
-            _bus = bus;
-        }
-        catch (Exception e) when (e is DBusExceptionBase or InvalidOperationException or IOException)
+                // A new one doesn't know the icon.
+                Hide();
+                _ = SettleAsync();
+            }), false, ObserverFlags.None, null);
+        foreach (var signal in new[] { "StatusNotifierHostRegistered", "StatusNotifierHostUnregistered" })
         {
-            // No session bus.
-            ErrorLog.Write(e);
-            bus.Dispose();
-            return;
+            await bus.AddMatchAsync(new MatchRule { Interface = Watcher, Path = WatcherPath, Member = signal }, n => Here(() => _ = SettleAsync()), false, ObserverFlags.None, null);
         }
 
         await SettleAsync();
@@ -152,8 +147,7 @@ public sealed class Tray : IDisposable
     {
         _isDisposed = true;
         Hide();
-        _bus?.Dispose();
-        _bus = null;
+        _watch.Dispose();
     }
 
     private void Here(Action what)
@@ -183,7 +177,8 @@ public sealed class Tray : IDisposable
             do
             {
                 _isOld = false;
-                var isThere = _bus is { } bus && await HasTrayAsync(bus);
+                var current = _watch.Current;
+                var isThere = current is not null && await HasTrayAsync(current) && current == _watch.Current;
                 if (isThere && _isWanted && _shown is null && !_isDisposed)
                 {
                     await ShowAsync();
@@ -193,7 +188,7 @@ public sealed class Tray : IDisposable
                     Hide();
                 }
 
-                if (isThere != IsThere)
+                if (current == _watch.Current && isThere != IsThere)
                 {
                     IsThere = isThere;
                     Changed?.Invoke();
@@ -212,9 +207,9 @@ public sealed class Tray : IDisposable
     {
         try
         {
-            return await bus.CallMethodAsync(Ask(bus), static (Message m, object? _) => m.GetBodyReader().ReadVariantValue() is { Type: VariantValueType.Bool } has && has.GetBool());
+            return await bus.CallMethodAsync(Ask(bus), static (Message m, object? _) => m.GetBodyReader().ReadVariantValue() is { Type: VariantValueType.Bool } has && has.GetBool()).WaitAsync(BusWatch.Limit);
         }
-        catch (Exception e) when (e is DBusExceptionBase or InvalidOperationException)
+        catch (Exception e) when (e is DBusExceptionBase or InvalidOperationException or TimeoutException)
         {
             // There is none. That isn't a mistake.
             return false;
@@ -232,21 +227,26 @@ public sealed class Tray : IDisposable
 
     private async Task ShowAsync()
     {
-        var bus = new DBusConnection(_address!);
+        if (_watch.Current is not { } current || (_address ?? SessionBus.Address) is not { } address)
+        {
+            return;
+        }
+
+        var bus = new DBusConnection(address);
         try
         {
-            await bus.ConnectAsync();
+            await BusWatch.ConnectAsync(bus).WaitAsync(BusWatch.Limit);
             bus.AddMethodHandlers([_item, _menu]);
             var name = string.Create(CultureInfo.InvariantCulture, $"org.kde.StatusNotifierItem-{Environment.ProcessId}-1");
             await bus.RequestNameAsync(name, RequestNameOptions.None);
-            await bus.CallMethodAsync(Register(bus, name));
-            if (_isWanted && !_isDisposed)
+            await bus.CallMethodAsync(Register(bus, name)).WaitAsync(BusWatch.Limit);
+            if (_isWanted && !_isDisposed && current == _watch.Current)
             {
                 _shown = bus;
                 return;
             }
         }
-        catch (Exception e) when (e is DBusExceptionBase or InvalidOperationException or IOException)
+        catch (Exception e) when (e is DBusExceptionBase or InvalidOperationException or IOException or TimeoutException)
         {
             ErrorLog.Write(e);
         }

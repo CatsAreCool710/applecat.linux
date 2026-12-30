@@ -43,6 +43,8 @@ Channels that you join are kept in the network's list by themselves, and joined 
 
 ## Importing your networks
 
+Look for the file with the list of servers. Look in `~/.config`, or in a folder whose name begins with a dot in your home folder. If the file you choose has no networks, AppleCat can point out a list of servers in the same folder. Highlights, aliases and ignored people stay behind.
+
 `/import FILE` reads the settings files of common IRC programs and a phone's backup. It adds the networks that you changed something in, with their nicks, logins, channels and passwords, as far as the file has them. Networks that connected by themselves there do it here too, and connect right away.
 
 - `/import -list FILE` only shows what is in it, and which of it you have already.

@@ -58,6 +58,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
     private readonly ChatApp _app;
     private readonly StatusWindow _status;
     private readonly TerminalSettings _own;
+    private readonly Task<string?> _migration;
     private readonly Opened _opened;
     private readonly Outside _outside;
     private readonly ConnectionWatch _watch;
@@ -67,6 +68,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
     private readonly DetachedAway _detached;
     private readonly ExtensionTalk _extensions;
     private readonly LinkTalk _links;
+    private bool _wasAttached = true;
 
     /// <summary>The first and last line of each conversation that were written, to go on from there.</summary>
     private readonly System.Runtime.CompilerServices.ConditionalWeakTable<Conversation, WrittenLines> _written = [];
@@ -103,14 +105,11 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         _app.Kind = ClientKind.Cli;
         _app.SystemSettings = LinuxSettings.OfTerminal.AddRange(TerminalOptions.All);
         _own = TerminalSettings.Load(folder);
-        if (_own.MoveTo(_app.Preferences))
-        {
-            _app.SaveNow();
-            _own.Save();
-        }
+        _migration = _own.MoveAsync(_app.Preferences, _app.SaveNowAsync);
 
         _splits = Splits.Load(_own.Splits);
         _status = new(_app);
+        _caption = new(_app);
         _layout = NewLayout();
         _outside = new Outside(_app, _delivery, where =>
         {
@@ -131,7 +130,16 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         _links = new(_app, question => _questions.AgreesAsync(question, isRisky: true), text => Tell(text), OpenLinkAsync);
         _extensions = new(_app, (question, label, cancel) => _questions.AnswerAsync(question, label, cancel: cancel), question => _questions.AgreesAsync(question, isRisky: true), text => Tell(text), text => Write(text),
             command => Commands.TypedAsync(_app, Here, command), DoAfterAsync);
-        FollowPosition(_app, _status, () => _splits, () => IsFull, () => _reading);
+        FollowPosition(_app, _status, () => _splits, () => IsFull, () => _reading, () => _display.HasRoom);
+        _app.Written = () => _questions.Written;
+        _questions.Asking = asking =>
+        {
+            _app.HasDialog = asking;
+            if (!asking)
+            {
+                _app.LookedAgain();
+            }
+        };
         _app.MayOpen = () => !_questions.IsAsking && _questions.Written.Trim().Length == 0;
         _app.PropertyChanged += (_, e) =>
         {
@@ -160,7 +168,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         _app.Extensions.Changed += BindKeys;
         _app.WhoisArrived += (network, whois) => Tell(string.Join('\n', network.DescribeWhois(whois)));
         _app.WindowAsked += OnWindowAsked;
-        _app.LineAsked += (where, line) => _ = ShowFromAsync(where, line);
+        _app.LineAsked += (where, line) => Watch(ShowFromAsync(where, line));
         _app.RawLine += (network, line) => Write($"{network.Title} {(line.IsFromServer ? "received" : "sent")}: {line.Line}", isAnswer: false);
         _app.CertificateAsked += question =>
         {
@@ -217,11 +225,22 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
             Display.Send(Screen.AskBackground);
         }
 
-        _ = _readers.WatchAsync();
-        _ = _where.WatchAsync();
+        Watch(_readers.WatchAsync());
+        Watch(_where.WatchAsync());
         if (_opened.Problem is { } problem)
         {
             Tell(problem.Replace("\n\n", ". ", StringComparison.Ordinal));
+        }
+
+        var failure = await _migration;
+        if (_isLeaving)
+        {
+            return;
+        }
+
+        if (failure is not null)
+        {
+            Tell("Settings couldn't be saved: " + failure);
         }
 
         var isFirst = !_app.Settings.IsSetUp && _app.Networks.All(n => n.Config.Nick.Length == 0);
@@ -262,12 +281,23 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
 
     public IReadOnlyList<string> Networks => Start.NetworksOf(_app);
 
-    public void GoOnIn(AppKind program) => _ = LeaveAsync(program switch
+    public void GoOnIn(AppKind program) => Watch(ChangeProgramAsync(program));
+
+    private Task<bool> MayLeaveAsync() =>
+        Forms.Writing.MayLeaveAsync(_app, question => _questions.AgreesAsync(question, isRisky: true));
+
+    private async Task ChangeProgramAsync(AppKind program)
     {
-        AppKind.Desktop => "Going on in the desktop version",
-        AppKind.Terminal => "Going on in another terminal",
-        _ => "Going on in another AppleCat",
-    });
+        if (!_isLeaving && await MayLeaveAsync())
+        {
+            await LeaveAsync(program switch
+            {
+                AppKind.Desktop => "Going on in the desktop version",
+                AppKind.Terminal => "Going on in another terminal",
+                _ => "Going on in another AppleCat",
+            });
+        }
+    }
 
     public void SwitchQuiet()
     {
@@ -278,7 +308,16 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         }
     }
 
-    public void Resized() => _display.Resized();
+    public void Resized()
+    {
+        _mouse?.Cancel();
+        var hadRoom = _display.HasRoom;
+        _display.Resized();
+        if (!hadRoom && _display.HasRoom)
+        {
+            _app.LookedAgain();
+        }
+    }
 
     /// <summary>Leaves the terminal as the shell needs it, if that isn't done yet.</summary>
     public void GiveBack() => _display.GiveBack();
@@ -325,6 +364,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         }
 
         _isLeaving = true;
+        _questions.Scripts.End();
         Tell(why);
         _display.Flush();
         KeepDraft();
@@ -332,7 +372,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         try
         {
             // Saying goodbye takes a moment, but a server that doesn't answer isn't waited for.
-            await _app.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(10));
+            await Task.WhenAll(_migration, _own.Saved, _app.DisposeAsync().AsTask()).WaitAsync(TimeSpan.FromSeconds(10));
         }
 #pragma warning disable CA1031 // Whatever goes wrong, the user gets the terminal back.
         catch (Exception e)
@@ -348,6 +388,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
 
     public void Dispose()
     {
+        Readline.Failed -= OnFailed;
         _watch.Dispose();
         _awake.Dispose();
         _outside.Dispose();
@@ -488,7 +529,8 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
     internal static string Unwritten(string text, IEnumerable<string> written)
     {
         var rest = text;
-        foreach (var line in written.Where(l => l.Length > 0).Reverse())
+        var rows = written.Where(l => l.Length > 0).Reverse().ToList();
+        foreach (var line in rows)
         {
             // A setting is written as "name = value. What it does", and said as "name: value".
             if (line.Contains(text, StringComparison.Ordinal) || line.StartsWith(text.Replace(": ", " = ", StringComparison.Ordinal) + ". ", StringComparison.Ordinal))
@@ -501,6 +543,19 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
             if (rest.EndsWith(its, StringComparison.Ordinal))
             {
                 rest = rest[..^its.Length].TrimEnd();
+            }
+        }
+
+        // A list ends with the count on its own line. The answer starts with it, or adds "listed".
+        if (rest.Length > 0 && char.IsAsciiDigit(rest[0]))
+        {
+            var count = rest.Length < text.Length && rest.EndsWith('.') ? rest[..^1] : rest;
+            const string Listed = " listed";
+            var at = count.IndexOf(Listed, StringComparison.Ordinal);
+            var end = at + Listed.Length;
+            if (rows.Contains(count) || (at > 0 && (end == count.Length || count[end] == ' ') && rows.Contains(count.Remove(at, Listed.Length))))
+            {
+                return "";
             }
         }
 
@@ -517,6 +572,31 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
     {
         _voice.Silence();
         _readers.Silence();
+    }
+
+    /// <summary>The words to read and, below, what the formatting says about them.</summary>
+    internal static string ForReading(ChatLine line)
+    {
+        var text = Wording.Viewed(line).Text;
+        if (line.IsChat && !line.IsDeleted && line.Group.IsEmpty)
+        {
+            Add(line.ShownText, "Formatting");
+            if (line.RepliesTo is { IsDeleted: false } reply)
+            {
+                Add(reply.ShownText, "Reply to " + reply.Sender);
+            }
+        }
+
+        return text;
+
+        void Add(string words, string title)
+        {
+            var marked = Wording.DescribeFormatting(words);
+            if (marked != AppleCat.Irc.Text.FormattedText.Strip(words))
+            {
+                text += $"\n\n{title}: {marked}";
+            }
+        }
     }
 
     /// <summary>Something to know at once, whatever is on or off.</summary>
@@ -556,12 +636,17 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
     /// </summary>
     private void Speak(string text, bool interrupts)
     {
+        if (_readers.IsSilent)
+        {
+            return;
+        }
+
         if ((!IsRead || IsLeftOut || (IsFull && _splits.Active.Top is not null && !_readers.IsFenrir)) && _readers.Say(text, interrupts))
         {
             return;
         }
 
-        if (_readers.WantsVoice || (_app is { Preferences.UsesWindowsVoice: true } && !_readers.IsThere && _readers.Behind != SpeechBehind.None))
+        if (_readers.UsesVoice(_app is { Preferences.UsesWindowsVoice: true }, isTerminal: true))
         {
             SpeakAloud(text, interrupts);
         }
@@ -607,6 +692,11 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
 
     private void SpeakAloud(string text, bool interrupts)
     {
+        if (_readers.IsSilent)
+        {
+            return;
+        }
+
         var p = _app.Preferences;
         _voice.Use(p.Voice, p.VoiceSpeed, p.VoiceVolume, p.VoicePitch);
         _voice.Say(text, interrupts);
@@ -731,13 +821,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         var before = Abilities.Now;
         UseLooks();
         WearTheme(before);
-        var p = _app.Preferences;
-        return new(p, _paint, p.Theme switch
-        {
-            _ when KnownBackground is { } known => known,
-            ThemeChoice.Light => Rgb.White,
-            _ => Rgb.Black,
-        });
+        return new(_app.Preferences, _paint, KnownBackground);
     }
 
     private void OnAnswered(string text)
@@ -755,7 +839,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         }
         else
         {
-            _ = ShowAsync(next);
+            Watch(ShowAsync(next));
         }
     }
 
@@ -805,22 +889,24 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
     }
 
     /// <summary>Something can wait for one of the channels in a buffer, such as the link of an upload. The text itself is kept with the buffer.</summary>
-    private void TakeWaiting()
+    private void TakeWaiting() => TakeWaiting(Writes, _shown, _questions.Append);
+
+    internal static void TakeWaiting(Conversation? talk, Conversation? shown, Action<string> append)
     {
-        if (Writes is not { } talk)
+        if (talk is null)
         {
             return;
         }
 
-        if (talk != _shown && talk.Draft is { Length: > 0 } draft)
+        if (talk != shown && talk.Draft is { Length: > 0 } draft)
         {
-            _questions.Append(draft);
+            append(draft);
             talk.Draft = "";
         }
 
         if (talk.TakeWaiting() is { Length: > 0 } waiting)
         {
-            _questions.Append(waiting);
+            append(waiting);
         }
     }
 
@@ -1141,7 +1227,8 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
     {
         var p = _app.Preferences;
         _readers.Use(p);
-        _delivery.Use(p);
+        _voice.Enable(p.UsesWindowsVoice);
+        _delivery.Use(p, isTerminal: true);
         _where.How = Enum.Parse<DetectFront>(TerminalOptions.Front.Read(p), ignoreCase: true);
         LookAround();
     }
@@ -1219,11 +1306,19 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         _app.Tick();
         _watch.Tick();
         _awake.Tick();
-        _ = _readers.TickAsync();
+        Watch(_readers.TickAsync());
         Readline.HasLongCodes = _readers.IsThere;
-        _ = _sight.TickAsync();
-        _detached.Tick(_sight.IsAttached, TerminalOptions.DetachedAway.IsOn(_app.Preferences));
-        _ = LookAgainAsync();
+        Watch(_sight.TickAsync());
+        var attached = _sight.IsAttached;
+        if (attached && !_wasAttached)
+        {
+            Watch(_readers.WatchAsync());
+            Watch(_where.WatchAsync());
+        }
+
+        _wasAttached = attached;
+        _detached.Tick(attached, TerminalOptions.DetachedAway.IsOn(_app.Preferences));
+        Watch(LookAgainAsync());
         _outside.Clean();
         if (_typing == TypingState.Active && Stopwatch.GetElapsedTime(_lastKeyAt) > TimeSpan.FromSeconds(5))
         {
@@ -1231,11 +1326,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         }
     }
 
-    private void OnFailed(Exception e)
-    {
-        ErrorLog.Write(e);
-        Tell("Something went wrong: " + e.Message, isAnswer: false);
-    }
+    internal void OnFailed(Exception e) => Report(e, text => Tell(text, isAnswer: false));
 
     // ---- Questions from the core.
 
@@ -1245,7 +1336,20 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         while (_app.IsActive && !_isLeaving && _certificates.TryDequeue(out var question))
         {
             var (network, certificate) = question;
-            if (!_app.Networks.Contains(network) || network.IsConnected)
+            bool IsWanted() => _app.Networks.Contains(network) && !network.IsConnected;
+            if (!IsWanted())
+            {
+                continue;
+            }
+
+            // The rest of a message that is being typed is no answer.
+            if (!await _questions.Scripts.WaitAsync(() => _questions.IsAsking || _questions.Written.Length > 0,
+                () => Tell($"The certificate of {network.Title} needs an answer. It is asked when your line is empty.", isAnswer: false), isOwn: true))
+            {
+                return;
+            }
+
+            if (!IsWanted())
             {
                 continue;
             }
@@ -1275,10 +1379,12 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         }
     }
 
-    private void OnUploaded(Conversation where, string link)
+    private void OnUploaded(Conversation where, string link) => Tell(AddUpload(where, link, _app.Current));
+
+    internal static string AddUpload(Conversation where, string link, Conversation? current)
     {
         Writing.AddTo(where, link);
-        Tell($"{link} is the link, and it is in the message{(where == _app.Current ? "" : " for " + where.Title)}");
+        return $"{link} is the link, and it is in the message{(where == current ? "" : " for " + where.Title)}";
     }
 
     private void OnWindowAsked(WindowRequest request, Conversation where, string text)
@@ -1289,16 +1395,16 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
                 TellCommands();
                 break;
             case WindowRequest.Search:
-                _ = SearchAsync(where, text);
+                Watch(SearchAsync(where, text));
                 break;
             case WindowRequest.ChannelList:
-                _ = ListChannelsAsync(where.Network, text);
+                Watch(ListChannelsAsync(where.Network, text));
                 break;
             case WindowRequest.Browse:
                 _ = BrowseAsync(text);
                 break;
             case WindowRequest.Copy:
-                _ = CopyAsync(text);
+                Watch(CopyAsync(text));
                 break;
             case WindowRequest.Settings:
                 Tell($"Type /set to see and change the settings of {text}");
@@ -1307,7 +1413,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
                 // Everything is text here, that can be gone through by letter as it is.
                 if (RecentMessages.At(where, int.Parse(text, CultureInfo.InvariantCulture)) is { } line)
                 {
-                    Tell(Wording.Viewed(line).Text);
+                    Tell(ForReading(line));
                 }
 
                 break;

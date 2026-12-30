@@ -26,38 +26,23 @@ namespace AppleCat.Desktop;
 internal static class NickCards
 {
     /// <param name="who">Who is at a place in the widget.</param>
-    public static void AddTo(Gtk.Widget widget, Func<int, int, (Conversation Where, string Nick)?> who)
-    {
-        // It is asked for again with each move of the mouse, and a new one each time would flicker.
-        Gtk.Widget? card = null;
-        var shown = "";
-        widget.HasTooltip = true;
-        widget.OnQueryTooltip += (_, e) =>
+    public static HoverCard AddTo(Gtk.Widget widget, Func<int, int, (Conversation Where, string Nick)?> who) =>
+        new(widget, (x, y) =>
         {
-            if (who(e.X, e.Y) is not ({ } where, { Length: > 0 } nick) || !where.Network.App.Preferences.ShowsNickCards)
+            if (who(x, y) is not ({ } where, { Length: > 0 } nick) || !where.Network.App.Preferences.ShowsNickCards)
             {
-                return false;
+                return null;
             }
 
-            var lines = NickCard.Of(where, nick);
-            var picture = where.Network.App.Avatars.Of(where.Network, nick);
-            var color = ColorOf(where.Network, nick);
-            var now = $"{picture.Length} {color}\n{string.Join('\n', lines)}";
-            if (card is null || now != shown)
-            {
-                (card, shown) = (Make(lines, picture, color), now);
-            }
-
-            e.Tooltip.SetCustom(card);
-            return true;
-        };
-    }
+            return ((where, nick), () => Task.FromResult<Gtk.Widget?>(Make(NickCard.Of(where, nick),
+                where.Network.App.Avatars.Of(where.Network, nick), ColorOf(where.Network, nick))));
+        });
 
     /// <summary>The color that the user gave the nick, as it can be read here.</summary>
     private static Rgb? ColorOf(ChatNetwork network, string nick)
     {
         // GTK's own is black that lets a little through, so white behind it makes the lightest there is.
-        var p = network.App.Preferences;
+        var p = Theme.Shown(network.App.Preferences);
         var back = Theme.Follows(p) ? Theme.ColorsOf(p).Back : Rgb.From(0x333333);
         return network.ColorOf(nick) is { } color ? ReadableColors.On(back, color, p.HasHighContrast ? ReadableColors.Strong : ReadableColors.Enough) : null;
     }

@@ -28,6 +28,60 @@ public static class SystemPrograms
 {
     private const string Opener = "xdg-open";
 
+    /// <summary>Asks a desktop program a question. It may be missing, busy or no longer runnable.</summary>
+    /// <param name="name">Its name, or its whole path.</param>
+    internal static async Task<string?> AskAsync(string name, int seconds, params string[] arguments)
+    {
+        if (Programs.Find(name) is not { } program)
+        {
+            return null;
+        }
+
+        try
+        {
+            using var process = Process.Start(new ProcessStartInfo(program, arguments)
+            {
+                RedirectStandardInput = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            });
+            if (process is null)
+            {
+                return null;
+            }
+
+            process.StandardInput.Close();
+            var answer = process.StandardOutput.ReadToEndAsync();
+            var errors = process.StandardError.BaseStream.CopyToAsync(Stream.Null);
+            try
+            {
+                await Task.WhenAll(process.WaitForExitAsync(), answer, errors).WaitAsync(TimeSpan.FromSeconds(seconds)).ConfigureAwait(false);
+                return process.ExitCode == 0 ? await answer.ConfigureAwait(false) : null;
+            }
+            catch (TimeoutException)
+            {
+                process.Kill();
+                return null;
+            }
+        }
+        catch (Exception e) when (e is Win32Exception or IOException or InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Puts a file in the trash of the desktop, with GLib's own tool for that. Where there is none, or no trash for that
+    /// drive, the file stays, and the answer is false.
+    /// </summary>
+    public static bool Trash(string file) => Trash(file, "gio");
+
+    internal static bool Trash(string file, string name)
+    {
+        var path = Path.GetFullPath(file);
+        return File.Exists(path) && AskAsync(name, 5, "trash", "--", path).GetAwaiter().GetResult() is not null && !File.Exists(path);
+    }
+
     /// <summary>Opens a folder in the file manager, or a file in the program for it. Gives what went wrong, or null.</summary>
     public static string? Open(string target)
     {
@@ -60,10 +114,12 @@ public static class SystemPrograms
         new(program, arguments) { StartDetached = true, StandardInputHandle = input, StandardOutputHandle = nothing, StandardErrorHandle = nothing };
 
     /// <summary>The user's folder for downloads, which can have another name or place.</summary>
-    public static string Downloads()
+    public static string Downloads() =>
+        Downloads(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), Environment.GetEnvironmentVariable("XDG_CONFIG_HOME"));
+
+    internal static string Downloads(string home, string? place)
     {
-        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        var config = Environment.GetEnvironmentVariable("XDG_CONFIG_HOME") is { Length: > 0 } set ? set : Path.Combine(home, ".config");
+        var config = Path.IsPathFullyQualified(place ?? "") ? place! : Path.Combine(home, ".config");
         try
         {
             const string Name = "XDG_DOWNLOAD_DIR=";
@@ -166,6 +222,31 @@ public static class SystemPrograms
         }
 
         return false;
+    }
+
+    /// <summary>Keep a copy in this tmux server. Older versions cannot send it on to the terminal.</summary>
+    public static async Task<(bool Copied, bool Forwarded)> CopyToTmuxAsync(string text, string? tmux, string? program)
+    {
+        // TMUX ends in the process and session numbers. The socket name can itself have a comma.
+        var last = tmux?.LastIndexOf(',') ?? -1;
+        var end = last > 0 ? tmux!.LastIndexOf(',', last - 1) : -1;
+        if (end <= 0)
+        {
+            return default;
+        }
+
+        var socket = tmux![..end];
+        if (!Path.IsPathFullyQualified(socket) || program is null)
+        {
+            return default;
+        }
+
+        if (await CopyAsync(text, program, ["-S", socket, "load-buffer", "-w", "-"]).ConfigureAwait(false))
+        {
+            return (true, true);
+        }
+
+        return (await CopyAsync(text, program, ["-S", socket, "load-buffer", "-"]).ConfigureAwait(false), false);
     }
 
     /// <summary>All of them take the text, leave a part of themselves behind that keeps it, and end.</summary>

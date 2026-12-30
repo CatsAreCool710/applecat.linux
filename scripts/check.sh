@@ -41,8 +41,13 @@ if has shellcheck; then shellcheck scripts/*.sh .githooks/*; fi
 if has actionlint; then actionlint; fi
 scripts/commit-lint.sh HEAD
 scripts/headers.sh
-if has python3; then python3 scripts/release.py check; fi
+scripts/try-release.sh
+if has python3; then
+    python3 scripts/release.py check
+    python3 scripts/try-notes.py
+fi
 if has desktop-file-validate; then desktop-file-validate packaging/*.desktop; fi
+if has appstreamcli; then appstreamcli validate --no-net packaging/*.metainfo.xml; fi
 
 # Leaves nothing running afterwards. To keep some of the computer free, set how many
 # things are built at once: git config applecat.jobs 4

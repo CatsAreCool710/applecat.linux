@@ -72,8 +72,7 @@ internal sealed partial class TerminalApp
     /// <summary>What is in the field when the nick is asked for: the one that the user chose before, or nothing.</summary>
     internal string NickToOffer => UsualNick == _guest ? "" : UsualNick;
 
-    internal static bool CanBeNick(string nick) =>
-        nick.Length > 0 && !nick.Any(char.IsWhiteSpace) && !char.IsAsciiDigit(nick[0]) && nick[0] is not ('#' or '&' or ':' or '@' or '+' or '/' or '-');
+    internal static bool CanBeNick(string nick) => Nicks.WhyDoubtful(nick).Problem is null;
 
     private void FillInNicks() => _app.UseNick(UsualNick);
 
@@ -88,13 +87,7 @@ internal sealed partial class TerminalApp
 
         var old = UsualNick;
         _nick = nick;
-        foreach (var network in _app.Networks.Where(n => n.Config.Nick == old).ToList())
-        {
-            var changed = network.Config.Copy();
-            changed.Nick = nick;
-            _app.ChangeNetwork(network, changed);
-        }
-
+        _app.ChangeUsualNick(old, nick);
         FillInNicks();
         Tell($"Your nick is {nick}{(_app.Networks.Any(n => n.IsConnected) ? " the next time you connect" : "")}");
         return true;
@@ -147,7 +140,7 @@ internal sealed partial class TerminalApp
             _status.MarkRead();
         }
 
-        if (IsFull && _app.IsActive)
+        if (IsFull && _display.HasRoom && _app.IsActive)
         {
             // Whoever sees the end of a conversation beside this one has read it.
             foreach (var pane in _splits.All.Where(p => p is { Top: null, Place.Height: > 0 } && p.Shown is { } shown && shown != _shown && shown.Unread + shown.Mentions > 0))
@@ -175,7 +168,7 @@ internal sealed partial class TerminalApp
         }
         else
         {
-            _display.Bar(ShowsBar ? BarRow(_display.Width) : null);
+            _display.Bar(_display.HasRoom && _display.Height >= 3 && ShowsBar ? BarRow(_display.Width) : null);
         }
     }
 
@@ -332,7 +325,7 @@ internal sealed partial class TerminalApp
             case "help" when typed.Rest.TrimStart('/').Equals("window", StringComparison.OrdinalIgnoreCase):
                 return Commands.TypedAsync(_app, Here, "/help buffer");
             case "guide":
-                _ = ReadGuideAsync(typed.Rest);
+                Watch(ReadGuideAsync(typed.Rest));
                 return Done();
             case "script" or "plugin" when !typed.IsHushed && _extensions.Own(typed) is { } asked:
                 return asked;
@@ -478,7 +471,7 @@ internal sealed partial class TerminalApp
 
     private async Task<bool> QuitAsync(string reason)
     {
-        if (_app.Preferences.AsksBeforeExit && !await _questions.AgreesAsync("Leave AppleCat?"))
+        if ((_app.Preferences.AsksBeforeExit && !await _questions.AgreesAsync("Leave AppleCat?")) || !await MayLeaveAsync())
         {
             return true;
         }

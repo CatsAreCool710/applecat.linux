@@ -19,6 +19,9 @@ using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
+using AppleCat.Core;
+using AppleCat.Core.Tests;
+using AppleCat.Forms;
 using AppleCat.Terminal;
 
 namespace AppleCat.Tests;
@@ -26,6 +29,88 @@ namespace AppleCat.Tests;
 /// <summary>What the terminal sends for keys, and what a key is called.</summary>
 public sealed class TypingTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_failed_upload_gives_the_text_back_or_leaves_it_for_Up(bool writing) => OneThread.Run(async () =>
+    {
+        using var server = new ScriptedServer();
+        using var web = new MorePagesTests.SlowPlace();
+        await using var t = new TestApp(server.Config(), web: web) { Server = server };
+        t.App.Preferences.UploadSite = "https://files.example.org/";
+        _ = t.Network.ConnectAsync();
+        await server.Accept();
+        await t.Until(() => t.Network.IsConnected, "connected");
+        var ann = t.Network.OpenChat("ann");
+        var text = new WrittenText("one\ntwo\nthree\nfour", isPasted: true);
+        var line = WrittenText.None;
+        var refreshed = false;
+        var sending = TerminalApp.SendLongAsync(ann, text.Text, PasteChoice.Upload,
+            () => TerminalApp.PutBack(ann, ann, text, line.Text, value => line = value, (_, _) => Assert.Fail("Wrong draft")),
+            () => refreshed = true);
+        await t.Until(() => web.WasAsked, "the upload");
+        if (writing)
+        {
+            line = new("more");
+        }
+
+        web.Answer.SetResult(new(System.Net.HttpStatusCode.BadRequest));
+        await sending.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        Assert.Equal(writing, refreshed);
+        if (writing)
+        {
+            Assert.Equal("more", line.Text);
+            Assert.Equal(text.Text, t.App.SentFrom(ann)[^1]);
+        }
+        else
+        {
+            Assert.Same(text, line);
+            Assert.Empty(t.App.SentFrom(ann));
+        }
+    });
+
+    [Fact]
+    public void An_upload_waits_for_its_channel_in_a_shared_buffer() => OneThread.Run(async () =>
+    {
+        using var server = new ScriptedServer();
+        using var web = new MorePagesTests.SlowPlace();
+        await using var t = new TestApp(server.Config(), web: web) { Server = server };
+        t.App.Preferences.UploadSite = "https://files.example.org/";
+        _ = t.Network.ConnectAsync();
+        await server.Accept();
+        await t.Until(() => t.Network.IsConnected, "connected");
+        var cats = t.Network.Open("#cats", ConversationKind.Channel);
+        var dogs = t.Network.Open("#dogs", ConversationKind.Channel);
+        var own = t.App.AddWindow("pets", Levels.None)!;
+        Assert.True(t.App.Hold(own, cats));
+        Assert.True(t.App.Hold(own, dogs));
+        t.App.Current = dogs;
+        var message = "hello";
+        void Read() => TerminalApp.TakeWaiting(t.App.Current, own, more => message = Writing.Appended(message, more));
+        t.App.Uploads.Finished += (where, link) => TerminalApp.AddUpload(where, link, t.App.Current);
+        t.App.TextWaiting += where =>
+        {
+            if (t.App.Current == where)
+            {
+                Read();
+            }
+        };
+        var sending = TerminalApp.SendLongAsync(dogs, "one\ntwo\nthree\nfour", PasteChoice.Upload, () => false, () => Assert.Fail("Upload failed"));
+        await t.Until(() => web.WasAsked, "the upload");
+        t.App.Current = cats;
+        web.Answer.SetResult(new() { Content = new StringContent("https://files.example.org/text") });
+        await sending.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        Read();
+        Assert.Equal("hello", message);
+        t.App.Current = dogs;
+        Read();
+        Read();
+        Assert.Equal("hello https://files.example.org/text ", message);
+    });
+
+    [Fact]
+    public void Text_being_uploaded_from_the_terminal_is_there_after_a_restart() => WritingTests.Reopen(terminal: true);
+
     private static List<string> Read(bool isOver, params string[] parts)
     {
         var all = new List<string>();
@@ -445,6 +530,15 @@ public sealed class TypingTests
     [InlineData("Win+A")]
     [InlineData("")]
     public void What_a_terminal_cant_send_is_no_key(string text) => Assert.Null(TerminalKey.Parse(text));
+
+    [Fact]
+    public void Shift_tab_always_completes_the_previous_match()
+    {
+        var tab = TerminalKey.Parse("Shift+Tab");
+        Assert.NotNull(tab);
+        Assert.True(tab.IsReserved);
+        Assert.Null(TerminalKey.ParseAll("Shift+Tab, C"));
+    }
 
     [Fact]
     public void A_shortcut_can_be_two_keys()

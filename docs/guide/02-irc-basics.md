@@ -46,7 +46,7 @@ A message that starts with `/` is a command. Type `/` and its first letters to h
 - `/help autofocus_query`: a setting, what it can be, what it is now, and how to change it
 - `/help plugin NowPlaying`: a plugin, with its commands, settings, texts and variables. For a script it is `/help script` and its name
 
-Ctrl+Shift+Slash lists all commands. Nearly everything has a place in the menus too.
+Ctrl+Slash lists all commands. Nearly everything has a place in the menus too.
 
 The Buffer menu, Alt+B, is about what is open, and has only what makes sense there. On a server it has the connection and the server's settings, in a channel the topic and channel tools, and in a private chat Whois and sending files.
 

@@ -28,25 +28,21 @@ namespace AppleCat.Desktop;
 /// <param name="Found">What is searched for in the messages now.</param>
 internal sealed record MessageLook(Preferences Preferences, WindowColors Colors, Func<ChatLine, Conversation?> Home, Func<string, ChatLine, bool> Open, Action<LinkPreview>? Enlarge = null, Func<FoundWords?>? Found = null)
 {
-    private readonly LineComposer _usual = Make(Preferences, Colors, Home, Found, isMention: false);
-    private readonly LineComposer _mention = Make(Preferences, Colors, Home, Found, isMention: true);
-
-    private static LineComposer Make(Preferences p, WindowColors colors, Func<ChatLine, Conversation?> home, Func<FoundWords?>? found, bool isMention) => new(p, hasColors: true, Theme.Hardest(p, colors, isMention))
+    /// <summary>Every message can be selected or shaded, as well as being a mention.</summary>
+    public LineComposer Composer { get; } = new(Preferences, hasColors: true, Colors.Hardest)
     {
         HasIcons = true,
         TakesClicks = true,
-        HomeOf = l => home(l)?.Network,
-        Found = found is null ? null : new(found, colors.Found, colors.FoundText),
+        HomeOf = l => Home(l)?.Network,
+        Found = Found is null ? null : new(Found, Colors.Found, Colors.FoundText),
+        Rows = new RowColors(Preferences, Colors, Colors.Mention, Colors.Shade),
     };
 
     /// <summary>For what is on the usual background, and isn't in the list.</summary>
     public LineComposer Written { get; } = new(Preferences, hasColors: true, Colors.Back);
 
-    /// <summary>Mentions have another background, which their colors have to be readable on.</summary>
-    public LineComposer ComposerFor(ChatLine line) => line.IsMention ? _mention : _usual;
-
     /// <summary>The color of plain text in a line.</summary>
-    public Rgb TextOf(ChatLine line) => ChatColors.Of(Preferences, ChatColors.All[0], Colors.IsDark, Theme.Hardest(Preferences, Colors, line.IsMention));
+    public Rgb Text { get; } = ChatColors.Of(Preferences, ChatColors.All[0], Colors);
 
     public ServerRules Rules(ChatLine line) => Home(line)?.Network.Rules ?? ServerRules.Default;
 
@@ -73,13 +69,14 @@ internal sealed class MessageRow : IRow<ChatLine>
     /// <summary>The title and the pictures of links, only made for messages that have any.</summary>
     private Gtk.Box? _below;
     private readonly List<MovingPlace> _moving = [];
+    private readonly List<HoverCard> _cards = [];
     private bool _isSelected;
     private ChatLine? _line;
 
     /// <summary>Which label has the nick, and between which bytes of its text.</summary>
     private (Gtk.Label? Label, int Start, int End) _nick;
 
-    public MessageRow(Func<MessageLook> look)
+    public MessageRow(Func<MessageLook> look, bool isExample = false)
     {
         _look = look;
         _time.Valign = Gtk.Align.Start;
@@ -96,13 +93,31 @@ internal sealed class MessageRow : IRow<ChatLine>
         {
             // Links open with the mouse. By keyboard, Enter opens those of the message, so that Tab doesn't stop at each.
             label.CanFocus = false;
-            label.OnActivateLink += (_, e) => _line is { } line && _look().Open(e.Uri, line);
-            LinkCards.AddTo(label, () => _line is { } line && _look().Home(line) is { } home ? (home, line) : null);
-            NickCards.AddTo(label, (x, y) => _line is { } line && IsAtNick(label, x, y) && _look().Home(line) is { } home ? (home, line.Sender) : null);
+            if (isExample)
+            {
+                // An example in Settings has no links or people to ask about.
+                label.CanTarget = false;
+                continue;
+            }
+
+            label.OnActivateLink += Open;
+            _cards.Add(LinkCards.AddTo(label, () => _line is { } line && _look().Home(line) is { } home ? (home, line) : null));
+            _cards.Add(NickCards.AddTo(label, (x, y) => _line is { } line && IsAtNick(label, x, y) && _look().Home(line) is { } home ? (home, line.Sender) : null));
         }
     }
 
     public Gtk.Widget Widget => _whole;
+
+    private bool Open(Gtk.Label sender, Gtk.Label.ActivateLinkSignalArgs e) => _line is { } line && _look().Open(e.Uri, line);
+
+    public void End()
+    {
+        _cards.ForEach(c => c.End());
+        _text.OnActivateLink -= Open;
+        _head.OnActivateLink -= Open;
+        RemovePictures();
+        Widgets.TakeApart(_whole);
+    }
 
     public void Select(bool isSelected)
     {
@@ -113,10 +128,15 @@ internal sealed class MessageRow : IRow<ChatLine>
 
     public void Show(ChatLine line)
     {
+        if (_line != line)
+        {
+            _cards.ForEach(c => c.Close());
+        }
+
         _line = line;
         var look = _look();
         var p = look.Preferences;
-        var (time, head, text) = look.ComposerFor(line).Compose(line, look.Rules(line));
+        var (time, head, text) = look.Composer.Compose(line, look.Rules(line));
         var isGrouped = p.Layout == MessageLayout.Grouped && line.IsChat;
         _whole.Mark("unread", line.Kind == LineKind.NewMessages);
         _whole.Mark("mention", line is { IsMention: true, IsChat: true });
@@ -125,7 +145,7 @@ internal sealed class MessageRow : IRow<ChatLine>
         _avatar.Show(_nick.Label is not null && look.Home(line) is { } home ? home.Network.App.Avatars.Of(home.Network, line.Sender) : default);
 
         // A text here has no room for pictures, so what stands between the words elsewhere goes before them.
-        _icons.Show([.. head.Concat(text).Where(t => t.Icon is not null).Select(t => (t.Icon!, t.Look.Front ?? look.TextOf(line)))]);
+        _icons.Show([.. head.Concat(text).Where(t => t.Icon is not null).Select(t => (t.Icon!, t.Look.Front ?? look.Text))]);
         string Spaced(string markup) => p.LineHeight == 100 ? markup : string.Create(CultureInfo.InvariantCulture, $"<span line_height=\"{p.LineHeight / 100d}\">{markup}</span>");
         _time.SetMarkup(Spaced(Markup.Escape(time)));
         _time.TooltipText = time.Length > 0 ? line.Time.ToLocalTime().ToString("F", CultureInfo.CurrentCulture) : null;
@@ -157,17 +177,22 @@ internal sealed class MessageRow : IRow<ChatLine>
         ShowBelow(line, look);
     }
 
-    private void ShowBelow(ChatLine line, MessageLook look)
+    private void RemovePictures()
     {
         _moving.ForEach(m => m.Stop());
         _moving.Clear();
         if (_below is not null)
         {
             _whole.Remove(_below);
+            Widgets.TakeApart(_below);
             _below = null;
         }
+    }
 
-        var title = look.ComposerFor(line).TitleBelow(line);
+    private void ShowBelow(ChatLine line, MessageLook look)
+    {
+        RemovePictures();
+        var title = look.Composer.TitleBelow(line);
         var most = look.Preferences.LinkPictureWidth;
         var pictures = PicturePages.Below(line).Select(p => (Link: p, Texture: Pictures.ReadBelow(p, most))).Where(p => p.Texture is not null).ToList();
         if (title.Count == 0 && pictures.Count == 0)
@@ -194,7 +219,7 @@ internal sealed class MessageRow : IRow<ChatLine>
             picture.SetCursorFromName("pointer");
             var click = Gtk.GestureClick.New();
             click.OnReleased += (_, _) => _look().Enlarge?.Invoke(link);
-            picture.AddController(click);
+            picture.Watch(click);
             _below.Append(picture);
             var moving = new MovingPlace(picture) { IsSelected = _isSelected };
             var still = picture.GetPaintable();

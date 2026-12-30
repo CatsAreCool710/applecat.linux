@@ -48,7 +48,7 @@ internal static partial class KeyNames
         ["KP_Subtract"] = "Numpad minus",
     };
 
-    private static readonly HashSet<string> Same = ["Escape", "Tab", "Delete", "Home", "End", "Up", "Down", "Left", "Right", "Menu"];
+    private static readonly HashSet<string> Same = ["Escape", "Tab", "Insert", "Delete", "Home", "End", "Up", "Down", "Left", "Right", "Menu"];
 
     /// <summary>The keys, or null for one that no shortcut has, such as Shift alone.</summary>
     public static KeyChord? From(string? name, KeyModifiers modifiers)
@@ -58,7 +58,23 @@ internal static partial class KeyNames
             return null;
         }
 
-        if (name is "plus" or "colon")
+        if (name.StartsWith("KP_", StringComparison.Ordinal) && name is not ("KP_Add" or "KP_Subtract" or "KP_Enter"))
+        {
+            name = name switch
+            {
+                "KP_Prior" => "Page_Up",
+                "KP_Next" => "Page_Down",
+                _ => name[3..],
+            };
+        }
+
+        if (name == "question" && modifiers == (KeyModifiers.Ctrl | KeyModifiers.Shift))
+        {
+            // The key without Shift needn't be a slash.
+            return new("Slash", modifiers);
+        }
+
+        if (name is "plus" or "equal")
         {
             // On some keyboards Shift is what makes it this letter, and isn't part of the shortcut.
             modifiers &= ~KeyModifiers.Shift;
@@ -81,7 +97,25 @@ internal static partial class KeyNames
     /// <param name="value">What the key types.</param>
     /// <param name="place">Its number, which is the same on every keyboard.</param>
     public static KeyChord? From(uint value, uint place, Gdk.ModifierType state) =>
-        From(Gdk.Functions.KeyvalName(value), () => Alone(place), place, Modifiers(state));
+        From(Gdk.Functions.KeyvalName(value), place, state, null);
+
+    internal static KeyChord? From(string? name, uint place, Gdk.ModifierType state, Action? unknown)
+    {
+        if (name is "Shift_L" or "Shift_R" or "Control_L" or "Control_R" or "Alt_L" or "Alt_R"
+            or "Super_L" or "Super_R" or "Meta_L" or "Meta_R" or "Hyper_L" or "Hyper_R" or "ISO_Level3_Shift")
+        {
+            return null;
+        }
+
+        const Gdk.ModifierType Other = Gdk.ModifierType.SuperMask | Gdk.ModifierType.MetaMask | Gdk.ModifierType.HyperMask;
+        if ((state & Other) == 0 && From(name, () => Alone(place), place, Modifiers(state)) is { } keys)
+        {
+            return keys;
+        }
+
+        unknown?.Invoke();
+        return null;
+    }
 
     /// <summary>
     /// With Shift, a number types a sign, and with other alphabets there are no letters that a shortcut
@@ -89,7 +123,9 @@ internal static partial class KeyNames
     /// that it has on a US keyboard when none of them has Latin letters.
     /// </summary>
     internal static KeyChord? From(string? name, Func<IEnumerable<string?>> alone, uint place, KeyModifiers modifiers) =>
-        From(name, modifiers)
+        // On a German keyboard Shift+7 gives a slash. On a French one 6 alone can give a minus.
+        place is >= 10 and <= 19 && (modifiers & (KeyModifiers.Ctrl | KeyModifiers.Alt)) != 0 ? new(Places[place], modifiers)
+        : From(name, modifiers)
         ?? ((modifiers & (KeyModifiers.Ctrl | KeyModifiers.Alt)) == 0 ? null
             : alone().Append(Places.GetValueOrDefault(place)).Select(n => From(n, modifiers)).FirstOrDefault(k => k is not null));
 

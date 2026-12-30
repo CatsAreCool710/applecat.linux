@@ -74,7 +74,7 @@ internal sealed class SpellingMarks(ChatApp app, Speller speller, Func<Conversat
     /// <param name="typing">Where the user is typing. The word that ends there isn't finished.</param>
     public void Look(string text, int? typing)
     {
-        var wrong = Wrong(text, typing);
+        var wrong = Wrong(text, typing, app.Preferences, speller, where);
         _buffer.GetBounds(out var start, out var end);
         if (_marked.Count > 0)
         {
@@ -92,7 +92,7 @@ internal sealed class SpellingMarks(ChatApp app, Speller speller, Func<Conversat
     }
 
     /// <summary>What is wrong, counted as GTK does, in whole characters.</summary>
-    private List<(int Start, int Length)> Wrong(string text, int? typing)
+    internal static List<(int Start, int Length)> Wrong(string text, int? typing, Preferences preferences, Speller speller, Func<Conversation?> where)
     {
         List<(int Start, int Length)> wrong = [];
         if (!speller.IsReady || text.Length > Longest)
@@ -100,8 +100,8 @@ internal sealed class SpellingMarks(ChatApp app, Speller speller, Func<Conversat
             return wrong;
         }
 
-        var isCommand = Commands.IsCommand(text, app.Preferences);
-        if (isCommand && !text[1..].StartsWith("me ", StringComparison.OrdinalIgnoreCase))
+        var check = new SpellingCheck(preferences, where, text);
+        if (!check.HasWords)
         {
             return wrong;
         }
@@ -110,7 +110,7 @@ internal sealed class SpellingMarks(ChatApp app, Speller speller, Func<Conversat
         foreach (var (start, length) in Spelling.WordsIn(text))
         {
             var word = text.Substring(start, length);
-            if ((isCommand && start == 1) || start + length == typing || IsName(word) || !speller.IsWrong(word))
+            if (start + length == typing || !speller.IsWrong(word) || !check.Includes(start, length))
             {
                 continue;
             }
@@ -121,19 +121,6 @@ internal sealed class SpellingMarks(ChatApp app, Speller speller, Func<Conversat
         }
 
         return wrong;
-    }
-
-    /// <summary>Someone who is there, also as in "ann's".</summary>
-    private bool IsName(string word)
-    {
-        if (where() is not { } conversation)
-        {
-            return false;
-        }
-
-        var name = word.Length > 2 && word[^2] is '\'' or '\u2019' ? word[..^2] : word;
-        return new[] { word, name }.Any(n => n.Equals(conversation.Network.Nick, StringComparison.OrdinalIgnoreCase) || n.Equals(conversation.Name, StringComparison.OrdinalIgnoreCase)
-            || conversation.People.Any(p => p.Nick.Equals(n, StringComparison.OrdinalIgnoreCase)));
     }
 
     private void LookAgain()

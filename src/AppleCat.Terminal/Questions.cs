@@ -32,7 +32,64 @@ internal sealed class Questions(Display display, Action<string> say, Func<string
     private bool _isSecret;
     private (WrittenText Text, int Caret) _before = (WrittenText.None, 0);
 
+    public ScriptQueue Scripts { get; } = new();
+
+    /// <summary>Waits for the user to finish a message before something is asked that they didn't ask for.</summary>
+    internal sealed class ScriptQueue
+    {
+        private const int Most = 16;
+        private bool _ended;
+        private int _waiting;
+        private TaskCompletionSource? _changed;
+
+        /// <summary>False when it can't be asked. Many scripts can't make AppleCat's own questions go away.</summary>
+        public async Task<bool> WaitAsync(Func<bool> isBusy, Action tell, bool isOwn = false)
+        {
+            if (_ended || (!isOwn && _waiting >= Most))
+            {
+                return false;
+            }
+
+            _waiting++;
+            try
+            {
+                var told = false;
+                while (!_ended && isBusy())
+                {
+                    var changed = _changed ??= new(TaskCreationOptions.RunContinuationsAsynchronously);
+                    if (!told)
+                    {
+                        told = true;
+                        tell();
+                    }
+
+                    await changed.Task;
+                }
+
+                return !_ended;
+            }
+            finally
+            {
+                _waiting--;
+            }
+        }
+
+        public void Changed()
+        {
+            _changed?.TrySetResult();
+            _changed = null;
+        }
+
+        public void End()
+        {
+            _ended = true;
+            Changed();
+        }
+    }
+
     public bool IsAsking => _answer is not null;
+
+    public Action<bool>? Asking { get; set; }
 
     /// <summary>What is typed must not appear anywhere.</summary>
     public bool IsSecret => IsAsking && _isSecret;
@@ -103,13 +160,29 @@ internal sealed class Questions(Display display, Action<string> say, Func<string
     public void Took(byte[] key) => _line.Take(Readline.Text, key is [>= 0x20 and not 0x7F, ..] ? Encoding.UTF8.GetString(key) : "");
 
     /// <summary>To be called after AppleCat itself changed the line.</summary>
-    public void Follow() => _line.Follow(Readline.Text);
+    public void Follow()
+    {
+        _line.Follow(Readline.Text);
+        if (!IsAsking && Written.Length == 0)
+        {
+            Scripts.Changed();
+        }
+    }
 
     private void Put(WrittenText text, int? caret = null)
     {
         Readline.Put(text.Text, caret);
         _line.Put(text);
         Follow();
+    }
+
+    internal readonly record struct Suggestion(string Question, string Initial, string Usual)
+    {
+        public static Suggestion For(string question, string usual, bool isFile) =>
+            isFile || usual.Length == 0 ? new(question, usual, "") : new($"{question} Press Enter for {usual}", "", usual);
+
+        public WrittenText? Answer(WrittenText? written) =>
+            written is { Text.Length: 0 } && Usual.Length > 0 ? new(Usual) : written;
     }
 
     /// <summary>Gives what was typed, or null when the user didn't want to answer or it was taken back.</summary>
@@ -130,16 +203,18 @@ internal sealed class Questions(Display display, Action<string> say, Func<string
         _before = (_line.Now, Readline.Caret);
         try
         {
+            Asking?.Invoke(true);
             shows?.Invoke();
-            say(question);
+            var suggestion = Suggestion.For(question, usual, isFile);
+            say(suggestion.Question);
             var answer = _answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
             await using var _ = cancel.Register(() => answer.TrySetResult(null));
             (_isSecret, IsFile) = (isSecret, isFile);
             _secret.Clear();
-            Put(new(usual));
+            Put(new(suggestion.Initial));
             display.Prompt(label);
             Readline.Draw();
-            return await answer.Task;
+            return suggestion.Answer(await answer.Task);
         }
         finally
         {
@@ -150,18 +225,26 @@ internal sealed class Questions(Display display, Action<string> say, Func<string
             display.Prompt(prompt());
             Readline.Draw();
             _turn.Release();
+            Asking?.Invoke(false);
         }
     }
 
     /// <summary>Asks for yes or no. Anything else than yes is no.</summary>
     /// <param name="isRisky">A letter typed by mistake mustn't do it, so it takes the whole word.</param>
-    public async Task<bool> AgreesAsync(string question, bool isRisky = false)
+    public async Task<bool> AgreesAsync(string question, bool isRisky = false) =>
+        await YesNoAsync(question, text => AskAsync(text, "Yes or no: "), isRisky) == true;
+
+    internal static async Task<bool?> YesNoAsync(string question, Func<string, Task<string?>> ask, bool isRisky = false)
     {
         var asked = question + (isRisky ? " Type yes, the whole word, or no." : " Type yes or no.");
         while (true)
         {
-            var text = (await AskAsync(asked, "Yes or no: "))?.Trim() ?? "";
-            if (Agrees(text, isRisky) is { } answer)
+            if (await ask(asked) is not { } text)
+            {
+                return null;
+            }
+
+            if (Agrees(text.Trim(), isRisky) is { } answer)
             {
                 return answer;
             }
@@ -205,5 +288,9 @@ internal sealed class Questions(Display display, Action<string> say, Func<string
 
     public void PasteSecret(string text) => _secret.Append(text.TrimEnd('\n'));
 
-    public void Dispose() => _turn.Dispose();
+    public void Dispose()
+    {
+        Scripts.End();
+        _turn.Dispose();
+    }
 }

@@ -53,34 +53,6 @@ public sealed class SplitTests
     });
 
     [Fact]
-    public void Older_lines_that_come_in_under_the_date_leave_no_one_behind_at_the_top() => OneThread.Run(async () =>
-    {
-        await using var t = new TestApp();
-        var now = DateTimeOffset.Now;
-        ChatLine Line(LineKind kind, string text) => t.Network.NewLine(kind, Levels.None, text, now);
-        var (date, first, second) = (Line(LineKind.Day, "Today"), Line(LineKind.Message, "First"), Line(LineKind.Message, "Second"));
-        List<ChatLine> lines = [date, first, second];
-        for (var i = 1; i <= 3; i++)
-        {
-            // They come one by one, each below the one before.
-            lines.Insert(i, Line(LineKind.Message, "Older " + i));
-            var under = i == 1;
-            Assert.Equal(under ? first : date, TerminalApp.StayingBelow(lines, date, i, 1));
-            Assert.Equal(under ? first : null, TerminalApp.StayingBelow(lines, null, i, 1));
-            Assert.Equal(first, TerminalApp.StayingBelow(lines, first, i, 1));
-        }
-
-        // Of a day before, everything comes above the date, which is a good place then.
-        lines.Insert(0, Line(LineKind.Message, "Yesterday"));
-        Assert.Equal(date, TerminalApp.StayingBelow(lines, date, 0, 1));
-
-        // Something new at the end moves nobody.
-        lines = [date, first];
-        Assert.Equal(date, TerminalApp.StayingBelow(lines, date, 1, 1));
-        Assert.Null(TerminalApp.StayingBelow(lines, null, 1, 1));
-    });
-
-    [Fact]
     public void News_preserves_the_place_and_only_an_answer_goes_to_the_end()
     {
         var pane = new Pane { Top = (null, 7) };
@@ -232,6 +204,34 @@ public sealed class SplitTests
     });
 
     [Fact]
+    public void Older_lines_that_come_in_under_the_date_leave_no_one_behind_at_the_top() => OneThread.Run(async () =>
+    {
+        await using var t = new TestApp();
+        var now = DateTimeOffset.Now;
+        ChatLine Line(LineKind kind, string text) => t.Network.NewLine(kind, Levels.None, text, now);
+        var (date, first, second) = (Line(LineKind.Day, "Today"), Line(LineKind.Message, "First"), Line(LineKind.Message, "Second"));
+        List<ChatLine> lines = [date, first, second];
+        for (var i = 1; i <= 3; i++)
+        {
+            // They come one by one, each below the one before.
+            lines.Insert(i, Line(LineKind.Message, "Older " + i));
+            var under = i == 1;
+            Assert.Equal(under ? first : date, TerminalApp.StayingBelow(lines, date, i, 1));
+            Assert.Equal(under ? first : null, TerminalApp.StayingBelow(lines, null, i, 1));
+            Assert.Equal(first, TerminalApp.StayingBelow(lines, first, i, 1));
+        }
+
+        // Of a day before, everything comes above the date, which is a good place then.
+        lines.Insert(0, Line(LineKind.Message, "Yesterday"));
+        Assert.Equal(date, TerminalApp.StayingBelow(lines, date, 0, 1));
+
+        // Something new at the end moves nobody.
+        lines = [date, first];
+        Assert.Equal(date, TerminalApp.StayingBelow(lines, date, 1, 1));
+        Assert.Null(TerminalApp.StayingBelow(lines, null, 1, 1));
+    });
+
+    [Fact]
     public void The_screen_is_shared_and_given_back()
     {
         var splits = new Splits();
@@ -261,6 +261,89 @@ public sealed class SplitTests
         Assert.Equal(first, splits.Active);
         Assert.False(splits.Remove(first));
     }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_part_leaves_room_for_both_parts_on_the_other_side(bool beside)
+    {
+        var screen = new Area(0, 0, 100, 21);
+        var splits = new Splits();
+        var first = splits.Active;
+        splits.Split(beside);
+        splits.Split(beside);
+        splits.Active = first;
+        void Show()
+        {
+            Assert.True(splits.Arrange(screen));
+            Assert.All(splits.All, pane =>
+            {
+                Assert.True(pane.Place.Width >= Splits.LeastWidth);
+                Assert.True(pane.Place.Height >= Splits.LeastHeight);
+            });
+        }
+
+        Show();
+        for (var i = 0; i < 10 && splits.Grow(first, 3, beside); i++)
+        {
+            Show();
+        }
+
+        Assert.False(splits.Grow(first, 1, beside));
+        Assert.True(splits.Grow(first, -1, beside));
+        Show();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Dragging_to_the_edge_leaves_room_for_both_other_parts(bool beside)
+    {
+        var splits = new Splits();
+        splits.Split(beside);
+        splits.Split(beside);
+        var area = new Area(0, 0, 100, 21);
+        Assert.True(splits.Arrange(area));
+        var first = splits.All[0].Place;
+        var move = beside ? splits.Grip(first.Width, 0) : splits.Grip(0, first.Height - 1);
+        Assert.NotNull(move);
+        move(200, 200);
+        Assert.True(splits.Arrange(area));
+        Assert.Equal(beside ? [58, 20, 20] : new[] { 15, 3, 3 }, splits.All.Select(p => beside ? p.Place.Width : p.Place.Height));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Even_the_largest_step_makes_the_buffer_wider(bool onRight)
+    {
+        var splits = new Splits();
+        var pane = splits.Active;
+        splits.Split(isBeside: true);
+        if (onRight)
+        {
+            pane = splits.Active;
+        }
+
+        var area = new Area(0, 0, 81, 21);
+        Assert.True(splits.Arrange(area));
+        Assert.True(splits.Grow(pane, int.MaxValue, true));
+        Assert.True(splits.Arrange(area));
+        Assert.Equal(60, pane.Place.Width);
+        Assert.True(splits.Grow(pane, -int.MaxValue, true));
+        Assert.True(splits.Arrange(area));
+        Assert.Equal(20, pane.Place.Width);
+    }
+
+    [Fact]
+    public void Even_the_largest_step_makes_the_nick_list_wider() =>
+        Assert.Equal(TerminalOptions.MostWidth, TerminalApp.ListWidth(18, "WIDER", int.MaxValue, 78));
+
+    [Theory]
+    [InlineData(12)]
+    [InlineData(1)]
+    public void Wider_never_shrinks_a_list_that_does_not_fit(int most) =>
+        Assert.Equal(18, TerminalApp.ListWidth(18, "WIDER", int.MaxValue, most));
 
     [Fact]
     public void The_lines_between_the_parts_can_be_dragged()
@@ -292,6 +375,97 @@ public sealed class SplitTests
     }
 
     [Fact]
+    public void A_click_opens_only_the_row_where_it_began()
+    {
+        var name = "ann";
+        var opened = new List<string>();
+        TerminalApp.MouseRow? Row(int x, int y) =>
+            x < 10 ? new(y == 1 ? name : "ben", () => opened.Add(y == 1 ? name : "ben")) : null;
+        var mouse = new TerminalApp.SplitMouse((_, _) => null, Row, () => { });
+        mouse.Take(0, 1, 1, false);
+        Assert.Empty(opened);
+        mouse.Take(0, 1, 2, true);
+        Assert.Empty(opened);
+        mouse.Take(0, 1, 1, false);
+        name = "cat";
+        mouse.Take(0, 1, 1, true);
+        Assert.Empty(opened);
+        mouse.Take(0, 1, 1, false);
+        mouse.Cancel();
+        mouse.Take(0, 1, 1, true);
+        Assert.Empty(opened);
+        mouse.Take(0, 1, 1, false);
+        mouse.Take(0, 5, 1, true);
+        Assert.Equal(["cat"], opened);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void The_wheel_on_a_line_moves_it_one_cell(bool beside)
+    {
+        var splits = new Splits();
+        splits.Split(beside);
+        var area = new Area(0, 0, 81, 20);
+        Assert.True(splits.Arrange(area));
+        var kept = 0;
+        var mouse = new TerminalApp.SplitMouse(splits.Grip, (_, _) => null, () => kept++);
+        Assert.True(mouse.Take(65, 40, 9, false));
+        Assert.True(splits.Arrange(area));
+        Assert.Equal(beside ? 41 : 11, beside ? splits.All[0].Place.Width : splits.All[0].Place.Height);
+        Assert.True(mouse.Take(64, beside ? 41 : 40, beside ? 9 : 10, false));
+        Assert.True(splits.Arrange(area));
+        Assert.Equal(beside ? 40 : 10, beside ? splits.All[0].Place.Width : splits.All[0].Place.Height);
+        Assert.False(mouse.Take(65, 3, 3, false));
+        Assert.Equal(2, kept);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_line_can_be_dragged_or_moved_with_two_clicks(bool drag)
+    {
+        var splits = new Splits();
+        splits.Split(isBeside: true);
+        var area = new Area(0, 0, 81, 20);
+        Assert.True(splits.Arrange(area));
+        var opened = 0;
+        var kept = 0;
+        var mouse = new TerminalApp.SplitMouse(splits.Grip, (_, _) => new("ann", () => opened++), () => kept++);
+        mouse.Take(0, 40, 1, false);
+        if (drag)
+        {
+            mouse.Take(32, 50, 1, false);
+        }
+        else
+        {
+            mouse.Take(0, 40, 1, true);
+            mouse.Take(0, 50, 1, false);
+        }
+
+        mouse.Take(0, 50, 1, true);
+        Assert.True(splits.Arrange(area));
+        Assert.Equal(50, splits.All[0].Place.Width);
+        Assert.Equal(0, opened);
+        Assert.Equal(1, kept);
+    }
+
+    [Fact]
+    public void A_divider_disappears_while_the_mouse_is_holding_it()
+    {
+        var splits = new Splits();
+        var other = splits.Split(isBeside: true);
+        var area = new Area(0, 0, 81, 20);
+        Assert.True(splits.Arrange(area));
+        var move = splits.Grip(40, 1);
+        Assert.NotNull(move);
+        Assert.True(splits.Remove(other));
+        move(55, 1);
+        Assert.True(splits.Arrange(area));
+        Assert.Equal(area, Assert.Single(splits.All).Place);
+    }
+
+    [Fact]
     public void Three_below_each_other_get_the_same_room()
     {
         var splits = new Splits();
@@ -314,6 +488,52 @@ public sealed class SplitTests
         Assert.True(splits.Arrange(new(0, 0, 60, 10)));
         Assert.Equal([default, new(0, 0, 60, 10)], splits.All.Select(p => p.Place));
         Assert.Empty(splits.Lines);
+    }
+
+    [Theory]
+    [InlineData("{\"Name\":null,\"Network\":\"net\"}")]
+    [InlineData("{\"Name\":\"ann\",\"Network\":null}")]
+    [InlineData("{\"Name\":\"ann\"}")]
+    public void A_damaged_name_does_not_stop_the_terminal(string part)
+    {
+        var folder = Directory.CreateTempSubdirectory("applecat-test-");
+        try
+        {
+            File.WriteAllText(Path.Combine(folder.FullName, "terminal.json"), "{\"Splits\":" + part + "}");
+            var settings = TerminalSettings.Load(folder.FullName);
+            Assert.NotNull(settings.Splits);
+            Assert.Null(Splits.Load(settings.Splits).Active.Awaited);
+        }
+        finally
+        {
+            folder.Delete(true);
+        }
+    }
+
+    [Fact]
+    public async Task Terminal_settings_replace_the_previous_file_once_they_are_complete()
+    {
+        var folder = Directory.CreateTempSubdirectory("applecat-test-");
+        try
+        {
+            var settings = TerminalSettings.Load(folder.FullName);
+            settings.Splits = new() { Name = StatusWindow.Name };
+            Assert.Null(await settings.SaveAsync());
+            var path = Path.Combine(folder.FullName, "terminal.json");
+            var first = File.ReadAllText(path);
+            using var before = new StreamReader(File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+            settings.WasAskedForReader = true;
+            Assert.Null(await settings.SaveAsync());
+            var loaded = TerminalSettings.Load(folder.FullName);
+            Assert.Equal(("", StatusWindow.Name), Splits.Load(loaded.Splits).Active.Awaited);
+            Assert.True(loaded.WasAskedForReader);
+            Assert.Equal(first, before.ReadToEnd());
+            Assert.Single(Directory.GetFiles(folder.FullName));
+        }
+        finally
+        {
+            folder.Delete(true);
+        }
     }
 
     [Fact]

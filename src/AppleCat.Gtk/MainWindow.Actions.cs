@@ -28,12 +28,15 @@ internal sealed partial class MainWindow
     public WindowTraits Traits => WindowTraits.ThickFocus | WindowTraits.LargeTargets | WindowTraits.Frame | WindowTraits.Card
         | (Theme.HasTitleBar(Main._window) ? WindowTraits.TitleBar : 0) | (_window.GetDisplay().IsComposited() ? WindowTraits.SeeThrough : 0);
 
+    public Func<string?> MissingDevice => _outside.Player.TakeMissingDevice;
+
     public SettingsHost Host => new(_app, _actions.All)
     {
         Menus = _actions.Menus,
         Play = (sound, files, volume) => _outside.Player.Play(sound, files, volume),
         WhyNotSound = SoundPlayer.WhyNot,
-        Devices = _outside.Player.Devices,
+        Devices = () => _outside.Player.KnownDevices,
+        MoreDevices = _outside.Player.DevicesAsync,
         Fonts = Fonts,
         HasSpelling = true,
         SpellingProblem = _speller.Problem,
@@ -43,6 +46,7 @@ internal sealed partial class MainWindow
         Waiting = "Show how many wait _on the icon in the dock or panel",
         IconMenu = "the icon",
         Traits = Traits,
+        SystemHighContrast = Main._desktop.HasHighContrast,
         Voice = _speaker.Voices,
         SpeechFields =
         [
@@ -63,7 +67,7 @@ internal sealed partial class MainWindow
             new("The notifications of the desktop receive", LinuxSettings.Desktop, "What is chosen above", "Every message for you", "Nothing"),
         ],
         SoundFields = [new("Play sounds w_ith", LinuxSettings.Sounds, "Whatever works", "PipeWire", "PulseAudio", "ALSA")],
-        Switches = Switches,
+        Switches = [.. Switches.Select(s => s.Id == "open_irc_links" ? s with { Looking = Main.CheckLinksAsync() } : s)],
     };
 
     /// <summary>What a message for the user can go through, in the order of the setting.</summary>
@@ -75,9 +79,36 @@ internal sealed partial class MainWindow
     public IReadOnlyList<SystemSwitch> Switches => _switches.Length > 0 ? _switches : _switches =
     [
         new("start_at_login", "_Start AppleCat when I log in", () => Registration.StartsAtLogin, isOn => Registration.SetStartsAtLogin(isOn, Start.Unusual(_folder))),
-        new("open_irc_links", "Open irc: _links in AppleCat", () => Registration.OpensLinks(Start.Unusual(_folder)),
-            isOn => isOn ? Registration.OpenLinks(Start.Unusual(_folder)) : "Choose another program for irc: links in the settings of your desktop"),
+        new("open_irc_links", "Open irc: _links in AppleCat", () => Main._opensLinks, Main.OpenLinks),
     ];
+
+    private bool _opensLinks;
+    private int _askedLinks;
+
+    private async Task<bool?> CheckLinksAsync()
+    {
+        var asked = ++_askedLinks;
+        if (await Registration.OpensLinksAsync(Start.Unusual(_folder)) is { } answer && asked == _askedLinks)
+        {
+            _opensLinks = answer;
+            return answer;
+        }
+
+        return null;
+    }
+
+    private string? OpenLinks(bool on)
+    {
+        _askedLinks++;
+        var folder = Start.Unusual(_folder);
+        var result = on ? Registration.OpenLinks(folder) : Registration.CloseLinks(folder);
+        if (result is null)
+        {
+            _opensLinks = on;
+        }
+
+        return result;
+    }
 
     public bool IsOwnWindow => _main is not null;
 
@@ -92,9 +123,21 @@ internal sealed partial class MainWindow
     {
         _idle.Used();
         _isByMouse = false;
+        if (_box.IsComposing && _box.View.HasFocusWithin())
+        {
+            // On X11 this comes before the input method, which needs Escape and the function keys.
+            return false;
+        }
+
+        var chord = KeyNames.From(value, place, state);
+        if (chord?.ToString() == "Escape" && HoverCard.Escape(_window))
+        {
+            return true;
+        }
+
         if (_window.GetFocus() is { } focus && IsInPopover(focus))
         {
-            if (focus.GetAncestor(Gtk.Popover.GetGType()) is null && KeyNames.From(value, place, state)?.ToString() == "Escape")
+            if (focus.GetAncestor(Gtk.Popover.GetGType()) is null && chord?.ToString() == "Escape")
             {
                 // It is in the menu bar with no menu open, and GTK has no way out of there.
                 LeaveMenus();
@@ -104,7 +147,7 @@ internal sealed partial class MainWindow
             return false;
         }
 
-        if (KeyNames.From(value, place, state) is not { } keys)
+        if (chord is not { } keys)
         {
             return GoOnInBox(value, state);
         }
@@ -287,7 +330,7 @@ internal sealed partial class MainWindow
         (Gtk.Box, IReadOnlyList<MenuEntry>)? menu = _messages.HasFocus ? (_pane.Around.Widget, _actions.MessageMenu(_messages.Rows.Selected))
             : _people.HasFocus ? (_peopleBox, _actions.PeopleMenu(_shown, [.. _people.AllSelected.Select(p => p.Nick)]))
             : _tabs.HasFocus ? (_tabBox, _actions.ConversationMenu(_tabs.Selected))
-            : _conversations.HasFocus ? (_conversationBox, _actions.ConversationMenu(_conversations.Selected)) : null;
+            : _conversations.HasFocus ? (_conversationBox, _actions.ConversationMenu(_conversations.Selected, _tree, OpenBranch)) : null;
         if (menu is not var (box, entries))
         {
             return false;
@@ -455,9 +498,9 @@ internal sealed partial class MainWindow
 
     // ---- Other windows.
 
-    public void ShowText(string title, string text, bool startsAtEnd = false)
+    public void ShowText(string title, string text, bool startsAtEnd = false, IReadOnlyList<AppleCat.Irc.Text.TextSpan>? parts = null)
     {
-        var window = new TextWindow(_window, title, text, startsAtEnd).Window;
+        var window = new TextWindow(_window, title, text, startsAtEnd, parts).Window;
         if (Activity.IsAny)
         {
             window.Present();
@@ -485,7 +528,7 @@ internal sealed partial class MainWindow
 
     public async Task RestoreAsync()
     {
-        if (await ScriptEditor.MayCloseAllAsync(this, static () => { }) && await MorePages.RestoreAsync(this, _folder, LinuxSecrets.Open, _app.Settings.AgreedLimits))
+        if (await ScriptEditor.MayCloseAllAsync(this, static () => { }, _app) && await MorePages.RestoreAsync(this, _folder, LinuxSecrets.Open, _app.Settings.AgreedLimits))
         {
             Main.StartsAgain = true;
             await LeaveAsync();
@@ -630,45 +673,96 @@ internal sealed partial class MainWindow
 
     // ---- Leaving.
 
-    public async Task ExitAsync()
+    private bool _isExiting;
+
+    public Task ExitAsync() => _main?.ExitAsync() ?? AskToLeaveAsync();
+
+    /// <summary>A session ends only once the editors are safe or the user has agreed to leave.</summary>
+    public void LeaveWithSession() => _ = AskToLeaveAsync(endsSession: true);
+
+    private async Task AskToLeaveAsync(bool endsSession = false, AppKind? next = null)
     {
-        if (_main is not null)
+        if (_leaving is not null)
         {
-            await _main.ExitAsync();
+            return;
         }
-        else if (_leaving is null)
+
+        if (_isExiting)
         {
-            var asks = _app.Preferences.AsksBeforeExit && _app.Networks.Any(n => n.IsConnected);
-            if (asks && !_window.Visible)
+            _window.Present();
+            return;
+        }
+
+        void Present()
+        {
+            if (!_window.Visible)
             {
-                // From the tray. A question needs a window that it belongs to.
                 ComeForward(_tray!.TakeToken());
             }
+        }
 
-            if ((!asks || await AgreesAsync("Exit AppleCat?")) && await ScriptEditor.MayCloseAllAsync(this, () =>
+        _isExiting = true;
+        uint hold = 0;
+        try
+        {
+            if (endsSession)
             {
-                if (!_window.Visible)
+                hold = _program.Inhibit(_window, Gtk.ApplicationInhibitFlags.Logout, "Saving your messages and settings");
+                if (ScriptEditor.NotKept() is { Count: > 0 } lost)
                 {
-                    ComeForward(_tray!.TakeToken());
+                    var reason = $"Changes to {Wording.Names(lost)} can't be kept";
+                    var longer = _program.Inhibit(_window, Gtk.ApplicationInhibitFlags.Logout, reason);
+                    if (longer != 0)
+                    {
+                        if (hold != 0)
+                        {
+                            _program.Uninhibit(hold);
+                        }
+
+                        hold = longer;
+                    }
                 }
-            }))
-            {
-                await LeaveAsync();
             }
+            else if (next is null && _app.Preferences.AsksBeforeExit && _app.Networks.Any(n => n.IsConnected))
+            {
+                Present();
+                if (!await AgreesAsync("Quit AppleCat?", yes: "Quit"))
+                {
+                    return;
+                }
+            }
+
+            if (!await ScriptEditor.MayCloseAllAsync(this, Present, _app))
+            {
+                return;
+            }
+
+            if (endsSession)
+            {
+                (_app.LeavingLimit, _patience) = (TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(4));
+            }
+
+            if (next is { } program)
+            {
+                SayGoodbye(program);
+            }
+
+            await LeaveAsync();
+        }
+        finally
+        {
+            if (hold != 0)
+            {
+                _program.Uninhibit(hold);
+            }
+
+            _isExiting = false;
         }
     }
 
-    /// <summary>The session ends, which has to wait until everything is saved. Nobody waits long for that.</summary>
-    public void LeaveWithSession()
-    {
-        (_app.LeavingLimit, _patience) = (TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(4));
-        _program.Inhibit(_window, Gtk.ApplicationInhibitFlags.Logout, "Saving your messages and settings");
-        _ = LeaveAsync();
-    }
+    public Task LeaveAsync(bool afterSignal = false) => _main?.LeaveAsync(afterSignal) ?? (_leaving ??= LeaveNowAsync(afterSignal));
 
-    public Task LeaveAsync() => _main?.LeaveAsync() ?? (_leaving ??= LeaveNowAsync());
-
-    private async Task LeaveNowAsync()
+    private async Task LeaveNowAsync(bool afterSignal)
     {
         try
         {
@@ -677,7 +771,11 @@ internal sealed partial class MainWindow
                 window.KeepPlace();
             }
 
-            ScriptEditor.KeepAll();
+            if (ScriptEditor.KeepAll().Count > 0 && afterSignal)
+            {
+                ScriptEditor.KeepElsewhere();
+            }
+
             _app.SaveSoon();
             foreach (var window in All.Where(w => w != this || _why.Length == 0))
             {

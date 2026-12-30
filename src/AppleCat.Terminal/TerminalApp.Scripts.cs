@@ -48,7 +48,7 @@ internal sealed partial class TerminalApp
     {
         if (!list.IsOpen)
         {
-            _ = ShowListAsync(list);
+            Watch(ShowListAsync(list));
         }
 
         return true;
@@ -58,7 +58,7 @@ internal sealed partial class TerminalApp
     {
         if (!screen.IsOpen)
         {
-            _ = ShowScreenAsync(screen);
+            Watch(ShowScreenAsync(screen));
         }
 
         return true;
@@ -67,6 +67,12 @@ internal sealed partial class TerminalApp
     async Task<IReadOnlyList<string>?> IClientActions.AskAsync(Question question)
     {
         await _loop.YieldAsync();
+        if (!await _questions.Scripts.WaitAsync(() => _questions.IsAsking || _questions.Written.Length > 0,
+            () => Tell($"{question.Title} needs an answer. It is asked when your line is empty.", isAnswer: false)))
+        {
+            return null;
+        }
+
         if (question.Fields.Count == 0)
         {
             return await _questions.AgreesAsync(ScriptPages.WordsOf(question), isRisky: true) ? [] : null;
@@ -120,35 +126,48 @@ internal sealed partial class TerminalApp
         return answers;
     }
 
+    internal static Action WatchAbout(ListContent list, Action<string> tell)
+    {
+        var last = "";
+        void Changed()
+        {
+            if (last != list.About)
+            {
+                last = list.About;
+                if (last.Length > 0)
+                {
+                    tell($"{list.Title}\n{last}");
+                }
+            }
+        }
+
+        Changed();
+        list.Changed += Changed;
+        return () => list.Changed -= Changed;
+    }
+
     private async Task ShowListAsync(ListContent list)
     {
         list.Opened();
         using var closing = new CancellationTokenSource();
         list.Closing += closing.Cancel;
         var (words, command) = ("", (WrittenText?)null);
+        Action? stop = null;
         try
         {
             await _loop.YieldAsync();
-            if (list.About.Length > 0)
-            {
-                Tell($"{list.Title}\n{list.About}");
-            }
-
+            Action? about = () => stop = WatchAbout(list, text => Tell(text));
             while (!closing.IsCancellationRequested)
             {
                 var rows = list.Matching(words);
-                for (var i = Math.Min(rows.Count, MostRows); i > 0; i--)
-                {
-                    Write($"{i}. {rows[i - 1].Text}");
-                }
-
                 var whole = list.Buttons.Where(b => !b.NeedsRow).ToList();
                 var count = list.Rows.Count == 0 ? list.Empty : rows.Count == 0 ? "Nothing found"
                     : Wording.Count(rows.Count, "row", "rows") + (rows.Count > MostRows ? $", the first {MostRows} listed" : "");
                 var help = (rows.Count > 0 && list.Buttons.Any(b => b.NeedsRow) ? "the number of one, " : "") + (list.Rows.Count > 0 ? "words to look for, " : "")
                     + string.Concat(whole.Select(b => Name(b.Title) + ", "));
-                var written = (await _questions.AnswerAsync(
-                    $"{list.Title}: {count}. {(help.Length > 0 ? $"Type {help}or press Enter to close the list" : "Press Enter to close the list")}.", "List: ", cancel: closing.Token))?.Trimmed();
+                var written = (await AskWithRowsAsync(Math.Min(rows.Count, MostRows), i => rows[i].Text, row => Write(row), shows => _questions.AnswerAsync(
+                    $"{list.Title}: {count}. {(help.Length > 0 ? $"Type {help}or press Enter to close the list" : "Press Enter to close the list")}.", "List: ", shows: shows, cancel: closing.Token), about))?.Trimmed();
+                about = null;
                 if (written is not { Text: { Length: > 0 } answer } || IsCommand(answer))
                 {
                     command = written;
@@ -176,6 +195,7 @@ internal sealed partial class TerminalApp
         }
         finally
         {
+            stop?.Invoke();
             list.Closing -= closing.Cancel;
             list.WasClosed();
         }

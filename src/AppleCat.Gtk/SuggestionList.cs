@@ -20,12 +20,13 @@ using AppleCat.Forms;
 namespace AppleCat.Desktop;
 
 /// <summary>
-/// Shows suggestions above the message box, which keeps the keyboard. Screen readers don't come across
-/// them, since <see cref="Suggestions"/> speaks what is chosen.
+/// Shows suggestions above the message box, which keeps the keyboard. <see cref="Suggestions"/>
+/// already speaks what is chosen, so nothing here needs to announce it.
 /// </summary>
 internal sealed class SuggestionList
 {
     private readonly Gtk.Widget _box;
+    private readonly Gtk.TextView _view;
     private readonly Action<int> _clicked;
     private readonly Gtk.ListBox _list = Gtk.ListBox.New();
     private readonly Gtk.Label _keys = Widgets.Text("").Margin(6, 4).Styled("dim");
@@ -35,10 +36,13 @@ internal sealed class SuggestionList
     private IReadOnlyList<string> _shown = [];
 
     /// <param name="box">What they are shown above.</param>
+    /// <param name="view">The message box that keeps the keyboard.</param>
     /// <param name="clicked">One was clicked.</param>
-    public SuggestionList(Gtk.Widget box, Suggestions suggestions, Action<int> clicked)
+    public SuggestionList(Gtk.Widget box, Gtk.TextView view, Suggestions suggestions, Action<int> clicked)
     {
-        (_box, _clicked) = (box, clicked);
+        (_box, _view, _clicked) = (box, view, clicked);
+        _list.AccessibleRole = Gtk.AccessibleRole.List;
+        _list.Named("Suggestions");
         (_list.CanFocus, _list.ActivateOnSingleClick) = (false, true);
         _list.OnRowActivated += (_, e) => _clicked(e.Row.GetIndex());
         _scrolled = Gtk.ScrolledWindow.New();
@@ -50,10 +54,11 @@ internal sealed class SuggestionList
         suggestions.Changed += Show;
     }
 
-    private void Show(ShownSuggestions? all)
+    internal void Show(ShownSuggestions? all)
     {
         if (all is null)
         {
+            Widgets.SetSuggestion(_view, null);
             if (_popover is { } old)
             {
                 _popover = null;
@@ -68,13 +73,15 @@ internal sealed class SuggestionList
         if (!all.Rows.SequenceEqual(_shown))
         {
             _shown = all.Rows;
+            Widgets.SetSuggestion(_view, null);
             _list.RemoveAll();
             foreach (var row in all.Rows)
             {
-                _list.Append(Widgets.Text(row, wraps: false).Margin(6, 2));
+                var item = Gtk.ListBoxRow.New();
+                item.AccessibleRole = Gtk.AccessibleRole.ListItem;
+                item.SetChild(Widgets.Text(row, wraps: false).Margin(6, 2));
+                _list.Append(item);
             }
-
-            Widgets.HideFromScreenReaders(_inside);
         }
 
         var chosen = all.Chosen < 0 ? null : _list.GetRowAtIndex(all.Chosen);
@@ -85,11 +92,13 @@ internal sealed class SuggestionList
         {
             _popover = Gtk.Popover.New();
             (_popover.Autohide, _popover.HasArrow, _popover.Position, _popover.Halign, _popover.CanFocus) = (false, false, Gtk.PositionType.Top, Gtk.Align.Start, false);
-            _popover.AccessibleRole = Gtk.AccessibleRole.Presentation;
+            _popover.AccessibleRole = Gtk.AccessibleRole.Group;
             _popover.SetChild(_inside);
             _popover.SetParent(_box);
             _popover.Popup();
         }
+
+        Widgets.SetSuggestion(_view, chosen);
 
         // The place of a row is only known once it was laid out.
         Widgets.Later(() =>

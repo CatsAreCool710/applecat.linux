@@ -27,7 +27,7 @@ namespace AppleCat.Desktop;
 /// </summary>
 internal sealed class Speaker : ISpeaker, IDisposable
 {
-    private readonly ScreenReaders _readers = new();
+    private readonly ScreenReaders _readers = new(seat: new Seat(desktop: Environment.GetEnvironmentVariable("XDG_VTNR")));
     private readonly SystemVoice _voice = new();
 
     public Speaker() => (Now, Delivery) = (this, new(_readers));
@@ -44,11 +44,12 @@ internal sealed class Speaker : ISpeaker, IDisposable
     public Func<Preferences?> Preferences { get; set; } = static () => null;
 
     /// <summary>For choosing a voice.</summary>
-    public VoiceChoice Voices => new(_voice.Names, (name, speed, volume, pitch) =>
+    public VoiceChoice Voices => new(static () => [], (name, speed, volume, pitch) =>
     {
-        _voice.Use(name, speed, volume, pitch);
+        _voice.Use(name, speed, volume, pitch, preview: true);
         _voice.Say(VoiceChoice.Example, interrupts: true);
-    });
+    })
+    { More = _voice.NamesAsync };
 
     /// <summary>The one that the program has.</summary>
     public static Speaker? Now { get; private set; }
@@ -71,7 +72,8 @@ internal sealed class Speaker : ISpeaker, IDisposable
     public void Use(Preferences preferences)
     {
         _readers.Use(preferences);
-        Delivery.Use(preferences);
+        _voice.Enable(preferences.UsesWindowsVoice);
+        Delivery.Use(preferences, isTerminal: false);
     }
 
     /// <summary>Finds out where the user is. This is for the speech and notifications that come next.</summary>
@@ -113,17 +115,17 @@ internal sealed class Speaker : ISpeaker, IDisposable
 
     private void SayNow(string text, bool interrupts)
     {
-        if (text.Length == 0 || _readers.Say(text, interrupts))
+        if (text.Length == 0 || _readers.IsSilent || _readers.Say(text, interrupts))
         {
             return;
         }
 
-        if (_readers.Through != SpeechThrough.None && !_readers.WantsVoice)
+        if (_readers.Announces)
         {
             Window?.Announce(text, interrupts ? Gtk.AccessibleAnnouncementPriority.High : Gtk.AccessibleAnnouncementPriority.Medium);
         }
 
-        if (Preferences() is { } p && (p.UsesWindowsVoice || _readers.WantsVoice))
+        if (Preferences() is { } p && _readers.UsesVoice(p.UsesWindowsVoice, isTerminal: false))
         {
             _voice.Use(p.Voice, p.VoiceSpeed, p.VoiceVolume, p.VoicePitch);
             _voice.Say(text, interrupts);

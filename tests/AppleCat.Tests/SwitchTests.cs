@@ -39,6 +39,48 @@ public sealed class SwitchTests : IDisposable
     }
 
     [Fact]
+    public async Task When_the_first_socket_cannot_open_the_next_one_takes_calls()
+    {
+        var busy = Directory.CreateDirectory(Path.Combine(_folder, "busy")).FullName;
+        using var first = SingleInstance.Take(_folder, [busy, Socket])!;
+        _ = first.ListenAsync(AppKind.Desktop, new Called(first));
+        var other = await Task.Run(() => SingleInstance.Start(_folder, out var found, Short) is null ? found : null, Cancel);
+        Assert.Equal(AppKind.Desktop, other?.Kind);
+        Assert.True(Directory.Exists(busy));
+    }
+
+    [Fact]
+    public async Task A_long_folder_has_a_short_place_for_its_socket()
+    {
+        var longName = Directory.CreateDirectory(Path.Combine(_folder, new string('ë', 100))).FullName;
+        var cache = Path.Combine(_folder, "cache");
+        var paths = SingleInstance.SocketsFor(longName, cache);
+        var shortName = Assert.Single(paths, p => p.StartsWith(cache + "/", StringComparison.Ordinal));
+        var alias = Directory.CreateSymbolicLink(Path.Combine(_folder, "short"), longName).FullName;
+        Assert.Contains(shortName, SingleInstance.SocketsFor(alias, cache));
+        Assert.True(Encoding.UTF8.GetByteCount(shortName) <= 100);
+        using var first = SingleInstance.Take(longName, [Path.Combine(longName, "socket"), shortName], cache)!;
+        _ = first.ListenAsync(AppKind.Desktop, new Called(first));
+        using var client = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+        await client.ConnectAsync(new UnixDomainSocketEndPoint(shortName), Cancel).AsTask().WaitAsync(Long, Cancel);
+    }
+
+    [Fact]
+    public async Task A_second_start_explains_why_nobody_can_answer_without_waiting()
+    {
+        var busy = Directory.CreateDirectory(Path.Combine(_folder, "busy")).FullName;
+        using var first = SingleInstance.Take(_folder, [busy])!;
+        await first.ListenAsync(AppKind.Desktop, new Called(first)).WaitAsync(Long, Cancel);
+        var waited = false;
+        var error = Assert.Throws<IOException>(() => SingleInstance.Start(_folder, out _, Short, () => waited = true));
+        Assert.Contains("socket", error.Message, StringComparison.Ordinal);
+        Assert.False(waited);
+        first.Dispose();
+        using var again = SingleInstance.Start(_folder, out _, Short);
+        Assert.NotNull(again);
+    }
+
+    [Fact]
     public async Task A_second_start_finds_the_first_and_hands_over()
     {
         using var first = SingleInstance.Start(_folder, out _)!;

@@ -31,10 +31,9 @@ public sealed partial class IdleTime : IDisposable
     private static readonly TimeSpan _often = TimeSpan.FromSeconds(5);
 
     private readonly TimeProvider _clock;
-    private readonly string? _address;
+    private readonly BusWatch _watch;
     private readonly nint _display;
     private readonly nuint _counter;
-    private DBusConnection? _bus;
     private long _usedAt;
     private (TimeSpan Time, long At)? _known;
     private bool _isAsking;
@@ -45,7 +44,8 @@ public sealed partial class IdleTime : IDisposable
     public IdleTime(string? address = null, bool? usesX = null, TimeProvider? clock = null)
     {
         _clock = clock ?? TimeProvider.System;
-        _address = address ?? SessionBus.Address;
+        _watch = new(address, clock);
+        _watch.Lost += () => _known = null;
         _usedAt = _clock.GetTimestamp();
         if (usesX ?? string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WAYLAND_DISPLAY")))
         {
@@ -69,7 +69,7 @@ public sealed partial class IdleTime : IDisposable
     /// <summary>Asks again, now and then.</summary>
     public async Task TickAsync()
     {
-        if (_display != 0 || _address is null || _isAsking || (_askedAt is { } last && _clock.GetElapsedTime(last) < _often))
+        if (_display != 0 || _isAsking || (_askedAt is { } last && _clock.GetElapsedTime(last) < _often))
         {
             return;
         }
@@ -77,27 +77,34 @@ public sealed partial class IdleTime : IDisposable
         (_isAsking, _askedAt) = (true, _clock.GetTimestamp());
         try
         {
-            if (_bus is null)
+            await _watch.WatchAsync(static _ => Task.CompletedTask);
+            if (_watch.Current is not { } bus)
             {
-                var bus = new DBusConnection(_address);
-                await bus.ConnectAsync();
-                _bus = bus;
+                return;
             }
 
-            var time = await _bus.CallMethodAsync(Question(_bus), static (Message m, object? _) => m.GetBodyReader().ReadUInt64());
-            _known = (TimeSpan.FromMilliseconds(time), _clock.GetTimestamp());
-            _isAsking = false;
+            var time = await bus.CallMethodAsync(Question(bus), static (Message m, object? _) => m.GetBodyReader().ReadUInt64()).WaitAsync(BusWatch.Limit);
+            if (bus == _watch.Current)
+            {
+                _known = (TimeSpan.FromMilliseconds(time), _clock.GetTimestamp());
+            }
         }
-        catch (Exception e) when (e is DBusExceptionBase or InvalidOperationException or IOException)
+        catch (Exception e) when (e is DBusExceptionBase or InvalidOperationException or IOException or TimeoutException)
         {
-            // Another desktop. It isn't asked again.
-            _known = null;
+            if (_watch.Current is { } bus)
+            {
+                _watch.Forget(bus);
+            }
+        }
+        finally
+        {
+            _isAsking = false;
         }
     }
 
     public void Dispose()
     {
-        _bus?.Dispose();
+        _watch.Dispose();
         if (_display != 0)
         {
             _ = XCloseDisplay(_display);

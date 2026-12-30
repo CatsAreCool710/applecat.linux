@@ -25,6 +25,124 @@ namespace AppleCat.Tests;
 /// <summary>What the terminal waits for from servers, which answer when and in what order they like.</summary>
 public sealed class WaitingTests
 {
+    [Fact]
+    public void A_script_waits_for_the_rest_of_a_message() => OneThread.Run(async () =>
+    {
+        using var server = new ScriptedServer();
+        await using var app = new TestApp(server.Config()) { Server = server };
+        _ = app.Network.ConnectAsync();
+        await server.Accept();
+        await app.Until(() => app.Network.IsConnected, "connected");
+        var chat = app.Network.OpenChat("ann");
+        var pending = new Questions.ScriptQueue();
+        var line = "hello everyone, I am ";
+        var notices = 0;
+        var ask = pending.WaitAsync(() => line.Length > 0, () => notices++);
+        Assert.False(ask.IsCompleted);
+        line += "back again";
+        pending.Changed();
+        Assert.False(ask.IsCompleted);
+        Assert.True(await Commands.TypedAsync(app.App, chat, line));
+        await server.Expect("PRIVMSG ann :hello everyone, I am back again");
+        line = "";
+        pending.Changed();
+        Assert.True(await ask.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
+        Assert.Equal(1, notices);
+        Assert.True(pending.WaitAsync(() => false, () => notices++).IsCompletedSuccessfully);
+        Assert.Equal(1, notices);
+    });
+
+    [Fact]
+    public async Task Leaving_cancels_script_questions_waiting_for_an_empty_line()
+    {
+        var pending = new Questions.ScriptQueue();
+        var tasks = Enumerable.Range(0, 20).Select(_ => pending.WaitAsync(() => true, () => { })).ToList();
+        Assert.Equal(16, tasks.Count(t => !t.IsCompleted));
+
+        // One of AppleCat itself, such as about a certificate, always has room.
+        tasks.Add(pending.WaitAsync(() => true, () => { }, isOwn: true));
+        Assert.False(tasks[^1].IsCompleted);
+        pending.End();
+        Assert.All(await Task.WhenAll(tasks).WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken), result => Assert.False(result));
+        Assert.False(await pending.WaitAsync(() => false, () => { }));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_rows_come_only_with_the_question_that_uses_them(bool hasTitle)
+    {
+        var first = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var shown = new List<string>();
+        async Task<WrittenText?> AskAsync(Action? shows)
+        {
+            await first.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+            shows?.Invoke();
+            shown.Add("Which?");
+            return new("1");
+        }
+
+        var waiting = TerminalApp.AskWithRowsAsync(2, i => i == 0 ? "new" : "old", shown.Add, AskAsync, hasTitle ? () => shown.Add("My list") : null);
+        try
+        {
+            Assert.Empty(shown);
+        }
+        finally
+        {
+            first.SetResult();
+        }
+
+        Assert.Equal("1", (await waiting.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken))?.Text);
+        Assert.Equal(hasTitle ? ["My list", "2. old", "1. new", "Which?"] : new[] { "2. old", "1. new", "Which?" }, shown);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_pasted_command_does_not_run_elsewhere_after_the_question(bool close) => OneThread.Run(async () =>
+    {
+        using var server = new ScriptedServer();
+        await using var t = new TestApp(server.Config()) { Server = server };
+        _ = t.Network.ConnectAsync();
+        await server.Accept();
+        await t.Until(() => t.Network.IsConnected, "connected");
+        var status = new StatusWindow(t.App);
+        var one = t.Network.OpenChat("ann");
+        var two = t.Network.OpenChat("bob");
+        t.App.Current = one;
+        var written = new WrittenText("/msg ann hello", isPasted: true);
+        var message = WrittenText.None;
+        var agree = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        async Task<string?> SendAsync()
+        {
+            Assert.True(await agree.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
+            var now = t.App.Current!;
+            var stopped = TerminalApp.Stopped(one, one, status.Window, now, now, Commands.IsCommand(written.Text, t.App.Preferences),
+                () => TerminalApp.PutBack(one, now, written, message.Text, value => message = value, (buffer, value) => buffer.Draft = value.Text),
+                () => message = written);
+            if (stopped is null)
+            {
+                await Commands.TypedAsync(t.App, now, written.Text);
+            }
+
+            return stopped;
+        }
+
+        var sending = SendAsync();
+        t.App.Current = two;
+        if (close)
+        {
+            await t.Network.CloseAsync(one);
+        }
+
+        agree.SetResult(true);
+        var reason = await sending.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        Assert.DoesNotContain(await server.Rest(t), line => line.Contains("PRIVMSG", StringComparison.Ordinal));
+        Assert.Contains(close ? "was closed" : "something else is open", reason, StringComparison.Ordinal);
+        Assert.Equal(written.Text, close ? message.Text : one.Draft);
+        Assert.Empty(two.Draft);
+    });
+
     private static async Task<ChatNetwork> ConnectAsync(TestApp app, ScriptedServer server, bool isBouncer = false)
     {
         var config = server.Config();
@@ -114,10 +232,24 @@ public sealed class WaitingTests
     });
 
     [Fact]
+    public void The_reason_for_being_away_while_detached_includes_the_song() => OneThread.Run(async () =>
+    {
+        using var server = new ScriptedServer();
+        await using var app = new TestApp { Server = server };
+        _ = await ConnectAsync(app, server);
+        app.App.AddVariable("song", "What is playing", () => "cats");
+        app.App.Preferences.AutoAwayMessage = "$song";
+        var away = new DetachedAway(app.App);
+        away.Tick(isAttached: false, isWanted: true);
+        Assert.Equal("AWAY cats", await server.Expect("AWAY"));
+        server.Hang();
+    });
+
+    [Fact]
     public void Whoever_attaches_again_is_back_even_before_the_server_said_away() => OneThread.Run(async () =>
     {
         using var server = new ScriptedServer();
-        await using var app = new TestApp();
+        await using var app = new TestApp(settings: new Settings()) { Server = server };
         var network = await ConnectAsync(app, server);
         var away = new DetachedAway(app.App);
         away.Tick(isAttached: true, isWanted: true);
@@ -141,17 +273,14 @@ public sealed class WaitingTests
         away.Tick(isAttached: true, isWanted: true);
         away.Tick(isAttached: false, isWanted: true);
         away.Tick(isAttached: true, isWanted: true);
-        await server.Send("PING :x");
-        await server.Expect("PONG");
-        Assert.Equal(3, server.Received.Count(l => l.StartsWith("AWAY", StringComparison.Ordinal)));
-        server.Hang();
+        Assert.Equal(3, (await server.Rest(app)).Count(l => l.StartsWith("AWAY", StringComparison.Ordinal)));
     });
 
     [Fact]
     public void Someone_who_was_seen_away_comes_back_once() => OneThread.Run(async () =>
     {
         using var server = new ScriptedServer();
-        await using var app = new TestApp();
+        await using var app = new TestApp(settings: new Settings()) { Server = server };
         var network = await ConnectAsync(app, server);
         var away = new DetachedAway(app.App);
         away.Tick(isAttached: false, isWanted: true);
@@ -165,8 +294,7 @@ public sealed class WaitingTests
         await server.Send(":s 305 me :You are back", "PING :x");
         await server.Expect("PONG");
         away.Tick(isAttached: true, isWanted: true);
-        Assert.Equal(2, server.Received.Count(l => l.StartsWith("AWAY", StringComparison.Ordinal)));
-        server.Hang();
+        Assert.Equal(2, (await server.Rest(app)).Count(l => l.StartsWith("AWAY", StringComparison.Ordinal)));
     });
 
     [Theory]
@@ -175,17 +303,14 @@ public sealed class WaitingTests
     public void A_bouncer_that_showed_itself_is_left_alone(bool isAllowed) => OneThread.Run(async () =>
     {
         using var server = new ScriptedServer();
-        await using var app = new TestApp();
+        await using var app = new TestApp(settings: new Settings()) { Server = server };
         app.App.Preferences.AutoAwayOnBouncers = isAllowed;
         var network = await ConnectAsync(app, server, isBouncer: true);
         Assert.Equal(BouncerKind.None, network.Config.Bouncer);
         Assert.Equal(BouncerKind.Soju, network.FoundBouncer);
         var away = new DetachedAway(app.App);
         away.Tick(isAttached: false, isWanted: true);
-        await server.Send("PING :x");
-        await server.Expect("PONG");
-        Assert.Equal(isAllowed, server.Received.Any(l => l.StartsWith("AWAY", StringComparison.Ordinal)));
-        server.Hang();
+        Assert.Equal(isAllowed, (await server.Rest(app)).Any(l => l.StartsWith("AWAY", StringComparison.Ordinal)));
     });
 
     [Theory]
@@ -196,7 +321,7 @@ public sealed class WaitingTests
     {
         using var server = new ScriptedServer();
         var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
-        await using var app = new TestApp(clock: clock);
+        await using var app = new TestApp(clock: clock, settings: new Settings()) { Server = server };
         var away = new DetachedAway(app.App);
         away.Tick(isAttached: true, isWanted: true);
         away.Tick(isAttached: false, isWanted: !isTurnedOnLater);
@@ -206,9 +331,7 @@ public sealed class WaitingTests
         // Not before a bouncer had the time to show itself.
         clock.Advance(TimeSpan.FromSeconds(2));
         away.Tick(isAttached: false, isWanted: true);
-        await server.Send("PING :x");
-        await server.Expect("PONG");
-        Assert.DoesNotContain(server.Received, l => l.StartsWith("AWAY", StringComparison.Ordinal));
+        Assert.DoesNotContain(await server.Rest(app), l => l.StartsWith("AWAY", StringComparison.Ordinal));
         clock.Advance(TimeSpan.FromSeconds(4));
         away.Tick(isAttached: false, isWanted: true);
         if (!isBouncer)
@@ -223,9 +346,6 @@ public sealed class WaitingTests
         await app.Until(() => !network.IsAway, "back");
         clock.Advance(TimeSpan.FromSeconds(10));
         away.Tick(isAttached: false, isWanted: true);
-        await server.Send("PING :y");
-        await server.Expect("PONG");
-        Assert.Equal(isBouncer ? 0 : 1, server.Received.Count(l => l.StartsWith("AWAY", StringComparison.Ordinal)));
-        server.Hang();
+        Assert.Equal(isBouncer ? 0 : 1, (await server.Rest(app)).Count(l => l.StartsWith("AWAY", StringComparison.Ordinal)));
     });
 }

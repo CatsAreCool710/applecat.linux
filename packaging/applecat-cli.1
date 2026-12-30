@@ -1,0 +1,93 @@
+.\" AppleCat, an accessible IRC client for Linux
+.\" Copyright (C) 2026 Jeremiah Ticket
+.\"
+.\" This program is free software: you can redistribute it and/or modify it under
+.\" the terms of the GNU General Public License as published by the Free Software
+.\" Foundation, either version 3 of the License, or (at your option) any later
+.\" version.
+.\"
+.\" This program is distributed in the hope that it will be useful, but WITHOUT ANY
+.\" WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+.\" PARTICULAR PURPOSE. See the GNU General Public License for more details.
+.\"
+.\" You should have received a copy of the GNU General Public License along with
+.\" this program. If not, see <https://www.gnu.org/licenses/>.
+.\"
+.\" SPDX-License-Identifier: GPL-3.0-or-later
+.TH APPLECAT-CLI 1
+.SH NAME
+applecat\-cli \- chat on IRC in a terminal
+.SH SYNOPSIS
+.B applecat\-cli
+.RI [ options ]
+.RI [ link " | " package ]
+.SH DESCRIPTION
+Join channels and have private chats on several networks.
+The desktop and terminal versions share settings and history.
+An IRC link opens a server or channel.
+Give the path to an .applecat package to install a plugin or script.
+Put all options before the link or package.
+.SH OPTIONS
+.TP
+.BI "\-\-data " folder
+Keep settings and history in this folder.
+You can also use
+.BI \-\-data= folder .
+Give each running copy its own folder.
+.TP
+.B \-\-take\-over
+Close the copy using this folder without asking and continue here.
+.TP
+.BR \-h ", " \-\-help
+Show the options and quit.
+.TP
+.B \-\-version
+Show the version and quit.
+.SH GETTING STARTED
+Type /setup to choose a nick and screen reader settings.
+Use Ctrl+N and Ctrl+P to change buffers.
+Type /set terminal_layout plain for output one line at a time.
+Type /quit to quit.
+.PP
+Press F1 for help.
+Type /guide to read the guide and /help for commands.
+.SH FILES
+.TP
+.I ~/.local/share/applecat
+The usual data folder.
+It holds settings.json, history.db and errors.log.
+.TP
+.I ~/Documents/AppleCat logs
+The usual folder for text logs, under the system's Documents folder.
+.SH ENVIRONMENT
+.TP
+.B XDG_DATA_HOME
+If this is an absolute path, the usual data folder is applecat under it.
+.TP
+.B LC_TIME
+Choose date and time formats.
+LC_ALL takes precedence.
+.TP
+.B BROWSER
+Helps AppleCat tell whether it can open a browser without a desktop.
+.TP
+.B TERM
+Names the terminal and what it can do.
+.TP
+.B COLORTERM
+The values truecolor and 24bit tell AppleCat that the terminal can show all colors.
+.TP
+.B NO_COLOR
+Any nonempty value turns colors off.
+.SH EXIT STATUS
+.TP
+.B 0
+Finished normally.
+.TP
+.B 1
+Could not start or use the data folder.
+.TP
+.B 2
+An option was wrong or the terminal was unavailable.
+.SH SEE ALSO
+.BR applecat (1)

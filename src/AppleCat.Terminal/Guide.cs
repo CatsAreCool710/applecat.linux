@@ -27,8 +27,9 @@ internal static partial class Guide
     /// <summary>More of what was found isn't listed.</summary>
     public const int Most = 20;
 
-    /// <summary>The chapters in their order. A link to a page of the web has its address after it, as there is nothing to press.</summary>
-    public static IReadOnlyList<GuideChapter> Chapters => field ??= GuidePages.ReadAll(Assembly.GetExecutingAssembly(), t => WebLink().Replace(t, "$1 ($2)"));
+    /// <summary>The chapters in their order. A link outside the guide has its address after it, as there is nothing to press.</summary>
+    public static IReadOnlyList<GuideChapter> Chapters => field ??= GuidePages.ReadAll(Assembly.GetExecutingAssembly(),
+        t => WebLink().Replace(GuidePages.OnTheWeb(t, "terminal"), "$1 ($2)"));
 
     /// <summary>The chapter with a name, a title or a number. The number counts when it is in the list that was shown.</summary>
     public static GuideChapter? Named(string words) =>
@@ -54,7 +55,7 @@ internal static partial class Guide
     public static int? Numbered(string text, int count) =>
         int.TryParse(text, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var number) && number >= 1 && number <= count ? number - 1 : null;
 
-    [GeneratedRegex(@"\[([^\]]+)\]\((https://[^)]+)\)")]
+    [GeneratedRegex(@"\[([^\]]+)\]\((https://[^)]+|ircs://irc\.stormux\.org:6697/applecat)\)")]
     private static partial Regex WebLink();
 
     private static bool IsSame(string one, string other) => one.Equals(other, StringComparison.OrdinalIgnoreCase);

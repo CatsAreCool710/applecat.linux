@@ -16,7 +16,7 @@ The second has two keys: F8, and then A. The third runs two commands. An action 
 
 While you press a shortcut of several keys, each step is spoken, and Escape cancels it. F10 opens the menus and can't be a shortcut, and Ctrl and Alt can't be used together.
 
-The tab Number keys has what to hold with a number to go to a buffer or to read a recent message. Two of these can't have the same keys: choose what another one has, and they change places. A shortcut of your own goes before the numbers, so you can put something else on Alt+Q, for example.
+The tab Number keys has what to hold with a number to go to a buffer or to read a recent message. Two of these can't have the same keys: choose what another one has, and they change places. The first ten buffers start with Alt and a number, and buffers 11 to 20 with Alt+Shift and a number. If you already use one of those ten keys, you keep your shortcut and buffers 11 to 20 have no number keys. You can choose other keys here or with `/set keys_more_buffers`. For higher numbers, use Go to buffer or type `/21`, for example. Alt and a letter opens a menu when it has that letter. To use one of the old shortcuts again, type `/bind Alt+Q /11`.
 
 ## Aliases
 
@@ -32,7 +32,11 @@ An alias is a name of your own for one or more commands. AppleCat comes with som
 
     /exec uptime
 
-`/exec -o` sends it to the open channel or chat instead, and `/exec -msg ann` to ann. Mistakes that the program writes stay with you either way. Up to 20 lines are read to you. Of more, you hear how many there are, and find them in the message list.
+`/exec -o` sends it to the open channel or chat instead, and `/exec -msg ann` to ann. Mistakes that the program writes stay with you either way.
+
+AppleCat treats output in the first two seconds after the program starts as an answer to your command. After that, the speech settings of the buffer apply. You hear up to 20 lines at a time. After three seconds of quiet, or when you type something to the program with `/exec -in`, AppleCat starts counting again. When the program ends, it tells you how many lines it left out of the message list.
+
+`/exec -window %0` moves the output of program 0 to your current buffer. If you close the buffer, new lines go to the server buffer.
 
 `/exec` by itself lists what is still running, and `/exec -close %0` ends number 0. All of them end when AppleCat closes.
 
@@ -62,11 +66,11 @@ Everything in Settings has a name for `/set`. The [settings](settings) page list
 
 Some scripts use a library, which is a script with functions for others. It is installed and updated along with them, and AppleCat tells you so. It isn't removed while a script needs it.
 
-That window has a tab for plugins and one for scripts. Each tab tells how many have updates. What's new says what an update brings before you install it with Update or Update all. Shift+F10 has what you can do with the selected one. Their settings are in Settings, on a page for each. What one has for a single channel or private chat, such as announcing new tracks there, is on its page in Buffer settings, which Alt+Enter opens.
+That window has a tab for plugins and one for scripts. Each tab tells how many have updates. What's new says what an update brings before you install it with Update or Update all. Shift+F10 has what you can do with the selected one. Choose Reload when saved to load it again whenever its file changes. The list says which ones you have chosen. Choose it again to stop, or close AppleCat. If one fails to load at startup, choose Load to try again or Turn off to stop trying at each start. Their settings are in Settings, on a page for each. What one has for a single channel or private chat, such as announcing new tracks there, is on its page in Buffer settings, which Alt+Enter opens.
 
 Update all leaves alone what you wrote yourself or changed, and the list says which ones those are. Update does one of them after a question. Your files are then kept in the folder `before-update`, among your scripts or plugins. While something is on its way, Cancel stops it, and nothing is installed. So does closing the window.
 
-Remove asks what happens to the data of a script or plugin: its settings, shortcuts and files. Keep it if you want to install that one again later. Passwords and keys that it had are always deleted. Clean up data, in the same window, lists what removed ones left behind and how much that is. You can delete it for one, for several or for all of them. That can't be undone, but a [backup](history) from before still has it. `/script cleanup` and `/plugin cleanup` do the same.
+Remove asks what happens to the data of a script or plugin: its settings, shortcuts and files. Keep it if you want to install that one again later. Passwords and keys that it had are always deleted. The script itself goes to the trash, so you can get it back. Clean up data, in the same window, lists what removed ones left behind and how much that is. You can delete it for one, for several or for all of them. That can't be undone, but a [backup](history) from before still has it. `/script cleanup` and `/plugin cleanup` do the same.
 
 `/help plugin` and the name of a plugin tells how to use it, and `/help script` does that for a script. How to use it, in the window for them, shows the same as a page. All of it can be set by typing:
 
@@ -85,6 +89,8 @@ Scripts are written in JavaScript. [How to write one](scripting) has everything 
 If you use another editor, `/script watch hello` loads the script again each time that you save it. `/script check hello` says what to mend before you give it to others. `/script test hello` tries it out in a pretend channel, with people, a bot and a lost connection, and says what went wrong. Nothing goes to a real network. All three are in the menu on Shift+F10 too. For plugins, `/plugin new Hello` begins one.
 
 New script and Edit, on the Scripts tab, open an editor. So do `/script new hello` and `/script edit hello`. What you change there is kept whenever you stop typing for two seconds. If AppleCat or the computer stops before you save, it is there the next time that you open the script.
+
+If the script changed meanwhile, AppleCat asks whether to open your changes or the newer script. Problems says when a draft couldn't be read. AppleCat keeps your new changes in another file then. If it can't keep them, it asks before you quit.
 
 - Ctrl+S saves. F5 saves the script and loads it again, so that you can try it at once.
 - If something is wrong with it, AppleCat says what and in which line, and puts the caret there. Problems keeps the message.

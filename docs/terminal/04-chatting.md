@@ -41,6 +41,7 @@ Alt+Shift+Left and Alt+Shift+Right go to the messages of the person who wrote th
 `/copy` copies the last message, and `/copy 3` the third last. `-words` copies only what was said, `-time` puts the time before it, and `/copy -last 5` copies the last five.
 
 - **On the desktop,** AppleCat uses `wl-copy` with Wayland, and `xclip` or `xsel` with X11. Without them, and over SSH, it sends the text to your terminal, which puts it on the clipboard of the computer you sit at. Some terminals don't allow that, or only when you turn it on, and none of them says whether it did.
+- **In tmux,** when there is no desktop clipboard to use, AppleCat gives the text to tmux. Press the prefix and then `]` to paste it. [In a session](sessions) explains how `set-clipboard` affects copying to your computer.
 - **On a text console,** which has no clipboard, it goes on Fenrir's, and Fenrir+V pastes it.
 
 ## Links
@@ -82,6 +83,8 @@ Questions where a mistake would matter need the whole word `yes`. If you pasted 
 AppleCat has to be running and connected at that time. When it wasn't, and more than 10 minutes have passed, the message isn't sent: you are told, and it stays in the list. Messages to an encrypted chat can't wait, as they would have to be saved without encryption.
 
 ## Long texts
+
+If you close AppleCat while a long text is still on its way to the site, it comes back as a draft the next time you start. Where AppleCat can't keep a draft, it asks before closing.
 
 Pasted lines go into the line you type in, and are only sent when you press Enter. When a text would make five messages or more, AppleCat asks what to do. Answer with a word, or its first letter:
 

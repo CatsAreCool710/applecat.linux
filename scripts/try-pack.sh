@@ -24,6 +24,18 @@ cd "$(dirname "$0")/.."
 
 wrong() { echo "try-pack: $1" >&2; exit 1; }
 
+# The system packages are directories, ready to be put in the package manager.
+# Only check the files, so that cross builds can use this too.
+if [ "${1:-}" = --system ]; then
+    for name in applecat applecat-cli; do
+        folder=artifacts/$name/usr/lib/$name
+        [ -s "$folder/SQLitePCLRaw.provider.e_sqlite3.dll" ] || wrong "$name has no SQLite provider"
+        bundled=$(find "$folder" -name libe_sqlite3.so)
+        [ -z "$bundled" ] || wrong "$name should use the system's SQLite"
+    done
+    exit 0
+fi
+
 place=$(mktemp -d)
 trap 'rm -rf "$place"' EXIT
 for file in artifacts/release/*.tar.gz; do
@@ -32,9 +44,14 @@ for file in artifacts/release/*.tar.gz; do
     [ "$(ls -A "$folder")" = usr ] || wrong "$file has more than the folder usr"
     case $(basename "$file") in
         applecat-cli-*) name=applecat-cli; files= ;;
-        *) name=applecat; files="applications/io.github.applecat.AppleCat.desktop mime/packages/io.github.applecat.AppleCat.xml icons/hicolor/256x256/apps/io.github.applecat.AppleCat.png" ;;
+        *) name=applecat
+           id=io.github.applecat.AppleCat
+           files="applications/$id.desktop mime/packages/$id.xml metainfo/$id.metainfo.xml
+                  icons/hicolor/128x128/apps/$id.png icons/hicolor/256x256/apps/$id.png
+                  icons/hicolor/scalable/apps/$id.svg icons/hicolor/symbolic/apps/$id-symbolic.svg" ;;
     esac
-    for its in "doc/$name/README.md" "doc/$name/CHANGELOG.md" "licenses/$name/" $files; do
+    for its in "doc/$name/README.md" "doc/$name/CHANGELOG.md" "licenses/$name/" "man/man1/$name.1" \
+        "bash-completion/completions/$name" "fish/vendor_completions.d/$name.fish" "zsh/site-functions/_$name" $files; do
         [ -r "$folder/usr/share/$its" ] || wrong "usr/share/$its isn't in $file"
     done
     others=$(find "$folder" ! -type l ! -perm -o+r)

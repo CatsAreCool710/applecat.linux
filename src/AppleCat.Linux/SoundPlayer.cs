@@ -15,7 +15,6 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-using System.ComponentModel;
 using System.Diagnostics;
 using System.Text.Json;
 using AppleCat.Core;
@@ -51,6 +50,14 @@ public sealed class SoundPlayer : IDisposable
     private readonly HashSet<CancellationTokenSource> _playing = [];
     private readonly Lock _lock = new();
     private volatile Known? _devices;
+    private readonly Lock _asking = new();
+    private readonly Dictionary<SoundSystem, long> _askedAt = [];
+    private readonly Dictionary<SoundSystem, Known> _known = [];
+    private string? _missing;
+    private bool _told;
+    internal TimeProvider Clock { get; init; } = TimeProvider.System;
+    internal Func<SoundSystem, (string Name, string Id)[]>? List { get; init; }
+    internal Action<string>? PlayOn { get; init; }
 
     /// <summary>The one that played the last sound. The next one is tried there first.</summary>
     private volatile SoundSystem _works;
@@ -75,12 +82,44 @@ public sealed class SoundPlayer : IDisposable
         }
     }
 
-    /// <summary>What there is to play sounds on, by name. Null when the system can't say.</summary>
-    public IReadOnlyList<string>? Devices()
+    /// <summary>Only what was known the last time. Asking the desktop may take a while.</summary>
+    public IReadOnlyList<string> KnownDevices => _devices is { } list ? Names(list.All) : [];
+
+    public Task<IReadOnlyList<string>?> DevicesAsync() => Task.Run<IReadOnlyList<string>?>(() =>
     {
-        var names = Ways().Select(DevicesOf).FirstOrDefault(d => d.Length > 0)?.Select(d => d.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        _devices = null;
-        return names;
+        var wanted = Device;
+        var all = Ways().Select(s => DevicesOf(s, refresh: true)).FirstOrDefault(d => d.Length > 0);
+        Missing(wanted, all is null || !Array.Exists(all, d => d.Name.Equals(wanted, StringComparison.OrdinalIgnoreCase)));
+        return all is null ? null : Names(all);
+    });
+
+    private static string[] Names((string Name, string Id)[] devices) =>
+        [.. devices.Select(d => d.Name).Distinct(StringComparer.OrdinalIgnoreCase)];
+
+    private void Missing(string wanted, bool missing)
+    {
+        lock (_lock)
+        {
+            var name = missing && wanted.Length > 0 ? wanted : null;
+            if (wanted == Device && name != _missing)
+            {
+                (_missing, _told) = (name, false);
+            }
+        }
+    }
+
+    public string? TakeMissingDevice()
+    {
+        lock (_lock)
+        {
+            if (_missing is null || _missing != Device || _told)
+            {
+                return null;
+            }
+
+            _told = true;
+            return $"{_missing} is not connected";
+        }
     }
 
     /// <summary>What pactl says there is: what each is called, and what the players know it as.</summary>
@@ -182,15 +221,27 @@ public sealed class SoundPlayer : IDisposable
     /// <summary>Plays it through the first that can.</summary>
     private void Play(string file, double strength, CancellationToken stop)
     {
-        Alsa.BeQuiet();
+        if (PlayOn is null)
+        {
+            Alsa.BeQuiet();
+        }
         var problems = new List<string>();
         foreach (var system in Ways())
         {
-            var device = Device.Length == 0 ? "" : Array.Find(DevicesOf(system), d => d.Name.Equals(Device, StringComparison.OrdinalIgnoreCase)).Id ?? "";
+            var wanted = Device;
+            var device = wanted.Length == 0 ? "" : Array.Find(DevicesOf(system), d => d.Name.Equals(wanted, StringComparison.OrdinalIgnoreCase)).Id ?? "";
+            Missing(wanted, device.Length == 0);
             string? problem = null;
             foreach (var (driver, at) in DriversOf(system, device))
             {
-                problem = Sox.Play(file, strength, driver, at, stop);
+                if (PlayOn is { } play)
+                {
+                    play(at);
+                }
+                else
+                {
+                    problem = Sox.Play(file, strength, driver, at, stop);
+                }
                 if (problem is null || stop.IsCancellationRequested)
                 {
                     (_works, _failure) = (system, null);
@@ -219,57 +270,50 @@ public sealed class SoundPlayer : IDisposable
         _ => [("pulseaudio", device)],
     };
 
-    private (string Name, string Id)[] DevicesOf(SoundSystem system)
+    private (string Name, string Id)[] DevicesOf(SoundSystem system, bool refresh = false)
     {
-        // The two servers say the same, as PipeWire answers for PulseAudio too.
+        // PipeWire answers for PulseAudio too. Only the threads doing the asking wait here.
         var asked = system == SoundSystem.PipeWire ? SoundSystem.PulseAudio : system;
-        if (_devices is { } known && known.System == asked)
+        lock (_asking)
         {
-            return known.All;
-        }
-
-        var found = asked == SoundSystem.Alsa ? Alsa.ReadDevices() : ReadDevices() ?? [];
-        _devices = new(asked, found);
-        return found;
-    }
-
-    private static void Stop(Process process)
-    {
-        try
-        {
-            process.Kill();
-        }
-        catch (InvalidOperationException)
-        {
-            // It has just ended.
-        }
-    }
-
-    private static (string Name, string Id)[]? ReadDevices()
-    {
-        if (Programs.Find("pactl") is not { } pactl)
-        {
-            return null;
-        }
-
-        try
-        {
-            using var process = Process.Start(new ProcessStartInfo(pactl, ["--format=json", "list", "sinks"]) { RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true })!;
-            var said = process.StandardOutput.ReadToEndAsync();
-            if (process.WaitForExit(TimeSpan.FromSeconds(2)) && process.ExitCode == 0)
+            var last = _known.GetValueOrDefault(asked);
+            var known = last?.All ?? [];
+            if (!refresh && (Array.Exists(known, d => d.Name.Equals(Device, StringComparison.OrdinalIgnoreCase))
+                || (_askedAt.TryGetValue(asked, out var at) && Clock.GetElapsedTime(at) < TimeSpan.FromSeconds(5))))
             {
-                return ReadDevices(said.GetAwaiter().GetResult());
+                _devices = last;
+                return known;
             }
 
-            Stop(process);
-        }
-        catch (Exception e) when (e is Win32Exception or IOException or InvalidOperationException or JsonException or KeyNotFoundException)
-        {
-            ErrorLog.Write(e);
-        }
+            _askedAt[asked] = Clock.GetTimestamp();
+            var found = List?.Invoke(asked) ?? (asked == SoundSystem.Alsa ? Alsa.ReadDevices()
+                : Programs.Find("pactl") is { } pactl ? AskAsync(pactl).GetAwaiter().GetResult() ?? [] : []);
+            if (found.Length == 0)
+            {
+                _known.Remove(asked);
+                _devices = null;
+            }
+            else
+            {
+                _devices = _known[asked] = new(found);
+            }
 
-        return null;
+            return found;
+        }
     }
 
-    private sealed record Known(SoundSystem System, (string Name, string Id)[] All);
+    internal static async Task<(string Name, string Id)[]?> AskAsync(string pactl)
+    {
+        try
+        {
+            return await SystemPrograms.AskAsync(pactl, 2, "--format=json", "list", "sinks").ConfigureAwait(false) is { } text ? ReadDevices(text) : null;
+        }
+        catch (Exception e) when (e is JsonException or InvalidOperationException or KeyNotFoundException)
+        {
+            ErrorLog.Write(e);
+            return null;
+        }
+    }
+
+    private sealed record Known((string Name, string Id)[] All);
 }

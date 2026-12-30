@@ -265,7 +265,7 @@ internal sealed record Abilities
 
     /// <summary>
     /// Screen has a wrapping for what is meant for the terminal around it. It takes only so much at once,
-    /// so a long one goes in parts. tmux understands these itself.
+    /// so a long one goes in parts. In tmux only the fallback uses this code.
     /// </summary>
     private string Passed(string code) => Inside != Multiplexer.Screen ? code : string.Concat(code.Chunk(200).Select(part => $"\eP{new string(part)}\e\\"));
 

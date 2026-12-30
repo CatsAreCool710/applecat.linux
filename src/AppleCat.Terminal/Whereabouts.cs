@@ -92,6 +92,7 @@ internal sealed class Whereabouts(Sight sight, Seat seat) : IDisposable
     /// <summary>Asks again. Call this every second or so.</summary>
     public async Task TickAsync()
     {
+        _ = _active.TickAsync();
         if (_isAsking || How == DetectFront.Off)
         {
             return;

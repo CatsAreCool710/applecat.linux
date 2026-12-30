@@ -129,6 +129,30 @@ public sealed class LauncherIcon : IDisposable
         {
             await bus.ConnectAsync();
             bus.AddMethodHandler(_menu);
+            await bus.WatchSignalAsync(
+                "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameOwnerChanged",
+                static (message, _) =>
+                {
+                    var reader = message.GetBodyReader();
+                    var name = reader.ReadString();
+                    reader.ReadString();
+                    return name is "org.kde.plasmashell" or "org.gnome.Shell" or "com.canonical.Unity" && reader.ReadString().Length > 0;
+                },
+                new Action<Notification<bool>>(change =>
+                {
+                    if (change is { HasValue: true, Value: true } && !_isDisposed)
+                    {
+                        // The new dock has never heard the previous count.
+                        _told = null;
+                        _ = ShowAsync(_wanted.Count, _wanted.IsAlert);
+                    }
+                }), _context, ObserverFlags.None, null);
+            if (_isDisposed)
+            {
+                bus.Dispose();
+                return null;
+            }
+
             return bus;
         }
         catch (Exception e) when (e is DBusExceptionBase or InvalidOperationException or IOException)

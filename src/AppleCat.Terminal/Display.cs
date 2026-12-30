@@ -25,7 +25,24 @@ namespace AppleCat.Terminal;
 /// </summary>
 internal sealed class Display
 {
-    private readonly List<string> _rows = [];
+    private readonly Action<string> _send;
+    private readonly Func<(int Rows, int Columns)> _size;
+    private readonly Action _clear;
+    private readonly Action<string> _redraw;
+
+    public Display() : this(text => Native.Write(1, text), Readline.Size, Readline.Clear, Readline.DrawAgain)
+    {
+    }
+
+    internal Display(Action<string> send, Func<(int Rows, int Columns)> size, Action clear, Action<string> redraw) =>
+        (_send, _size, _clear, _redraw) = (send, size, clear, redraw);
+
+    private const int KeptRows = 1000;
+    private readonly Queue<string> _rows = [];
+    private long _omitted;
+    private bool _resized;
+    private bool _promptChanged;
+    private bool _wrapAgain;
     private readonly Frame _frame = new();
     private int _height;
     private string _prompt = "";
@@ -51,8 +68,18 @@ internal sealed class Display
             }
 
             _isHeld = value;
-            if (!value)
+            if (value)
             {
+                KeepNewest();
+            }
+            else
+            {
+                if (_resized)
+                {
+                    _resized = _promptChanged = _isBarOld = false;
+                    Refresh();
+                }
+
                 Flush();
                 if (_isBarOld)
                 {
@@ -61,13 +88,24 @@ internal sealed class Display
                     _bar = _barShown;
                     Bar(bar);
                 }
+
+                if (_promptChanged)
+                {
+                    _promptChanged = false;
+                    _redraw(_prompt);
+                }
             }
         }
     }
 
     private string? _barShown;
 
-    public int Width { get; private set; }
+    private int _columns;
+
+    /// <summary>Width for laying out messages, even when they have to wait for more room.</summary>
+    public int Width => Math.Max(10, _columns);
+
+    public bool HasRoom => _columns >= 10 && Height >= 2;
 
     public int Height => _height;
 
@@ -85,9 +123,9 @@ internal sealed class Display
         {
             Bar(null);
             Flush();
-            Readline.Clear();
+            _clear();
             IsFull = isFull;
-            Native.Write(1, isFull ? Screen.BeginFull : Screen.EndFull);
+            _send(isFull ? Screen.BeginFull : Screen.EndFull);
             _frame.Reset();
             Settle(hasRoomForBar: isFull);
         }
@@ -95,7 +133,7 @@ internal sealed class Display
         if (hasMouse != HasMouse)
         {
             HasMouse = hasMouse;
-            Native.Write(1, hasMouse ? Screen.BeginMouse : Screen.EndMouse);
+            _send(hasMouse ? Screen.BeginMouse : Screen.EndMouse);
         }
     }
 
@@ -104,7 +142,7 @@ internal sealed class Display
     {
         if (!_isPaused && !_isHeld && _frame.Draw(rows, moving) is { Length: > 0 } codes)
         {
-            Native.Write(1, codes);
+            _send(codes);
         }
     }
 
@@ -114,7 +152,7 @@ internal sealed class Display
     public void Begin(string prompt)
     {
         _prompt = prompt;
-        Native.Write(1, Abilities.Now.KeepTitle + Screen.Begin);
+        _send(Abilities.Now.KeepTitle + Screen.Begin);
         _isOurs = true;
         Readline.Start(prompt);
         Measure();
@@ -127,9 +165,9 @@ internal sealed class Display
         IsHeld = false;
         Flush();
         Bar(null);
-        Readline.Clear();
+        _clear();
         Readline.End();
-        Native.Write(1, Leaving + Abilities.Now.TitleBack + "\r" + (lastWords is null ? "" : lastWords + "\r\n"));
+        _send(Leaving + Abilities.Now.TitleBack + "\r" + (lastWords is null ? "" : lastWords + "\r\n"));
         _isOurs = false;
     }
 
@@ -140,7 +178,7 @@ internal sealed class Display
         {
             _isOurs = false;
             Readline.Leave();
-            Native.Write(1, Leaving + Abilities.Now.TitleBack + "\r\n");
+            _send(Leaving + Abilities.Now.TitleBack + "\r\n");
         }
     }
 
@@ -149,17 +187,80 @@ internal sealed class Display
     {
         if (!IsFull)
         {
-            _rows.AddRange(rows);
+            foreach (var row in rows)
+            {
+                _rows.Enqueue(row);
+                if (_isHeld || !HasRoom || Native.Output?.Waiting >= 0)
+                {
+                    KeepNewest();
+                }
+            }
+        }
+    }
+
+    private void KeepNewest()
+    {
+        while (_rows.Count > KeptRows)
+        {
+            _rows.Dequeue();
+            _omitted++;
         }
     }
 
     public void Flush()
     {
-        if (_rows.Count > 0 && !_isHeld)
+        if (_isHeld || !HasRoom || Native.Output?.Waiting >= 0)
         {
-            Native.Write(1, Screen.Insert(_rows, _height, _bar is null ? 1 : 2));
-            _rows.Clear();
+            KeepNewest();
         }
+        else if (_rows.Count > 0)
+        {
+            _send(TakeRows());
+        }
+    }
+
+    internal string TakeRows()
+    {
+        if (!HasRoom)
+        {
+            return "";
+        }
+
+        if (!_wrapAgain && _omitted == 0)
+        {
+            var codes = Screen.Insert([.. _rows], _height, _bar is null ? 1 : 2);
+            _rows.Clear();
+            return codes;
+        }
+
+        _wrapAgain = false;
+        var rows = new List<string>();
+        var plain = new Paint(ColorDepth.None, hasLinks: false);
+        void AddLine(string row)
+        {
+            if (Frame.WidthOf(row) <= Width)
+            {
+                rows.Add(row);
+            }
+            else
+            {
+                rows.AddRange(plain.Rows([new(Frame.Bare(row))], Width));
+            }
+        }
+
+        if (_omitted > 0)
+        {
+            var count = _omitted.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+            AddLine(_omitted == 1 ? "1 older line was left out here. Page up has it" : $"{count} older lines were left out here. Page up has them");
+            _omitted = 0;
+        }
+
+        while (_rows.TryDequeue(out var row))
+        {
+            AddLine(row);
+        }
+
+        return Screen.Insert(rows, _height, _bar is null ? 1 : 2);
     }
 
     /// <summary>What is before the line that is typed in.</summary>
@@ -169,13 +270,25 @@ internal sealed class Display
         {
             Flush();
             _prompt = text;
-            Readline.DrawAgain(text);
+            if (_isHeld)
+            {
+                _promptChanged = true;
+            }
+            else
+            {
+                _redraw(text);
+            }
         }
     }
 
     /// <summary>The row of the status bar, or null for none.</summary>
     public void Bar(string? text)
     {
+        if (!HasRoom || Height < 3)
+        {
+            text = null;
+        }
+
         if (text == _bar)
         {
             return;
@@ -193,15 +306,15 @@ internal sealed class Display
         _bar = text;
         if (text is null)
         {
-            Native.Write(1, Screen.NoBar);
+            _send(Screen.NoBar);
         }
         else if (hadBar)
         {
-            Native.Write(1, Screen.Bar(text));
+            _send(Screen.Bar(text));
         }
         else
         {
-            Readline.Clear();
+            _clear();
             Settle(hasRoomForBar: false);
         }
     }
@@ -213,21 +326,31 @@ internal sealed class Display
     /// <summary>The window has another size, or another program used the terminal in between.</summary>
     public void Resized()
     {
-        IsHeld = false;
-        Readline.Clear();
+        Measure();
+        if (_isHeld)
+        {
+            _resized = true;
+            return;
+        }
+
+        Refresh();
+    }
+
+    private void Refresh()
+    {
+        _clear();
         if (IsFull)
         {
             Empty();
         }
         else if (_bar is not null)
         {
-            Native.Write(1, Screen.NoBar);
+            _send(Screen.NoBar);
 
             // It was as wide as the terminal was, and is written anew right after this.
             _bar = "";
         }
 
-        Measure();
         Settle(hasRoomForBar: true);
     }
 
@@ -236,20 +359,20 @@ internal sealed class Display
         _isPaused = true;
         IsHeld = false;
         Flush();
-        Readline.Clear();
+        _clear();
         if (_bar is not null)
         {
-            Native.Write(1, Screen.NoBar);
+            _send(Screen.NoBar);
         }
 
         Readline.Leave();
-        Native.Write(1, Leaving);
+        _send(Leaving);
     }
 
     public void Resume()
     {
         Readline.ComeBack();
-        Native.Write(1, Screen.Begin + (IsFull ? Screen.BeginFull : "") + (HasMouse ? Screen.BeginMouse : ""));
+        _send(Screen.Begin + (IsFull ? Screen.BeginFull : "") + (HasMouse ? Screen.BeginMouse : ""));
         if (!_isPaused)
         {
             // Something else stopped us, and what was there still is.
@@ -273,22 +396,42 @@ internal sealed class Display
 
     private void Empty()
     {
-        Native.Write(1, Screen.Clear);
+        _send(Screen.Clear);
         _frame.Reset();
     }
 
-    private void Measure() => (_height, Width) = Readline.Size();
+    private void Measure()
+    {
+        var (rows, columns) = _size();
+        Measure(rows, columns);
+    }
+
+    internal void Measure(int rows, int columns)
+    {
+        _wrapAgain |= _rows.Count > 0 && columns < Width;
+        (_height, _columns) = (rows, columns);
+        if (!HasRoom)
+        {
+            KeepNewest();
+        }
+
+        if (!HasRoom || Height < 3)
+        {
+            _bar = null;
+        }
+    }
 
     /// <summary>Goes to the last row, below everything that is there, and writes the line anew.</summary>
     /// <param name="hasRoomForBar">Nothing that should stay is in the row above.</param>
     private void Settle(bool hasRoomForBar)
     {
-        Native.Write(1, Screen.ToBottom);
-        if (_bar is { } bar)
+        _send(Screen.ToBottom);
+        if (HasRoom && Height >= 3 && _bar is { } bar)
         {
-            Native.Write(1, (hasRoomForBar ? "" : "\n") + Screen.Bar(bar));
+            _send((hasRoomForBar ? "" : "\n") + Screen.Bar(bar));
         }
 
-        Readline.DrawAgain(_prompt);
+        _promptChanged = false;
+        _redraw(_prompt);
     }
 }

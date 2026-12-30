@@ -42,6 +42,10 @@ An alias is a name of your own for one or more commands. AppleCat comes with som
 
 `/exec -o` sends it to the open channel or chat instead, and `/exec -msg ann` to ann. Mistakes that the program writes stay with you either way.
 
+When the program ends, AppleCat tells you how many lines it left out of the message list.
+
+`/exec -window %0` moves the output of program 0 to your current buffer. If you close the buffer, new lines go to the server buffer.
+
 `/exec` by itself lists what is still running, and `/exec -close %0` ends number 0. All of them end when AppleCat closes. Commands run in your own folder, unless `/set exec_folder` says another one. `/set exec_` lists the other settings.
 
 It can do all that you can do on this computer, and doesn't ask first. Only run what you know. If you use `/exec` in an alias, leave out variables with the words of others, such as `$topic`, as the shell would run what they wrote. `/help exec` has all of its options.
@@ -64,7 +68,7 @@ Some scripts use a library, which is a script with functions for others. It is i
 - `/script news` says what an update brings, and `/script update` updates all of them. `/plugin` has the same.
 - `/script refresh` and `/plugin refresh` look for what is new there right away.
 - `/script update` leaves alone what you wrote yourself or changed. `/script update greet` asks whether to replace it, and then your files are kept in the folder `before-update`, among your scripts. Plugins work the same way.
-- `/script remove greet` and `/plugin remove Greet` ask what happens to its data: its settings, shortcuts and files. Type `keep` if you want to install it again later, or `delete`. Passwords and keys that it had are always deleted.
+- `/script remove greet` and `/plugin remove Greet` ask what happens to its data: its settings, shortcuts and files. Type `keep` if you want to install it again later, or `delete`. Passwords and keys that it had are always deleted. The script itself goes to the trash of the desktop, if there is one.
 - `/script cleanup` and `/plugin cleanup` list what removed ones left behind and how much that is. Type a number, several or `all` to delete it. That can't be undone, but a [backup](history) from before still has it.
 - `/set` and the name of one lists its settings.
 

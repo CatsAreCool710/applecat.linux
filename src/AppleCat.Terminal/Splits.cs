@@ -151,6 +151,20 @@ internal sealed class Splits
 
         public IEnumerable<Pane> Panes => Pane is { } one ? [one] : First.Panes.Concat(Second.Panes);
 
+        /// <summary>What this whole part needs, counting the lines between panes beside each other.</summary>
+        public int Least(bool beside)
+        {
+            if (Pane is not null)
+            {
+                return beside ? LeastWidth : LeastHeight;
+            }
+
+            var (first, second) = (First.Least(beside), Second.Least(beside));
+            return beside == IsBeside ? first + second + (beside ? 1 : 0) : Math.Max(first, second);
+        }
+
+        public int Share(int all, int wanted) => Math.Clamp(wanted, First.Least(IsBeside), all - Second.Least(IsBeside));
+
         /// <summary>How many share the room that way.</summary>
         public int CountOf(bool isBeside) => Pane is not null || IsBeside != isBeside ? 1 : First.CountOf(isBeside) + Second.CountOf(isBeside);
     }
@@ -164,6 +178,8 @@ internal sealed class Splits
     }
 
     public Pane Active { get; set; }
+
+    public int WidthNeeded => IsZoomed ? LeastWidth : _root.Least(true);
 
     /// <summary>Only the active one is shown, across all of the screen.</summary>
     public bool IsZoomed { get; set; }
@@ -228,7 +244,7 @@ internal sealed class Splits
             pane.Place = default;
         }
 
-        if (!IsZoomed && Place(_root, area))
+        if (!IsZoomed && (_root.Pane is not null || (area.Width >= WidthNeeded && area.Height >= _root.Least(false))) && Place(_root, area))
         {
             return true;
         }
@@ -253,17 +269,15 @@ internal sealed class Splits
 
         if (node.IsBeside)
         {
-            var width = Share(area.Width - 1, node.Part, LeastWidth);
+            var width = node.Share(area.Width - 1, (int)Math.Round((area.Width - 1) * node.Part));
             Lines.Add(new(area.X + width, area.Y, 1, area.Height));
             return Place(node.First, area with { Width = width })
                 && Place(node.Second, area with { X = area.X + width + 1, Width = area.Width - width - 1 });
         }
 
-        var height = Share(area.Height, node.Part, LeastHeight);
+        var height = node.Share(area.Height, (int)Math.Round(area.Height * node.Part));
         return Place(node.First, area with { Height = height }) && Place(node.Second, area with { Y = area.Y + height, Height = area.Height - height });
     }
-
-    private static int Share(int all, double part, int least) => Math.Clamp((int)Math.Round(all * part), Math.Min(least, all / 2), Math.Max(all / 2, all - least));
 
     /// <summary>Makes one so many cells larger, or smaller. False when nothing beside it can give or take them.</summary>
     public bool Grow(Pane pane, int cells, bool isWider)
@@ -274,17 +288,17 @@ internal sealed class Splits
             node = parent;
         }
 
-        if (node.Parent is not { } split || IsZoomed)
+        if (node.Parent is not { } split || IsZoomed || All.Any(p => p.Place.Width == 0))
         {
             return false;
         }
 
         int SizeOf(Node of) => of.Panes.Select(p => isWider ? p.Place.X + p.Place.Width : p.Place.Y + p.Place.Height).Max() - of.Panes.Select(p => isWider ? p.Place.X : p.Place.Y).Min();
-        var least = isWider ? LeastWidth : LeastHeight;
         var (first, second) = (SizeOf(split.First), SizeOf(split.Second));
         var all = first + second;
-        var wanted = Math.Clamp(first + (split.First == node ? cells : -cells), Math.Min(least, first), Math.Max(all - least, first));
-        if (wanted == first || all == 0)
+        cells = Math.Clamp(cells, -all, all);
+        var wanted = split.Share(all, first + (split.First == node ? cells : -cells));
+        if (wanted == first)
         {
             return false;
         }
@@ -315,15 +329,27 @@ internal sealed class Splits
                 Give(node, node.IsBeside ? toX - first.X : toY - first.Y + 1, first, second));
         }
 
-        return IsZoomed || All.Any(p => p.Place.Width == 0) ? null : Of(_root);
+        var shown = All;
+        if (IsZoomed || shown.Any(p => p.Place.Width == 0) || Of(_root) is not { } move)
+        {
+            return null;
+        }
+
+        return (toX, toY) =>
+        {
+            // A buffer can close while the user has hold of the line.
+            if (!IsZoomed && shown.SequenceEqual(All))
+            {
+                move(toX, toY);
+            }
+        };
     }
 
     /// <summary>The first half gets so many cells, as far as there is room.</summary>
     private static void Give(Node split, int cells, Area first, Area second)
     {
-        var (now, all, least) = split.IsBeside ? (first.Width, first.Width + second.Width, LeastWidth) : (first.Height, first.Height + second.Height, LeastHeight);
-        var wanted = Math.Clamp(cells, Math.Min(least, now), Math.Max(all - least, now));
-        split.Part = (double)wanted / all;
+        var all = split.IsBeside ? first.Width + second.Width : first.Height + second.Height;
+        split.Part = (double)split.Share(all, cells) / all;
     }
 
     private static Area RoomOf(Node node)
@@ -404,7 +430,8 @@ internal sealed class Splits
                 }
                 else
                 {
-                    node.Pane = new() { Awaited = from.Name.Length > 0 ? (from.Network, from.Name) : null, IsStuck = from.IsStuck };
+                    var known = from.Name is { Length: > 0 } && (from.Network is { Length: > 0 } || (from.Network == "" && from.Name == StatusWindow.Name));
+                    node.Pane = new() { Awaited = known ? (from.Network, from.Name) : null, IsStuck = from.IsStuck };
                     active = from.IsActive ? node.Pane : active;
                 }
 

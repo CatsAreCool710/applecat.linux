@@ -21,13 +21,14 @@ using AppleCat.Linux;
 
 namespace AppleCat.Desktop;
 
-internal static class Program
+internal static partial class Program
 {
     private const string Usage = """
         Usage: applecat [--data FOLDER] [--take-over] [--quiet] [--do-not-disturb]
                         [irc: LINK or PACKAGE]
 
           --data FOLDER  keeps settings, history and passwords in that folder
+                         You can also write --data=FOLDER
           --take-over    closes an AppleCat that is running with that folder, in a
                          window or a terminal, without asking, and goes on here
           --quiet        starts minimized, or without a window if AppleCat keeps
@@ -41,21 +42,51 @@ internal static class Program
         applecat-cli is AppleCat for the terminal.
         """;
 
+    [LibraryImport("libc", StringMarshalling = StringMarshalling.Utf8)]
+    private static partial nint setlocale(int category, string name);
+
+    [LibraryImport("libgtk-4.so.1")]
+    private static partial void gtk_disable_setlocale();
+
+    internal static void LanguageOfControls(Func<int, string, bool> choose)
+    {
+        const int All = 6;
+        const int Messages = 5;
+
+        // As GTK would do, but let a screen reader know the controls are in English.
+        _ = choose(All, "");
+        if (!choose(Messages, "en_US.UTF-8"))
+        {
+            _ = choose(Messages, "C.UTF-8");
+        }
+    }
+
     private static int Main(string[] args)
     {
-        if (args.Contains("--help") || args.Contains("-h"))
+        Start.UseLocalTime();
+        Start start;
+        try
+        {
+            start = Start.Read(args);
+        }
+        catch (FormatException e)
+        {
+            Console.Error.WriteLine(e.Message);
+            return 2;
+        }
+
+        if (start.AsksForHelp)
         {
             Console.WriteLine(Usage);
             return 0;
         }
 
-        if (args.Contains("--version"))
+        if (start.AsksForVersion)
         {
             Console.WriteLine("AppleCat " + ChatApp.Version);
             return 0;
         }
 
-        var start = Start.Read(args);
         SingleInstance? instance = null;
         try
         {
@@ -119,6 +150,8 @@ internal static class Program
     /// <param name="problem">Why AppleCat can't start, which is all that is shown then.</param>
     private static bool? Run(Start start, ref SingleInstance? ours, RunningCopy? other, string? problem)
     {
+        gtk_disable_setlocale();
+        LanguageOfControls((category, name) => setlocale(category, name) != 0);
         Renderer.Choose(start.Folder);
         FontLoader.AddTo();
 
@@ -226,7 +259,7 @@ internal static class Program
             }
             else
             {
-                _ = window.LeaveAsync();
+                _ = window.LeaveAsync(afterSignal: true);
             }
         }
 

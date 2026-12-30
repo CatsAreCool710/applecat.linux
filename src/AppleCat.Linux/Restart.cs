@@ -25,6 +25,17 @@ public static unsafe partial class Restart
     [LibraryImport("libc", StringMarshalling = StringMarshalling.Utf8, SetLastError = true)]
     private static partial int execv(string program, byte** arguments);
 
+    internal static string ProgramPath(string? process)
+    {
+        const string Gone = " (deleted)";
+        if (process is not null && process.EndsWith(Gone, StringComparison.Ordinal) && !File.Exists(process))
+        {
+            process = process[..^Gone.Length];
+        }
+
+        return File.Exists(process) ? process : "/proc/self/exe";
+    }
+
     /// <summary>Starts this program over in the same process, with other arguments. Only comes back when that failed.</summary>
     public static void Again(IReadOnlyList<string> arguments)
     {
@@ -40,6 +51,6 @@ public static unsafe partial class Restart
         }
 
         pointers[all.Count] = null;
-        _ = execv("/proc/self/exe", pointers);
+        _ = execv(ProgramPath(Environment.ProcessPath), pointers);
     }
 }

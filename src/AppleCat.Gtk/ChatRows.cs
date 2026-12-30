@@ -33,17 +33,21 @@ internal sealed class ConversationRow : IRow<Conversation>
 
     /// <summary>At a network in the tree: whether its conversations are shown, and what to click on to change that.</summary>
     private readonly Gtk.Image _arrow = Gtk.Image.New();
+    private readonly Gtk.Box? _target;
     private readonly ConversationTree? _tree;
     private Conversation? _shown;
+    private readonly Gtk.GestureClick? _click;
 
     /// <param name="tree">The tree that it is in. A click on its arrow is told.</param>
     public ConversationRow(ConversationTree tree, Action<Conversation> turned)
         : this()
     {
         _tree = tree;
-        _row.Prepend(_arrow);
+        _target = Widgets.Row(0, _arrow);
+        _target.AccessibleRole = Gtk.AccessibleRole.Presentation;
+        _row.Prepend(_target);
         _arrow.AccessibleRole = Gtk.AccessibleRole.Presentation;
-        var click = Gtk.GestureClick.New();
+        var click = _click = Gtk.GestureClick.New();
         click.OnPressed += (_, _) =>
         {
             // Or the click would open the network besides.
@@ -53,7 +57,7 @@ internal sealed class ConversationRow : IRow<Conversation>
                 turned(shown);
             }
         };
-        _arrow.AddController(click);
+        _target.AddController(click);
     }
 
     /// <param name="open">For a tab, the conversation that is in the window.</param>
@@ -71,20 +75,30 @@ internal sealed class ConversationRow : IRow<Conversation>
         _row = Widgets.Row(6, _mark.Widget, _icon.Widget, _kind.Widget, _count, _name).Margin(6, 3);
         _row.Mark("tab", open is not null);
         _name.HasTooltip = true;
-        _name.OnQueryTooltip += (_, e) =>
+        _name.OnQueryTooltip += static (sender, e) =>
         {
             // The whole name, when there is no room for it.
-            if (!_name.GetLayout().IsEllipsized())
+            if (sender is not Gtk.Label name || !name.GetLayout().IsEllipsized())
             {
                 return false;
             }
 
-            e.Tooltip.SetText(_name.GetText());
+            e.Tooltip.SetText(name.GetText());
             return true;
         };
     }
 
     public Gtk.Widget Widget => _row;
+
+    public void End()
+    {
+        if (_click is not null)
+        {
+            _target!.RemoveController(_click);
+        }
+
+        Widgets.TakeApart(_row);
+    }
 
     public void Show(Conversation c)
     {
@@ -102,8 +116,11 @@ internal sealed class ConversationRow : IRow<Conversation>
         {
             _shown = c;
             var (level, isOpen) = _tree.PlaceOf(c);
-            _row.MarginStart = level == 1 ? 6 : 28;
-            _arrow.Visible = isOpen is not null;
+            _name.GetLayout().GetPixelSize(out _, out var height);
+            var side = Math.Max(c.Network.App.Preferences.HasLargeTargets ? 44 : 24, (height * 3 + 1) / 2);
+            _row.MarginStart = level == 1 ? 6 : side + 12;
+            _target!.SetSizeRequest(side, side);
+            _target.Visible = isOpen is not null;
             _arrow.SetFromIconName(isOpen == false ? "pan-end-symbolic" : "pan-down-symbolic");
         }
         else if (_open is not null)
@@ -152,6 +169,7 @@ internal sealed class PersonRow : IRow<Person>
     private readonly Gtk.Box _all;
     private readonly Func<Conversation?> _where;
     private Person? _person;
+    private readonly HoverCard _card;
 
     /// <param name="where">The conversation whose people the list has.</param>
     public PersonRow(Func<Conversation?> where)
@@ -161,13 +179,24 @@ internal sealed class PersonRow : IRow<Person>
         _row = Widgets.Row(6, _avatar.Widget, _roles.Widget, _text).Margin(6, 3);
         (_heading.Visible, _heading.Ellipsize) = (false, Pango.EllipsizeMode.End);
         _all = Widgets.Column(0, _heading, _row);
-        NickCards.AddTo(_row, (_, _) => _person is { } person && where() is { } here ? (here, person.Nick) : null);
+        _card = NickCards.AddTo(_row, (_, _) => _person is { } person && where() is { } here ? (here, person.Nick) : null);
     }
 
     public Gtk.Widget Widget => _all;
 
+    public void End()
+    {
+        _card.End();
+        Widgets.TakeApart(_all);
+    }
+
     public void Show(Person person)
     {
+        if (_person != person)
+        {
+            _card.Close();
+        }
+
         _person = person;
         _heading.SetText(person.Heading);
         _heading.Visible = person.Heading.Length > 0;

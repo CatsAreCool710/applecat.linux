@@ -18,8 +18,14 @@
 namespace AppleCat.Desktop;
 
 /// <summary>Which one of how many each row is, as a screen reader says it.</summary>
-internal static class Numbers
+internal sealed class Numbers(Func<IReadOnlyList<int>> read)
 {
+    private IReadOnlyList<(int At, int Of)>? _current;
+
+    public IReadOnlyList<(int At, int Of)> Current => _current ??= Of(read());
+
+    public void Changed() => _current = null;
+
     /// <summary>Counts each row among those that belong to the same one.</summary>
     /// <param name="levels">How deep each is, with 1 for the top, or 0 for one that only divides the others and isn't counted.</param>
     public static IReadOnlyList<(int At, int Of)> Of(IReadOnlyList<int> levels)

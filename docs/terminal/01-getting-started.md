@@ -4,9 +4,19 @@
 
 ## Installing
 
-On Arch Linux, there are packages for the terminal version alone, for the desktop version, and for both together. They are in [applecat-pkgbuilds](https://github.com/CatsAreCool710/applecat-pkgbuilds). For other systems, the [releases](https://github.com/CatsAreCool710/applecat.linux/releases) have an archive to unpack.
+On Arch Linux, there are packages for the terminal version alone, for the desktop version, and for both together. They are in [applecat-pkgbuilds](https://github.com/CatsAreCool710/applecat-pkgbuilds). For other systems, the [releases](https://github.com/CatsAreCool710/applecat.linux/releases) have an archive to unpack. Look under **Assets** for `applecat-cli`. The name ends in `x86_64.tar.gz` for x86-64 or `aarch64.tar.gz` for Arm64. The downloads need glibc 2.34 or later. For Alpine Linux or Void Linux with musl, use a build made for musl.
+
+Packages built from source for the system's .NET use the system's SQLite. The downloads include SQLite. Searching the history needs SQLite with FTS5.
 
 If IRC itself is new to you, [IRC basics](irc-basics) explains the words and the few commands that everybody uses.
+
+If you unpack an update, the version in the folder name changes. Start the new copy and change any shortcuts that still point to the old folder.
+
+## Removing AppleCat
+
+Quit AppleCat with `/quit`, then remove its package or the folder you unpacked.
+
+Removing the program leaves your settings and history in `~/.local/share/applecat`, or in `$XDG_DATA_HOME/applecat` if you set that. If you used `--data`, they stay in the folder you chose. Text logs usually stay in AppleCat logs in Documents. Files you received usually stay in Downloads. The key to your saved passwords stays in the keyring of your desktop, if you have one. Check the folders you chose before deleting anything.
 
 ## Checking a download
 
@@ -24,10 +34,10 @@ The packages for Arch Linux whose names end in `-bin` need none of this. They co
 
 Type `applecat-cli`. AppleCat asks two things:
 
-1. **Your nick.** Others see it, so it need not be your real name. If you only press Enter, you are guest with a number.
-2. **Whether you use a screen reader.** With yes, it leaves out the status bar, as that would be read each time it changes. Alt+S says what is in it.
+1. **Your nick.** Others see it, so it need not be your real name. If you only press Enter, you are guest with a number. If most networks would refuse the one you type, AppleCat asks whether to use it anyway.
+2. **Whether you use a screen reader.** With yes, it leaves out the status bar and the lists of buffers and nicks at the sides. Alt+S says what is in the status bar.
 
-Escape leaves a question, and a command does too. `/setup` asks both again, `/nick ann` changes your nick, and `/set screen_reader on` or `off` changes the second answer.
+Escape leaves a question, and a command does too. `/setup` asks both again. Changing your nick there changes it for the next connection on every network that used the old one. Networks with a nick of their own keep it. `/nick ann` changes your nick, and `/set screen_reader on` or `off` changes the second answer.
 
 ## What is on the screen
 

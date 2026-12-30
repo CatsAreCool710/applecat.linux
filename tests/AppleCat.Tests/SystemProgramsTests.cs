@@ -123,7 +123,7 @@ public sealed partial class SystemProgramsTests : IDisposable
             Assert.False(Others().IsMatch(text), $"{Path.GetFileName(file)} starts a program in another way");
         }
 
-        Assert.Equal(7, starts);
+        Assert.Equal(6, starts);
     }
 
     /// <summary>What comes first in what a program is started with.</summary>

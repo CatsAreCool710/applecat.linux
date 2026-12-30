@@ -29,7 +29,18 @@ internal static partial class Spelling
 
     /// <summary>The folders to look in, with those first that the user has set for all programs that use such dictionaries.</summary>
     public static IReadOnlyList<string> Folders =>
-        [.. (Environment.GetEnvironmentVariable("DICPATH") ?? "").Split(':', StringSplitOptions.RemoveEmptyEntries), .. Usual];
+        [.. (Environment.GetEnvironmentVariable("DICPATH") ?? "").Split(':', StringSplitOptions.RemoveEmptyEntries),
+            .. FoldersIn(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                Environment.GetEnvironmentVariable("XDG_DATA_HOME"), Environment.GetEnvironmentVariable("XDG_DATA_DIRS"))];
+
+    internal static IReadOnlyList<string> FoldersIn(string home, string? dataHome, string? dataDirs)
+    {
+        var user = Path.IsPathFullyQualified(dataHome ?? "") ? dataHome! : Path.Combine(home, ".local", "share");
+        var shared = (string.IsNullOrEmpty(dataDirs) ? "/usr/local/share:/usr/share" : dataDirs).Split(':');
+        return [.. shared.Prepend(user).Where(Path.IsPathFullyQualified)
+            .SelectMany(dir => new[] { Path.Combine(dir, "hunspell"), Path.Combine(dir, "myspell") })
+            .Concat(Usual).Distinct(StringComparer.Ordinal)];
+    }
 
     /// <summary>The language of the system, such as "en-US".</summary>
     public static string SystemLanguage => LanguageOf(Locales.Select(Environment.GetEnvironmentVariable).FirstOrDefault(v => v is { Length: > 0 }));

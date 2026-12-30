@@ -39,7 +39,7 @@ internal static class ThemeExample
             name.MarginStart = i == 0 ? 0 : 12;
             return name;
         }).ToArray();
-        MessageRow[] messages = [.. SampleLines.ForColors(field.Look).Select(_ => new MessageRow(() => look!))];
+        MessageRow[] messages = [.. SampleLines.ForColors(field.Look).Select(_ => new MessageRow(() => look!, isExample: true))];
         var list = Widgets.Column(0, names).Styled("example-list");
         var middle = Widgets.Column(0, [.. messages.Select(m => m.Widget)]).Styled("example-messages");
         middle.Hexpand = middle.Vexpand = true;
@@ -57,7 +57,7 @@ internal static class ThemeExample
         var style = Gtk.CssProvider.New();
         void Show()
         {
-            var preferences = field.Look;
+            var preferences = Theme.Shown(field.Look);
             var colors = WindowColors.Of(preferences, Theme.Now!.IsSystemDark);
             style.LoadFromString(Theme.ExampleCss(preferences, colors, "." + place));
             look = new(preferences, colors, static _ => null, static (_, _) => true);

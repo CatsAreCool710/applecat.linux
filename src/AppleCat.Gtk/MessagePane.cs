@@ -24,7 +24,7 @@ namespace AppleCat.Desktop;
 /// <summary>
 /// The messages with what is around them for the eyes and the mouse: a picture behind them, marks
 /// beside the scroll bar, and buttons on the message under the mouse. The keyboard has all of it in
-/// the menus, so none of this takes focus, and a screen reader doesn't come across it.
+/// the menus, so none of this takes focus.
 /// </summary>
 internal sealed class MessagePane : IDisposable
 {
@@ -55,6 +55,9 @@ internal sealed class MessagePane : IDisposable
         }), _strip.QueueDraw);
         _backdrop = new Backdrops<Gdk.Texture>.Place(Pictures.Backdrops, Put, tell);
         var over = Gtk.Overlay.New().Styled("message-pane");
+        // Places over a row are measured from the left, whatever direction the row has.
+        over.SetDirection(Gtk.TextDirection.Ltr);
+        _buttons.SetDirection(Gtk.TextDirection.Ltr);
         (_picture.ContentFit, _picture.CanShrink, _picture.CanTarget) = (Gtk.ContentFit.Cover, true, false);
         over.SetChild(_picture);
         list.Rows.Widget.Hexpand = true;
@@ -65,10 +68,10 @@ internal sealed class MessagePane : IDisposable
         over.AddOverlay(_buttons);
         over.Vexpand = true;
         Widget = Widgets.Column(0, over);
-        foreach (var silent in new Gtk.Widget[] { _picture, _strip, _buttons })
-        {
-            silent.AccessibleRole = Gtk.AccessibleRole.Presentation;
-        }
+        _picture.AccessibleRole = Gtk.AccessibleRole.Presentation;
+        _strip.AccessibleRole = Gtk.AccessibleRole.Img;
+        _strip.Named("Marks beside the scroll bar");
+        Widgets.SetDescription(_strip, "Use First unread message, Mentions of you, Bookmarks, Find older and Find newer to go to the same lines.");
 
         DrawMarks();
         var mouse = Gtk.EventControllerMotion.New();
@@ -264,7 +267,7 @@ internal sealed class MessagePane : IDisposable
         _on = null;
     }
 
-    private void Make(IReadOnlyList<MessageButton> all, double size, Rgb color)
+    internal void Make(IReadOnlyList<MessageButton> all, double size, Rgb color)
     {
         while (_buttons.GetFirstChild() is { } old)
         {
@@ -273,24 +276,31 @@ internal sealed class MessagePane : IDisposable
 
         foreach (var button in all)
         {
-            var image = Gtk.Image.NewFromPaintable(Pictures.OfIcon(ButtonPlaces.IconOf(button), color)).Styled("message-button");
+            var image = Gtk.Image.NewFromPaintable(Pictures.OfIcon(ButtonPlaces.IconOf(button), color));
             image.AccessibleRole = Gtk.AccessibleRole.Presentation;
             image.PixelSize = (int)(size * 0.62);
-            image.SetSizeRequest((int)size, (int)size);
-            image.TooltipText = MessageButtons.NameOf(button);
-            image.SetCursorFromName("pointer");
-            var click = Gtk.GestureClick.New();
-            click.SetButton(0);
-            click.OnReleased += (_, e) =>
+            var name = MessageButtons.NameOf(button);
+            var action = Gtk.Button.New().Styled("message-button").Named(name);
+            action.SetChild(image);
+            action.SetSizeRequest((int)size, (int)size);
+            action.TooltipText = name;
+            action.SetCursorFromName("pointer");
+            action.Focusable = false;
+            void Use(MessageButton which)
             {
-                if (click.GetCurrentButton() is 1 or 3 && _on is { } line)
+                if (_on is { } line)
                 {
-                    image.TranslateCoordinates(Widget, e.X, e.Y, out var x, out var y);
-                    Press(click.GetCurrentButton() == 3 ? MessageButton.More : button, line, x, y);
+                    action.TranslateCoordinates(Widget, size / 2, size / 2, out var x, out var y);
+                    Press(which, line, x, y);
                 }
-            };
-            image.AddController(click);
-            _buttons.Append(image);
+            }
+
+            action.OnClicked += (_, _) => Use(button);
+            var click = Gtk.GestureClick.New();
+            click.SetButton(3);
+            click.OnReleased += (_, _) => Use(MessageButton.More);
+            action.AddController(click);
+            _buttons.Append(action);
         }
     }
 
@@ -374,6 +384,7 @@ internal sealed class MessagePane : IDisposable
         rule(".message-pane", $"background-color: {hex(colors.Back)};");
         rule(".pictured .messages, .pictured .messages listview", "background-color: transparent; background-image: none;");
         rule(".message-buttons", $"background-color: {hex(colors.Back)}; box-shadow: 0 0 0 1px {hex(colors.Line)};");
-        rule(".message-button:hover", $"background-color: {hex(colors.Selected)};");
+        rule(".message-buttons button.message-button", "padding: 0; min-width: 0; min-height: 0; margin: 0; border: none; box-shadow: none; background: transparent;");
+        rule(".message-buttons button.message-button:hover", $"background-color: {hex(colors.Selected)};");
     }
 }

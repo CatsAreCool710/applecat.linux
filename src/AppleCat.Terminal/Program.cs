@@ -24,12 +24,16 @@ namespace AppleCat.Terminal;
 
 internal static class Program
 {
-    private const string Usage = """
+    internal const string Usage = """
         Usage: applecat-cli [--data FOLDER] [--take-over] [irc: LINK or PACKAGE]
 
-        AppleCat for IRC in a terminal. Inside, type /help for the commands.
+        AppleCat for IRC in a terminal. Type /help for the commands.
+        /guide opens the guide. /setup asks about your nick and screen reader.
+        For a plain layout, type /set terminal_layout plain. New messages then
+        appear above the line you type in. AppleCat remembers the choice.
 
           --data FOLDER  keeps settings, history and passwords in that folder
+                         You can also write --data=FOLDER
           --take-over    closes an AppleCat that is running with that folder, in a
                          window or a terminal, without asking, and goes on here
           --version      says which version this is
@@ -38,12 +42,23 @@ internal static class Program
 
     private static int Main(string[] args)
     {
-        if (args.Contains("--help") || args.Contains("-h"))
+        Start.UseLocalTime();
+        Start start;
+        try
+        {
+            start = Start.Read(args);
+        }
+        catch (FormatException e)
+        {
+            return Say(2, e.Message, 2);
+        }
+
+        if (start.AsksForHelp)
         {
             return Say(1, Usage, 0);
         }
 
-        if (args.Contains("--version"))
+        if (start.AsksForVersion)
         {
             return Say(1, "AppleCat " + ChatApp.Version, 0);
         }
@@ -58,7 +73,6 @@ internal static class Program
             return Say(2, "This terminal can't move its cursor, which AppleCat needs. TERM says which kind it is.", 2);
         }
 
-        var start = Start.Read(args);
         try
         {
             Readline.Load();
@@ -133,18 +147,45 @@ internal static class Program
     /// <summary>Runs until the user leaves. Gives whether to start again.</summary>
     private static bool Run(Start start, SingleInstance instance)
     {
-        var loop = new Loop();
+        using var output = new TerminalOutput(1);
+        using var loop = new Loop(output: output);
         SynchronizationContext.SetSynchronizationContext(loop);
         using var app = new TerminalApp(loop, start.Folder);
-        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+        void LastChance(object? sender, UnhandledExceptionEventArgs e)
         {
-            if (e.ExceptionObject is Exception problem)
+            try
+            {
+                app.GiveBack();
+                output.Finish();
+            }
+#pragma warning disable CA1031 // The original problem still has to be recorded.
+            catch (Exception problem)
+#pragma warning restore CA1031
             {
                 ErrorLog.Write(problem);
             }
 
-            app.GiveBack();
-        };
+            try
+            {
+                app.Rescue();
+            }
+            catch (AggregateException problem)
+            {
+                ErrorLog.Write(problem);
+            }
+
+            if (e.ExceptionObject is Exception failure)
+            {
+                ErrorLog.Write(failure);
+            }
+        }
+
+        void Unobserved(object? sender, UnobservedTaskExceptionEventArgs e)
+        {
+            e.SetObserved();
+            var problem = e.Exception.GetBaseException();
+            loop.Post(() => app.OnFailed(problem));
+        }
 
         PosixSignalRegistration On(PosixSignal signal, Action action) => PosixSignalRegistration.Create(signal, context =>
         {
@@ -157,14 +198,17 @@ internal static class Program
 
         // Left alone, .NET would set the terminal back to how it was at first.
         using var goOn = On(PosixSignal.SIGCONT, app.Resume);
-        using var terminate = On(PosixSignal.SIGTERM, () => _ = app.LeaveAsync());
-        using var hangUp = On(PosixSignal.SIGHUP, () => _ = app.LeaveAsync());
-        using var quit = On(PosixSignal.SIGQUIT, () => _ = app.LeaveAsync());
+        using var terminate = On(PosixSignal.SIGTERM, () => app.Watch(app.LeaveAsync()));
+        using var hangUp = On(PosixSignal.SIGHUP, () => app.Watch(app.LeaveAsync()));
+        using var quit = On(PosixSignal.SIGQUIT, () => app.Watch(app.LeaveAsync()));
 
+        Native.Output = output;
+        AppDomain.CurrentDomain.UnhandledException += LastChance;
+        TaskScheduler.UnobservedTaskException += Unobserved;
         loop.Post(() =>
         {
             app.Begin(start.Link, instance.Networks);
-            _ = instance.ListenAsync(AppKind.Terminal, app);
+            app.Watch(instance.ListenAsync(AppKind.Terminal, app));
         });
         try
         {
@@ -172,7 +216,11 @@ internal static class Program
         }
         finally
         {
+            TaskScheduler.UnobservedTaskException -= Unobserved;
+            AppDomain.CurrentDomain.UnhandledException -= LastChance;
             app.GiveBack();
+            output.Finish();
+            Native.Output = null;
         }
 
         return app.StartsAgain;

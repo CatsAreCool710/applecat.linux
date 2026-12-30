@@ -4,7 +4,7 @@
 
 `applecat-cli` takes these after its name, and `applecat-cli --help` lists them:
 
-- `--data FOLDER` keeps settings, history and passwords in that folder.
+- `--data FOLDER` or `--data=FOLDER` keeps settings, history and passwords in that folder. Give the folder just once, before any link or package.
 - `--take-over` closes an AppleCat that is running with the same folder, and goes on here.
 - `--version` says which version this is.
 - An `irc:` link opens that server or channel, as in `applecat-cli ircs://irc.example.org/cats`.
@@ -19,6 +19,8 @@ AppleCat goes on there when you detach, and is as you left it when you come back
 - `/set away_when_detached on` marks you away while it is detached, and back when you return. Behind a bouncer it doesn't, as you may be there from another program.
 - When AppleCat is in a window that you don't see, it speaks through your screen reader. [With a screen reader](screen-readers) has more.
 - For 24-bit colors, GNU Screen or tmux has to pass them on. If yours does, type `/terminal_colors all`.
+
+In tmux, `/copy` can keep the text in a tmux buffer. Press the tmux prefix (usually Ctrl+B), then `]` to paste it. The tmux option `set-clipboard` controls whether tmux also asks your terminal to put the text on your clipboard. The terminal must allow it too.
 
 ## Over SSH
 

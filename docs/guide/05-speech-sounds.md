@@ -60,6 +60,8 @@ Manage people sounds on that tab is where you import sounds of your own for them
 
 A sound theme says what the sounds sound like, and goes with any profile. Sounds can play on a device of their own, such as a headset: choose it under When playing. Play sounds with, on the same tab, is what plays them. AppleCat uses what works by itself, and you can choose PipeWire, PulseAudio or ALSA instead, there or with `/set sound_system`.
 
+If your device is missing, Play sounds on says “not connected” beside its name. Say status tells you once. Sounds can go to the usual device until yours is back. AppleCat checks again when a sound plays, at most once every five seconds.
+
 When a lot happens at once, sounds are held back. The Flood protection tab has the numbers for that: the time between two sounds, and how many mentions in how many seconds are too many. On the When playing tab, you choose one sound, every sound or none for the mentions and private messages you missed.
 
 ## Notifications

@@ -15,6 +15,7 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+using System.Globalization;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using AppleCat.Core;
@@ -23,6 +24,7 @@ using AppleCat.Desktop;
 using AppleCat.Forms;
 using AppleCat.Linux;
 using Microsoft.Win32.SafeHandles;
+using Tmds.DBus.Protocol;
 
 namespace AppleCat.Tests;
 
@@ -32,6 +34,220 @@ public sealed class SystemTests : IDisposable
     private readonly string _folder = Directory.CreateTempSubdirectory("applecat-test-").FullName;
 
     public void Dispose() => Directory.Delete(_folder, recursive: true);
+
+    [Theory]
+    [InlineData("mv \"$3\" \"$3.trashed\"", true)]
+    [InlineData("exit 1", false)]
+    [InlineData("exit 0", false)]
+    [InlineData(null, false)]
+    public void A_removed_script_goes_to_the_trash_or_stays(string? does, bool isGone)
+    {
+        var program = Path.Combine(_folder, "trash-tool");
+        if (does is not null)
+        {
+            File.WriteAllText(program, $"#!/bin/sh\n[ \"$1 $2\" = 'trash --' ] || exit 2\n{does}\n");
+            File.SetUnixFileMode(program, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+
+        var script = Path.Combine(_folder, "my greeting.js");
+        File.WriteAllText(script, "// mine");
+        Assert.Equal(isGone, SystemPrograms.Trash(script, program));
+        Assert.Equal(!isGone, File.Exists(script));
+        Assert.Equal(isGone, File.Exists(script + ".trashed"));
+    }
+
+    [Fact]
+    public void The_last_messages_reach_the_disk_when_the_terminal_stops() => OneThread.Run(async () =>
+    {
+        var path = Path.Combine(_folder, "history.db");
+        await using var app = new TestApp(history: new HistoryStore(path));
+        var history = app.App.History;
+        var when = app.App.Clock.GetUtcNow();
+        var network = app.Network.Config.Id;
+        history.Add(network, "#cats", new StoredLine(when, LineKind.Message, "ann", "last one"));
+        Terminal.TerminalApp.Rescue(app.App);
+
+        // The writer has shut down, even if another thread still tries to add a line.
+        history.Add(network, "#cats", new StoredLine(when.AddSeconds(1), LineKind.Message, "ann", "too late"));
+        await history.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        await using var reopened = new HistoryStore(path);
+        var lines = await reopened.LatestAsync(network, "#cats", 3)
+            .WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        Assert.Equal("last one", Assert.Single(lines).Text);
+    });
+
+    [Theory]
+    [InlineData("", "de_DE.UTF-8", "en_US", "17:05")]
+    [InlineData(null, null, "de_DE@euro", "17:05")]
+    [InlineData("C", "en_US", "en_US", "17:05")]
+    [InlineData(null, "POSIX", "en_US", "17:05")]
+    [InlineData("en_US.UTF-8", "de_DE", "de_DE", "en-US")]
+    [InlineData(null, "bad!locale", "de_DE", "en-US")]
+    [InlineData(null, null, null, "en-US")]
+    public void Times_follow_the_locale_for_times_only(string? all, string? time, string? language, string expected)
+    {
+        var present = CultureInfo.GetCultureInfo("en-US");
+        var culture = Start.TimeCulture(present, name => name switch
+        {
+            "LC_ALL" => all,
+            "LC_TIME" => time,
+            "LANG" => language,
+            _ => null,
+        });
+        var when = new TimeOnly(17, 5);
+        Assert.Equal(expected == "en-US" ? when.ToString("t", present) : expected, when.ToString("t", culture));
+        Assert.Equal(present.Name, culture.Name);
+        Assert.Equal(present.NumberFormat.NumberDecimalSeparator, culture.NumberFormat.NumberDecimalSeparator);
+        Assert.Equal(present.DateTimeFormat.Calendar.GetType(), culture.DateTimeFormat.Calendar.GetType());
+    }
+
+    [Fact]
+    public void The_calendar_stays_when_the_time_format_changes()
+    {
+        var present = CultureInfo.GetCultureInfo("en-US");
+        var culture = Start.TimeCulture(present, name => name == "LC_TIME" ? "th_TH.UTF-8" : null);
+        Assert.Equal("2026", new DateOnly(2026, 6, 1).ToString("yyyy", culture));
+        Assert.Equal(CultureInfo.GetCultureInfo("th-TH").DateTimeFormat.ShortTimePattern, culture.DateTimeFormat.ShortTimePattern);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Only_the_controls_ask_for_English(bool installed)
+    {
+        List<(int Category, string Name)> calls = [];
+        AppleCat.Desktop.Program.LanguageOfControls((category, name) =>
+        {
+            calls.Add((category, name));
+            return installed || name != "en_US.UTF-8";
+        });
+        Assert.Equal(installed ? [(6, ""), (5, "en_US.UTF-8")] : new[] { (6, ""), (5, "en_US.UTF-8"), (5, "C.UTF-8") }, calls);
+    }
+
+    [Fact]
+    public void A_restart_uses_the_updated_program()
+    {
+        var old = Path.Combine(_folder, "applecat");
+        File.WriteAllText(old, "first");
+        File.Move(old, old + ".old");
+        File.WriteAllText(old, "second");
+        Assert.Equal(old, Restart.ProgramPath(old));
+        Assert.Equal(old, Restart.ProgramPath(old + " (deleted)"));
+        Assert.Equal("/proc/self/exe", Restart.ProgramPath(null));
+        Assert.Equal("/proc/self/exe", Restart.ProgramPath(Path.Combine(_folder, "missing")));
+    }
+
+    [Theory]
+    [InlineData("--data")]
+    [InlineData("--data=")]
+    [InlineData("--data= ")]
+    [InlineData("--data", "")]
+    [InlineData("--data", "--take-over")]
+    [InlineData("--dta", "/tmp/cats")]
+    [InlineData("--data=dogs", "--data", "cats")]
+    public void A_wrong_option_does_not_open_the_usual_folder(params string[] args)
+    {
+        var wrong = Assert.Throws<FormatException>(() => Start.Read(args));
+        Assert.Contains(args[0].Split('=')[0], wrong.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_folder_can_follow_an_equals_sign()
+    {
+        var wanted = Path.Combine(_folder, "one two");
+        Assert.Equal(new Start(wanted, null), Start.Read(["--data=" + wanted]));
+        Assert.False(Directory.Exists(wanted));
+    }
+
+    [Fact]
+    public void Help_and_version_are_options_only_before_a_link()
+    {
+        const string Link = "irc://irc.example.org/cats";
+        Assert.True(Start.Read(["--help"]).AsksForHelp);
+        Assert.True(Start.Read(["-h"]).AsksForHelp);
+        Assert.True(Start.Read(["--version"]).AsksForVersion);
+        Assert.Equal(Start.Read([Link]), Start.Read([Link, "--help", "--version", "--dta"]));
+        Assert.Contains("--data=FOLDER", Terminal.Program.Usage, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_folder_for_downloads_uses_an_absolute_configuration_path()
+    {
+        var config = Directory.CreateDirectory(Path.Combine(_folder, ".config")).FullName;
+        var chosen = Directory.CreateDirectory(Path.Combine(_folder, "chosen")).FullName;
+        File.WriteAllText(Path.Combine(config, "user-dirs.dirs"), "XDG_DOWNLOAD_DIR=\"$HOME/Here\"");
+        File.WriteAllText(Path.Combine(chosen, "user-dirs.dirs"), "XDG_DOWNLOAD_DIR=\"$HOME/There\"");
+        Assert.Equal(Path.Combine(_folder, "There"), SystemPrograms.Downloads(_folder, chosen));
+        Assert.Equal(Path.Combine(_folder, "Here"), SystemPrograms.Downloads(_folder, Path.GetRelativePath(Environment.CurrentDirectory, chosen)));
+    }
+
+    private sealed class ClockWithTwoTimes : TimeProvider
+    {
+        public TimeSpan Passed { get; set; }
+
+        public TimeSpan Correction { get; set; }
+
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+
+        public override long GetTimestamp() => Passed.Ticks;
+
+        public override DateTimeOffset GetUtcNow() => DateTimeOffset.UnixEpoch + Passed + Correction;
+    }
+
+    [Fact]
+    public void Setting_the_clock_back_does_not_hold_up_a_connection_check() => OneThread.Run(async () =>
+    {
+        using var server = new ScriptedServer();
+        var clock = new ClockWithTwoTimes();
+        await using var test = new TestApp(server.Config(), clock: clock) { Server = server };
+        _ = test.Network.ConnectAsync();
+        await server.Accept();
+        await test.Until(() => test.Network.ConnectedFor is not null, "connected");
+        using var watch = new ConnectionWatch(test.App);
+        clock.Passed = TimeSpan.FromMinutes(1);
+        watch.Tick();
+        clock.Correction = TimeSpan.FromHours(-1);
+        clock.Passed += TimeSpan.FromSeconds(3);
+        watch.Tick();
+        await server.Expect("PING ").WaitAsync(TimeSpan.FromSeconds(8), TestContext.Current.CancellationToken);
+    });
+
+    [Theory]
+    [InlineData("org.kde.plasmashell")]
+    [InlineData("org.gnome.Shell")]
+    [InlineData("com.canonical.Unity")]
+    public void A_new_dock_gets_the_same_number_again(string name) => OneThread.Run(async () =>
+    {
+        using var bus = new PrivateBus(_folder);
+        await bus.StartAsync();
+        using var listener = new DBusConnection(bus.Address);
+        await listener.ConnectAsync();
+        var counts = new System.Collections.Concurrent.ConcurrentQueue<long>();
+        await listener.AddMatchAsync(new MatchRule { Type = MessageType.Signal, Interface = LauncherIcon.Interface, Member = "Update" },
+            static (m, _) =>
+            {
+                var reader = m.GetBodyReader();
+                reader.ReadString();
+                return reader.ReadDictionaryOfStringToVariantValue()["count"].GetInt64();
+            }, new Action<Notification<long>>(n =>
+            {
+                if (n.HasValue)
+                {
+                    counts.Enqueue(n.Value);
+                }
+            }), false, ObserverFlags.None, null);
+        using var icon = new LauncherIcon(bus.Address);
+        await icon.ShowAsync(7, true);
+        await PrivateBus.WaitAsync(() => !counts.IsEmpty);
+        await icon.ShowAsync(7, true);
+        await icon.ShowAsync(9, true);
+        await PrivateBus.WaitAsync(() => counts.Contains(9));
+        Assert.Equal([7L, 9L], counts);
+        using var dock = new PrivateBus.Service(bus, name);
+        await dock.StartAsync();
+        await PrivateBus.WaitAsync(() => counts.Count >= 3);
+        Assert.Equal([7L, 9L, 9L], counts);
+    });
 
     [Fact]
     public void What_it_was_started_with_is_read()
@@ -208,6 +424,43 @@ public sealed class SystemTests : IDisposable
     public void A_browser_needs_a_desktop_or_no_terminal(string set, bool hasPlace) =>
         Assert.Equal(hasPlace, SystemPrograms.HasPlaceForBrowser(n => set.Split('=') is [var name, var value] && name == n ? value : null));
 
+    [Theory]
+    [InlineData("new", true, false)]
+    [InlineData("old", true, true)]
+    [InlineData("neither", false, true)]
+    [InlineData("outside", false, true)]
+    public async Task Copying_in_tmux_gives_the_text_to_tmux_first(string kind, bool copied, bool sent)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var program = Path.Combine(_folder, "tmux");
+        var arguments = Path.Combine(_folder, "arguments");
+        var got = Path.Combine(_folder, "got");
+        var script = $"#!/bin/sh\nprintf '%s|' \"$@\" >>'{arguments}'\ncat >'{got}'\n"
+            + (kind == "new" ? "exit 0" : kind == "old" ? "test \"$4\" != -w" : "exit 1");
+        await File.WriteAllTextAsync(program, script, token);
+        File.SetUnixFileMode(program, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        string? Variable(string name) => name switch
+        {
+            "TMUX" when kind != "outside" => "/tmp/a socket,42,0",
+            "TERM" => kind == "outside" ? "xterm" : "tmux-256color",
+            _ => null,
+        };
+        var can = AppleCat.Terminal.Abilities.Of(Variable, null);
+        const string Text = "two lines\nwith é";
+        List<string> codes = [];
+        var answer = await AppleCat.Terminal.TerminalApp.CopyToTerminalAsync(Text, can, codes.Add, Variable, program);
+        Assert.Equal(copied, answer?.Contains("Copied to tmux", StringComparison.Ordinal));
+        Assert.Equal(sent ? [can.Copy(Text)] : Array.Empty<string>(), codes);
+        if (kind == "outside")
+        {
+            Assert.False(File.Exists(got));
+            return;
+        }
+        const string First = "-S|/tmp/a socket|load-buffer|-w|-|";
+        Assert.Equal(kind == "new" ? First : First + "-S|/tmp/a socket|load-buffer|-|", await File.ReadAllTextAsync(arguments, token));
+        Assert.Equal(Text, await File.ReadAllTextAsync(got, token));
+    }
+
     [Fact]
     public async Task Text_is_only_copied_when_the_program_took_it()
     {
@@ -257,6 +510,148 @@ public sealed class SystemTests : IDisposable
         Assert.Equal(lines[0].Split(' ')[0], lines[0].Split(' ')[1]);
     }
 
+    private static Alert Reaction(TestApp test, string nick = "ann")
+    {
+        var where = test.Network.OpenChat(nick);
+        test.App.Current = test.Network.Server;
+        return new(AlertKind.Reaction, where, new ChatLine(test.App.Wording) { Time = DateTimeOffset.UtcNow, Kind = LineKind.Message, Text = "cats", Sender = nick }, IsSeen: false);
+    }
+
+    [Fact]
+    public void The_desktop_knows_what_each_notification_is_about() => OneThread.Run(async () =>
+    {
+        await using var test = new TestApp();
+        using var bus = new PrivateBus(_folder);
+        await bus.StartAsync();
+        using var desktop = new PrivateBus.Service(bus, "org.freedesktop.Notifications");
+        await desktop.StartAsync();
+        using var notices = new Notifications(bus.Address);
+        var alert = Reaction(test);
+        await notices.ShowAsync(alert with { Kind = AlertKind.PrivateMessage }, false);
+
+        async Task Show(AlertKind kind, bool failed)
+        {
+            var line = new ChatLine(test.App.Wording) { Time = DateTimeOffset.UtcNow, Kind = failed ? LineKind.Error : LineKind.Info, Text = "news" };
+            await notices.ShowAsync(new(kind, test.Network.Server, line, IsSeen: false), false);
+        }
+
+        await Show(AlertKind.Connection, false);
+        await Show(AlertKind.Connection, true);
+        await Show(AlertKind.Error, true);
+        await Show(AlertKind.File, false);
+        await Show(AlertKind.File, true);
+        await Show(AlertKind.Script, false);
+        await notices.TellAsync("AppleCat", "Still running");
+        await Show(AlertKind.Mention, false);
+        await Show(AlertKind.Message, false);
+        await Show(AlertKind.Test, false);
+        await Show(AlertKind.Reaction, false);
+        await Show(AlertKind.Login, false);
+        await Show(AlertKind.Friend, false);
+        await Show(AlertKind.Kick, false);
+        Assert.Equal(["im.received", "network.connected", "network.disconnected", "network.error", "transfer.complete", "transfer.error", null, null,
+            "im.received", "im.received", "im.received", null, null, null, null], desktop.Categories);
+    });
+
+    [Fact]
+    public void A_new_desktop_does_not_know_the_old_notification_numbers() => OneThread.Run(async () =>
+    {
+        await using var test = new TestApp();
+        using var bus = new PrivateBus(_folder);
+        await bus.StartAsync();
+        using var notices = new Notifications(bus.Address);
+        var alert = Reaction(test);
+        using (var first = new PrivateBus.Service(bus, "org.freedesktop.Notifications", "First"))
+        {
+            await first.StartAsync();
+            await notices.ShowAsync(alert, false);
+            Assert.Equal("First", notices.Program);
+            Assert.Equal(0u, Assert.Single(first.Replaced));
+        }
+
+        using var next = new PrivateBus.Service(bus, "org.freedesktop.Notifications", "Next");
+        await next.StartAsync();
+        await PrivateBus.WaitAsync(() => notices.Program is null);
+        await notices.ShowAsync(alert, false);
+        Assert.Equal("Next", notices.Program);
+        Assert.Equal(0u, Assert.Single(next.Replaced));
+    });
+
+    [Fact]
+    public void A_dismissed_notification_is_no_longer_replaced() => OneThread.Run(async () =>
+    {
+        await using var test = new TestApp();
+        using var bus = new PrivateBus(_folder);
+        await bus.StartAsync();
+        using var desktop = new PrivateBus.Service(bus, "org.freedesktop.Notifications");
+        await desktop.StartAsync();
+        using var notices = new Notifications(bus.Address);
+        var alert = Reaction(test);
+        var other = Reaction(test, "bob");
+        await notices.ShowAsync(alert, false);
+        await notices.ShowAsync(other, false);
+        var chosen = new TaskCompletionSource<Alert>(TaskCreationOptions.RunContinuationsAsynchronously);
+        notices.Chosen += (a, _, _) => chosen.TrySetResult(a);
+        desktop.Dismiss();
+
+        // This signal on the same bus comes after the dismissal.
+        desktop.Choose(2);
+        Assert.Equal(other, await chosen.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+        await notices.ShowAsync(alert, false);
+        Assert.Equal([0u, 0u, 0u], desktop.Replaced);
+    });
+
+    [Fact]
+    public void Closing_a_chat_takes_its_notification_away() => OneThread.Run(async () =>
+    {
+        await using var test = new TestApp();
+        using var bus = new PrivateBus(_folder);
+        await bus.StartAsync();
+        using var desktop = new PrivateBus.Service(bus, "org.freedesktop.Notifications");
+        await desktop.StartAsync();
+        using var notices = new Notifications(bus.Address);
+        var alert = Reaction(test);
+        await notices.ShowAsync(alert, false);
+        Assert.Equal(0u, Assert.Single(desktop.Replaced));
+        Assert.False(alert.IsOver);
+        await test.Network.CloseAsync(alert.Conversation);
+        Assert.True(alert.IsOver);
+        notices.Clean(isActive: false);
+        await PrivateBus.WaitAsync(() => !desktop.Closed.IsEmpty);
+        Assert.Equal(1u, Assert.Single(desktop.Closed));
+    });
+
+    [Fact]
+    public void One_notification_without_an_answer_does_not_hold_up_the_rest() => OneThread.Run(async () =>
+    {
+        await using var test = new TestApp();
+        using var bus = new PrivateBus(_folder);
+        await bus.StartAsync();
+        using var desktop = new PrivateBus.Service(bus, "org.freedesktop.Notifications");
+        await desktop.StartAsync();
+        var clock = new Microsoft.Extensions.Time.Testing.FakeTimeProvider();
+        using var notices = new Notifications(bus.Address, clock);
+        await notices.LookAsync();
+        var alert = Reaction(test);
+        var wait = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        desktop.Delay = wait.Task;
+        try
+        {
+            var first = notices.ShowAsync(alert, false);
+            await PrivateBus.WaitAsync(() => !desktop.Replaced.IsEmpty);
+            Assert.False(first.IsCompleted);
+            desktop.Delay = null;
+            var next = notices.ShowAsync(alert, false);
+            clock.Advance(TimeSpan.FromSeconds(5));
+            await Task.WhenAll(first, next).WaitAsync(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken);
+            Assert.Equal([0u, 0u], desktop.Replaced);
+        }
+        finally
+        {
+            wait.TrySetResult();
+        }
+    });
+
     [Fact]
     public void Notifications_are_looked_for_again() => OneThread.Run(async () =>
     {
@@ -286,6 +681,92 @@ public sealed class SystemTests : IDisposable
         var markup = Markup.Of([new("see <this>", new(Link: "https://example.org/?a>b\"")), new(" & that", new(IsBold: true))]);
         Assert.Contains("<a href", markup, StringComparison.Ordinal);
         Assert.Equal("see &lt;this&gt;<span weight=\"bold\"> &amp; that</span>", Markup.WithoutLinks(markup));
+    }
+
+    [Fact]
+    public async Task A_program_that_cannot_be_started_leaves_the_link_choice_unknown()
+    {
+        var file = Path.Combine(_folder, "xdg-mime");
+        File.WriteAllText(file, "Not executable");
+        Assert.Null(await Registration.AskAsync(file, "query", "default", "x-scheme-handler/irc"));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Asking_about_devices_and_links_does_not_wait_for_a_busy_program(bool devices)
+    {
+        if (!OperatingSystem.IsLinux())
+        {
+            return;
+        }
+
+        var program = Path.Combine(_folder, devices ? "pactl" : "xdg-mime");
+        File.WriteAllText(program, "#!/bin/sh\nexec /bin/sleep 10\n");
+        File.SetUnixFileMode(program, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        var started = System.Diagnostics.Stopwatch.StartNew();
+        Task ask = devices ? SoundPlayer.AskAsync(program) : Registration.AskAsync(program, "query", "default", "x-scheme-handler/irc");
+        var delay = started.Elapsed;
+        await ask.WaitAsync(TimeSpan.FromSeconds(7), TestContext.Current.CancellationToken);
+        Assert.True(delay < TimeSpan.FromMilliseconds(200), delay.ToString());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_headset_can_be_connected_after_the_first_sound(bool empty)
+    {
+        var clock = new Microsoft.Extensions.Time.Testing.FakeTimeProvider();
+        var plays = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        var reads = 0;
+        using var player = new SoundPlayer
+        {
+            Through = SoundSystem.PulseAudio,
+            Device = "Headset",
+            Clock = clock,
+            List = _ => ++reads > 1 ? [("Headset", "usb")] : empty ? [] : [("Desk", "default")],
+            PlayOn = plays.Enqueue,
+        };
+        var file = Path.Combine(_folder, "sound");
+        File.WriteAllText(file, "");
+        player.Play(file, 50);
+        await player.FinishAsync();
+        Assert.Equal("Headset is not connected", player.TakeMissingDevice());
+        Assert.Null(player.TakeMissingDevice());
+        clock.Advance(TimeSpan.FromSeconds(4));
+        player.Play(file, 50);
+        await player.FinishAsync();
+        Assert.Equal(1, reads);
+        Assert.Null(player.TakeMissingDevice());
+        clock.Advance(TimeSpan.FromSeconds(1));
+        player.Play(file, 50);
+        await player.FinishAsync();
+        Assert.Equal(["", "", "usb"], plays);
+        Assert.Null(player.TakeMissingDevice());
+        Assert.Equal(2, reads);
+    }
+
+    [Fact]
+    public async Task Switching_between_PulseAudio_and_PipeWire_keeps_the_same_headset()
+    {
+        var plays = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        using var player = new SoundPlayer
+        {
+            Through = SoundSystem.PulseAudio,
+            Device = "Headset",
+            Clock = new Microsoft.Extensions.Time.Testing.FakeTimeProvider(),
+            List = _ => [("Headset", "usb")],
+            PlayOn = plays.Enqueue,
+        };
+        var file = Path.Combine(_folder, "sound");
+        File.WriteAllText(file, "");
+        player.Play(file, 50);
+        await player.FinishAsync();
+        player.Through = SoundSystem.PipeWire;
+        player.Play(file, 50);
+        await player.FinishAsync();
+        Assert.Equal(["usb", "usb"], plays);
+        Assert.Null(player.TakeMissingDevice());
     }
 
     [Fact]

@@ -233,6 +233,8 @@ internal sealed partial class MainWindow
             Main.FocusBox();
         }
 
+        _window.InsertActionGroup("buffer", null);
+        _window.Empty();
         _window.Destroy();
     }
 

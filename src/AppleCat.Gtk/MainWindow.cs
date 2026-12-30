@@ -76,7 +76,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
     private Gtk.Widget? _beforeMenus;
     private Action _updateMenus = static () => { };
     private string? _arriving;
-    private long _captionUntil;
+    private readonly AnswerCaption _answer = new();
     private long _soundUntil;
     private long _frameAt;
     private KeyChord? _down;
@@ -108,8 +108,6 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
         {
             (_tray, _icon) = (MakeTray(), new LauncherIcon());
             speaker.Window = window;
-            speaker.Preferences = () => _app.Preferences;
-            speaker.IsInFront = () => _app.IsActive;
             _app.PropertyChanged += (_, e) =>
             {
                 if (e.PropertyName == nameof(ChatApp.IsActive))
@@ -184,6 +182,9 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
     {
         var speaker = new Speaker();
         var opened = Start.Open(folder, speaker, static async () => await Task.Yield(), "open Bouncer in the AppleCat menu, or ");
+        var app = opened.App;
+        speaker.Preferences = () => app.Preferences;
+        speaker.IsInFront = () => app.IsActive;
         return new MainWindow(program, Gtk.ApplicationWindow.New(program), speaker, opened, folder, null, opened.App.Current, opened.App.Settings.Window);
     }
 
@@ -212,6 +213,8 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
         _box.View.GrabFocus();
         _ = _speaker.WatchAsync();
         _ = _tray!.WatchAsync();
+        _ = CheckLinksAsync();
+        _ = _outside.Player.DevicesAsync();
         ShowWaiting();
         GLib.Functions.TimeoutAddSeconds(GLib.Constants.PRIORITY_DEFAULT, 1, () =>
         {
@@ -324,13 +327,10 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
     public IReadOnlyList<string> Networks => Start.NetworksOf(_app);
 
     /// <summary>Another one takes our place. The main window stays until everything is saved, and says why it goes.</summary>
-    public void GoOnIn(AppKind program)
-    {
-        if (_leaving is not null)
-        {
-            return;
-        }
+    public void GoOnIn(AppKind program) => _ = AskToLeaveAsync(next: program);
 
+    private void SayGoodbye(AppKind program)
+    {
         _why = program switch
         {
             AppKind.Desktop => "Going on in another window",
@@ -339,7 +339,6 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
         };
         ShowCaption(_why, seconds: 60);
         Say(_why);
-        _ = LeaveAsync();
     }
 
     /// <summary>The user locked the computer, or came back to it.</summary>
@@ -437,7 +436,8 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
     private MessageLook NewLook()
     {
         var pane = _pane;
-        return new(_app.Preferences, WindowColors.Of(_app.Preferences, _theme.IsSystemDark), line => pane.Shown is null ? null : ChatApp.HomeOf(pane.Shown, line), (target, line) =>
+        var shown = Theme.Shown(_app.Preferences);
+        return new(shown, Theme.ColorsOf(shown), line => pane.Shown is null ? null : ChatApp.HomeOf(pane.Shown, line), (target, line) =>
         {
             var home = pane.Shown is { } shown ? ChatApp.HomeOf(shown, line) : null;
             Widgets.Later(() => _ = RunAsync(_actions.OpenTargetAsync(target, line, home)));
@@ -454,7 +454,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
         _speaker.Use(p);
         Moving.All.Choice = p.Animations;
         EmojiFont.Use(p.ColorsEmoji);
-        _window.Opacity = Theme.OpacityOf(p, _window.GetDisplay());
+        _window.Opacity = Theme.OpacityOf(Theme.Shown(p), _window.GetDisplay());
         InEach(UsePanePreferences);
         _area.Lay();
         _people.Refresh();
@@ -544,6 +544,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
     private void ListenToAll()
     {
         _app.Client = _actions;
+        _app.Written = () => Front._box.Text;
         _app.MayOpen = () => !IsAsking && Front._box.Text.Trim().Length == 0;
         _app.IsBeingReadAbove = c => All.Any(w => w._panes.Exists(p => p.Messages.IsReadingAbove(c)));
         _app.PropertyChanged += (_, e) =>
@@ -669,7 +670,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
                 FillSoon();
             }
         };
-        _conversationBox.AddController(listFocus);
+        _conversationBox.Watch(listFocus);
         _conversations.MiddleClicked += c => Widgets.Later(() => _actions.MiddleClick(c));
         _tabs.Chosen += c => Go(c, focusesBox: true);
         _tabs.MiddleClicked += c => Widgets.Later(() => _actions.MiddleClick(c));
@@ -682,25 +683,25 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
             // Moving through them only looks. Whoever leaves finds the open one there the next time.
             var focus = Gtk.EventControllerFocus.New();
             focus.OnLeave += (_, _) => Widgets.Later(SelectShown);
-            list.AddController(focus);
+            list.Watch(focus);
         }
 
         _people.Chosen += p => _actions.ChooseNick(p.Nick);
-        _conversations.MenuWanted += (x, y) => Menus.Show(_conversationBox, x, y, _actions.ConversationMenu(_conversations.Selected));
+        _conversations.MenuWanted += (x, y) => Menus.Show(_conversationBox, x, y, _actions.ConversationMenu(_conversations.Selected, _tree, OpenBranch));
         _people.MenuWanted += (x, y) => Menus.Show(_peopleBox, x, y, _actions.PeopleMenu(_shown, [.. _people.AllSelected.Select(p => p.Nick)]));
 
         var keys = Gtk.EventControllerKey.New();
         keys.SetPropagationPhase(Gtk.PropagationPhase.Capture);
         keys.OnKeyPressed += (_, e) => OnKey(e.Keyval, e.Keycode, e.State);
         keys.OnKeyReleased += (_, _) => _down = null;
-        _window.AddController(keys);
+        _window.Watch(keys);
         var wheel = Gtk.EventControllerScroll.New(Gtk.EventControllerScrollFlags.Vertical | Gtk.EventControllerScrollFlags.Discrete);
         wheel.SetPropagationPhase(Gtk.PropagationPhase.Capture);
         wheel.OnScroll += (_, e) => e.Dy != 0 && wheel.GetCurrentEventState().HasFlag(Gdk.ModifierType.ControlMask) && _actions.Zoom(e.Dy < 0);
-        _window.AddController(wheel);
+        _window.Watch(wheel);
         var mouse = Gtk.EventControllerMotion.New();
         mouse.OnMotion += (_, _) => _idle.Used();
-        _window.AddController(mouse);
+        _window.Watch(mouse);
         var click = Gtk.GestureClick.New();
         click.SetButton(0);
         click.SetPropagationPhase(Gtk.PropagationPhase.Capture);
@@ -712,7 +713,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
                 Go(_app.GoingBack());
             }
         };
-        _window.AddController(click);
+        _window.Watch(click);
         _window.OnNew("focus-widget", () =>
         {
             if (_window.GetFocus() is { } focus && !IsInPopover(focus))
@@ -750,7 +751,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
         });
 
         // What is dropped on the message box itself comes here too.
-        _window.AddController(Files.WhenDropped(files => _ = RunAsync(_actions.OfferAsync(files)), EnterAt));
+        _window.Watch(Files.WhenDropped(files => _ = RunAsync(_actions.OfferAsync(files)), EnterAt));
     }
 
     /// <summary>What a pane tells of, while it is the one that is being made.</summary>
@@ -765,17 +766,39 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
             _actions.ChooseMessage(line);
         };
         _messages.OlderWanted += isAsked => _ = RunAsync(LoadOlderAsync(pane, isAsked));
+        _box.Edited += _answer.Typed;
+        _box.Writing.Sending += _answer.Typed;
         _box.Writing.Sending += _messages.Answering;
         _box.Writing.Sent += _messages.Answered;
         _messages.Rows.MenuWanted += (x, y) => Menus.Show(pane.Around.Widget, x, y, _actions.MessageMenu(pane.Messages.Rows.Selected));
         WatchPane();
     }
 
+    /// <summary>How long an answer stays at the bottom of a window, in milliseconds.</summary>
+    internal sealed class AnswerCaption
+    {
+        private long _until;
+        private bool _mayExpire;
+
+        public void Show(long now, int? seconds = null)
+        {
+            _until = now + (seconds ?? 10) * 1000L;
+            _mayExpire = seconds is not null;
+        }
+
+        public void Typed() => _mayExpire = true;
+
+        public void Hide() => _until = 0;
+
+        public bool MayHide(long now) => _mayExpire && _until > 0 && now >= _until;
+    }
+
     /// <summary>Shows something at the bottom of the window for a while.</summary>
-    private void ShowCaption(string text, int seconds)
+    private void ShowCaption(string text, int? seconds = null)
     {
         _caption.SetText(text.ReplaceLineEndings(" "));
-        _captionUntil = Environment.TickCount64 + (seconds * 1000);
+        _caption.TooltipText = text;
+        _answer.Show(Environment.TickCount64, seconds);
         ShowBar();
     }
 
@@ -787,17 +810,8 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
         ShowBar();
     }
 
-    /// <summary>
-    /// What a screen reader is told is seen too, or a command that can't be done would seem to do
-    /// nothing. Without a status bar, only what answers a command brings it out for a moment.
-    /// </summary>
-    private void ShowAnswer(string text)
-    {
-        if (_app.Preferences.ShowsStatusBar || _box.Writing.WasCommanded)
-        {
-            ShowCaption(Wording.Shorten(text, 300), seconds: 10);
-        }
-    }
+    /// <summary>Answers have a place even when the status bar is off.</summary>
+    private void ShowAnswer(string text) => ShowCaption(text);
 
     private void ShowBar()
     {
@@ -849,6 +863,8 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
         _app.Tick();
         _watch.Tick();
         _ = _idle.TickAsync();
+        _ = _tray?.WatchAsync();
+        _ = _desktop.WatchAsync();
         _ = _speaker.TickAsync();
         _outside.Clean();
         ShowWaiting();
@@ -894,10 +910,11 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
             Measure();
         }
 
-        if (_captionUntil > 0 && Environment.TickCount64 > _captionUntil)
+        if (_answer.MayHide(Environment.TickCount64))
         {
             _caption.SetText("");
-            _captionUntil = 0;
+            _caption.TooltipText = null;
+            _answer.Hide();
             ShowBar();
         }
 
@@ -986,10 +1003,11 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
         PlaceTabs();
     }
 
-    /// <summary>The desktop is dark or light now, or has another accent color.</summary>
+    /// <summary>The desktop asks for other colors or more contrast.</summary>
     private void UseDesktop()
     {
         _theme.SystemIsDark = _desktop.IsDark;
+        _theme.SystemHighContrast = _desktop.HasHighContrast;
         Accents.System = _desktop.Accent;
         foreach (var window in All)
         {
@@ -1209,10 +1227,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
     private void ShowTopic()
     {
         var topic = FormattedText.Strip(_shown?.Topic ?? "");
-        var buffer = _topic.GetBuffer();
-        buffer.SetText(topic, -1);
-        buffer.GetStartIter(out var start);
-        buffer.PlaceCursor(start);
+        PutTopic(_topic.GetBuffer(), topic);
         if (_app.Preferences.ShowsTopic && topic.Length > 0)
         {
             _topicPart.Visible = true;
@@ -1221,6 +1236,19 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
         {
             Hide(_topicPart);
         }
+    }
+
+    internal static void PutTopic(Gtk.TextBuffer buffer, string topic)
+    {
+        buffer.GetBounds(out var first, out var last);
+        if (buffer.GetText(first, last, true) == topic)
+        {
+            return;
+        }
+
+        buffer.SetText(topic, -1);
+        buffer.GetStartIter(out var start);
+        buffer.PlaceCursor(start);
     }
 
     // Its line stays when it is empty, so that the messages don't jump.

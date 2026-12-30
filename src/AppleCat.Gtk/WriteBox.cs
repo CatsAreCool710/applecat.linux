@@ -32,7 +32,6 @@ internal sealed class WriteBox : ITextBox
     private bool _isPutting;
     private bool _isChanged;
     private bool _isTyped;
-    private bool _isComposing;
     private int _letters;
 
     /// <summary>What came into the box since the user was last told of a change, from where to where as GTK counts.</summary>
@@ -62,6 +61,7 @@ internal sealed class WriteBox : ITextBox
             _isNew = true;
             if (!_isPutting)
             {
+                Edited?.Invoke();
                 _isTyped = _letters == before + 1;
                 _isChanged = true;
 
@@ -129,8 +129,8 @@ internal sealed class WriteBox : ITextBox
         _buffer.OnMarkSet += (_, _) => Move();
 
         // While letters are put together, as in Japanese, the keys are for that.
-        View.OnPreeditChanged += (_, e) => _isComposing = e.Preedit.Length > 0;
-        View.OnKey(keys => !_isComposing && keys.ToString() switch
+        View.OnPreeditChanged += (_, e) => IsComposing = e.Preedit.Length > 0;
+        View.OnKey(keys => !IsComposing && keys.ToString() switch
         {
             "Enter" when Writing.EnterTakesSuggestion() => true,
             "Tab" when Writing.TakeSuggestion() => true,
@@ -150,7 +150,7 @@ internal sealed class WriteBox : ITextBox
         Widget = Widgets.Scrolled(View, hasFrame: true).Margin(4).Styled("box");
         Widget.PropagateNaturalHeight = true;
         UseLines(app.Preferences.BoxLinesAtLeast, app.Preferences.BoxLines);
-        _ = new SuggestionList(Widget, Writing.Suggestions, index => Writing.TakeSuggestion(index));
+        _ = new SuggestionList(Widget, View, Writing.Suggestions, index => Writing.TakeSuggestion(index));
         var focus = Gtk.EventControllerFocus.New();
         focus.OnLeave += (_, _) => Writing.Suggestions.Hide();
         View.AddController(focus);
@@ -210,11 +210,16 @@ internal sealed class WriteBox : ITextBox
     /// <summary>The text, the caret or what is selected is new.</summary>
     public event Action? Moved;
 
+    /// <summary>The user changed the text. Restoring a draft doesn't count.</summary>
+    public event Action? Edited;
+
     public Gtk.TextView View { get; }
 
     public Gtk.ScrolledWindow Widget { get; }
 
     public Writing Writing { get; }
+
+    public bool IsComposing { get; private set; }
 
     public string Text
     {

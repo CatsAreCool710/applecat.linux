@@ -28,6 +28,27 @@ namespace AppleCat.Tests;
 /// <summary>What is known about terminals, and what each of them is sent.</summary>
 public sealed class LooksTests
 {
+    [Fact]
+    public void Viewing_a_message_explains_which_words_are_marked() => OneThread.Run(async () =>
+    {
+        await using var t = new TestApp();
+        t.App.Preferences.SpokenFormatting = SpeechFormatting.None;
+        ChatLine Line(string text) => new(t.App.Wording) { Time = DateTimeOffset.UtcNow, Kind = LineKind.Message, Sender = "ann", Text = text };
+        var first = Line("when?");
+        var answer = Line("at \u001efive\u001e \u0002six");
+        Assert.Equal(Wording.Viewed(first).Text, TerminalApp.ForReading(first));
+        answer.RepliesTo = first;
+        var text = TerminalApp.ForReading(answer);
+        Assert.StartsWith(Wording.Viewed(answer).Text, text, StringComparison.Ordinal);
+        Assert.EndsWith("at five struck out six bold", text, StringComparison.Ordinal);
+        answer.RepliesTo = Line("\u001dwhen?");
+        Assert.EndsWith("Reply to ann: when? italic", TerminalApp.ForReading(answer), StringComparison.Ordinal);
+        answer.RepliesTo.Delete();
+        Assert.DoesNotContain("when?", TerminalApp.ForReading(answer), StringComparison.Ordinal);
+        answer.Delete();
+        Assert.DoesNotContain("five", TerminalApp.ForReading(answer), StringComparison.Ordinal);
+    });
+
     private static Abilities Of(string term, params (string Name, string Value)[] others)
     {
         string? Variable(string name) => name == "TERM" ? term : others.FirstOrDefault(o => o.Name == name).Value;
@@ -197,6 +218,42 @@ public sealed class LooksTests
     }
 
     [Fact]
+    public void The_status_bar_can_name_a_sound() => OneThread.Run(async () =>
+    {
+        await using var app = new TestApp();
+        var preferences = app.App.Preferences;
+        preferences.ShowsSounds = true;
+        Assert.Contains("sound", TerminalOptions.PartsOf(preferences));
+        Assert.Null(TerminalOptions.StatusParts.Write(preferences, "sound nick"));
+        Assert.Equal(["sound", "nick"], TerminalOptions.PartsOf(preferences));
+        Assert.Null(TerminalOptions.TopicParts.Write(preferences, "sound"));
+        Assert.Equal(["sound"], TerminalOptions.TopPartsOf(preferences));
+    });
+
+    [Fact]
+    public void A_sound_name_stays_for_five_seconds() => OneThread.Run(async () =>
+    {
+        var clock = new Microsoft.Extensions.Time.Testing.FakeTimeProvider();
+        await using var app = new TestApp(clock: clock);
+        var caption = new TerminalApp.SoundCaption(app.App);
+        app.App.Preferences.ShowsSounds = false;
+        app.App.Hear(SoundEvent.Copied);
+        app.App.Preferences.ShowsSounds = true;
+        Assert.Empty(caption.Text);
+        app.App.Hear(SoundEvent.Copied);
+        clock.Advance(TimeSpan.FromSeconds(4));
+        Assert.Contains(Sounds.Of(SoundEvent.Copied).Name, caption.Text, StringComparison.Ordinal);
+        app.App.Hear(SoundEvent.BufferClosed, new Dictionary<SoundEvent, string>());
+        clock.Advance(TimeSpan.FromSeconds(1));
+        Assert.Contains(Sounds.Of(SoundEvent.BufferClosed).Name, caption.Text, StringComparison.Ordinal);
+        clock.Advance(TimeSpan.FromSeconds(4));
+        Assert.Empty(caption.Text);
+        app.App.Hear(SoundEvent.Copied);
+        app.App.Preferences.ShowsSounds = false;
+        Assert.Empty(caption.Text);
+    });
+
+    [Fact]
     public void The_status_bar_shows_what_matters_with_and_without_colors()
     {
         var preferences = new Preferences();
@@ -304,6 +361,72 @@ public sealed class LooksTests
     }
 
     // ---- Lines.
+
+    [Theory]
+    [InlineData(ThemeChoice.System, false)]
+    [InlineData(ThemeChoice.Light, true)]
+    [InlineData(ThemeChoice.Dark, true)]
+    public void Without_a_background_the_terminal_keeps_its_own_text_color(ThemeChoice theme, bool colored) => OneThread.Run(async () =>
+    {
+        await using var app = new TestApp();
+        var p = app.App.Preferences;
+        (p.Theme, p.ShownTime, p.ShowsColors) = (theme, TimePlace.Before, true);
+        var paint = new Paint(ColorDepth.All, hasLinks: false);
+        var layout = new LineLayout(p, paint, null);
+        var line = new ChatLine(app.App.Wording) { Kind = LineKind.Info, Text = "An event", Time = DateTimeOffset.UtcNow };
+        var chat = new ChatLine(app.App.Wording) { Time = line.Time, Kind = LineKind.Message, Level = Levels.Public, Sender = "Ann", Text = "see https://example.org" };
+        static bool Colored(string row) => System.Text.RegularExpressions.Regex.IsMatch(row, @"\x1b\[[0-9;]*;(?:[349][0-9]|10[0-7])(?:;|m)");
+        Assert.Equal(colored, Colored(Assert.Single(layout.Rows("An answer", 100))));
+        Assert.Equal(colored, Colored(Assert.Single(layout.Rows(line, ServerRules.Default, 100))));
+        if (!colored)
+        {
+            Assert.False(Colored(Assert.Single(layout.Rows(chat, ServerRules.Default, 100))));
+        }
+        else
+        {
+            var behind = theme == ThemeChoice.Light ? Rgb.White : Rgb.Black;
+            Assert.Equal(behind, paint.Background);
+            Assert.True(ReadableColors.Contrast(layout.Color("event")!.Value, behind) >= ReadableColors.Enough);
+        }
+        var typed = new ChatLine(app.App.Wording) { Time = line.Time, Kind = LineKind.Message, Level = Levels.Public, Sender = "Ann", Text = "\u000304Red" };
+        Assert.True(Colored(Assert.Single(layout.Rows(typed, ServerRules.Default, 100))));
+    });
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void A_long_list_of_away_nicks_says_how_to_find_them(bool colors, bool shapes) => OneThread.Run(async () =>
+    {
+        using var server = new ScriptedServer();
+        await using var app = new TestApp(server.Config("#cats")) { Server = server };
+        _ = app.Network.ConnectAsync();
+        await server.Accept();
+        var nicks = Enumerable.Range(1, 25).Select(i => "cat" + i).ToArray();
+        await server.Send(":me!m@host JOIN #cats", ":server 353 me = #cats :me @" + string.Join(' ', nicks.Reverse()), ":server 366 me #cats :End");
+        await server.Send([.. nicks.Select(n => $":{n}!a@host AWAY :lunch")]);
+        await app.Until(() => app.Network.Find("#cats")?.People.Count(p => p.IsAway) == 25, "25 away");
+        var cats = app.Conversation("#cats");
+        var p = app.App.Preferences;
+        (p.ShowsNickShapes, p.DimsAway, p.ShownTime) = (shapes, true, TimePlace.None);
+        app.App.Current = cats;
+        await Commands.TypedAsync(app.App, cats, "/names");
+        var layout = new LineLayout(p, new Paint(colors ? ColorDepth.All : ColorDepth.None, hasLinks: false), Rgb.Black);
+        var rows = cats.Lines.SelectMany(l => layout.Rows(l, cats.Network.Rules, 120, network: cats.Network))
+            .Select(row => System.Text.RegularExpressions.Regex.Replace(row, @"\x1b\[[0-9;]*m", "")).ToList();
+        Assert.Contains(rows, r => r.Contains("/awaylist", StringComparison.Ordinal));
+        const string Full = "[@cat25] [ cat2 ] [ me   ]";
+        var one = new ChatLine(app.App.Wording) { Kind = LineKind.Info, Text = Full, LaidText = Full, Time = DateTimeOffset.UtcNow };
+        var plain = System.Text.RegularExpressions.Regex.Replace(
+            Assert.Single(layout.Rows(one, cats.Network.Rules, Full.Length, network: cats.Network)), @"\x1b\[[0-9;]*m", "");
+        Assert.Contains("@cat25", plain, StringComparison.Ordinal);
+        Assert.Equal(Full.IndexOf("me", StringComparison.Ordinal), plain.IndexOf("me", StringComparison.Ordinal));
+        if (!colors || shapes)
+        {
+            Assert.All(nicks, nick => Assert.Contains(rows, row => row.Contains(nick + "*", StringComparison.Ordinal)));
+            Assert.DoesNotContain(rows, row => row.Contains("me*", StringComparison.Ordinal));
+        }
+    });
 
     [Fact]
     public void The_nick_list_says_who_is_away() => OneThread.Run(async () =>

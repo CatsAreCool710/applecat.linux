@@ -6,10 +6,10 @@ It is made for the screen readers Orca, Cthulhu and Fenrir. There is no release 
 
 ## Installing
 
-It needs 64-bit Linux, on an x86-64 or ARM processor. There are [development builds](https://github.com/CatsAreCool710/applecat.linux/releases), made from every change that passes the tests. They may break.
+It needs 64-bit Linux, on an x86-64 or ARM processor. There are [development builds](https://github.com/CatsAreCool710/applecat.linux/releases), made from every change that passes the tests. They may break. The downloads need glibc 2.34 or later for the copy of SQLite that comes with them. For Alpine Linux or Void Linux with musl, use a build made for musl.
 
 - **On Arch Linux,** build a package from [applecat-pkgbuilds](https://github.com/CatsAreCool710/applecat-pkgbuilds): the desktop version, the terminal version, or both.
-- **Elsewhere,** there is no package yet. [Ask for one](https://github.com/CatsAreCool710/applecat.linux/issues) for your system. Until then, download `applecat` for the desktop or `applecat-cli` for the terminal, unpack it, and start `usr/bin/applecat` or `usr/bin/applecat-cli` in its folder. .NET is in it. It also needs the libraries ICU and OpenSSL, which nearly every system has.
+- **Elsewhere,** there is no package yet. [Ask for one](https://github.com/CatsAreCool710/applecat.linux/issues) for your system. Until then, look under **Assets** for `applecat` for the desktop or `applecat-cli` for the terminal. The name ends in `x86_64.tar.gz` for x86-64 or `aarch64.tar.gz` for Arm64. Unpack it and start `usr/bin/applecat` or `usr/bin/applecat-cli` in its folder. .NET is in it. It also needs the libraries ICU and OpenSSL, which nearly every system has.
 
 The package of the desktop version adds it to the menu, and `irc:` links and `.applecat` packages can open in it. [What else each needs](#what-it-uses) is on most systems too.
 
@@ -42,6 +42,8 @@ The first is `applecat`, for the desktop, and the second `applecat-cli`, for the
 
 ## What it uses
 
+Both versions keep history in SQLite. The downloads and ordinary builds include it. Packages made with `scripts/pack.sh --system` use the system's .NET and SQLite (`libsqlite3.so.0`). Searching the history needs SQLite with FTS5.
+
 The desktop version needs GTK 4.14 or later, and the terminal version GNU Readline, which is on nearly every system. What else is used when it is there: the keyring of your desktop, or systemd, for passwords; libsox, which comes with SoX, for sounds through PipeWire, PulseAudio or ALSA; Speech Dispatcher for the fallback voice; WebKitGTK for the guide and other pages to read; and libotr for Off-the-Record.
 
 On Debian and Ubuntu, the package `libsox-fmt-all` has the parts of SoX for every kind of sound file and for PulseAudio. The packages for Arch Linux bring all that SoX needs.
@@ -54,7 +56,7 @@ Passwords are encrypted in a file. The key is in your keyring, or is protected b
 
 The desktop and the terminal version share settings, history and passwords, and one of them runs at a time. To switch, start the other one. It asks whether to close the one that is running, and goes on where you were. With `--take-over`, it doesn't ask.
 
-To use both at once, give one of them a folder of its own with `--data FOLDER`. [Sessions](docs/terminal/15-sessions.md) has more about both.
+To use both at once, give one of them a folder of its own with `--data FOLDER` or `--data=FOLDER`. [Sessions](docs/terminal/15-sessions.md) has more about both.
 
 ## On the desktop
 
@@ -79,6 +81,10 @@ AppleCat takes the whole screen: the topic at the top, the messages of one buffe
     [#cats] Hello!
 
 `/help` lists the commands, `/set` the settings, and `/shortcuts` the keys. The [guide for the terminal](docs/terminal/01-getting-started.md) has the rest, such as several buffers beside each other, colors, screen readers, tmux and GNU Screen. In AppleCat, `/guide` or F1 opens it.
+
+## Getting help
+
+Report a problem on [GitHub](https://github.com/CatsAreCool710/applecat.linux/issues). You can also ask in [#applecat on irc.stormux.org](ircs://irc.stormux.org:6697/applecat). The channel is public. Don't post passwords there.
 
 ## Tests
 

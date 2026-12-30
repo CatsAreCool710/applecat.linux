@@ -5,13 +5,23 @@
 AppleCat needs 64-bit Linux, on an x86-64 or ARM processor. This guide is about `applecat`, which is for the desktop. `applecat-cli` is AppleCat for the terminal, and has [a guide of its own](https://dev.terrible.fail/applecat/terminal/). You can have either or both.
 
 - **On Arch Linux,** build a package from [applecat-pkgbuilds](https://github.com/CatsAreCool710/applecat-pkgbuilds): the desktop version, the terminal version, or both.
-- **Elsewhere,** download `applecat` from the [development builds](https://github.com/CatsAreCool710/applecat.linux/releases), unpack it, and start `usr/bin/applecat` in its folder. If you would like a package for your system, [ask for one](https://github.com/CatsAreCool710/applecat.linux/issues).
+- **Elsewhere,** on the page of the [development builds](https://github.com/CatsAreCool710/applecat.linux/releases), look under **Assets** for `applecat`, without `-cli`. The name ends in `x86_64.tar.gz` for x86-64 or `aarch64.tar.gz` for Arm64. The downloads need glibc 2.34 or later. For Alpine Linux or Void Linux with musl, use a build made for musl. Unpack it and start `usr/bin/applecat` in its folder. If you would like a package for your system, [ask for one](https://github.com/CatsAreCool710/applecat.linux/issues).
+
+Packages built from source for the system's .NET use the system's SQLite. The downloads include SQLite. Searching the history needs SQLite with FTS5.
 
 AppleCat needs GTK 4.14 or later, and the libraries ICU and OpenSSL, which nearly every system has. Some more is used when your system has it: a keyring or systemd for passwords, libsox, which comes with SoX, for sounds through PipeWire, PulseAudio or ALSA, Speech Dispatcher for the fallback voice, WebKitGTK for this guide and other pages, libotr for Off-the-Record, and hunspell dictionaries for spelling. On Debian and Ubuntu, the package `libsox-fmt-all` has the parts of SoX for every kind of sound file and for PulseAudio.
 
 Both versions share settings, history and passwords, and one of them runs at a time. When you start `applecat` while `applecat-cli` runs, it asks whether to close that one and go on here.
 
 If IRC itself is new to you, [IRC basics](irc-basics) explains the words and the few commands that everybody uses.
+
+If you unpack an update, the new folder has a different version in its name. Start `usr/bin/applecat` from the new folder once. AppleCat updates its own entries for starting at login and opening links. If you changed an entry yourself, check where it points.
+
+## Removing AppleCat
+
+In Settings, General, Program, turn off **Start AppleCat when I log in** and **Open irc: links in AppleCat**. If you want another program to open links, choose it in your desktop settings. Close AppleCat, then remove its package or the folder you unpacked.
+
+Removing the program leaves your settings and history in `~/.local/share/applecat`, or in `$XDG_DATA_HOME/applecat` if you set that. If you used `--data FOLDER` or `--data=FOLDER`, they stay in the folder you chose. Text logs usually stay in AppleCat logs in Documents. Files you received usually stay in Downloads. The key to your saved passwords stays in the keyring of your desktop, if you have one. Check the folders you chose before deleting anything.
 
 ## Checking a download
 
@@ -29,6 +39,8 @@ The packages for Arch Linux whose names end in `-bin` need none of this. They co
 
 Setup asks for your nick, how AppleCat looks, and what it speaks and plays. It also asks whether to keep your messages on this computer, start AppleCat when you log in, and open `irc:` links in it. Nothing in it is final: Setup in the Help menu opens it again, and Settings (Ctrl+Comma) has much more.
 
+If most networks would refuse your nick, Setup asks whether to use it anyway. Changing your nick here changes it for the next connection on every network that used the old one. Networks with a nick of their own keep it.
+
 ## Joining a network
 
 Networks (Ctrl+N) lists the well-known ones. Choose one and press Enter to connect. For one that isn't there, choose Add.
@@ -39,13 +51,13 @@ Then join a channel with Ctrl+J, or by typing `/join #channel`. If you don't kno
 
 ## Finding your way
 
-The main window has the list of buffers, which are the servers, channels and private chats that you have open, the messages, the message box and the nick list. F6 and Shift+F6 go from one to the next. Typing in the message list goes on in the message box, and Escape goes there too.
+The main window has the list of buffers, which are the servers, channels and private chats that you have open, the messages, the message box and the nick list. F6 and Shift+F6 go from one to the next. Typing in the message list goes on in the message box, and Escape goes there too. With an empty message box and the usual layout, Tab goes to the formatting bar if shown and then to the nick list, and Shift+Tab goes back to the messages, past any buttons for a reply or a jump.
 
 Alt+1 opens the first buffer, Alt+2 the second and so on. The [keyboard shortcuts](keys) have all of them.
 
 In the list of buffers, each network has its buffers below it. Left puts them away, and Right shows them again. Enter or Space opens one, and typing its first letters finds it.
 
-F1 opens this guide, and Ctrl+F finds a part of it. Ctrl+Shift+Slash lists every command, as Commands in the Help menu does.
+F1 opens this guide, and Ctrl+F finds a part of it. Ctrl+Slash lists every command, as Commands in the Help menu does.
 
 ## Your account
 
