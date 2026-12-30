@@ -51,6 +51,7 @@ internal static unsafe partial class Readline
     private static nint _library;
     private static nint _prompt;
     private static int _columns = 80;
+    private static bool _accepted;
 
     /// <summary>Something went wrong in what a key does. It can't go through Readline.</summary>
     public static event Action<Exception>? Failed;
@@ -93,7 +94,22 @@ internal static unsafe partial class Readline
         *(int*)Global("rl_catch_signals") = 0;
         *(int*)Global("rl_catch_sigwinch") = 0;
         *(int*)Global("rl_change_environment") = 0;
-        Native.InUtf8(() => _ = rl_initialize());
+        _prompt = Marshal.StringToCoTaskMemUTF8(prompt);
+        Native.InUtf8(Install);
+        TakeUtf8();
+    }
+
+    // Every terminal's input has already been turned into UTF-8.
+    private static void TakeUtf8()
+    {
+        _ = rl_variable_bind("convert-meta", "off");
+        _ = rl_variable_bind("input-meta", "on");
+        _ = rl_variable_bind("output-meta", "on");
+    }
+
+    private static void Install()
+    {
+        _ = rl_initialize();
         _ = rl_variable_bind("horizontal-scroll-mode", "on");
         _ = rl_variable_bind("enable-bracketed-paste", "off");
         foreach (var name in _allMaps)
@@ -116,7 +132,6 @@ internal static unsafe partial class Readline
             }
         }
 
-        _prompt = Marshal.StringToCoTaskMemUTF8(prompt);
         rl_callback_handler_install(_prompt, &Accepted);
     }
 
@@ -205,6 +220,13 @@ internal static unsafe partial class Readline
         while (_bytes.Count > 0)
         {
             rl_callback_read_char();
+            if (_accepted)
+            {
+                // Readline consults the locale again as it starts the next line, after Accepted.
+                _accepted = false;
+                Native.UseUtf8();
+                TakeUtf8();
+            }
         }
 
         if (*(nint*)Global("rl_last_func") == Global("rl_refresh_line"))
@@ -319,7 +341,8 @@ internal static unsafe partial class Readline
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static void Accepted(byte* line)
     {
-        // Enter is a key of ours, so Readline never ends a line.
+        NativeMemory.Free(line);
+        _accepted = true;
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]

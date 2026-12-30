@@ -15,6 +15,9 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+using System.Diagnostics;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Text;
 using AppleCat.Terminal;
 
@@ -42,6 +45,110 @@ public sealed class TypingTests
         }
 
         return all;
+    }
+
+    // Readline has just one locale and key map per process, and reads its settings only at first.
+    private static async Task WithReadline(Action check, string settings = "", string locale = "", [CallerMemberName] string test = "")
+    {
+        const string Running = "APPLECAT_TEST_READLINE";
+        if (Environment.GetEnvironmentVariable(Running) == test)
+        {
+            Native.UseUtf8();
+            Readline.Start("");
+            try
+            {
+                check();
+            }
+            finally
+            {
+                Readline.End();
+            }
+
+            return;
+        }
+
+        Assert.SkipUnless(NativeLibrary.TryLoad("libreadline.so.8", out _), "GNU Readline isn't installed");
+        var folder = Directory.CreateTempSubdirectory("applecat-typing-");
+        try
+        {
+            var setup = Path.Combine(folder.FullName, "inputrc");
+            File.WriteAllText(setup, settings + "\n");
+            var start = new ProcessStartInfo(Environment.ProcessPath!)
+            {
+                UseShellExecute = false,
+                RedirectStandardInput = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            };
+            if (Path.GetFileName(start.FileName) == "dotnet")
+            {
+                start.ArgumentList.Add(typeof(TypingTests).Assembly.Location);
+            }
+
+            start.ArgumentList.Add("-method");
+            start.ArgumentList.Add($"{typeof(TypingTests).FullName}.{test}");
+            start.ArgumentList.Add("-noColor");
+            start.Environment[Running] = test;
+            start.Environment["TERM"] = "xterm";
+            start.Environment["HOME"] = folder.FullName;
+            start.Environment["INPUTRC"] = setup;
+            foreach (var name in new[] { "LANG", "LC_CTYPE", "LC_ALL" })
+            {
+                start.Environment.Remove(name);
+            }
+
+            start.Environment[locale.Length > 0 ? locale : "LC_ALL"] = locale.Length > 0 ? "C" : "C.UTF-8";
+            using var process = Process.Start(start)!;
+            process.StandardInput.Close();
+            var shown = process.StandardOutput.ReadToEndAsync();
+            var errors = process.StandardError.ReadToEndAsync();
+            try
+            {
+                await process.WaitForExitAsync(TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+            }
+            finally
+            {
+                if (!process.HasExited)
+                {
+                    process.Kill();
+                }
+            }
+
+            Assert.True(process.ExitCode == 0, (await errors + await shown).Replace("\e", "^", StringComparison.Ordinal));
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public Task Letters_are_not_shortcuts_in_the_C_locale() => WithReadline(CheckLetters, locale: "LANG");
+
+    [Fact]
+    public Task The_C_locale_for_letters_does_not_change_what_is_typed() => WithReadline(CheckLetters, locale: "LC_CTYPE");
+
+    [Fact]
+    public Task Readline_always_gets_utf8_even_with_different_settings() =>
+        WithReadline(CheckLetters, "set convert-meta on\nset input-meta off\nset output-meta off", "LC_ALL");
+
+    private static void CheckLetters()
+    {
+        var pressed = 0;
+        Readline.Bind("\e1", () => pressed++);
+        Readline.Bind("\e2", () => pressed++);
+        const string Text = "su però domani ñ é";
+        for (var line = 0; line < 2; line++)
+        {
+            foreach (var letter in Text)
+            {
+                Readline.Take(Encoding.UTF8.GetBytes(letter.ToString()));
+            }
+
+            Assert.Equal(0, pressed);
+            Assert.Equal(Text, Readline.Text);
+            Readline.Take("\r"u8);
+        }
     }
 
     [Fact]
