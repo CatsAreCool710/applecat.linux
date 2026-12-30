@@ -89,6 +89,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
     public TerminalApp(Loop loop, string folder)
     {
         _loop = loop;
+        _nick = _guest;
         var seat = new Seat();
         _sight = new(seat);
         _readers = new(_sight.IsOnConsole, seat: seat);

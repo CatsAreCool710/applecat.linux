@@ -600,7 +600,7 @@ internal sealed partial class TerminalApp : IClientActions
             return command is null ? answer?.Text : null;
         }
 
-        var nick = isWhole ? await AskAsync("Which nick do you want to use?", "Nick: ", UsualNick) : "";
+        var nick = isWhole ? await AskAsync($"Which nick do you want to use?{(NickToOffer.Length == 0 ? $" Others see it. Press Enter to be {UsualNick}." : "")}", "Nick: ", NickToOffer) : "";
         while (nick is { Length: > 0 } && nick != UsualNick && !ChangeNick(nick))
         {
             nick = await AskAsync("Which nick do you want to use?", "Nick: ", nick);

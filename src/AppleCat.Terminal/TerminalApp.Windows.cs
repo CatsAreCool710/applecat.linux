@@ -15,6 +15,7 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System.Globalization;
+using System.Security.Cryptography;
 using AppleCat.Core;
 using AppleCat.Forms;
 
@@ -60,17 +61,16 @@ internal sealed partial class TerminalApp
 
     // ---- The nick.
 
-    private string UsualNick => _app.UsualNick is { Length: > 0 } known ? known : _nick;
+    internal string UsualNick => _app.UsualNick is { Length: > 0 } known ? known : _nick;
+
+    /// <summary>For whoever doesn't choose one. The name of the user on this computer is often their real one, so it isn't taken.</summary>
+    private readonly string _guest = "guest" + RandomNumberGenerator.GetInt32(1000, 10000).ToString(CultureInfo.InvariantCulture);
 
     /// <summary>For networks that are still to come, while there are none.</summary>
-    private string _nick = LoginNick(Environment.UserName);
+    private string _nick;
 
-    /// <summary>The name of the user on this computer, as far as it can be a nick.</summary>
-    internal static string LoginNick(string name)
-    {
-        var nick = string.Concat(name.Where(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '[' or ']' or '{' or '}' or '\\' or '|' or '^' or '`')).TrimStart('-', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9');
-        return nick.Length > 0 ? nick : "guest";
-    }
+    /// <summary>What is in the field when the nick is asked for: the one that the user chose before, or nothing.</summary>
+    internal string NickToOffer => UsualNick == _guest ? "" : UsualNick;
 
     internal static bool CanBeNick(string nick) =>
         nick.Length > 0 && !nick.Any(char.IsWhiteSpace) && !char.IsAsciiDigit(nick[0]) && nick[0] is not ('#' or '&' or ':' or '@' or '+' or '/' or '-');

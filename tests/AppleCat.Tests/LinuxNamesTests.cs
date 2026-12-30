@@ -203,6 +203,11 @@ public sealed class TerminalNamesTests
         {
             using var app = new TerminalApp(new Loop(), folder.FullName);
             SavedNames.Check(SavedNamesTests.List, "terminal/", ((IClientActions)app).Actions.Select(a => "terminal/" + a.Name));
+
+            // The first question about the nick has nothing in it, and nobody is known by their name on this computer.
+            Assert.Equal("", app.NickToOffer);
+            Assert.Matches("^guest[1-9][0-9]{3}$", app.UsualNick);
+            Assert.True(TerminalApp.CanBeNick(app.UsualNick));
         }
         finally
         {

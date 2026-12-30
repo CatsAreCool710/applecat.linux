@@ -150,17 +150,6 @@ public sealed class StatusWindowTests
     });
 
     [Theory]
-    [InlineData("ann", "ann")]
-    [InlineData("2ann.b c", "annbc")]
-    [InlineData("Åsa", "sa")]
-    [InlineData("42", "guest")]
-    public void The_nick_starts_as_the_name_on_the_computer(string name, string nick)
-    {
-        Assert.Equal(nick, TerminalApp.LoginNick(name));
-        Assert.True(TerminalApp.CanBeNick(nick));
-    }
-
-    [Theory]
     [InlineData("irc.example.org 6697", true)]
     [InlineData("localhost", true)]
     [InlineData("-notls example", true)]

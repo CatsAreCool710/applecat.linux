@@ -12,7 +12,7 @@ If IRC itself is new to you, [IRC basics](irc-basics) explains the words and the
 
 Type `applecat-cli`. AppleCat asks two things:
 
-1. **Your nick.** It suggests your name on this computer. Press Enter to keep it, or type another one.
+1. **Your nick.** Others see it, so it need not be your real name. If you only press Enter, you are guest with a number.
 2. **Whether you use a screen reader.** With yes, it leaves out the status bar, as that would be read each time it changes. Alt+S says what is in it.
 
 Escape leaves a question, and a command does too. `/setup` asks both again, `/nick ann` changes your nick, and `/set screen_reader on` or `off` changes the second answer.
