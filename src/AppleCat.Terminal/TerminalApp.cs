@@ -759,13 +759,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         var before = Abilities.Now;
         UseLooks();
         WearTheme(before);
-        var p = _app.Preferences;
-        return new(p, _paint, p.Theme switch
-        {
-            _ when KnownBackground is { } known => known,
-            ThemeChoice.Light => Rgb.White,
-            _ => Rgb.Black,
-        });
+        return new(_app.Preferences, _paint, KnownBackground);
     }
 
     private void OnAnswered(string text)

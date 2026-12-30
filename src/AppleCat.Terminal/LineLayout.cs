@@ -24,7 +24,7 @@ using AppleCat.Irc.Text;
 namespace AppleCat.Terminal;
 
 /// <summary>What a line of a conversation looks like in the terminal, by the same settings as in a window.</summary>
-/// <param name="background">The background of the terminal, on which colors have to be readable.</param>
+/// <param name="known">The background, if the terminal told it.</param>
 internal sealed partial class LineLayout
 {
     /// <summary>More than these who are away are only counted.</summary>
@@ -36,11 +36,14 @@ internal sealed partial class LineLayout
     private readonly Preferences _preferences;
     private readonly Paint _paint;
     private readonly LineComposer _composer;
+    private readonly bool _useColors;
 
-    public LineLayout(Preferences preferences, Paint paint, Rgb background)
+    public LineLayout(Preferences preferences, Paint paint, Rgb? known)
     {
+        var background = known ?? (preferences.Theme == ThemeChoice.Light ? Rgb.White : Rgb.Black);
         (_preferences, _paint) = (preferences, paint);
-        _composer = new(preferences, paint.HasColors, background) { HomeOf = _ => _network };
+        _useColors = paint.HasColors && (known is not null || preferences.Theme != ThemeChoice.System);
+        _composer = new(preferences, _useColors, background) { HomeOf = _ => _network, AllowsMessageColors = paint.HasColors };
 
         // It checks once more whether text can be read, in the colors that the terminal really has.
         (paint.Background, paint.Enough) = (background, preferences.HasHighContrast ? ReadableColors.Strong : ReadableColors.Enough);
@@ -134,7 +137,7 @@ internal sealed partial class LineLayout
     /// <summary>Someone in the list at the side of a channel.</summary>
     public IReadOnlyList<Piece> Nick(Person person)
     {
-        var color = !_paint.HasColors ? null : _preferences.ColorsNicks ? ReadableColors.ForNick(person.Nick, _paint.Background, _paint.Enough)
+        var color = !_useColors ? null : _preferences.ColorsNicks ? ReadableColors.ForNick(person.Nick, _paint.Background, _paint.Enough)
             : _composer.Chat("nick");
         var dim = _composer.Chat("event");
         return person.IsAway ? [new(person.Status + person.Nick, new(dim)), new(" away", new(dim, IsItalic: true))] : [new(person.Status + person.Nick, new(color))];

@@ -341,6 +341,36 @@ public sealed class LooksTests
 
     // ---- Lines.
 
+    [Theory]
+    [InlineData(ThemeChoice.System, false)]
+    [InlineData(ThemeChoice.Light, true)]
+    [InlineData(ThemeChoice.Dark, true)]
+    public void Without_a_background_the_terminal_keeps_its_own_text_color(ThemeChoice theme, bool colored) => OneThread.Run(async () =>
+    {
+        await using var app = new TestApp();
+        var p = app.App.Preferences;
+        (p.Theme, p.ShownTime, p.ShowsColors) = (theme, TimePlace.Before, true);
+        var paint = new Paint(ColorDepth.All, hasLinks: false);
+        var layout = new LineLayout(p, paint, null);
+        var line = new ChatLine(app.App.Wording) { Kind = LineKind.Info, Text = "An event", Time = DateTimeOffset.UtcNow };
+        var chat = new ChatLine(app.App.Wording) { Time = line.Time, Kind = LineKind.Message, Level = Levels.Public, Sender = "Ann", Text = "see https://example.org" };
+        static bool Colored(string row) => System.Text.RegularExpressions.Regex.IsMatch(row, @"\x1b\[[0-9;]*;(?:[349][0-9]|10[0-7])(?:;|m)");
+        Assert.Equal(colored, Colored(Assert.Single(layout.Rows("An answer", 100))));
+        Assert.Equal(colored, Colored(Assert.Single(layout.Rows(line, ServerRules.Default, 100))));
+        if (!colored)
+        {
+            Assert.False(Colored(Assert.Single(layout.Rows(chat, ServerRules.Default, 100))));
+        }
+        else
+        {
+            var behind = theme == ThemeChoice.Light ? Rgb.White : Rgb.Black;
+            Assert.Equal(behind, paint.Background);
+            Assert.True(ReadableColors.Contrast(layout.Color("event")!.Value, behind) >= ReadableColors.Enough);
+        }
+        var typed = new ChatLine(app.App.Wording) { Time = line.Time, Kind = LineKind.Message, Level = Levels.Public, Sender = "Ann", Text = "\u000304Red" };
+        Assert.True(Colored(Assert.Single(layout.Rows(typed, ServerRules.Default, 100))));
+    });
+
     [Fact]
     public void The_nick_list_says_who_is_away() => OneThread.Run(async () =>
     {

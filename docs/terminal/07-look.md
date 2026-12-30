@@ -59,7 +59,7 @@ Choose the size of the letters in your terminal. In AppleCat, `/set -section acc
 - `/set bold_text on` makes messages bold.
 - `/set sound_captions on` shows what a sound is for in the status bar when the bar is visible.
 
-If AppleCat cannot tell whether the terminal background is light or dark, choose the matching theme. Use `/set theme light` on a light background or `/set theme dark` on a dark one. To leave out colors, start with `NO_COLOR=1 applecat-cli`.
+If the terminal does not report its background color, AppleCat uses the terminal's text color for nicks, times and events. Colors in messages still work. Use `/set theme light` on a light background or `/set theme dark` on a dark one. To leave out colors, start with `NO_COLOR=1 applecat-cli`.
 
 [With a screen reader](screen-readers) describes the plain layout and what can be left off the screen. [Troubleshooting](troubleshooting) says how to report a problem on GitHub. You can also ask in [#applecat on irc.stormux.org](ircs://irc.stormux.org:6697/applecat). The channel is public. Don't post passwords there.
 
