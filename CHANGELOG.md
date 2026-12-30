@@ -6,6 +6,10 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Added
 
+- Desktop: Send a message from the menu of the message box or the Edit menu
+- Removing a script or plugin asks what happens to its data, and you can clean up what removed ones left behind
+- Struck-out words are named when messages are read. `/set speech_formatting all` has the other formatting told too, and `none` only the words
+- `/history repair` saves the messages that can still be read from a damaged history
 - Desktop: **Two fonts come with AppleCat:** OpenDyslexic, made for people with dyslexia, and Atkinson Hyperlegible, for people with low vision. Choose one in Settings, or with `/set font OpenDyslexic` for messages and `/set window_font OpenDyslexic` for everything else. Nothing has to be installed.
 - **Send later,** with `/schedule 18:30 hello` or, on the desktop, in the Buffer menu: a message goes out at a time, or after one, such as 10m. `/schedule` lists those that wait, and so does Scheduled messages in the Tools menu. One that couldn't go out in time isn't sent late: you are told, and it stays in the list.
 - **Hidden data in pictures is removed before you upload them,** such as where and when a photo was taken. Your own file stays as it is. `/upload -keep FILE` sends one as it is, and `/set upload_clean_pictures off` all of them.
@@ -216,6 +220,12 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Changed
 
+- In the terminal, Page up and Page down work while AppleCat asks for a password
+- Terminal: The first start no longer suggests your name on this computer as your nick
+- Once a server has taken your password in a safer way, AppleCat doesn't send the password itself there any more, unless you allow it with `/network set sasl_method plain`
+- When very many people or unknown channels write at once, only the first 50 get buffers of their own, and the rest goes to the server's buffer
+- When you go away or come back on several networks at once, by yourself or with `/aaway`, it is said once, such as "You are away on 3 networks", with one sound
+- Joining several channels at once, as with `/join #a,#b`, uses the keys that are saved for them
 - Terminal: Alt+Q, and on the desktop Ctrl+D, goes back to where you were after the last private chat. With one private chat, it goes there and back.
 - Terminal: The topic is in one line at the very top of the screen, about the buffer you are in. In private chats, and where there is no topic, it has the name. `/set topic_bar_parts` says what else is in it, such as who is typing or the time.
 - Terminal: `/set screen_reader on` leaves the top line on. If it was off because of that, it is on again, and `/set topic_bar off` takes it away.
@@ -276,6 +286,53 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Fixed
 
+- Choosing a channel link still joins it on its own network after switching buffers
+- Desktop: Show picture lets you choose from all the pictures below a message
+- Desktop: An emoji or a color no longer goes into a chat that opened while you were choosing it
+- Desktop: If someone changed the topic while you were editing it, AppleCat asks before replacing it
+- Desktop: Files and pictures go to the buffer named in the question even if another chat opens
+- Desktop: Pressing an earlier message acts on it even when the message box has the keyboard
+- Terminal: New messages leave your place alone and long answers start at the first line
+- Terminal: Long answers take less time to show again
+- Desktop: Messages are marked read after the last dialog closes
+- Desktop: Pressing the number of the open buffer with Alt says its name even with several channels
+- Desktop: Send later keeps text that arrived in the meantime
+- In a buffer with two channels of the same name the message box and the prompt say which network you send to
+- Replies that could not be sent and links from uploads stay in the right message box
+- The desktop version says when there is no program to open a link
+- Desktop: Say formatting can be chosen for all messages, a network or a buffer
+- Terminal: VTE keeps colors, links, the mouse and marked pastes
+- Terminal: Arrows, Backspace and Delete take a whole letter or emoji at once
+- Terminal: A slow key or paste stays together, and Escape no longer changes a key typed much later
+- Terminal: Typing accented letters no longer runs shortcuts or takes you to another buffer
+- Before a file is sent while Off-the-Record is only asked for, AppleCat says that the file itself isn't encrypted
+- Desktop: Settings asks before deleting old log files and applies only the limits you agreed to
+- Restoring a backup keeps the limits you agreed to for the history and log files that stay here
+- Terminal: A text of several lines that is copied to Fenrir keeps its lines, and characters that aren't text are left out
+- Off-the-Record waits for a locked keyring, and doesn't make another key meanwhile
+- Commands say what was wrong with a mistyped option, a missing name or a word too many, before anything changes
+- `/back` stays in effect after reconnecting, also during Do not disturb
+- Friends who are online already are announced together, and those who are back after a short break aren't announced again
+- A message to a nick that only looks like yours no longer counts as a mention
+- Links leave out quotes and punctuation around them, and titles of pages come in the right letters
+- Search finds formatted words, smileys and emoji
+- The spam guard no longer hides you or your friends because others repeat what was said
+- A private chat no longer goes on with someone else who writes from the same address. They get a chat of their own
+- Two mistakes in the same script no longer interrupt every message in a busy channel, and a busy computer no longer turns a script off
+- Restoring a backup can finish after a file was in use, and names the commands and keys that it leaves out
+- A damaged or very large settings file no longer costs the settings that can still be read, and what a newer version added stays when you save
+- Starting with the wrong date no longer deletes old messages and text logs at once
+- Shorter limits for the history and text logs wait until you agree, and say how much would go
+- `/schedule at 9` means nine in the morning, and `/schedule in 9` nine minutes from now
+- Scheduled messages follow someone who changes nick, and wait for you when that person can't be found or somebody else has the nick
+- A renamed channel keeps its earlier lines, draft, bookmarks and settings
+- Channels that you close, or leave on another device, stay closed after reconnecting
+- Messages that were still waiting to go out when you quit or lose the connection are kept as not sent
+- A message that is played again after reconnecting shows only once, in the history and the text log too
+- Missed messages also come when there are more than one page of them, and AppleCat says when it couldn't check every private chat
+- A login that can't be imported no longer sends the password of your account to the server in its place. AppleCat says how the network logged in, and doesn't connect to it by itself
+- Importing old text logs finds the right day more often, keeps messages of several lines together, and brings nothing in twice
+- Importing from other programs reads more server lists and older files, keeps your own network settings, brings proxies along, tells bouncers on the same computer apart, and counts what it left out
 - Terminal: Everything could suddenly be spoken twice, by Fenrir in the terminal and by AppleCat, until AppleCat was started again. With Cthulhu on the desktop, which also goes by the name of Orca, an arrow, Backspace or a key with Ctrl or Alt was enough. It could also take the desktop for a console with text, or miss that the terminal had the keyboard again.
 - Terminal: With Fenrir in a terminal window and Orca or Cthulhu on the desktop, private messages and mentions in other buffers were spoken twice.
 - With a clock that is fast, answers from just after one of your own messages could be left out when AppleCat connected again, on servers that keep a history but don't confirm your messages. Your own messages aren't there twice any more either.
@@ -410,3 +467,26 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - Terminal: `/shortcuts` lists only keys that work. It still had some that you gave to something else.
 - AppleCat finds the one that is running also when its data folder is reached through a symbolic link.
 - Desktop: Screen readers no longer find empty labels, such as above the message box while nobody is typing.
+
+### Security
+
+- A link to an e-mail address opens with only the address
+- AppleCat asks before it opens an ftp or gemini link, and names the site
+- The guides say how to check that a download is really from there
+- Whoever builds a version again gets the same files, and can check that a download was made from the published source
+- The folder with your data is closed to other users of the computer, also when it was there before AppleCat
+- Terminal: Notifications through the terminal begin with AppleCat, so that no nick is taken for anything else
+- Desktop: In an encrypted chat, the question before sending a file says that the file isn't encrypted
+- Desktop: Before a picture or film with hidden data that can't be removed goes out, AppleCat asks
+- Installing a library from a file says which scripts it is for, and installing can be canceled until everything is there
+- Updating leaves scripts and plugins alone that you made or changed, unless you agree for each one, and then your files are kept
+- Links, copying, tmux and systemd always use the system's own programs, whichever folder AppleCat is started in
+- When someone connects to your computer for a file or a direct chat, only the address that the server shows for them is let in
+- Passwords stay out of more places: debug reports, `/connect` in aliases and on keys, what you tell services, and the Up key
+- Programs that AppleCat starts are found only where the system has them
+- Links and pictures that others send can no longer make AppleCat fail, and aren't looked up in the network of your proxy
+- Scripts can't change who gets to see encrypted messages, can't put words of others into commands that `/exec` starts, and are looked at more closely for what they use
+- Files, pictures and texts go only to the site in your settings, and lose more of what is hidden in them, such as a name with the date
+- While Off-the-Record starts, ends or waits for a locked keyring, nothing that you type goes out without encryption or with old keys unless you say so. When a chat was closed on one side, both people are told
+- What AppleCat sends to a bot after joining a channel goes away when you close the channel, and is never sent while no bot is set for it. AppleCat names the commands that closed channels left behind. If one has a password, change it to be safe
+- A network that you added from your bouncer had the commands on connecting, friends and logs of the network that it was added from. AppleCat takes no more of them along, and names those that send the same password on connecting. Take the commands away there and change that password, as another network may have got it
