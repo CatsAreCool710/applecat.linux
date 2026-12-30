@@ -390,6 +390,42 @@ public sealed class SystemTests : IDisposable
     }
 
     [Fact]
+    public void The_desktop_knows_what_each_notification_is_about() => OneThread.Run(async () =>
+    {
+        await using var test = new TestApp();
+        using var bus = new PrivateBus(_folder);
+        await bus.StartAsync();
+        using var desktop = new PrivateBus.Service(bus, "org.freedesktop.Notifications");
+        await desktop.StartAsync();
+        using var notices = new Notifications(bus.Address);
+        var alert = Reaction(test);
+        await notices.ShowAsync(alert with { Kind = AlertKind.PrivateMessage }, false);
+
+        async Task Show(AlertKind kind, bool failed)
+        {
+            var line = new ChatLine(test.App.Wording) { Time = DateTimeOffset.UtcNow, Kind = failed ? LineKind.Error : LineKind.Info, Text = "news" };
+            await notices.ShowAsync(new(kind, test.Network.Server, line, IsSeen: false), false);
+        }
+
+        await Show(AlertKind.Connection, false);
+        await Show(AlertKind.Connection, true);
+        await Show(AlertKind.Error, true);
+        await Show(AlertKind.File, false);
+        await Show(AlertKind.File, true);
+        await Show(AlertKind.Script, false);
+        await notices.TellAsync("AppleCat", "Still running");
+        await Show(AlertKind.Mention, false);
+        await Show(AlertKind.Message, false);
+        await Show(AlertKind.Test, false);
+        await Show(AlertKind.Reaction, false);
+        await Show(AlertKind.Login, false);
+        await Show(AlertKind.Friend, false);
+        await Show(AlertKind.Kick, false);
+        Assert.Equal(["im.received", "network.connected", "network.disconnected", "network.error", "transfer.complete", "transfer.error", null, null,
+            "im.received", "im.received", "im.received", null, null, null, null], desktop.Categories);
+    });
+
+    [Fact]
     public void A_new_desktop_does_not_know_the_old_notification_numbers() => OneThread.Run(async () =>
     {
         await using var test = new TestApp();

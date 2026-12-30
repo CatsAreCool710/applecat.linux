@@ -261,11 +261,19 @@ public sealed class Notifications : IDisposable
         }
 
         // Others write the text, so nothing in it may count as markup.
-        return Write(desktop, title, desktop.HasMarkup ? WebUtility.HtmlEncode(alert.Text) : alert.Text, actions, before, isQuiet);
+        var category = alert.Kind switch
+        {
+            AlertKind.PrivateMessage or AlertKind.Mention or AlertKind.Message or AlertKind.Test => "im.received",
+            AlertKind.Connection => alert.Line.Kind == LineKind.Error ? "network.disconnected" : "network.connected",
+            AlertKind.Error => "network.error",
+            AlertKind.File => alert.Line.Kind == LineKind.Error ? "transfer.error" : "transfer.complete",
+            _ => null,
+        };
+        return Write(desktop, title, desktop.HasMarkup ? WebUtility.HtmlEncode(alert.Text) : alert.Text, actions, before, isQuiet, category);
     }
 
     /// <param name="text">With markup already escaped.</param>
-    private static MessageBuffer Write(Desktop desktop, string title, string text, List<string> actions, uint before, bool isQuiet)
+    private static MessageBuffer Write(Desktop desktop, string title, string text, List<string> actions, uint before, bool isQuiet, string? category = null)
     {
         using var writer = desktop.Bus.GetMessageWriter();
         writer.WriteMethodCallHeader(desktop.Owner, Path, Service, "Notify", "susssasa{sv}i", MessageFlags.None);
@@ -277,10 +285,14 @@ public sealed class Notifications : IDisposable
         writer.WriteArray(actions);
         var hints = new Dictionary<string, VariantValue>
         {
-            ["category"] = "im.received",
             ["desktop-entry"] = Registration.Id,
             ["suppress-sound"] = true,
         };
+        if (category is not null)
+        {
+            hints["category"] = category;
+        }
+
         if (isQuiet)
         {
             hints["urgency"] = (byte)0;

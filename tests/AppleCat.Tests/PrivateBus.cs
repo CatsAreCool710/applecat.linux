@@ -100,6 +100,7 @@ internal sealed class PrivateBus(string folder) : IDisposable
         private uint _next;
 
         public ConcurrentQueue<string> Heard { get; } = [];
+        public ConcurrentQueue<string?> Categories { get; } = [];
         public ConcurrentQueue<uint> Replaced { get; } = [];
         public ConcurrentQueue<uint> Closed { get; } = [];
         public Task? Delay { get; set; }
@@ -151,6 +152,12 @@ internal sealed class PrivateBus(string folder) : IDisposable
                     read.ReadString();
                     var waiting = Delay;
                     Replaced.Enqueue(read.ReadUInt32());
+                    read.ReadString();
+                    read.ReadString();
+                    read.ReadString();
+                    read.ReadArrayOfString();
+                    var hints = read.ReadDictionaryOfStringToVariantValue();
+                    Categories.Enqueue(hints.TryGetValue("category", out var category) ? category.GetString() : null);
                     if (waiting is { } delay)
                     {
                         return new(delay);
