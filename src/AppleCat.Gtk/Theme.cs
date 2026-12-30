@@ -37,7 +37,7 @@ internal sealed partial class Theme
     private readonly bool _wasDark;
 
     /// <summary>Kept until the preferences are used again, since each row asks for them.</summary>
-    private (Preferences Of, RowColors Rows)? _rows;
+    private (Preferences Of, Preferences Shown, RowColors Rows)? _rows;
 
     public Theme(Gdk.Display display)
     {
@@ -63,13 +63,13 @@ internal sealed partial class Theme
     public event Action? PageChanged;
 
     /// <summary>The colors of the windows, for what isn't told by the style sheet.</summary>
-    public static WindowColors ColorsOf(Preferences p) => WindowColors.Of(p, Now?.IsSystemDark == true);
+    public static WindowColors ColorsOf(Preferences p) => WindowColors.Of(Shown(p), Now?.IsSystemDark == true);
 
     /// <summary>One of the colors of chat, for what is on the usual background of a window.</summary>
-    public static Rgb Chat(Preferences p, string name) => ColorsOf(p) is var colors ? ChatColors.Of(p, ChatColors.All.First(c => c.Name == name), colors.IsDark, colors.Selected) : default;
+    public static Rgb Chat(Preferences p, string name) => ChatColors.Of(Shown(p), ChatColors.All.First(c => c.Name == name), ColorsOf(p));
 
     /// <summary>What is new, nicks and networks, in the colors that they have in lists.</summary>
-    public static RowColors RowsOf(Preferences p) => Now is { _rows: { } rows } && rows.Of == p ? rows.Rows : NewRows(p, ColorsOf(p));
+    public static RowColors RowsOf(Preferences p) => Now is { _rows: { } rows } && rows.Of == p ? rows.Rows : NewRows(Shown(p), ColorsOf(p));
 
     /// <summary>The system says that the user wants a dark theme. Null when it doesn't say.</summary>
     public bool? SystemIsDark { get; set; }
@@ -77,8 +77,27 @@ internal sealed partial class Theme
     /// <summary>What to go by where the user goes by the system.</summary>
     public bool IsSystemDark => SystemIsDark ?? _wasDark;
 
+    public bool SystemHighContrast { get; set; }
+
+    /// <summary>The colors in use can differ from those saved. Keep the copy for the many rows that use it.</summary>
+    public static Preferences Shown(Preferences p) => Now is { _rows: { } rows } && rows.Of == p ? rows.Shown : Shown(p, Now?.SystemHighContrast == true);
+
+    internal static Preferences Shown(Preferences p, bool highContrast)
+    {
+        if (!highContrast || p.HasHighContrast)
+        {
+            return p;
+        }
+
+        var shown = new Settings { Preferences = p }.Copy().Preferences;
+        shown.HasHighContrast = true;
+        return shown;
+    }
+
     public void Use(Preferences p)
     {
+        var saved = p;
+        p = Shown(saved, SystemHighContrast);
         var colors = WindowColors.Of(p, IsSystemDark);
         if (Gtk.Settings.GetDefault() is { } settings)
         {
@@ -93,7 +112,7 @@ internal sealed partial class Theme
             }
         }
 
-        _rows = (p, NewRows(p, colors));
+        _rows = (saved, p, NewRows(p, colors));
         _style.LoadFromString(Css(p, colors));
         var page = new PageLook(colors, p.WindowFont, p.TextScale);
         if (page != Page)
@@ -126,17 +145,6 @@ internal sealed partial class Theme
     /// <summary>The user has colors for more than the messages, or wants high contrast.</summary>
     internal static bool Follows(Preferences p) => p.HasHighContrast || p.ColorTheme is not null || ChatColors.Window.Any(c => ChatColors.OwnOf(p, c.Name) is not null);
 
-    /// <summary>
-    /// The background that messages are hardest to read on. What can be read there can be read on the
-    /// others, when a row is selected, shaded or a mention.
-    /// </summary>
-    public static Rgb Hardest(Preferences p, WindowColors colors, bool isMention)
-    {
-        IEnumerable<Rgb> all = [colors.Selected, colors.Back];
-        all = isMention ? all.Append(colors.Mention) : p.ShadesRows ? all.Append(colors.Shade) : all;
-        return all.MinBy(b => ReadableColors.Contrast(b, colors.IsDark ? Rgb.White : Rgb.Black));
-    }
-
     internal static string Css(Preferences p, WindowColors colors)
     {
         var css = new StringBuilder();
@@ -151,6 +159,8 @@ internal sealed partial class Theme
 
         css.Append(MessageCss(p, colors, ".messages"));
         MessagePane.AddStyle(Rule, colors, Hex);
+        Rule("listview row:selected", $"box-shadow: inset 3px 0 0 {Hex(colors.Accent)};");
+        Rule("listview row:selected:dir(rtl)", $"box-shadow: inset -3px 0 0 {Hex(colors.Accent)};");
         AddFrame(Rule, p, colors);
         var attention = Follows(p) ? Hex(colors.Accent) : colors.IsDark ? "#ff9d5c" : "#b34700";
         Rule("listview row:selected", $"background-color: {Hex(colors.Selected)}; color: {Hex(colors.Text)};");
@@ -212,17 +222,14 @@ internal sealed partial class Theme
     {
         var css = new StringBuilder();
         void Rule(string about, string what) => css.Append(about).Append(" { ").Append(what).Append(" }\n");
-        var enough = p.HasHighContrast ? ReadableColors.Strong : ReadableColors.Enough;
-        Rgb Chat(string name, Rgb on) => ChatColors.Of(p, ChatColors.All.First(c => c.Name == name), colors.IsDark, on);
-        var behind = Hardest(p, colors, isMention: false);
+        Rgb Chat(string name) => ChatColors.Of(p, ChatColors.All.First(c => c.Name == name), colors);
         var time = p.HasFullContrast && ChatColors.OwnOf(p, "time") is null ? "text" : "time";
-        Rule($"{where}, {where} listview", $"background-color: {Hex(colors.Back)}; color: {Hex(Chat("text", behind))};");
+        Rule($"{where}, {where} listview", $"background-color: {Hex(colors.Back)}; color: {Hex(Chat("text"))};");
         Rule(where, FontOf(p.Font) + SizeOf(p.MessageSize));
         Rule($"{where} .message", $"padding: {p.Spacing switch { MessageSpacing.Tight => 0, MessageSpacing.Relaxed => 6, _ => 2 }}px 6px;");
         Rule($"{where} .shaded", $"background-color: {Hex(colors.Shade)};");
-        Rule($"{where} .mention", $"background-color: {Hex(colors.Mention)}; color: {Hex(ReadableColors.On(colors.Mention, colors.Text, enough))};");
-        Rule($"{where} .time", $"color: {Hex(Chat(time, behind))};");
-        Rule($"{where} .mention .time", $"color: {Hex(Chat(time, Hardest(p, colors, isMention: true)))};");
+        Rule($"{where} .mention", $"background-color: {Hex(colors.Mention)}; color: {Hex(colors.Text)};");
+        Rule($"{where} .time", $"color: {Hex(Chat(time))};");
         return css.ToString();
     }
 

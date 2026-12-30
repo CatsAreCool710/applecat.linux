@@ -218,6 +218,101 @@ public sealed class DesktopTests
         Assert.Equal(runes, WriteBox.ToRunes(text, letters));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void The_desktop_can_ask_for_high_contrast_and_give_it_back(bool dark)
+    {
+        var saved = new Preferences { Theme = ThemeChoice.System };
+        using var desktop = new DesktopLook();
+        Preferences Shown() => Theme.Shown(saved, desktop.HasHighContrast);
+        Assert.Same(saved, Shown());
+        Assert.True(desktop.Take("contrast", 1u));
+        Assert.False(desktop.Take("contrast", 1u));
+        var shown = Shown();
+        var colors = WindowColors.Of(shown, dark);
+        Assert.True(shown.HasHighContrast);
+        Assert.False(saved.HasHighContrast);
+        Assert.Equal(dark ? Rgb.Black : Rgb.White, colors.Back);
+        Assert.Contains("menubar", Theme.Css(shown, colors), StringComparison.Ordinal);
+        Assert.False(desktop.Take("contrast", "unknown"));
+        Assert.True(desktop.Take("contrast", 0u));
+        Assert.Same(saved, Shown());
+        saved.HasHighContrast = true;
+        Assert.Same(saved, Shown());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void The_selection_has_a_mark_where_the_row_begins(bool dark)
+    {
+        foreach (var p in ColorThemes.Own.Select(t => new Preferences { ColorTheme = t }).Prepend(new Preferences()))
+        {
+            var colors = WindowColors.Of(p, dark);
+            var css = Theme.Css(p, colors);
+            var mark = colors.Accent;
+            var color = $"#{mark.R:x2}{mark.G:x2}{mark.B:x2}";
+            Assert.True(ReadableColors.Contrast(mark, colors.Back) >= ReadableColors.Mark);
+            Assert.True(ReadableColors.Contrast(mark, colors.Selected) >= ReadableColors.Mark);
+            Assert.Contains($"listview row:selected {{ box-shadow: inset 3px 0 0 {color};", css, StringComparison.Ordinal);
+            Assert.Contains($"listview row:selected:dir(rtl) {{ box-shadow: inset -3px 0 0 {color};", css, StringComparison.Ordinal);
+        }
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void Messages_and_frames_stand_out_on_each_row(bool dark, bool strong)
+    {
+        foreach (var p in ColorThemes.Own.Select(t => new Preferences { ColorTheme = t }).Prepend(new Preferences()))
+        {
+            p.HasHighContrast = strong;
+            var c = WindowColors.Of(p, dark);
+            var css = Theme.Css(p, c);
+            var enough = strong ? ReadableColors.Strong : ReadableColors.Enough;
+            var look = new MessageLook(p, c, static _ => null, static (_, _) => false);
+            static string Hex(Rgb color) => $"#{color.R:x2}{color.G:x2}{color.B:x2}";
+            Assert.Contains($".messages .time {{ color: {Hex(look.Composer.Chat("time") ?? c.Text)};", css, StringComparison.Ordinal);
+            if (Theme.Follows(p))
+            {
+                Assert.Contains($"border: 1px solid {Hex(c.Line)};", css, StringComparison.Ordinal);
+                Assert.Contains($"outline: {(strong ? 3 : 2)}px solid {Hex(c.Accent)};", css, StringComparison.Ordinal);
+            }
+
+            Assert.True(ReadableColors.Contrast(c.FoundText, c.Found) >= enough);
+            foreach (var back in new[] { c.Back, c.Selected, c.Mention, c.Shade })
+            {
+                Assert.True(ReadableColors.Contrast(c.Line, back) >= ReadableColors.Mark);
+                Assert.True(ReadableColors.Contrast(c.Accent, back) >= ReadableColors.Mark);
+                Assert.True(ReadableColors.Contrast(c.Dim, back) >= enough);
+                Assert.True(ReadableColors.Contrast(look.Text, back) >= enough);
+                foreach (var color in ChatColors.All)
+                {
+                    var front = look.Composer.Chat(color.Name) ?? c.Text;
+                    Assert.True(ReadableColors.Contrast(front, back) >= enough, $"{p.ColorTheme?.Name} {color.Name}, {front} on {back}");
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void White_text_that_shows_on_gray_is_still_readable_on_white()
+    {
+        var p = new Preferences { Colors = new() { ["background"] = "#FFFFFF", ["window_text"] = "#000000", ["selected"] = "#757575", ["link"] = "#FFFFFF" } };
+        var colors = WindowColors.Of(p, false);
+        var look = new MessageLook(p, colors, static _ => null, static (_, _) => false);
+        var composer = look.Composer;
+        var white = AppleCat.Irc.Text.TextColor.Exact(0xFFFFFF);
+        var front = composer.ForReading(new(Foreground: white)).Front;
+        Assert.True(ReadableColors.Contrast(front!.Value, colors.Back) >= ReadableColors.Enough);
+        Assert.True(ReadableColors.Contrast(composer.Chat("link")!.Value, colors.Back) >= ReadableColors.Enough);
+        var hidden = composer.ForReading(new(Foreground: white, Background: white));
+        Assert.Equal(hidden.Front, hidden.Back);
+    }
+
     [Fact]
     public void A_font_name_cannot_end_its_rule()
     {
@@ -238,13 +333,9 @@ public sealed class DesktopTests
             var colors = WindowColors.Of(preferences, isSystemDark: false);
             Assert.Contains($"menubar, popover > contents", Theme.Css(preferences, colors), StringComparison.Ordinal);
 
-            // What is measured there can be read on each of them.
-            foreach (var isMention in new[] { false, true })
-            {
-                var hardest = Theme.Hardest(preferences, colors, isMention);
-                var on = ReadableColors.On(hardest, colors.Text, ReadableColors.Enough);
-                Assert.All([colors.Back, colors.Selected, hardest], b => Assert.True(ReadableColors.Contrast(b, on) >= ReadableColors.Enough, $"{theme.Name}: {b} {on}"));
-            }
+            // The same text has to show on mentions, shaded and selected rows.
+            var on = ReadableColors.On(colors.Hardest, colors.Text, ReadableColors.Enough);
+            Assert.All([colors.Back, colors.Selected, colors.Mention, colors.Shade], b => Assert.True(ReadableColors.Contrast(b, on) >= ReadableColors.Enough, $"{theme.Name}: {b} {on}"));
         }
     }
 

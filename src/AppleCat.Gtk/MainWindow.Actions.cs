@@ -46,6 +46,7 @@ internal sealed partial class MainWindow
         Waiting = "Show how many wait _on the icon in the dock or panel",
         IconMenu = "the icon",
         Traits = Traits,
+        SystemHighContrast = Main._desktop.HasHighContrast,
         Voice = _speaker.Voices,
         SpeechFields =
         [

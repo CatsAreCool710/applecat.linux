@@ -42,7 +42,7 @@ internal static class NickCards
     private static Rgb? ColorOf(ChatNetwork network, string nick)
     {
         // GTK's own is black that lets a little through, so white behind it makes the lightest there is.
-        var p = network.App.Preferences;
+        var p = Theme.Shown(network.App.Preferences);
         var back = Theme.Follows(p) ? Theme.ColorsOf(p).Back : Rgb.From(0x333333);
         return network.ColorOf(nick) is { } color ? ReadableColors.On(back, color, p.HasHighContrast ? ReadableColors.Strong : ReadableColors.Enough) : null;
     }

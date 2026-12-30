@@ -436,7 +436,8 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
     private MessageLook NewLook()
     {
         var pane = _pane;
-        return new(_app.Preferences, WindowColors.Of(_app.Preferences, _theme.IsSystemDark), line => pane.Shown is null ? null : ChatApp.HomeOf(pane.Shown, line), (target, line) =>
+        var shown = Theme.Shown(_app.Preferences);
+        return new(shown, Theme.ColorsOf(shown), line => pane.Shown is null ? null : ChatApp.HomeOf(pane.Shown, line), (target, line) =>
         {
             var home = pane.Shown is { } shown ? ChatApp.HomeOf(shown, line) : null;
             Widgets.Later(() => _ = RunAsync(_actions.OpenTargetAsync(target, line, home)));
@@ -453,7 +454,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
         _speaker.Use(p);
         Moving.All.Choice = p.Animations;
         EmojiFont.Use(p.ColorsEmoji);
-        _window.Opacity = Theme.OpacityOf(p, _window.GetDisplay());
+        _window.Opacity = Theme.OpacityOf(Theme.Shown(p), _window.GetDisplay());
         InEach(UsePanePreferences);
         _area.Lay();
         _people.Refresh();
@@ -988,10 +989,11 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
         PlaceTabs();
     }
 
-    /// <summary>The desktop is dark or light now, or has another accent color.</summary>
+    /// <summary>The desktop asks for other colors or more contrast.</summary>
     private void UseDesktop()
     {
         _theme.SystemIsDark = _desktop.IsDark;
+        _theme.SystemHighContrast = _desktop.HasHighContrast;
         Accents.System = _desktop.Accent;
         foreach (var window in All)
         {

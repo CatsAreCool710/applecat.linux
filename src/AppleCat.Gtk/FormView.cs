@@ -695,7 +695,7 @@ internal sealed class FormView
         var box = Widgets.Column(0, [.. rows.Select(r => r.Widget)]).Styled(Theme.PreviewClass);
         void Show()
         {
-            var preferences = field.Look;
+            var preferences = Theme.Shown(field.Look);
             var theme = Theme.Now!;
             theme.Preview(preferences);
             look = new(preferences, WindowColors.Of(preferences, theme.IsSystemDark), static _ => null, static (_, _) => true);
@@ -716,7 +716,11 @@ internal sealed class FormView
         var label = Widgets.Text("").Styled("messages").Styled("sample");
         label.Halign = Gtk.Align.Start;
         label.AccessibleRole = Gtk.AccessibleRole.Presentation;
-        void Show() => label.SetMarkup(Markup.Of(field.Pieces(new(field.Look, hasColors: true, WindowColors.Of(field.Look, Theme.Now!.IsSystemDark).Back))));
+        void Show()
+        {
+            var preferences = Theme.Shown(field.Look);
+            label.SetMarkup(Markup.Of(field.Pieces(new(preferences, hasColors: true, Theme.ColorsOf(preferences).Back))));
+        }
         field.Changed += Show;
         Show();
         return label;

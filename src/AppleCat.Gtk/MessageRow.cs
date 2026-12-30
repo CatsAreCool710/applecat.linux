@@ -28,25 +28,21 @@ namespace AppleCat.Desktop;
 /// <param name="Found">What is searched for in the messages now.</param>
 internal sealed record MessageLook(Preferences Preferences, WindowColors Colors, Func<ChatLine, Conversation?> Home, Func<string, ChatLine, bool> Open, Action<LinkPreview>? Enlarge = null, Func<FoundWords?>? Found = null)
 {
-    private readonly LineComposer _usual = Make(Preferences, Colors, Home, Found, isMention: false);
-    private readonly LineComposer _mention = Make(Preferences, Colors, Home, Found, isMention: true);
-
-    private static LineComposer Make(Preferences p, WindowColors colors, Func<ChatLine, Conversation?> home, Func<FoundWords?>? found, bool isMention) => new(p, hasColors: true, Theme.Hardest(p, colors, isMention))
+    /// <summary>Every message can be selected or shaded, as well as being a mention.</summary>
+    public LineComposer Composer { get; } = new(Preferences, hasColors: true, Colors.Hardest)
     {
         HasIcons = true,
         TakesClicks = true,
-        HomeOf = l => home(l)?.Network,
-        Found = found is null ? null : new(found, colors.Found, colors.FoundText),
+        HomeOf = l => Home(l)?.Network,
+        Found = Found is null ? null : new(Found, Colors.Found, Colors.FoundText),
+        Rows = new RowColors(Preferences, Colors, Colors.Mention, Colors.Shade),
     };
 
     /// <summary>For what is on the usual background, and isn't in the list.</summary>
     public LineComposer Written { get; } = new(Preferences, hasColors: true, Colors.Back);
 
-    /// <summary>Mentions have another background, which their colors have to be readable on.</summary>
-    public LineComposer ComposerFor(ChatLine line) => line.IsMention ? _mention : _usual;
-
     /// <summary>The color of plain text in a line.</summary>
-    public Rgb TextOf(ChatLine line) => ChatColors.Of(Preferences, ChatColors.All[0], Colors.IsDark, Theme.Hardest(Preferences, Colors, line.IsMention));
+    public Rgb Text { get; } = ChatColors.Of(Preferences, ChatColors.All[0], Colors);
 
     public ServerRules Rules(ChatLine line) => Home(line)?.Network.Rules ?? ServerRules.Default;
 
@@ -140,7 +136,7 @@ internal sealed class MessageRow : IRow<ChatLine>
         _line = line;
         var look = _look();
         var p = look.Preferences;
-        var (time, head, text) = look.ComposerFor(line).Compose(line, look.Rules(line));
+        var (time, head, text) = look.Composer.Compose(line, look.Rules(line));
         var isGrouped = p.Layout == MessageLayout.Grouped && line.IsChat;
         _whole.Mark("unread", line.Kind == LineKind.NewMessages);
         _whole.Mark("mention", line is { IsMention: true, IsChat: true });
@@ -149,7 +145,7 @@ internal sealed class MessageRow : IRow<ChatLine>
         _avatar.Show(_nick.Label is not null && look.Home(line) is { } home ? home.Network.App.Avatars.Of(home.Network, line.Sender) : default);
 
         // A text here has no room for pictures, so what stands between the words elsewhere goes before them.
-        _icons.Show([.. head.Concat(text).Where(t => t.Icon is not null).Select(t => (t.Icon!, t.Look.Front ?? look.TextOf(line)))]);
+        _icons.Show([.. head.Concat(text).Where(t => t.Icon is not null).Select(t => (t.Icon!, t.Look.Front ?? look.Text))]);
         string Spaced(string markup) => p.LineHeight == 100 ? markup : string.Create(CultureInfo.InvariantCulture, $"<span line_height=\"{p.LineHeight / 100d}\">{markup}</span>");
         _time.SetMarkup(Spaced(Markup.Escape(time)));
         _time.TooltipText = time.Length > 0 ? line.Time.ToLocalTime().ToString("F", CultureInfo.CurrentCulture) : null;
@@ -196,7 +192,7 @@ internal sealed class MessageRow : IRow<ChatLine>
     private void ShowBelow(ChatLine line, MessageLook look)
     {
         RemovePictures();
-        var title = look.ComposerFor(line).TitleBelow(line);
+        var title = look.Composer.TitleBelow(line);
         var most = look.Preferences.LinkPictureWidth;
         var pictures = PicturePages.Below(line).Select(p => (Link: p, Texture: Pictures.ReadBelow(p, most))).Where(p => p.Texture is not null).ToList();
         if (title.Count == 0 && pictures.Count == 0)

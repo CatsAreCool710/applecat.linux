@@ -36,13 +36,16 @@ public sealed class DesktopLook : IDisposable
     /// <summary>True for dark, false for light, and null when the desktop doesn't say.</summary>
     public bool? IsDark { get; private set; }
 
+    /// <summary>The desktop asks for more contrast in all programs.</summary>
+    public bool HasHighContrast { get; private set; }
+
     /// <summary>Null when the desktop has none, or doesn't say.</summary>
     public Rgb? Accent { get; private set; }
 
     /// <summary>One of them is another now. It can come from any thread.</summary>
     public event Action? Changed;
 
-    /// <summary>Asks for both, and hears of changes from then on. Nothing happens where there is nothing to ask.</summary>
+    /// <summary>Asks for all three, and hears of changes from then on. Nothing happens where there is nothing to ask.</summary>
     /// <param name="address">The bus to use instead of the session's, for tests.</param>
     public Task WatchAsync(string? address = null)
     {
@@ -132,21 +135,25 @@ public sealed class DesktopLook : IDisposable
     }
 
     /// <summary>Keeps one of them. True when it is another than before.</summary>
-    private bool Take(string key, VariantValue value)
+    internal bool Take(string key, VariantValue value)
     {
         lock (_lock)
         {
-            var before = (IsDark, Accent);
+            var before = (IsDark, Accent, HasHighContrast);
             if (key == "color-scheme" && value.Type == VariantValueType.UInt32)
             {
                 IsDark = value.GetUInt32() switch { 1 => true, 2 => false, _ => null };
+            }
+            else if (key == "contrast" && value.Type == VariantValueType.UInt32)
+            {
+                HasHighContrast = value.GetUInt32() == 1;
             }
             else if (key == "accent-color" && value is { Type: VariantValueType.Struct, Count: 3 } && value.GetItem(0).Type == VariantValueType.Double)
             {
                 Accent = ColorOf(value.GetItem(0).GetDouble(), value.GetItem(1).GetDouble(), value.GetItem(2).GetDouble());
             }
 
-            return before != (IsDark, Accent);
+            return before != (IsDark, Accent, HasHighContrast);
         }
     }
 }

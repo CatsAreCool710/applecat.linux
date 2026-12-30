@@ -57,7 +57,7 @@ internal static class ThemeExample
         var style = Gtk.CssProvider.New();
         void Show()
         {
-            var preferences = field.Look;
+            var preferences = Theme.Shown(field.Look);
             var colors = WindowColors.Of(preferences, Theme.Now!.IsSystemDark);
             style.LoadFromString(Theme.ExampleCss(preferences, colors, "." + place));
             look = new(preferences, colors, static _ => null, static (_, _) => true);
