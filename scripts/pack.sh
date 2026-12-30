@@ -72,6 +72,7 @@ for name in "$@"; do
             "-p:Version=$version" -p:DebugType=none -p:NuGetLockFilePath=obj/linux.lock.json $quiet
         # Only for tracing .NET itself, with a library that hardly anyone has.
         rm -f "$program/libcoreclrtraceptprovider.so"
+        rm -f "$program/libclrgc.so" "$program/libclrgcexp.so" "$program/libmscordaccore.so" "$program/libmscordbi.so" "$program/createdump"
     fi
 
     # The libraries' own documentation is for those who write programs with them.
@@ -95,9 +96,9 @@ for name in "$@"; do
     find "$folder" -type d -exec chmod 755 {} +
     find "$folder" -type f -exec chmod 644 {} +
     chmod 755 "$program/$name"
-    [ ! -f "$program/createdump" ] || chmod 755 "$program/createdump"
 
     if [ $kind = download ]; then
+        sh scripts/check-download.sh "$program"
         tar -C artifacts --sort=name --owner=0 --group=0 --numeric-owner "--mtime=@$(git log -1 --format=%ct)" \
             -czf "artifacts/release/$name-$version-linux-$processor.tar.gz" "$(basename "$folder")"
         rm -r "${folder:?}"
