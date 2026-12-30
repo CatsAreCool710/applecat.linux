@@ -42,6 +42,10 @@ An alias is a name of your own for one or more commands. AppleCat comes with som
 
 `/exec -o` sends it to the open channel or chat instead, and `/exec -msg ann` to ann. Mistakes that the program writes stay with you either way.
 
+When the program ends, AppleCat tells you how many lines it left out of the message list.
+
+`/exec -window %0` moves the output of program 0 to your current buffer. If you close the buffer, new lines go to the server buffer.
+
 `/exec` by itself lists what is still running, and `/exec -close %0` ends number 0. All of them end when AppleCat closes. Commands run in your own folder, unless `/set exec_folder` says another one. `/set exec_` lists the other settings.
 
 It can do all that you can do on this computer, and doesn't ask first. Only run what you know. If you use `/exec` in an alias, leave out variables with the words of others, such as `$topic`, as the shell would run what they wrote. `/help exec` has all of its options.
