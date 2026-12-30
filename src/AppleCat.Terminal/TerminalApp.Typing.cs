@@ -324,6 +324,11 @@ internal sealed partial class TerminalApp
             return;
         }
 
+        if (IsFull && _splits.Active.Top is not null && Writes == here)
+        {
+            GoToEnd();
+        }
+
         _marksReading = false;
         _typing = TypingState.Done; // The message itself says so.
         _app.WasSent(here, text);

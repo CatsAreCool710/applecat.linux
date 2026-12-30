@@ -30,6 +30,180 @@ public sealed class SplitTests
     private static readonly Paint _paint = new(ColorDepth.None, hasLinks: false);
 
     [Fact]
+    public void A_long_answer_begins_at_the_beginning_and_has_room_for_a_hint() => OneThread.Run(async () =>
+    {
+        await using var t = new TestApp();
+        var pane = new Pane { Shown = t.Network.OpenChat("ann"), Rows = 22 };
+        var frame = new Frame();
+        var screen = new SmallTerminal(80, 24);
+        List<string> Rows(int _) => [.. Enumerable.Range(1, 60).Select(n => $"Row {n}")];
+        void Draw() => screen.Write(frame.Draw([.. TerminalApp.LinesOf(pane, 22, Rows), ""], []));
+        TerminalApp.AfterNote(pane, isAnswer: true, 0, 60);
+        Draw();
+        Assert.Equal("Row 1", screen.Rows[0]);
+        Assert.Equal("39 more rows, Page down goes on", screen.Rows[21]);
+        Assert.True(TerminalApp.Scroll(pane, 21, Rows));
+        Draw();
+        Assert.Equal("Row 22", screen.Rows[0]);
+        Assert.Equal("18 more rows, Page down goes on", screen.Rows[21]);
+        Assert.True(TerminalApp.Scroll(pane, 21, Rows));
+        Draw();
+        Assert.Equal("Row 60", screen.Rows[21]);
+        Assert.Null(pane.Top);
+    });
+
+    [Fact]
+    public void News_preserves_the_place_and_only_an_answer_goes_to_the_end()
+    {
+        var pane = new Pane { Top = (null, 7) };
+        TerminalApp.AfterNote(pane, isAnswer: false, 40, 1);
+        Assert.Equal(7, pane.Top?.Row);
+        TerminalApp.AfterNote(pane, isAnswer: true, 41, 1);
+        Assert.Null(pane.Top);
+    }
+
+    [Fact]
+    public void The_hint_keeps_its_place_and_counts_without_interrupting_each_message() => OneThread.Run(async () =>
+    {
+        await using var t = new TestApp();
+        var pane = new Pane { Shown = t.Network.OpenChat("ann"), Top = (null, 7), Rows = 22 };
+        var clock = new Microsoft.Extensions.Time.Testing.FakeTimeProvider();
+        var frame = new Frame();
+        var screen = new SmallTerminal(80, 24);
+        List<string> Rows(int _) => [.. Enumerable.Range(1, 60).Select(n => $"Row {n}")];
+        string Draw()
+        {
+            screen.Write(frame.Draw([.. TerminalApp.LinesOf(pane, 22, Rows), ""], []));
+            Assert.Equal("Row 8", screen.Rows[0]);
+            return screen.Rows[21];
+        }
+
+        pane.Arrived(clock);
+        Assert.Equal("1 new message below, Ctrl+End goes there", Draw());
+        pane.Arrived(clock);
+        Assert.Equal("1 new message below, Ctrl+End goes there", Draw());
+        clock.Advance(TimeSpan.FromSeconds(10));
+        pane.Arrived(clock);
+        Assert.Equal("3 new messages below, Ctrl+End goes there", Draw());
+        pane.Arrived(clock, "ann: me, have you seen the cats?");
+        Assert.Contains("ann: me, have you seen the cats?", Draw(), StringComparison.Ordinal);
+    });
+
+    [Fact]
+    public void Reading_back_holds_the_first_line_even_in_another_pane() => OneThread.Run(async () =>
+    {
+        await using var t = new TestApp();
+        var splits = new Splits();
+        TerminalApp.FollowPosition(t.App, new StatusWindow(t.App), () => splits, () => true, () => null);
+        var chat = t.App.Current = t.Network.OpenChat("ann");
+        t.App.IsActive = true;
+        var first = splits.Active;
+        first.Shown = chat;
+        t.App.Preferences.ScrollbackLines = 50;
+        void Say(int n) => t.Network.Handle(new AppleCat.Irc.Session.MessageEvent
+        {
+            Sender = new("ann", "u", "host.test"),
+            Text = "hi " + n,
+            Kind = AppleCat.Irc.Session.MessageKind.Message,
+            Conversation = "ann"
+        });
+        for (var n = 0; n < 50; n++)
+        {
+            Say(n);
+        }
+
+        var top = chat.Lines[0];
+        first.Top = (top, 0);
+        var seen = t.App.Sees(chat);
+        Say(50);
+        var unread = chat.Unread;
+        var next = splits.Split(isBeside: false);
+        splits.Active = next;
+        for (var n = 51; n < 60; n++)
+        {
+            Say(n);
+        }
+
+        Assert.Same(top, chat.Lines[0]);
+        Assert.False(seen);
+        Assert.Equal(1, unread);
+        splits.Active = first;
+        first.Top = null;
+        t.App.LookedAgain();
+        Assert.Equal(0, chat.Unread);
+        Say(60);
+        Assert.DoesNotContain(top, chat.Lines);
+    });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_switch_marks_only_the_buffer_whose_end_will_show(bool alreadyShown) => OneThread.Run(async () =>
+    {
+        await using var t = new TestApp();
+        var splits = new Splits();
+        var old = splits.Active;
+        var chat = t.Network.OpenChat("ann");
+        old.Shown = t.App.Current = t.Network.Server;
+        t.App.IsActive = true;
+        if (alreadyShown)
+        {
+            var other = splits.Split(isBeside: false);
+            other.Shown = chat;
+            other.Top = (null, 0);
+            splits.Active = old;
+        }
+        else
+        {
+            old.Top = (null, 0);
+        }
+
+        TerminalApp.FollowPosition(t.App, new StatusWindow(t.App), () => splits, () => true, () => null);
+        t.Network.Handle(new AppleCat.Irc.Session.MessageEvent
+        {
+            Sender = new("ann", "u", "host.test"),
+            Text = "hi",
+            Kind = AppleCat.Irc.Session.MessageKind.Message,
+            Conversation = "ann"
+        });
+        Assert.Equal(1, chat.Unread);
+        // The core checks what is in sight before giving the window the change of buffer.
+        t.App.Current = chat;
+        Assert.Equal(alreadyShown ? 1 : 0, chat.Unread);
+    });
+
+    [Fact]
+    public void A_problem_that_was_not_spoken_leaves_the_place_alone() => OneThread.Run(async () =>
+    {
+        await using var t = new TestApp();
+        t.App.Preferences.Speaks = false;
+        var pane = new Pane { Shown = t.Network.OpenChat("ann"), Top = (null, 4) };
+        var waiting = new List<string>();
+        t.App.Announcer.Answered += waiting.Add;
+        t.App.TellProblem("The text log can't be written");
+        Assert.Single(waiting);
+        TerminalApp.WriteUnsaid(waiting, text => text, (_, answer) => TerminalApp.AfterNote(pane, answer, 10, 1));
+        Assert.Equal(4, pane.Top?.Row);
+        Assert.Empty(waiting);
+    });
+
+    [Fact]
+    public void A_notice_after_a_long_answer_does_not_cut_off_its_start() => OneThread.Run(async () =>
+    {
+        await using var t = new TestApp();
+        var pane = new Pane { Shown = t.Network.OpenChat("ann"), Rows = 22 };
+        var notes = new TerminalApp.Notes();
+        var layout = new LineLayout(t.App.Preferences, _paint, Rgb.Black);
+        List<string> Rows(int _) => notes.Rows(null, layout, 80);
+        int Height() => Rows(0).Count;
+        notes.Add(pane, string.Join('\n', Enumerable.Range(1, 1000).Select(n => $"Row {n}")), true, Height);
+        Assert.Contains("Row 1", TerminalApp.LinesOf(pane, 22, Rows)[0], StringComparison.Ordinal);
+        notes.Add(pane, "A message for you", false, Height);
+        Assert.Contains("Row 1", TerminalApp.LinesOf(pane, 22, Rows)[0], StringComparison.Ordinal);
+        Assert.Equal(1001, Height());
+    });
+
+    [Fact]
     public void The_screen_is_shared_and_given_back()
     {
         var splits = new Splits();

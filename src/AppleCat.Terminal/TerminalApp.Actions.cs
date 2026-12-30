@@ -296,7 +296,7 @@ internal sealed partial class TerminalApp : IClientActions
         AddCommand("mark_all_read", "Mark all as read", "", "/markread all");
         Add("older", "Older messages", "Alt+O", () => _ = WriteEarlierAsync(_shown!), () => _shown is not null);
         AddCommand("say_lag", "Lag", "", "/lag");
-        Add("status", "Status", "Alt+S", () => Tell(WhereText()));
+        Add("status", "Status", "Alt+S", TellStatus);
         Add("status_bar", "Status bar on or off", "", () => ShowStatusBar(!ShowsBar));
         AddLooks();
         Add("repeat", "Repeat last speech", "F12", _app.Announcer.Repeat);
@@ -394,6 +394,20 @@ internal sealed partial class TerminalApp : IClientActions
         Readline.Insert(text);
         _questions.Follow();
         Readline.Draw();
+    }
+
+    private void TellStatus()
+    {
+        if (IsFull && _splits.Active.Top is not null)
+        {
+            var text = $"{MoreOf(_splits.Active)}. {WhereText()}";
+            _splits.Active.Notice = text;
+            SpeakRead(text);
+        }
+        else
+        {
+            Tell(WhereText());
+        }
     }
 
     private string WhereText() => SpokenOf(_shown!)

@@ -74,13 +74,15 @@ public sealed class Outside : IDisposable
         Player.Dispose();
     }
 
+    internal static bool IsOpen(ChatApp app, Alert alert) => alert.Kind != AlertKind.Test && app.Sees(alert.Conversation);
+
     private void OnAlert(Alert alert)
     {
         var p = _app.Preferences;
 
         // The user waits for a test, wherever they are.
         var isTest = alert.Kind == AlertKind.Test;
-        var isOpen = !isTest && _app.IsAt(alert.Conversation);
+        var isOpen = IsOpen(_app, alert);
         var (ways, isQuiet) = _delivery.Take(alert, isOpen, p.NotifiesInFront, p.PopsUpSpoken || isTest);
         if (isTest && _delivery.HadNoWay)
         {

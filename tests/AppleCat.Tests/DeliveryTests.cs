@@ -60,6 +60,25 @@ public sealed class DeliveryTests : IDisposable
     });
 
     [Fact]
+    public Task A_mention_below_the_screen_can_be_a_notification() => With(isHere: false, async (delivery, _) =>
+    {
+        await using var t = new TestApp();
+        var where = t.App.Current = t.Network.OpenChat("ann");
+        t.App.IsActive = true;
+        var splits = new AppleCat.Terminal.Splits();
+        TerminalApp.FollowPosition(t.App, new StatusWindow(t.App), () => splits, () => true, () => null);
+        splits.Active.Shown = where;
+        splits.Active.Top = (null, 2);
+        delivery.Place = Place.Here;
+        delivery.Chosen = new Dictionary<Place, NotifyWays?> { [Place.Here] = NotifyWays.Terminal };
+        var alert = new Alert(AlertKind.Mention, where, Line(Levels.Public, isMention: true), false);
+        NotifyWays Take() => delivery.Take(alert, Outside.IsOpen(t.App, alert), true, false).Ways;
+        Assert.Equal(NotifyWays.Terminal, Take());
+        splits.Active.Top = null;
+        Assert.Equal(NotifyWays.None, Take());
+    });
+
+    [Fact]
     public Task A_message_is_heard_once() => With(isHere: true, async (delivery, stand) =>
     {
         await using var app = new TestApp();

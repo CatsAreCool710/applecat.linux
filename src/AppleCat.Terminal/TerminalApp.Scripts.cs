@@ -219,7 +219,7 @@ internal sealed partial class TerminalApp
             await _loop.YieldAsync();
             while (!closing.IsCancellationRequested)
             {
-                WriteChanges();
+                WriteChanges(isAnswer: true);
                 var all = Buttons();
                 var written = (await _questions.AnswerAsync(
                     $"{screen.Title}\n{Choices(all.Select(b => b.Title))}{(all.Count > 0 ? "\n" : "")}Type {(all.Count > 0 ? "the number of a button, " : "")}? to see all of it, or press Enter to close it.",
@@ -267,17 +267,17 @@ internal sealed partial class TerminalApp
                 isWaiting = false;
                 if (screen.IsOpen)
                 {
-                    WriteChanges();
+                    WriteChanges(isAnswer: false);
                 }
             }
         }
 
         // One that was just said is on the screen already.
-        void WriteChanges()
+        void WriteChanges(bool isAnswer)
         {
             foreach (var part in screen.Parts.Where(p => p.Whole.Length > 0 && before.Find(b => b.Key == p.Key)?.Whole != p.Whole && !(p.IsLive && p.Text == _said)))
             {
-                Write(part.Whole);
+                Write(part.Whole, isAnswer);
             }
 
             before = [.. screen.Parts];

@@ -125,6 +125,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         _detached = new(_app);
         _app.IsActive = true;
         _app.Client = this;
+        FollowPosition(_app, _status, () => _splits, () => IsFull, () => _reading);
         _app.MayOpen = () => !_questions.IsAsking && _questions.Written.Trim().Length == 0;
         _app.PropertyChanged += (_, e) =>
         {
@@ -145,7 +146,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         _app.WhoisArrived += (network, whois) => Tell(string.Join('\n', network.DescribeWhois(whois)));
         _app.WindowAsked += OnWindowAsked;
         _app.LineAsked += (where, line) => _ = ShowFromAsync(where, line);
-        _app.RawLine += (network, line) => Write($"{network.Title} {(line.IsFromServer ? "received" : "sent")}: {line.Line}");
+        _app.RawLine += (network, line) => Write($"{network.Title} {(line.IsFromServer ? "received" : "sent")}: {line.Line}", isAnswer: false);
         _app.CertificateAsked += question =>
         {
             _certificates.Enqueue(question);
@@ -159,7 +160,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
                 TakeWaiting();
             }
         };
-        _app.Failed += e => Tell("Something went wrong: " + e.Message);
+        _app.Failed += e => Tell("Something went wrong: " + e.Message, isAnswer: false);
         _app.Announcer.Answered += _unsaid.Add;
 
         _input.Asking = () => _questions.IsAsking;
@@ -369,17 +370,22 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
 
         // The list of colors is said with its codes.
         text = FormattedText.Strip(text);
-        if (_unsaid.Count > 0)
-        {
-            // It comes right after it was announced, and is written from here.
-            _unsaid.RemoveAt(_unsaid.Count - 1);
-        }
-
         if (_isLoading)
         {
             // Such as who is in a channel that was just joined. Its lines come first.
             _saidMeanwhile.Add((text, interrupts, about));
             return;
+        }
+
+        var isAnswer = _unsaid.Count > 0 && interrupts;
+        if (isAnswer)
+        {
+            _unsaid.RemoveAt(_unsaid.Count - 1);
+        }
+        else if (_unsaid.Count > 0 && _unsaid[^1] == text)
+        {
+            // A problem, which can arise on its own.
+            _unsaid.RemoveAt(_unsaid.Count - 1);
         }
 
         if (about is null && !interrupts && TakesTyping(text))
@@ -392,11 +398,11 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
             : !interrupts && (_shown?.Lines.Contains(about) == true || _group?.Known.Contains(about) == true) ? "" : text;
         if (rest.Length > 0)
         {
-            Write(rest);
+            Write(rest, isAnswer, about is not null && ForUser(about));
         }
 
         _said = text;
-        if (!isTold)
+        if (!isTold && (!IsFull || _splits.Active.Top is null || interrupts || about is not null && ForUser(about) || !IsRead))
         {
             Speak(text, interrupts);
         }
@@ -412,12 +418,18 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
             return;
         }
 
-        foreach (var text in _unsaid.Select(Rest).Where(t => t.Length > 0).ToList())
+        WriteUnsaid(_unsaid, Rest, (text, isAnswer) => Write(text, isAnswer));
+    }
+
+    internal static void WriteUnsaid(List<string> unsaid, Func<string, string> rest, Action<string, bool> write)
+    {
+        foreach (var text in unsaid.Select(rest).Where(t => t.Length > 0).ToList())
         {
-            Write(text);
+            // Problems can come from elsewhere while speech is off.
+            write(text, false);
         }
 
-        _unsaid.Clear();
+        unsaid.Clear();
     }
 
     /// <summary>What of an answer isn't there yet as a line of its own.</summary>
@@ -493,32 +505,32 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
     }
 
     /// <summary>Something to know at once, whatever is on or off.</summary>
-    private void Tell(string text)
+    private void Tell(string text, bool isAnswer = true)
     {
         if (_isHushed)
         {
             return;
         }
 
-        Write(text);
+        Write(text, isAnswer, urgent: !isAnswer);
         Speak(text, interrupts: true);
     }
 
-    private void Write(string text)
+    private void Write(string text, bool isAnswer = true, bool urgent = false)
     {
         if (_isHushed)
         {
+            return;
+        }
+
+        if (IsFull)
+        {
+            Note(text, isAnswer, urgent);
             return;
         }
 
         foreach (var line in text.Split('\n'))
         {
-            if (IsFull)
-            {
-                Note(line.TrimEnd('\r'));
-                continue;
-            }
-
             _display.Add(_layout.Rows(line.TrimEnd('\r'), _display.Width));
         }
     }
@@ -529,7 +541,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
     /// </summary>
     private void Speak(string text, bool interrupts)
     {
-        if ((!IsRead || IsLeftOut) && _readers.Say(text, interrupts))
+        if ((!IsRead || IsLeftOut || (IsFull && _splits.Active.Top is not null && !_readers.IsFenrir)) && _readers.Say(text, interrupts))
         {
             return;
         }
@@ -585,6 +597,16 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         _voice.Say(text, interrupts);
     }
 
+    private static bool ForUser(ChatLine line) => line.IsChat && (line.IsMention || line.IsPrivateInChannel || (line.Level & (Levels.Msgs | Levels.DccMsgs)) != Levels.None);
+
+    private void Arrived(Pane pane, string urgent)
+    {
+        if (pane.Arrived(_app.Clock, urgent) && IsRead && urgent.Length == 0 && _app.Preferences.Speaks)
+        {
+            Speak(pane.Notice, interrupts: false);
+        }
+    }
+
     private void WriteLine(ChatLine line)
     {
         if (_shown is null)
@@ -595,6 +617,11 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         if (IsFull)
         {
             // It is drawn with all the others.
+            if (!line.IsHistory && !line.IsOwn && line.Kind != LineKind.NewMessages && _splits.Active.Top is not null)
+            {
+                Arrived(_splits.Active, ForUser(line) ? $"{line.Sender}: {line.ShownPlainText}" : "");
+            }
+
             _justWritten.Add((line, Stopwatch.GetTimestamp()));
             return;
         }
@@ -680,7 +707,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         if (!alert.IsSeen && !_app.IsAt(alert.Conversation) && alert.Kind is AlertKind.Mention or AlertKind.PrivateMessage
             && !(_app.Preferences.Speaks && _app.Preferences.SpeaksInBackground))
         {
-            Write($"{alert.Title}: {alert.Line.ShownPlainText}");
+            Write($"{alert.Title}: {alert.Line.ShownPlainText}", isAnswer: false, urgent: true);
         }
     }
 
@@ -798,6 +825,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         }
 
         _shown = next;
+        _reading = null;
         if (IsFull)
         {
             Place(next);
@@ -1147,7 +1175,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
     private void OnFailed(Exception e)
     {
         ErrorLog.Write(e);
-        Tell("Something went wrong: " + e.Message);
+        Tell("Something went wrong: " + e.Message, isAnswer: false);
     }
 
     // ---- Questions from the core.
