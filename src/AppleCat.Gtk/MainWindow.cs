@@ -213,6 +213,8 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
         _box.View.GrabFocus();
         _ = _speaker.WatchAsync();
         _ = _tray!.WatchAsync();
+        _ = CheckLinksAsync();
+        _ = _outside.Player.DevicesAsync();
         ShowWaiting();
         GLib.Functions.TimeoutAddSeconds(GLib.Constants.PRIORITY_DEFAULT, 1, () =>
         {

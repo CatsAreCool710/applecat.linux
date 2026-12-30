@@ -30,6 +30,43 @@ public static class Programs
     public static string? Find(string name) => (Environment.GetEnvironmentVariable("PATH") ?? "").Split(':', StringSplitOptions.RemoveEmptyEntries)
         .Select(folder => Path.Combine(folder, name)).FirstOrDefault(File.Exists);
 
+    /// <summary>Asks a desktop program a question. It may be missing, busy or no longer runnable.</summary>
+    internal static async Task<string?> AskAsync(string path, int seconds, params string[] arguments)
+    {
+        try
+        {
+            using var process = Process.Start(new ProcessStartInfo(path, arguments)
+            {
+                RedirectStandardInput = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+            });
+            if (process is null)
+            {
+                return null;
+            }
+
+            process.StandardInput.Close();
+            var answer = process.StandardOutput.ReadToEndAsync();
+            var errors = process.StandardError.BaseStream.CopyToAsync(Stream.Null);
+            try
+            {
+                await Task.WhenAll(process.WaitForExitAsync(), answer, errors).WaitAsync(TimeSpan.FromSeconds(seconds)).ConfigureAwait(false);
+                return process.ExitCode == 0 ? await answer.ConfigureAwait(false) : null;
+            }
+            catch (TimeoutException)
+            {
+                process.Kill();
+                return null;
+            }
+        }
+        catch (Exception e) when (e is Win32Exception or IOException or InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>Opens a web address in the browser. Nothing else, whatever it says. Gives what went wrong, or null.</summary>
     public static string? Browse(string target) => !Links.IsSafe(target) ? "That link can't be opened" : Open(target);
 

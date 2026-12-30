@@ -27,7 +27,10 @@ namespace AppleCat.Forms;
 /// <summary>Something that the system remembers, and not our settings, such as starting when the user logs in.</summary>
 /// <param name="Id">What it is called for commands and keys. That is saved, so it has to stay.</param>
 /// <param name="Write">Gives what went wrong, or null.</param>
-public sealed record SystemSwitch(string Id, string Label, Func<bool> Read, Func<bool, string?> Write);
+public sealed record SystemSwitch(string Id, string Label, Func<bool> Read, Func<bool, string?> Write)
+{
+    public Task<bool?>? Looking { get; init; }
+}
 
 /// <summary>A setting that only this system has.</summary>
 /// <param name="Choices">What its choices are called here, in their order. Empty when it is a text.</param>
@@ -68,6 +71,7 @@ public sealed record SettingsHost(ChatApp App, IReadOnlyList<AppAction> Actions)
 
     /// <summary>What can play sounds, by name. Null when only the system decides that.</summary>
     public IReadOnlyList<string>? Devices { get; init; }
+    public Task<IReadOnlyList<string>?>? MoreDevices { get; init; }
 
     /// <summary>What only this system has for speech.</summary>
     public IReadOnlyList<SystemField> SpeechFields { get; init; } = [];
@@ -506,7 +510,7 @@ public sealed class SettingsPages
         f.Text("Al_ternate nicks, for networks without their own", _p.AlternateNicks, v => _p.AlternateNicks = string.Join(' ', v.Split([' ', ','], StringSplitOptions.RemoveEmptyEntries)));
         f.Check("_Ask before exiting while connected", _p.AsksBeforeExit, v => _p.AsksBeforeExit = v);
         f.Check("Keep the co_mputer awake while connected", _p.KeepsAwake, v => _p.KeepsAwake = v);
-        System(f, _host, _problems);
+        System(f, _host, _problems, () => _pages.IsClosed);
         return f;
     }
 
@@ -609,18 +613,37 @@ public sealed class SettingsPages
     }
 
     /// <summary>What the system remembers. It is only touched when it was changed.</summary>
-    private static void System(Form f, SettingsHost host, List<string> problems)
+    private static void System(Form f, SettingsHost host, List<string> problems, Func<bool> closed)
     {
         foreach (var one in host.Switches)
         {
             var value = one.Read();
-            f.Check(one.Label, value, v =>
+            var field = f.Check(one.Label, value, v =>
             {
                 if (v != value && one.Write(v) is { } problem)
                 {
                     problems.Add(problem);
                 }
             });
+            if (one.Looking is { } asking)
+            {
+                field.IsEnabled = false;
+                _ = FillAsync(asking);
+            }
+
+            async Task FillAsync(Task<bool?> pending)
+            {
+                var answer = await pending;
+                if (!closed())
+                {
+                    if (answer.HasValue && field.Value == value)
+                    {
+                        field.Value = value = answer.Value;
+                    }
+
+                    field.IsEnabled = true;
+                }
+            }
         }
     }
 
@@ -1545,9 +1568,33 @@ public sealed class SettingsPages
         f.Check("Play sounds of _joins, parts and quits that aren't shown", _p.SoundsHiddenEvents, v => _p.SoundsHiddenEvents = v);
         if (_host.Devices is { } devices)
         {
-            // One that isn't here now stays: it may be plugged in later.
-            string[] all = ["The system's usual one", .. devices.Append(_p.SoundDevice).Where(d => d.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)];
-            f.Choice("Play sounds _on", all, Math.Max(0, Array.FindIndex(all, 1, d => d.Equals(_p.SoundDevice, StringComparison.OrdinalIgnoreCase))), v => _p.SoundDevice = v == 0 ? "" : all[v]);
+            // Keep the actual names separately. "Not connected" isn't part of a saved name.
+            static string[] With(IReadOnlyList<string> devices, string saved, string chosen) =>
+                ["", .. devices.Append(saved).Append(chosen).Where(d => d.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)];
+
+            var all = With(devices, _p.SoundDevice, "");
+            static string[] Labels(string[] names, int available) =>
+                ["The system's usual one", .. names.Skip(1).Select((n, at) => at < available ? n : $"{n} (not connected)")];
+            var field = f.Choice("Play sounds _on", Labels(all, all.Length), Array.FindIndex(all, d => d.Equals(_p.SoundDevice, StringComparison.OrdinalIgnoreCase)), v => _p.SoundDevice = all[v]);
+            if (_host.MoreDevices is { } more)
+            {
+                field.IsEnabled = false;
+                var looking = f.Note("Looking for devices");
+                _ = FillAsync(more, looking);
+            }
+
+            async Task FillAsync(Task<IReadOnlyList<string>?> pending, NoteField looking)
+            {
+                var connected = await pending ?? [];
+                if (!_pages.IsClosed)
+                {
+                    var picked = all[field.Value];
+                    all = With(connected, _p.SoundDevice, picked);
+                    field.Fill(Labels(all, connected.Count), Array.FindIndex(all, d => d.Equals(picked, StringComparison.OrdinalIgnoreCase)));
+                    field.IsEnabled = true;
+                    looking.IsShown = false;
+                }
+            }
         }
 
         AddOfSystem(f, _host.SoundFields);
@@ -2397,7 +2444,8 @@ public sealed class SettingsPages
         ArgumentNullException.ThrowIfNull(dialogs);
         var (app, p) = (host.App, host.App.Preferences);
         var problems = new List<string>();
-        return Pages.Of("Set up AppleCat", f =>
+        Pages? pages = null;
+        return pages = Pages.Of("Set up AppleCat", f =>
         {
             f.Text("_Nick", app.UsualNick, v =>
             {
@@ -2452,7 +2500,7 @@ public sealed class SettingsPages
                 f.Check($"_Keep running in the {tray} when closed", p.KeepsRunning, v => p.KeepsRunning = v);
             }
 
-            System(f, host, problems);
+            System(f, host, problems, () => pages?.IsClosed == true);
         }, problems: problems);
     }
 }

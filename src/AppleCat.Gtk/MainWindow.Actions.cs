@@ -28,12 +28,15 @@ internal sealed partial class MainWindow
     public WindowTraits Traits => WindowTraits.ThickFocus | WindowTraits.LargeTargets | WindowTraits.Frame | WindowTraits.Card
         | (Theme.HasTitleBar(Main._window) ? WindowTraits.TitleBar : 0) | (_window.GetDisplay().IsComposited() ? WindowTraits.SeeThrough : 0);
 
+    public Func<string?> MissingDevice => _outside.Player.TakeMissingDevice;
+
     public SettingsHost Host => new(_app, _actions.All)
     {
         Menus = _actions.Menus,
         Play = (sound, files, volume) => _outside.Player.Play(sound, files, volume),
         WhyNotSound = file => File.Exists(file) ? _outside.Player.Problem : "There is no such file",
-        Devices = _outside.Player.Devices(),
+        Devices = _outside.Player.KnownDevices,
+        MoreDevices = _outside.Player.DevicesAsync(),
         Fonts = Fonts(),
         HasSpelling = true,
         SpellingProblem = _speller.Problem,
@@ -63,7 +66,7 @@ internal sealed partial class MainWindow
             new("The notifications of the desktop receive", LinuxSettings.Desktop, "What is chosen above", "Every message for you", "Nothing"),
         ],
         SoundFields = [new("Play sounds w_ith", LinuxSettings.Sounds, "Whatever works", "PipeWire", "PulseAudio", "ALSA")],
-        Switches = Switches,
+        Switches = [.. Switches.Select(s => s.Id == "open_irc_links" ? s with { Looking = Main.CheckLinksAsync() } : s)],
     };
 
     /// <summary>What a message for the user can go through, in the order of the setting.</summary>
@@ -75,9 +78,35 @@ internal sealed partial class MainWindow
     public IReadOnlyList<SystemSwitch> Switches => _switches.Length > 0 ? _switches : _switches =
     [
         new("start_at_login", "_Start AppleCat when I log in", () => Registration.StartsAtLogin, isOn => Registration.SetStartsAtLogin(isOn, Start.Unusual(_folder))),
-        new("open_irc_links", "Open irc: _links in AppleCat", () => Registration.OpensLinks(Start.Unusual(_folder)),
-            isOn => isOn ? Registration.OpenLinks(Start.Unusual(_folder)) : "Choose another program for irc: links in the settings of your desktop"),
+        new("open_irc_links", "Open irc: _links in AppleCat", () => Main._opensLinks, Main.OpenLinks),
     ];
+
+    private bool _opensLinks;
+    private int _askedLinks;
+
+    private async Task<bool?> CheckLinksAsync()
+    {
+        var asked = ++_askedLinks;
+        if (await Registration.OpensLinksAsync(Start.Unusual(_folder)) is { } answer && asked == _askedLinks)
+        {
+            _opensLinks = answer;
+            return answer;
+        }
+
+        return null;
+    }
+
+    private string? OpenLinks(bool on)
+    {
+        _askedLinks++;
+        var result = on ? Registration.OpenLinks(Start.Unusual(_folder)) : "Choose another program for irc: links in the settings of your desktop";
+        if (result is null)
+        {
+            _opensLinks = on;
+        }
+
+        return result;
+    }
 
     public bool IsOwnWindow => _main is not null;
 

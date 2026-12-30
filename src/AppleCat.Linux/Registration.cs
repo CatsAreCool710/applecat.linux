@@ -15,7 +15,6 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-using System.Diagnostics;
 using AppleCat.Core;
 
 namespace AppleCat.Linux;
@@ -95,6 +94,32 @@ public static class Registration
     public static bool OpensLinks(string? folder = null) =>
         _kinds.All(k => Ask("query", "default", k)?.Trim() == LinksName(folder)) && (folder is null || (File.Exists(LinksFile(folder)) && File.ReadAllText(LinksFile(folder)) == LinksEntry(folder)));
 
+    /// <summary>Asks away from the window, which can already be shown.</summary>
+    public static Task<bool?> OpensLinksAsync(string? folder = null) => Task.Run<bool?>(() =>
+    {
+        try
+        {
+            foreach (var kind in _kinds)
+            {
+                if (Ask("query", "default", kind) is not { } answer)
+                {
+                    return null;
+                }
+
+                if (answer.Trim() != LinksName(folder))
+                {
+                    return false;
+                }
+            }
+
+            return folder is null || (File.Exists(LinksFile(folder)) && File.ReadAllText(LinksFile(folder)) == LinksEntry(folder));
+        }
+        catch (Exception e) when (e is UnauthorizedAccessException or IOException)
+        {
+            return null;
+        }
+    });
+
     /// <summary>Lets AppleCat open irc: links. Which program does it otherwise is chosen in the system's settings.</summary>
     /// <param name="folder">The folder with the data, when it isn't the usual one.</param>
     public static string? OpenLinks(string? folder = null)
@@ -157,20 +182,8 @@ public static class Registration
         Environment.GetEnvironmentVariable(variable) is { } set && Path.IsPathFullyQualified(set) ? set : Path.Combine(Home, usual);
 
     /// <summary>Asks xdg-mime, and gives what it wrote, or null when it failed.</summary>
-    private static string? Ask(params string[] arguments)
-    {
-        if (Programs.Find("xdg-mime") is not { } program)
-        {
-            return null;
-        }
+    private static string? Ask(params string[] arguments) =>
+        Programs.Find("xdg-mime") is { } program ? AskAsync(program, arguments).GetAwaiter().GetResult() : null;
 
-        using var asked = Process.Start(new ProcessStartInfo(program, arguments) { RedirectStandardOutput = true, RedirectStandardError = true });
-        if (asked is null || !asked.WaitForExit(TimeSpan.FromSeconds(5)))
-        {
-            asked?.Kill();
-            return null;
-        }
-
-        return asked.ExitCode == 0 ? asked.StandardOutput.ReadToEnd() : null;
-    }
+    internal static Task<string?> AskAsync(string program, params string[] arguments) => Programs.AskAsync(program, 5, arguments);
 }

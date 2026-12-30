@@ -32,6 +32,8 @@ Only mentions from a channel that isn't open are spoken, unless you ask for more
 
 More than 70 events have a sound. `/set sounds off` turns all of them off, and `/set sound_volume 30` changes how loud they are. Sounds come through PipeWire, PulseAudio or ALSA, whichever works. `/set sound_system` chooses one, and `/set sound_device` the device by its name.
 
+If that device is missing, Alt+S tells you once. Sounds can go to the usual device until yours is back. AppleCat checks again when a sound plays, at most once every five seconds.
+
 - `/set sound.join off` turns off one event, and `/set sound_file.join ~/Sounds/door.wav` gives it a file of your own.
 - `/set sound.switched_private on` turns on one for going to a private chat, `sound.switched_channel` is for a channel, and `sound.switched_back` for going back to where you were with Alt+Z or Alt+Q. They are off at first. `sound.switched` is for any other buffer, and plays for those three as well when you turn only that one on.
 - `/soundprofile` lists the profiles, which say what is on: Default, Essentials, Conversations, Channels, Comings and goings, or Everything. `/soundprofile Essentials` uses one, and `/soundprofile save Night` keeps what is on now as your own.

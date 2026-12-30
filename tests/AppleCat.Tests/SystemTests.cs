@@ -367,6 +367,92 @@ public sealed class SystemTests : IDisposable
     }
 
     [Fact]
+    public async Task A_program_that_cannot_be_started_leaves_the_link_choice_unknown()
+    {
+        var file = Path.Combine(_folder, "xdg-mime");
+        File.WriteAllText(file, "Not executable");
+        Assert.Null(await Registration.AskAsync(file, "query", "default", "x-scheme-handler/irc"));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Asking_about_devices_and_links_does_not_wait_for_a_busy_program(bool devices)
+    {
+        if (!OperatingSystem.IsLinux())
+        {
+            return;
+        }
+
+        var program = Path.Combine(_folder, devices ? "pactl" : "xdg-mime");
+        File.WriteAllText(program, "#!/bin/sh\nexec /bin/sleep 10\n");
+        File.SetUnixFileMode(program, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        var started = System.Diagnostics.Stopwatch.StartNew();
+        Task ask = devices ? SoundPlayer.AskAsync(program) : Registration.AskAsync(program, "query", "default", "x-scheme-handler/irc");
+        var delay = started.Elapsed;
+        await ask.WaitAsync(TimeSpan.FromSeconds(7), TestContext.Current.CancellationToken);
+        Assert.True(delay < TimeSpan.FromMilliseconds(200), delay.ToString());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_headset_can_be_connected_after_the_first_sound(bool empty)
+    {
+        var clock = new Microsoft.Extensions.Time.Testing.FakeTimeProvider();
+        var plays = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        var reads = 0;
+        using var player = new SoundPlayer
+        {
+            Through = SoundSystem.PulseAudio,
+            Device = "Headset",
+            Clock = clock,
+            List = _ => ++reads > 1 ? [("Headset", "usb")] : empty ? [] : [("Desk", "default")],
+            PlayOn = plays.Enqueue,
+        };
+        var file = Path.Combine(_folder, "sound");
+        File.WriteAllText(file, "");
+        player.Play(file, 50);
+        await player.FinishAsync();
+        Assert.Equal("Headset is not connected", player.TakeMissingDevice());
+        Assert.Null(player.TakeMissingDevice());
+        clock.Advance(TimeSpan.FromSeconds(4));
+        player.Play(file, 50);
+        await player.FinishAsync();
+        Assert.Equal(1, reads);
+        Assert.Null(player.TakeMissingDevice());
+        clock.Advance(TimeSpan.FromSeconds(1));
+        player.Play(file, 50);
+        await player.FinishAsync();
+        Assert.Equal(["", "", "usb"], plays);
+        Assert.Null(player.TakeMissingDevice());
+        Assert.Equal(2, reads);
+    }
+
+    [Fact]
+    public async Task Switching_between_PulseAudio_and_PipeWire_keeps_the_same_headset()
+    {
+        var plays = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        using var player = new SoundPlayer
+        {
+            Through = SoundSystem.PulseAudio,
+            Device = "Headset",
+            Clock = new Microsoft.Extensions.Time.Testing.FakeTimeProvider(),
+            List = _ => [("Headset", "usb")],
+            PlayOn = plays.Enqueue,
+        };
+        var file = Path.Combine(_folder, "sound");
+        File.WriteAllText(file, "");
+        player.Play(file, 50);
+        await player.FinishAsync();
+        player.Through = SoundSystem.PipeWire;
+        player.Play(file, 50);
+        await player.FinishAsync();
+        Assert.Equal(["usb", "usb"], plays);
+        Assert.Null(player.TakeMissingDevice());
+    }
+
+    [Fact]
     public void A_sound_is_played_as_loud_as_asked()
     {
         Assert.SkipUnless(Sox.Problem is null && File.Exists("/usr/share/alsa/alsa.conf"), "libsox or ALSA isn't here");
