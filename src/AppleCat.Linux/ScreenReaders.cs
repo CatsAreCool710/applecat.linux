@@ -102,7 +102,7 @@ public sealed class ScreenReaders : IDisposable
     public Place Place { get; private set; }
 
     /// <summary>A console with text is in front, as far as that is known.</summary>
-    public bool IsOnText => !IsRemote && (_seat.IsText ?? _isOnConsole);
+    public bool IsOnText => !IsRemote && !(Place == Place.Here && _fenrir.IsHere) && (_seat.IsText ?? _isOnConsole);
 
     /// <summary>The user is at another computer, so the console of this one says nothing about them.</summary>
     public bool IsRemote { get; set; }
@@ -128,13 +128,14 @@ public sealed class ScreenReaders : IDisposable
     public void LookFrom(Place place, uint window = 0, IReadOnlySet<int>? programs = null)
     {
         Place = place;
-        _fenrir.Aim(IsOnText, window, programs ?? new HashSet<int>());
+        _fenrir.Find(window, programs ?? new HashSet<int>());
+        _fenrir.Aim(IsOnText);
     }
 
     /// <summary>Those that were found, in words, or nothing.</summary>
     public string Found => string.Join(" and ", new[]
     {
-        _desktop.Has(SpeechThrough.Orca) ? "Orca" : "", _desktop.Has(SpeechThrough.Cthulhu) ? "Cthulhu" : "",
+        _desktop.Which is SpeechThrough.Orca or SpeechThrough.Cthulhu ? _desktop.Which.ToString() : "",
         !_desktop.IsThere && _desktop.IsReaderOn ? "one of the desktop that takes no text from programs" : "",
         !_fenrir.IsThere ? "" : _fenrir.IsHere ? "Fenrir in this terminal" : "Fenrir on the console",
     }.Where(n => n.Length > 0));
@@ -184,11 +185,14 @@ public sealed class ScreenReaders : IDisposable
 
     private IEnumerable<SpeechThrough> Of(SpeechThrough through) => through switch
     {
-        SpeechThrough.Auto when IsOnText || (Place == Place.Window && _fenrir.IsHere) => There(SpeechThrough.Fenrir, _desktop.Which),
+        SpeechThrough.Auto when IsFenrirHeard(IsOnText, _fenrir.IsHere, Place) => There(SpeechThrough.Fenrir, _desktop.Which),
         SpeechThrough.Auto => There(_desktop.Which, SpeechThrough.Fenrir),
         SpeechThrough.None => [],
         var one => There(one),
     };
+
+    /// <summary>Fenrir is the one that the user hears: on a console, and in the terminal that it reads, whatever else runs on the desktop.</summary>
+    internal static bool IsFenrirHeard(bool isOnText, bool isHere, Place place) => isOnText || (isHere && (place is Place.Here or Place.Window));
 
     private IEnumerable<SpeechThrough> There(params SpeechThrough[] all) =>
         all.Where(r => r != SpeechThrough.None && (r == SpeechThrough.Fenrir ? _fenrir.IsThere : _desktop.Has(r)));

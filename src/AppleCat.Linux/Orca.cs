@@ -52,8 +52,13 @@ public sealed class Orca : IDisposable
     /// <summary>The desktop says that a screen reader is on, whichever it is.</summary>
     public bool IsReaderOn { get; private set; }
 
-    /// <summary>The one that is running, or none. Both at once would talk over each other, so nobody has that.</summary>
-    public SpeechThrough Which => Has(SpeechThrough.Orca) ? SpeechThrough.Orca : Has(SpeechThrough.Cthulhu) ? SpeechThrough.Cthulhu : SpeechThrough.None;
+    /// <summary>The one that is running, or none.</summary>
+    public SpeechThrough Which => Of(_there);
+
+    /// <summary>Cthulhu takes Orca's name too, for programs that only know that one. So Orca's name alone means Orca.</summary>
+    internal static SpeechThrough Of(IReadOnlySet<string> names) =>
+        names.Any(n => n.Contains("Cthulhu", StringComparison.Ordinal)) ? SpeechThrough.Cthulhu
+        : names.Any(n => n.Contains("Orca", StringComparison.Ordinal)) ? SpeechThrough.Orca : SpeechThrough.None;
 
     public bool Has(SpeechThrough reader) => NameOf(reader) is not null;
 

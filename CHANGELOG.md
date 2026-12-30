@@ -276,6 +276,8 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Fixed
 
+- Terminal: Everything could suddenly be spoken twice, by Fenrir in the terminal and by AppleCat, until AppleCat was started again. With Cthulhu on the desktop, which also goes by the name of Orca, an arrow, Backspace or a key with Ctrl or Alt was enough. It could also take the desktop for a console with text, or miss that the terminal had the keyboard again.
+- Terminal: With Fenrir in a terminal window and Orca or Cthulhu on the desktop, private messages and mentions in other buffers were spoken twice.
 - With a clock that is fast, answers from just after one of your own messages could be left out when AppleCat connected again, on servers that keep a history but don't confirm your messages. Your own messages aren't there twice any more either.
 - Lines from the history are no longer shown twice when the clock of this computer and that of the server differ.
 - Terminal: The mouse works in GNU Screen 5. Clicks wrote numbers into the line you type in.

@@ -72,15 +72,19 @@ public sealed partial class Fenrir : IDisposable
     /// <summary>What it said when it last refused something, or nothing.</summary>
     public string Trouble { get; private set; } = "";
 
-    /// <summary>Chooses the one that the user hears: that of a console, or else that of the terminal that AppleCat is in.</summary>
+    /// <summary>Finds the one that reads the terminal that AppleCat is in.</summary>
     /// <param name="programs">What AppleCat's terminal runs in, among them its Fenrir if it has one.</param>
-    public void Aim(bool isOnText, uint window, IReadOnlySet<int> programs)
+    public void Find(uint window, IReadOnlySet<int> programs)
     {
         ArgumentNullException.ThrowIfNull(programs);
-        var here = Array.Find(_readers, r => !r.IsOfConsole && (programs.Contains(r.Process) || (window != 0 && r.Window == window)));
-        IsHere = here is not null;
-        _aimed = Place.Length > 0 ? null : isOnText ? Array.Find(_readers, r => r.IsOfConsole) : here;
+        _here = Array.Find(_readers, r => !r.IsOfConsole && (programs.Contains(r.Process) || (window != 0 && r.Window == window)));
+        IsHere = _here is not null;
     }
+
+    /// <summary>Chooses the one that the user hears: that of a console, or else that of the terminal that AppleCat is in.</summary>
+    public void Aim(bool isOnText) => _aimed = Place.Length > 0 ? null : isOnText ? Array.Find(_readers, r => r.IsOfConsole) : _here;
+
+    private Reader? _here;
 
     private sealed record Reader(int Process, bool IsOfConsole, uint Window, string Socket);
 

@@ -59,7 +59,7 @@ To have it another way:
 
 ## When Fenrir reads a window you left
 
-Fenrir in a terminal window reads what is new there, also while you are in another window of the desktop. `/set hold_lines auto` makes new lines wait then, and writes them when you come back. A key that you press in AppleCat brings them at once.
+Fenrir in a terminal window reads what is new there only while that window is in front. In another window of the desktop, AppleCat has the background speech say it. With `/set hold_lines auto`, new lines wait then and are written when you come back, so that Fenrir reads them after all. A key that you press in AppleCat brings them at once.
 
 ## When it gets wrong where you are
 

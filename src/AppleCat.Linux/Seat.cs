@@ -15,7 +15,9 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+using System.Diagnostics;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using Tmds.DBus.Protocol;
 
 namespace AppleCat.Linux;
@@ -24,19 +26,23 @@ namespace AppleCat.Linux;
 /// Which console of the computer is in front, those that Ctrl+Alt+F1 and so on go to, and whether it
 /// is a desktop or text. It decides which screen reader the user hears right now.
 /// </summary>
-public sealed class Seat : IDisposable
+public sealed partial class Seat : IDisposable
 {
     private const string Login = "org.freedesktop.login1";
     private readonly string _active;
     private readonly string? _address;
+    private readonly Func<int, bool?> _mode;
     private DBusConnection? _bus;
     private bool _hasFailed;
+    private bool _isAsking;
     private int _askedFor;
+    private long _askedAt;
 
     /// <param name="active">The file that names the console in front, for tests.</param>
     /// <param name="address">The bus to use instead of the system's, for tests.</param>
-    public Seat(string active = "/sys/class/tty/tty0/active", string? address = null) =>
-        (_active, _address) = (active, address ?? DBusAddress.System ?? "unix:path=/run/dbus/system_bus_socket");
+    /// <param name="mode">Tells whether a console shows text, for tests. Null when it can't be told.</param>
+    public Seat(string active = "/sys/class/tty/tty0/active", string? address = null, Func<int, bool?>? mode = null) =>
+        (_active, _address, _mode) = (active, address ?? DBusAddress.System ?? "unix:path=/run/dbus/system_bus_socket", mode ?? ShowsText);
 
     /// <summary>The number of the console in front, or 0 when there are none, such as over SSH or in a container.</summary>
     public int Front
@@ -64,16 +70,27 @@ public sealed class Seat : IDisposable
         return name.StartsWith("tty", StringComparison.Ordinal) && int.TryParse(name.AsSpan(3), NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? number : 0;
     }
 
-    /// <summary>Asks what the console in front shows, when it is another one than before.</summary>
+    /// <summary>
+    /// Asks what the console in front shows. The console itself knows it best: a desktop that was started
+    /// from a console, as startx does, stays a session with text for the system. Where that may not be
+    /// asked, the system is. It can be a moment behind when another console comes to the front, so "text"
+    /// isn't believed for long.
+    /// </summary>
     public async Task TickAsync()
     {
         var front = Front;
-        if (front == 0 || front == _askedFor || _hasFailed)
+        if (front != 0 && _mode(front) is { } isText)
+        {
+            (IsText, _askedFor) = (isText, 0);
+            return;
+        }
+
+        if (front == 0 || _hasFailed || _isAsking || (front == _askedFor && (IsText != true || Stopwatch.GetElapsedTime(_askedAt) < TimeSpan.FromSeconds(5))))
         {
             return;
         }
 
-        _askedFor = front;
+        (_isAsking, _askedFor, _askedAt) = (true, front, Stopwatch.GetTimestamp());
         try
         {
             if (_bus is null)
@@ -98,9 +115,40 @@ public sealed class Seat : IDisposable
             // Another system than systemd. It isn't asked again.
             (_hasFailed, IsText) = (true, null);
         }
+        finally
+        {
+            _isAsking = false;
+        }
     }
 
     public void Dispose() => _bus?.Dispose();
+
+    /// <summary>What the console says itself. A user may ask those they are logged in on.</summary>
+    private static bool? ShowsText(int console)
+    {
+        const int ReadOnly = 0;
+        const int NotOurs = 0x100;
+        const int ClosesOnStart = 0x80000;
+        const nuint GetMode = 0x4B3B;
+        var file = open($"/dev/tty{console}", ReadOnly | NotOurs | ClosesOnStart);
+        if (file < 0)
+        {
+            return null;
+        }
+
+        var isKnown = ioctl(file, GetMode, out var mode) == 0;
+        _ = close(file);
+        return isKnown ? mode == 0 : null;
+    }
+
+    [LibraryImport("libc", StringMarshalling = StringMarshalling.Utf8)]
+    private static partial int open(string path, int flags);
+
+    [LibraryImport("libc")]
+    private static partial int ioctl(int file, nuint request, out int value);
+
+    [LibraryImport("libc")]
+    private static partial int close(int file);
 
     private static MessageBuffer Ask(DBusConnection bus, string path, string type, string property)
     {

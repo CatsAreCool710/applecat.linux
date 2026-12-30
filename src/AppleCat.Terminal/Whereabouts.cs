@@ -43,7 +43,7 @@ internal enum DetectFront
 internal sealed class Whereabouts(Sight sight, Seat seat) : IDisposable
 {
     private readonly ActiveProgram _active = new();
-    private readonly Dictionary<string, XWindows?> _displays = [];
+    private readonly Dictionary<string, (XWindows? Server, long At)> _displays = [];
     private string[] _names = [];
     private Terminal[] _terminals = [];
     private bool _isAsking;
@@ -51,12 +51,21 @@ internal sealed class Whereabouts(Sight sight, Seat seat) : IDisposable
     private bool _isDesktopWrong;
     private bool? _word;
 
+    /// <summary>What was known when a key was typed here all the same, so it was wrong.</summary>
+    private Known? _disproved;
+
     /// <summary>A terminal, and what the desktop last said about its window. Null when it said nothing.</summary>
     internal sealed record Terminal(OuterTerminal It, WindowMatch? Match);
 
+    /// <summary>All that tells where the user is.</summary>
+    private sealed record Known(bool IsAttached, bool IsCurrent, string Matches, bool? Word, int Front, bool? IsText);
+
     public DetectFront How { get; set; }
 
-    public Place Place => Find(sight.IsAttached, sight.IsCurrent, _terminals, _isDesktopWrong ? DetectFront.Terminal : How, _word, seat.Front, seat.IsText);
+    public Place Place => _disproved is { } wrong && wrong == Now ? Place.Here
+        : Find(sight.IsAttached, sight.IsCurrent, _terminals, _isDesktopWrong ? DetectFront.Terminal : How, _word, seat.Front, seat.IsText);
+
+    private Known Now => new(sight.IsAttached, sight.IsCurrent, string.Join(' ', _terminals.Select(t => $"{t.It.Name} {t.Match}")), _word, seat.Front, seat.IsText);
 
     /// <summary>The terminal that the user looks at, or the first when that isn't known.</summary>
     public OuterTerminal? Nearest => (_terminals.FirstOrDefault(t => t.Match is WindowMatch.Window or WindowMatch.Program) ?? _terminals.FirstOrDefault(t => !t.It.IsRemote) ?? _terminals.FirstOrDefault())?.It;
@@ -104,6 +113,7 @@ internal sealed class Whereabouts(Sight sight, Seat seat) : IDisposable
 
             // It knows this terminal after all.
             _isDesktopWrong &= !_terminals.Any(t => t.Match is WindowMatch.Window or WindowMatch.Program);
+            Forget();
         }
         finally
         {
@@ -115,15 +125,26 @@ internal sealed class Whereabouts(Sight sight, Seat seat) : IDisposable
         }
     }
 
-    /// <summary>A key was typed here, so the user is here. When the desktop still says otherwise, it can't be believed about this terminal.</summary>
+    /// <summary>
+    /// A key was typed here, so the user is here. When the desktop still says otherwise, it can't be believed
+    /// about this terminal. Anything else that says so was wrong too, until it says something new.
+    /// </summary>
     public async Task TypedAsync()
     {
-        if (Place != Place.Here && !_isAsking)
+        // A terminal without the keyboard gets no keys, so it had it back and that got lost.
+        _word = _word is null ? null : true;
+        if (Place == Place.Here || _isAsking)
         {
-            await TickAsync();
-            _isDesktopWrong |= Place != Place.Here;
+            return;
         }
+
+        await TickAsync();
+        _isDesktopWrong |= Place == Place.Desktop;
+        _disproved = Place == Place.Here ? null : Now;
     }
+
+    /// <summary>Something new was said, and that counts.</summary>
+    private void Forget() => _disproved = _disproved is { } wrong && wrong == Now ? wrong : null;
 
     public void Dispose()
     {
@@ -192,13 +213,14 @@ internal sealed class Whereabouts(Sight sight, Seat seat) : IDisposable
             return known;
         }
 
-        if (!_displays.TryGetValue(terminal.Display, out var display) || display is { IsOpen: false })
+        // One that didn't answer is asked again now and then.
+        if (!_displays.TryGetValue(terminal.Display, out var display) || display.Server is { IsOpen: false } || (display.Server is null && Stopwatch.GetElapsedTime(display.At) > TimeSpan.FromSeconds(10)))
         {
-            display?.Dispose();
-            _displays[terminal.Display] = display = XWindows.Open(terminal.Display, terminal.Authority);
+            display.Server?.Dispose();
+            _displays[terminal.Display] = display = (XWindows.Open(terminal.Display, terminal.Authority), Stopwatch.GetTimestamp());
         }
 
-        var match = display?.Match(terminal.Window, terminal.Programs);
+        var match = display.Server?.Match(terminal.Window, terminal.Programs);
 
         // Under Wayland, the X server only knows of the programs that use it, and this may not be one.
         return terminal.IsWayland && match != WindowMatch.Window ? known : match ?? known;
@@ -208,7 +230,7 @@ internal sealed class Whereabouts(Sight sight, Seat seat) : IDisposable
     {
         foreach (var display in _displays.Values)
         {
-            display?.Dispose();
+            display.Server?.Dispose();
         }
 
         _displays.Clear();

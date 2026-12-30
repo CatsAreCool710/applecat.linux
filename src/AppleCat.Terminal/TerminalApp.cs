@@ -358,7 +358,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
     /// <param name="isTold">The user has heard it as a notification.</param>
     private void SayNow(string text, bool interrupts, ChatLine? about, bool isTold)
     {
-        if (isTold && (_isLoading || (IsRead && _readers.IsFenrir)))
+        if (isTold && (_isLoading || (IsRead && _readers.HasFenrirHere)))
         {
             // Fenrir would read it here a second time. It is in its own buffer, and in the list of Fenrir.
             return;
@@ -541,7 +541,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
     /// Orca reads new text of a terminal while the user types. After an arrow or Backspace it takes it for
     /// something else and says nothing. Other screen readers don't ask which key it was.
     /// </summary>
-    private bool IsLeftOut => _lastKey == KeyKind.Other && _readers.IsOrca;
+    private bool IsLeftOut => _lastKey == KeyKind.Other && _readers.IsOrca && !_readers.HasFenrirHere;
 
     /// <summary>What was just written where the user is. A screen reader that reads it by itself would say it twice.</summary>
     private void SpeakWritten(string text)

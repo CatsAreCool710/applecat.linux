@@ -144,15 +144,18 @@ public sealed class DeliveryTests : IDisposable
         using var second = new StandIn(_folder, "fenrirscreenreader-34.sock") { Readers = all };
         using var fenrir = new Fenrir(_folder, "", _clock);
         await fenrir.TickAsync();
-        fenrir.Aim(isOnText: false, 0, new HashSet<int> { 34, 2 });
+        fenrir.Find(0, new HashSet<int> { 34, 2 });
+        fenrir.Aim(isOnText: false);
         Assert.True(fenrir.IsHere);
         fenrir.Say("one", interrupts: false, keeps: true);
         Assert.Equal("command notify one\n", second.Next());
-        fenrir.Aim(isOnText: true, 77, new HashSet<int>());
+        fenrir.Find(77, new HashSet<int>());
+        fenrir.Aim(isOnText: true);
         Assert.True(fenrir.IsHere);
         fenrir.Say("two", interrupts: false);
         Assert.Equal("command say two\n", first.Next());
-        fenrir.Aim(isOnText: false, 78, new HashSet<int> { 5 });
+        fenrir.Find(78, new HashSet<int> { 5 });
+        fenrir.Aim(isOnText: false);
         Assert.False(fenrir.IsHere);
         Assert.Null(second.Next(isWaiting: false));
     }
