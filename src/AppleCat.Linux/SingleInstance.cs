@@ -33,14 +33,15 @@ namespace AppleCat.Linux;
 public sealed partial class SingleInstance : IDisposable
 {
     private readonly FileStream _lock;
-    private readonly string _socket;
+    private readonly IReadOnlyList<string> _sockets;
+    private readonly string _cache;
     private readonly string _id = Guid.NewGuid().ToString("N");
     private readonly CancellationTokenSource _end = new();
     private readonly Lock _closing = new();
     private Socket? _listener;
     private bool _isDisposed;
 
-    private SingleInstance(FileStream file, string socket) => (_lock, _socket) = (file, socket);
+    private SingleInstance(FileStream file, IReadOnlyList<string> sockets, string cache) => (_lock, _sockets, _cache) = (file, sockets, cache);
 
     /// <summary>The ids of the networks that the one before us was using, when we go on in its place.</summary>
     public IReadOnlyList<string> Networks { get; internal set; } = [];
@@ -68,6 +69,12 @@ public sealed partial class SingleInstance : IDisposable
                 return null;
             }
 
+            // The lock is exclusive, but its length tells us if every socket failed.
+            if (new FileInfo(Path.Combine(folder, "lock")) is { Exists: true, Length: 1 })
+            {
+                throw new IOException("AppleCat is already running, but couldn't open a socket for another copy. Close it before starting again.");
+            }
+
             if (Stopwatch.GetElapsedTime(started) > (patience ?? TimeSpan.FromSeconds(20)))
             {
                 throw new IOException("AppleCat is already running with this data folder, but doesn't answer. It was left as it is. If it is suspended in a terminal, type fg there.");
@@ -80,16 +87,29 @@ public sealed partial class SingleInstance : IDisposable
     }
 
     /// <summary>Takes the data folder, or gives null when another one has it.</summary>
-    internal static SingleInstance? Take(string folder)
+    internal static SingleInstance? Take(string folder, IReadOnlyList<string>? candidates = null, string? cache = null)
     {
         var file = Path.Combine(folder, "lock");
+        FileStream held;
         try
         {
-            return new(new FileStream(file, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None), SocketsFor(folder)[0]);
+            held = new FileStream(file, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
         }
         catch (IOException) when (File.Exists(file))
         {
             return null;
+        }
+
+        try
+        {
+            held.SetLength(0);
+            cache ??= Cache;
+            return new(held, candidates ?? SocketsFor(folder, cache), cache);
+        }
+        catch
+        {
+            held.Dispose();
+            throw;
         }
     }
 
@@ -103,12 +123,11 @@ public sealed partial class SingleInstance : IDisposable
         ArgumentNullException.ThrowIfNull(called);
         try
         {
-            // One left by a crash. We have the lock, so it is nobody's.
-            File.Delete(_socket);
-            var listener = _listener = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
-            listener.Bind(new UnixDomainSocketEndPoint(_socket));
-            File.SetUnixFileMode(_socket, UnixFileMode.UserRead | UnixFileMode.UserWrite);
-            listener.Listen(4);
+            if (Listen() is not { } listener)
+            {
+                return;
+            }
+
             while (true)
             {
                 using var other = await listener.AcceptAsync(_end.Token);
@@ -137,6 +156,49 @@ public sealed partial class SingleInstance : IDisposable
         finally
         {
             CloseListener();
+        }
+    }
+
+    private Socket? Listen()
+    {
+        lock (_closing)
+        {
+            if (_isDisposed)
+            {
+                return null;
+            }
+
+            // A Linux pathname socket needs a terminating zero in its 108 bytes.
+            var paths = _sockets.Where(p => Encoding.UTF8.GetByteCount(p) <= 107).ToList();
+            foreach (var path in paths)
+            {
+                try
+                {
+                    if (Path.GetDirectoryName(path) == _cache)
+                    {
+                        Linux.Start.Make(_cache);
+                    }
+
+                    // One left by a crash. We have the lock, so it is nobody's.
+                    File.Delete(path);
+                    _listener = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+                    _listener.Bind(new UnixDomainSocketEndPoint(path));
+                    File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+                    _listener.Listen(4);
+                    return _listener;
+                }
+                catch (Exception e) when (e is IOException or SocketException or UnauthorizedAccessException or ArgumentException)
+                {
+                    CloseListener();
+                    if (path == paths[^1])
+                    {
+                        ErrorLog.Write(e);
+                    }
+                }
+            }
+
+            _lock.SetLength(1);
+            return null;
         }
     }
 
@@ -234,19 +296,13 @@ public sealed partial class SingleInstance : IDisposable
 
         _isDisposed = true;
         _end.Cancel();
-        try
-        {
-            CloseListener();
-            File.Delete(_socket);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            ErrorLog.Write(e);
-        }
+        CloseListener();
 
         _lock.Dispose();
         _end.Dispose();
     }
+
+    private static string Cache => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".cache");
 
     /// <summary>
     /// Where the socket is, and after that where else one can be: over SSH or after su, a program may not
@@ -254,13 +310,17 @@ public sealed partial class SingleInstance : IDisposable
     /// data folder is only in it as a number. That is made from where the folder really is, as it can be
     /// reached through a symbolic link too. An older version made it from the path that it was given.
     /// </summary>
-    internal static IReadOnlyList<string> SocketsFor(string folder)
+    internal static IReadOnlyList<string> SocketsFor(string folder, string? cache = null)
     {
         static string NameFor(string path) => "applecat-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(path)), 0, 8);
 
         string[] names = [NameFor(RealPath(folder)), NameFor(Path.GetFullPath(folder))];
         string?[] places = [Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR"), folder, SessionBus.UsualFolder];
-        return [.. names.SelectMany(name => places.Where(Directory.Exists).Select(p => Path.Combine(p!, name))).Distinct()];
+        // A shorter link to the same folder has to find the socket in the cache too. Keep the longer
+        // paths last so we can still reach an earlier version there.
+        var folders = places.Where(Directory.Exists).Append(cache ?? Cache).Where(p => Path.IsPathFullyQualified(p!));
+        return [.. names.SelectMany(name => folders.Select(p => Path.Combine(p!, name))).Distinct()
+            .OrderBy(path => Encoding.UTF8.GetByteCount(path) > 100)];
     }
 
     /// <summary>The path without symbolic links in any part of it, or as it was given when that can't be told.</summary>
