@@ -156,6 +156,7 @@ public sealed class WidgetTests(ITestOutputHelper output)
             CheckArrow(test);
             CheckTopic();
             CheckSuggestions(test, box, loop);
+            CheckButtons(look);
             var above = CloseWhileReading(test, list);
             Settle(loop);
             var rows = ChangeBuffers(test, loop, box, look);
@@ -240,6 +241,37 @@ public sealed class WidgetTests(ITestOutputHelper output)
         Assert.False(Gtk.Functions.TestAccessibleHasRelation(view, Gtk.AccessibleRelation.ActiveDescendant));
         box.Remove(around);
         Widgets.TakeApart(around);
+    }
+
+    private static void CheckButtons(MessageLook look)
+    {
+        var direction = Gtk.Widget.GetDefaultDirection();
+        try
+        {
+            Gtk.Widget.SetDefaultDirection(Gtk.TextDirection.Rtl);
+            var messages = new MessageList(() => look);
+            using var pane = new MessagePane(messages, () => throw new InvalidOperationException(), () => look, _ => { });
+            pane.Make([MessageButton.Reply, MessageButton.React, MessageButton.Copy], 32, Rgb.Black);
+            var inside = Inside(pane.Widget).ToList();
+            var buttons = inside.Single(w => w.HasCssClass("message-buttons"));
+            Assert.Equal(Gtk.TextDirection.Ltr, buttons.GetDirection());
+            Assert.Equal(Gtk.TextDirection.Ltr, buttons.GetParent()!.GetDirection());
+            Assert.Equal(Gtk.TextDirection.Rtl, messages.Rows.View.GetDirection());
+            var actions = Inside(buttons).OfType<Gtk.Button>().ToArray();
+            Assert.Equal(3, actions.Length);
+            Assert.All(actions, b =>
+            {
+                Assert.False(b.Focusable);
+                Assert.True(Gtk.Functions.TestAccessibleHasProperty(b, Gtk.AccessibleProperty.Label));
+            });
+            Assert.Contains(inside.OfType<Gtk.DrawingArea>(),
+                a => Gtk.Functions.TestAccessibleHasProperty(a, Gtk.AccessibleProperty.Description));
+            Widgets.TakeApart(pane.Widget);
+        }
+        finally
+        {
+            Gtk.Widget.SetDefaultDirection(direction);
+        }
     }
 
     private static async Task CheckTypingAsync(TestApp test)
