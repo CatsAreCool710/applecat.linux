@@ -104,4 +104,6 @@ These are about what AppleCat itself says. What is on the screen is read by your
 
 ## Keys that clash
 
+On a Linux text console, Alt+Left and Alt+Right can switch consoles, and the console can take Alt+Up too. If these keys don't reach AppleCat, use `/bind` to choose other keys for the previous and next buffer and the previous message.
+
 If a key does something in your screen reader, your terminal or your desktop, it may not reach AppleCat. The commands for the same things always work, and `/bind` changes every key. [Keyboard shortcuts](keys) has more.

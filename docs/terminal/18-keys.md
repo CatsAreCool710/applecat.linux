@@ -2,6 +2,8 @@
 
 These are the usual ones. `/shortcuts` lists those that you have, and `/bind` changes them. [Making it your own](customizing) has how.
 
+On a Linux text console, Alt+Left and Alt+Right can switch consoles, and the console can take Alt+Up too. If these keys don't reach AppleCat, use `/bind` to choose other keys for the previous and next buffer and the previous message.
+
 Some terminals, desktops and screen readers use a few of these keys themselves, and then they don't reach AppleCat. The commands for the same things always work.
 
 ## Buffers

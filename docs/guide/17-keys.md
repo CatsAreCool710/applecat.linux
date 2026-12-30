@@ -2,6 +2,8 @@
 
 Most of these can be changed on the Keyboard shortcuts page of Settings, which can also give a key to a [command](commands). Ctrl+Slash shows the keys as they are now.
 
+Ctrl+Shift+U can start typing a character by its number in GTK or IBus. If it does, choose another key for Upload file under Keyboard shortcuts in Settings.
+
 ## Message box
 
 - **Enter**: Sends the message
