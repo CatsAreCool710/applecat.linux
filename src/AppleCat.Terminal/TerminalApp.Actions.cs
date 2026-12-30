@@ -388,7 +388,7 @@ internal sealed partial class TerminalApp : IClientActions
         Add("guide", "Guide", "F1", () => Watch(ReadGuideAsync("")));
         Add("whats_new", "What's new in each version", "", () => Write(MorePages.TextOf(MorePages.WhatIsNew(_app))));
         Add("about", "About AppleCat", "", () => Tell($"AppleCat {ChatApp.Version} for Linux, in the terminal. Free software under the GNU General Public License, version 3 or later. Your data is in {_folder}"));
-        Add("exit", "Exit", "", () => Watch(QuitAsync("")));
+        Add("exit", "Quit", "", () => Watch(QuitAsync("")));
     }
 
     private void BindKeys()

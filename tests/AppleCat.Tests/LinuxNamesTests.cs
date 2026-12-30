@@ -285,8 +285,11 @@ public sealed class TerminalNamesTests
         var folder = Directory.CreateTempSubdirectory();
         try
         {
+            // This test has no main loop to finish moving settings from an earlier version.
+            File.WriteAllText(Path.Combine(folder.FullName, "terminal.json"), """{ "HasTopLineAgain": true }""");
             using var app = new TerminalApp(new Loop(), folder.FullName);
             SavedNames.Check(SavedNamesTests.List, "terminal/", ((IClientActions)app).Actions.Select(a => "terminal/" + a.Name));
+            Assert.Equal("Quit", Assert.Single(((IClientActions)app).Actions, a => a.Name == "exit").About);
         }
         finally
         {
