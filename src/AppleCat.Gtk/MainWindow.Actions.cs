@@ -122,6 +122,12 @@ internal sealed partial class MainWindow
     {
         _idle.Used();
         _isByMouse = false;
+        if (_box.IsComposing && _box.View.HasFocusWithin())
+        {
+            // On X11 this comes before the input method, which needs Escape and the function keys.
+            return false;
+        }
+
         var chord = KeyNames.From(value, place, state);
         if (chord?.ToString() == "Escape" && HoverCard.Escape(_window))
         {

@@ -32,7 +32,6 @@ internal sealed class WriteBox : ITextBox
     private bool _isPutting;
     private bool _isChanged;
     private bool _isTyped;
-    private bool _isComposing;
     private int _letters;
 
     /// <summary>What came into the box since the user was last told of a change, from where to where as GTK counts.</summary>
@@ -129,8 +128,8 @@ internal sealed class WriteBox : ITextBox
         _buffer.OnMarkSet += (_, _) => Move();
 
         // While letters are put together, as in Japanese, the keys are for that.
-        View.OnPreeditChanged += (_, e) => _isComposing = e.Preedit.Length > 0;
-        View.OnKey(keys => !_isComposing && keys.ToString() switch
+        View.OnPreeditChanged += (_, e) => IsComposing = e.Preedit.Length > 0;
+        View.OnKey(keys => !IsComposing && keys.ToString() switch
         {
             "Enter" when Writing.EnterTakesSuggestion() => true,
             "Tab" when Writing.TakeSuggestion() => true,
@@ -215,6 +214,8 @@ internal sealed class WriteBox : ITextBox
     public Gtk.ScrolledWindow Widget { get; }
 
     public Writing Writing { get; }
+
+    public bool IsComposing { get; private set; }
 
     public string Text
     {
