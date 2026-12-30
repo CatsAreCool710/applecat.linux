@@ -398,20 +398,27 @@ internal sealed partial class TerminalApp
         var here = (Text: before + Readline.Text, Caret: before.Length + Readline.Caret);
         var known = _completion is { } last && last.Text == here.Text && last.Caret == here.Caret ? last : null;
 
+        if (_noMatchAt == here)
+        {
+            return;
+        }
+
         // After the only choice comes what follows it, such as the value of a setting.
-        known = known is null or { HasNext: true } ? Completion.Start(Here, here.Text, here.Caret) : known;
+        var wasFinished = known is not null;
+        known = known is null or { HasNext: true } ? Completion.Start(Here, here.Text, here.Caret) : known.Count == 1 ? null : known;
         _completion = known;
         if (known is null)
         {
-            if (here.Caret > 0 && !char.IsWhiteSpace(here.Text[here.Caret - 1]) && _noMatchAt != here)
+            if (wasFinished || (here.Caret > 0 && !char.IsWhiteSpace(here.Text[here.Caret - 1])))
             {
                 _noMatchAt = here;
-                Tell("No match");
+                Tell(wasFinished ? "No more matches" : "No match");
             }
 
             return;
         }
 
+        _noMatchAt = null;
         known.Move(step);
         PutChoice(known.Text[before.Length..], known.Caret - before.Length, known.Chosen);
     }

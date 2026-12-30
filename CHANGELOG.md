@@ -228,6 +228,8 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Changed
 
+- Desktop: Tab after a finished word says "No more matches" and stays in the message box, and only the next one leaves it
+- Terminal: Tab after a finished word says "No more matches" when nothing can follow it
 - Desktop: Pinned, Change buffer and Layouts are under Order and view in the Buffer menu
 - In the terminal, Page up and Page down work while AppleCat asks for a password
 - Terminal: The first start no longer suggests your name on this computer as your nick
@@ -295,6 +297,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Fixed
 
+- Going away on every network, or by itself, leaves out the bouncer's own connection, which counted as one more network, even when hidden
 - `/script test` keeps what it found when the computer is too busy to finish, and says that not everything was tried
 - Lines that were there before a channel was put into a buffer with others name their channel too, with the network when there are several
 - Choosing a channel link still joins it on its own network after switching buffers

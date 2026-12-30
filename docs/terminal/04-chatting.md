@@ -6,7 +6,7 @@ Enter sends, and Alt+Enter starts a new line in the message. Text that starts wi
 
 The line works like that of your shell, and also uses what you have in `~/.inputrc`.
 
-Tab finishes what you began: a nick, a channel, a command and what comes after it, a setting, a file, or an emoji's name such as `:cat`. Press it again for the next one, and Shift+Tab for the one before. In an empty line, Tab goes through the people you wrote with last. After `/topic `, it puts in the topic there is, so that you can change a part of it.
+Tab finishes what you began: a nick, a channel, a command and what comes after it, a setting, a file, or an emoji's name such as `:cat`. Press it again for the next one, or for what can follow, such as the value of a setting, and Shift+Tab for the one before. When there is nothing more, AppleCat says "No more matches". In an empty line, Tab goes through the people you wrote with last. After `/topic `, it puts in the topic there is, so that you can change a part of it.
 
 Up and Down go through what you sent before, and Ctrl+R searches it. Ctrl+C empties the line.
 
