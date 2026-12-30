@@ -14,7 +14,7 @@ It can be built on Windows too, where the tests run in WSL.
 
 ## Where things go
 
-Three repositories, each with the next as a submodule:
+The repositories, each with the next as a submodule:
 
 - **`applecat.linux`**: what only Linux has.
   - `src/AppleCat.Linux`: what both versions share, such as passwords, notifications and sounds.
@@ -23,6 +23,8 @@ Three repositories, each with the next as a submodule:
   - `src/AppleCat.Terminal`: the version for the terminal. Its guide is in `docs/terminal`, and that of the desktop in `docs/guide`.
 - **`applecat.core`**: everything AppleCat does apart from its windows: conversations, settings, history, commands, sounds, what is spoken and in what words. No interface code and no code for only one system. The Windows version uses it too.
 - **`applecat.irc`**: IRC itself. It knows nothing about AppleCat.
+
+The plugins, scripts and website have their own repositories, `applecat-plugins`, `applecat-scripts` and `applecat-site`.
 
 If it can be tested without a window, it belongs in the core. If any IRC program could use it, it belongs in the IRC library.
 
@@ -71,8 +73,8 @@ Every push to `dev` that changes the program becomes a development build, `X.Y.Z
 `CHANGELOG.md` is where every version's notes come from. `scripts/release.py check` says whether it is in order.
 
 1. On `dev`: `python3 scripts/release.py X.Y.Z` dates the newest section and commits it.
-2. `git switch main && git merge --no-ff dev && git push origin main`. GitHub tests it, builds it and publishes it with that section as its notes. The Arch packages follow within a few hours.
-3. `git switch dev && git merge main`, then `python3 scripts/release.py next X.Y.Z` with the version after it.
+2. `git switch main && git merge --no-ff dev && git switch dev && git merge --ff-only main && git push origin main dev`. The hook checks that `dev` has the merge before `main` goes up. GitHub tests it, builds it and publishes it with that section as its notes. The Arch packages follow within a few hours. For 0.1.0, also set the plugins and scripts in the site workflow of [applecat-site](https://github.com/CatsAreCool710/applecat-site) to `main`.
+3. On `dev`, run `python3 scripts/release.py next X.Y.Z` with the version after it.
 
 ## License
 
