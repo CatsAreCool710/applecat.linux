@@ -430,7 +430,8 @@ internal sealed class Splits
                 }
                 else
                 {
-                    node.Pane = new() { Awaited = from.Name.Length > 0 ? (from.Network, from.Name) : null, IsStuck = from.IsStuck };
+                    var known = from.Name is { Length: > 0 } && (from.Network is { Length: > 0 } || (from.Network == "" && from.Name == StatusWindow.Name));
+                    node.Pane = new() { Awaited = known ? (from.Network, from.Name) : null, IsStuck = from.IsStuck };
                     active = from.IsActive ? node.Pane : active;
                 }
 

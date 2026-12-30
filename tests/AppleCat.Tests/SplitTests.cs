@@ -386,6 +386,52 @@ public sealed class SplitTests
         Assert.Empty(splits.Lines);
     }
 
+    [Theory]
+    [InlineData("{\"Name\":null,\"Network\":\"net\"}")]
+    [InlineData("{\"Name\":\"ann\",\"Network\":null}")]
+    [InlineData("{\"Name\":\"ann\"}")]
+    public void A_damaged_name_does_not_stop_the_terminal(string part)
+    {
+        var folder = Directory.CreateTempSubdirectory("applecat-test-");
+        try
+        {
+            File.WriteAllText(Path.Combine(folder.FullName, "terminal.json"), "{\"Splits\":" + part + "}");
+            var settings = TerminalSettings.Load(folder.FullName);
+            Assert.NotNull(settings.Splits);
+            Assert.Null(Splits.Load(settings.Splits).Active.Awaited);
+        }
+        finally
+        {
+            folder.Delete(true);
+        }
+    }
+
+    [Fact]
+    public void Terminal_settings_replace_the_previous_file_once_they_are_complete()
+    {
+        var folder = Directory.CreateTempSubdirectory("applecat-test-");
+        try
+        {
+            var settings = TerminalSettings.Load(folder.FullName);
+            settings.Splits = new() { Name = StatusWindow.Name };
+            settings.Save();
+            var path = Path.Combine(folder.FullName, "terminal.json");
+            var first = File.ReadAllText(path);
+            using var before = new StreamReader(File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+            settings.WasAskedForReader = true;
+            settings.Save();
+            var loaded = TerminalSettings.Load(folder.FullName);
+            Assert.Equal(("", StatusWindow.Name), Splits.Load(loaded.Splits).Active.Awaited);
+            Assert.True(loaded.WasAskedForReader);
+            Assert.Equal(first, before.ReadToEnd());
+            Assert.Single(Directory.GetFiles(folder.FullName));
+        }
+        finally
+        {
+            folder.Delete(true);
+        }
+    }
+
     [Fact]
     public void The_splits_are_there_again_the_next_time()
     {

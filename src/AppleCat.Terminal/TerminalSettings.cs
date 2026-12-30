@@ -17,6 +17,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using AppleCat.Core;
+using AppleCat.Forms;
 
 namespace AppleCat.Terminal;
 
@@ -84,7 +85,7 @@ internal sealed partial class TerminalSettings
     {
         try
         {
-            File.WriteAllBytes(_path, JsonSerializer.SerializeToUtf8Bytes(this, TerminalJson.Default.TerminalSettings));
+            CompleteFile.Write(_path, file => JsonSerializer.Serialize(file, this, TerminalJson.Default.TerminalSettings));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
