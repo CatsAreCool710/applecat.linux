@@ -1207,9 +1207,21 @@ public sealed partial class ChatActions : IClientActions, IDisposable
         }.Select(b => (_all.First(a => a.Id == b.Id), b.Sign, b.Code)),
     ];
 
+    private bool CanInsertIn(Conversation? where)
+    {
+        if (where is not null && where == Shown)
+        {
+            return true;
+        }
+
+        _window.Say("The buffer changed, so nothing was put in");
+        return false;
+    }
+
     private async Task ChooseColorAsync()
     {
-        if (await ColorPages.AskForTextAsync(_window, _app.Preferences) is { } color)
+        var where = Shown;
+        if (await ColorPages.AskForTextAsync(_window, _app.Preferences) is { } color && CanInsertIn(where))
         {
             _window.FocusBox();
             _window.Format(color.Code, color.Said, color.Value);
@@ -1218,7 +1230,8 @@ public sealed partial class ChatActions : IClientActions, IDisposable
 
     private async Task ChooseEmojiAsync()
     {
-        if (await EmojiPages.AskAsync(_window, "Emoji", _app.Preferences.SkinTone) is { } emoji)
+        var where = Shown;
+        if (await EmojiPages.AskAsync(_window, "Emoji", _app.Preferences.SkinTone) is { } emoji && CanInsertIn(where))
         {
             _window.FocusBox();
             _window.InsertAsIs(emoji);

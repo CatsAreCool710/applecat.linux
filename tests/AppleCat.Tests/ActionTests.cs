@@ -558,6 +558,36 @@ public sealed class ActionTests
         }
     });
 
+    [Theory]
+    [InlineData("Ctrl+K")]
+    [InlineData("Ctrl+Shift+J")]
+    public void A_choice_of_color_or_emoji_cannot_change_another_buffer(string key) => OneThread.Run(async () =>
+    {
+        await using var app = new TestApp();
+        var window = new TestWindow(app.App);
+        using var actions = new ChatActions(app.App, window);
+        app.App.Current = app.Network.OpenChat("ann");
+        window.Next.Enqueue(p =>
+        {
+            var fields = p.All[0].Tabs[0].Fields;
+            if (key == "Ctrl+K")
+            {
+                fields.OfType<ListField>().Single().Selected = 4;
+            }
+            else
+            {
+                fields.OfType<TextField>().Single().Value = "tada";
+            }
+
+            app.App.Current = app.Network.OpenChat("bob");
+            return true;
+        });
+        Assert.True(actions.Press(Keys(key)));
+        Assert.Empty(window.Input);
+        Assert.Empty(window.Did);
+        Assert.Contains("The buffer changed, so nothing was put in", window.Said);
+    });
+
     [Fact]
     public void Enter_opens_the_link_of_a_message_and_never_joins() => OneThread.Run(async () =>
     {
