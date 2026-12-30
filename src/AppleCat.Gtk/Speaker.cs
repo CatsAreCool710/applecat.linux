@@ -44,7 +44,7 @@ internal sealed class Speaker : ISpeaker, IDisposable
     public Func<Preferences?> Preferences { get; set; } = static () => null;
 
     /// <summary>For choosing a voice.</summary>
-    public VoiceChoice Voices => new(_voice.Names(), (name, speed, volume, pitch) =>
+    public VoiceChoice Voices => new(_voice.Names, (name, speed, volume, pitch) =>
     {
         _voice.Use(name, speed, volume, pitch);
         _voice.Say(VoiceChoice.Example, interrupts: true);

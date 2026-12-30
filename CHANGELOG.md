@@ -228,6 +228,8 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Changed
 
+- Desktop: Settings opens faster: each page and tab is made only when you go to it, and fonts, voices and sound devices are looked for only on the pages that have them
+- Desktop: Settings that you didn't open stay as they are when you choose OK, also when a command changed them meanwhile
 - Desktop: Tab after a finished word says "No more matches" and stays in the message box, and only the next one leaves it
 - Terminal: Tab after a finished word says "No more matches" when nothing can follow it
 - Desktop: Pinned, Change buffer and Layouts are under Order and view in the Buffer menu

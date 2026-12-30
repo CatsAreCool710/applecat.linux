@@ -30,7 +30,9 @@ internal sealed class DialogWindow
     private readonly Pages _pages;
     private readonly WindowDialogs _dialogs;
     private readonly Gtk.Stack _stack = Gtk.Stack.New();
-    private readonly List<(Gtk.Stack? Tabs, List<FormView> Forms)> _views = [];
+
+    /// <summary>The categories. Each has its tabs and forms only once it was open, as all of Settings at once would take a while.</summary>
+    private readonly Page[] _views;
     private readonly RowsView<string>? _categories;
     private readonly FormView? _above;
     private readonly FormView? _below;
@@ -48,57 +50,31 @@ internal sealed class DialogWindow
         Window.SetTransientFor(owner);
         Window.DestroyWithParent = true;
         var isLarge = _pages.All.Count > 1;
-        bool Has(Func<Field, bool> what) => _pages.All.Any(p => p.Tabs.Any(t => t.Fields.Any(what)));
+        bool Has(Func<Field, bool> what) => _pages.Made.Any(t => t.Fields.Any(what));
         var isTall = Has(f => f is TextField { Fills: true });
         var needsRoom = isLarge || Has(f => f is CodeField or PictureField or WebField);
-        var usual = (needsRoom ? 760 : isTall ? 640 : 520, needsRoom ? 600 : isTall ? 480 : -1);
+        var usual = (needsRoom ? 780 : isTall ? 640 : 520, needsRoom ? 600 : isTall ? 480 : -1);
         var (width, height) = DialogSizes.Of(_pages, usual);
         Window.SetDefaultSize(width, height);
         KeepSize(usual);
 
-        foreach (var (title, forms) in _pages.All)
+        _views = [.. _pages.All.Select(p => new Page(Widgets.Column(0), new FormView?[p.Tabs.Count]))];
+        foreach (var (at, view) in _views.Index())
         {
-            var views = forms.Select(f => new FormView(f, Accept, RunAsync)).ToList();
-            Gtk.Stack? tabs = null;
-            Gtk.Widget page;
-            if (forms.Count == 1)
-            {
-                page = views[0].Widget;
-            }
-            else
-            {
-                tabs = Gtk.Stack.New();
-                foreach (var (at, (form, view)) in forms.Zip(views).Index())
-                {
-                    var its = tabs.AddTitled(view.Widget, Name(at), form.Title);
-                    form.Retitled += () => its.Title = form.Title;
-                }
-
-                var switcher = Gtk.StackSwitcher.New().Named(title).Margin(12, 6);
-                switcher.SetStack(tabs);
-                switcher.Halign = Gtk.Align.Start;
-                MakeOneStop(switcher, tabs);
-
-                // Many tabs, or large text, would make the window wider than some screens are.
-                var row = Gtk.ScrolledWindow.New();
-                row.SetPolicy(Gtk.PolicyType.Automatic, Gtk.PolicyType.Never);
-                row.OverlayScrolling = false;
-                row.SetChild(switcher);
-                page = Widgets.Column(0, row, tabs);
-            }
-
-            _views.Add((tabs, views));
-            _stack.AddNamed(page, Name(_views.Count - 1));
+            _stack.AddNamed(view.Place, Name(at));
         }
 
         if (_pages.OpenForm is { } first)
         {
             Open(first);
         }
+        else
+        {
+            _stack.SetVisibleChildName(Name(Math.Max(0, _pages.All.ToList().FindIndex(p => p.Title == _pages.Start))));
+        }
 
         _stack.Hexpand = _stack.Vexpand = true;
         _stack.OnNew("visible-child", FindOpenForm);
-        _views.ForEach(v => v.Tabs?.OnNew("visible-child", FindOpenForm));
         FindOpenForm();
         var middle = Widgets.Row(0);
         if (isLarge)
@@ -261,10 +237,57 @@ internal sealed class DialogWindow
         }
         else if (_categories is null)
         {
-            _views[0].Forms[0].FocusFirst();
+            FormAt(0, 0).FocusFirst();
         }
 
         return _answer.Task;
+    }
+
+    /// <summary>A category, with its tabs. The forms aren't in them yet.</summary>
+    private Page PageAt(int index)
+    {
+        var page = _views[index];
+        var (title, forms) = _pages.All[index];
+        if (forms.Count == 1 || page.Tabs is not null)
+        {
+            return page;
+        }
+
+        var tabs = page.Tabs = Gtk.Stack.New();
+        foreach (var (at, form) in forms.Index())
+        {
+            var its = tabs.AddTitled(Widgets.Column(0), Name(at), form.Title);
+            form.Retitled += () => its.Title = form.Title;
+        }
+
+        var switcher = Gtk.StackSwitcher.New().Named(title).Margin(12, 6);
+        switcher.SetStack(tabs);
+        switcher.Halign = Gtk.Align.Start;
+        MakeOneStop(switcher, tabs);
+
+        // Many tabs, or large text, would make the window wider than some screens are.
+        var row = Gtk.ScrolledWindow.New();
+        row.SetPolicy(Gtk.PolicyType.Automatic, Gtk.PolicyType.Never);
+        row.OverlayScrolling = false;
+        row.SetChild(switcher);
+        page.Place.Append(row);
+        page.Place.Append(tabs);
+        tabs.OnNew("visible-child", FindOpenForm);
+        return page;
+    }
+
+    /// <summary>The form of a tab, made when it is first opened.</summary>
+    private FormView FormAt(int page, int tab)
+    {
+        var its = PageAt(page);
+        if (its.Forms[tab] is not { } form)
+        {
+            its.Forms[tab] = form = new FormView(_pages.All[page].Tabs[tab], Accept, RunAsync);
+            var place = its.Tabs is null ? its.Place : (Gtk.Box)its.Tabs.GetChildByName(Name(tab))!;
+            place.Append(form.Widget);
+        }
+
+        return form;
     }
 
     /// <summary>Tab goes to the tab that is open and then on, and Left and Right go from one tab to the next.</summary>
@@ -307,8 +330,9 @@ internal sealed class DialogWindow
     {
         if (int.TryParse(_stack.GetVisibleChildName(), out var page))
         {
-            var tabs = _pages.All[page].Tabs;
-            _pages.OpenForm = tabs[TabOf(page)];
+            var tab = TabOf(page);
+            FormAt(page, tab);
+            _pages.OpenForm = _pages.All[page].Tabs[tab];
         }
     }
 
@@ -319,7 +343,7 @@ internal sealed class DialogWindow
 
     private void Open(Form form)
     {
-        for (var page = 0; page < _views.Count; page++)
+        for (var page = 0; page < _views.Length; page++)
         {
             if (_pages.All[page].Tabs.ToList().IndexOf(form) is >= 0 and var tab)
             {
@@ -365,7 +389,7 @@ internal sealed class DialogWindow
     private bool MoveTab(int by)
     {
         var page = Math.Max(0, _categories?.Index ?? 0);
-        var count = _views[page].Forms.Count;
+        var count = _views[page].Forms.Length;
         if (count > 1)
         {
             GoTo(page, (TabOf(page) + by + count) % count, isSamePage: true);
@@ -377,37 +401,35 @@ internal sealed class DialogWindow
     /// <summary>Goes to the next category, past the other tabs of this one.</summary>
     private bool MovePage(int by)
     {
-        GoTo((Math.Max(0, _categories!.Index) + by + _views.Count) % _views.Count, tab: 0, isSamePage: false);
+        GoTo((Math.Max(0, _categories!.Index) + by + _views.Length) % _views.Length, tab: 0, isSamePage: false);
         return true;
     }
 
     private void GoTo(int page, int tab, bool isSamePage)
     {
         Reveal(page, tab);
-        _views[page].Forms[tab].FocusFirst();
+        FormAt(page, tab).FocusFirst();
         var (category, title) = (_pages.All[page].Title, _pages.All[page].Tabs[tab].Title);
         _dialogs.Say(title.Length == 0 ? category : isSamePage ? title : $"{category}, {title}");
     }
 
     private void Reveal(int page, int tab)
     {
+        PageAt(page).Tabs?.SetVisibleChildName(Name(tab));
         _categories?.Select(page);
         _stack.SetVisibleChildName(Name(page));
-        _views[page].Tabs?.SetVisibleChildName(Name(tab));
     }
 
     /// <summary>Opens the tab that a field is on, and gives it the keyboard.</summary>
     private bool GoTo(Field field)
     {
-        for (var page = 0; page < _views.Count; page++)
+        for (var page = 0; page < _views.Length; page++)
         {
-            for (var tab = 0; tab < _views[page].Forms.Count; tab++)
+            var tab = _pages.All[page].Tabs.ToList().FindIndex(t => t.IsMade && t.Fields.Contains(field));
+            if (tab >= 0)
             {
-                if (_pages.All[page].Tabs[tab].Fields.Contains(field))
-                {
-                    Reveal(page, tab);
-                    return _views[page].Forms[tab].Focus(field);
-                }
+                Reveal(page, tab);
+                return FormAt(page, tab).Focus(field);
             }
         }
 
@@ -490,5 +512,16 @@ internal sealed class DialogWindow
             ErrorLog.Write(e);
             await _dialogs.TellAsync("Something went wrong: " + e.Message);
         }
+    }
+
+    /// <param name="place">What is on the screen while the category is open.</param>
+    /// <param name="forms">Those of the tabs that were open so far.</param>
+    private sealed class Page(Gtk.Box place, FormView?[] forms)
+    {
+        public Gtk.Box Place { get; } = place;
+
+        public Gtk.Stack? Tabs { get; set; }
+
+        public FormView?[] Forms { get; } = forms;
     }
 }
