@@ -1172,10 +1172,22 @@ public sealed partial class ChatActions : IClientActions, IDisposable
     private async Task ChangeTopicAsync()
     {
         var shown = Shown!;
-        if (await _window.AskAsync($"Topic of {shown.Name}", "_Topic", shown.FormattedTopic) is { } topic && topic != shown.FormattedTopic)
+        var before = shown.FormattedTopic;
+        if (await _window.AskAsync($"Topic of {shown.Name}", "_Topic", before) is not { } topic || topic == before.Trim())
         {
-            await shown.Network.SetTopicAsync(shown.Name, topic);
+            return;
         }
+
+        while (shown.FormattedTopic != before)
+        {
+            before = shown.FormattedTopic;
+            if (topic == before || !await _window.AgreesAsync($"The topic was changed meanwhile to: {shown.Topic}\n\nReplace it?", isRisky: true))
+            {
+                return;
+            }
+        }
+
+        await shown.Network.SetTopicAsync(shown.Name, topic);
     }
 
     private async Task ChangeLevelsAsync(Conversation c)
