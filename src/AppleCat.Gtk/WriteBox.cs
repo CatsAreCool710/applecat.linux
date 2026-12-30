@@ -149,7 +149,7 @@ internal sealed class WriteBox : ITextBox
         Widget = Widgets.Scrolled(View, hasFrame: true).Margin(4).Styled("box");
         Widget.PropagateNaturalHeight = true;
         UseLines(app.Preferences.BoxLinesAtLeast, app.Preferences.BoxLines);
-        _ = new SuggestionList(Widget, Writing.Suggestions, index => Writing.TakeSuggestion(index));
+        _ = new SuggestionList(Widget, View, Writing.Suggestions, index => Writing.TakeSuggestion(index));
         var focus = Gtk.EventControllerFocus.New();
         focus.OnLeave += (_, _) => Writing.Suggestions.Hide();
         View.AddController(focus);

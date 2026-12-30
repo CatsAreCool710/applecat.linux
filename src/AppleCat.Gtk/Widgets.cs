@@ -57,6 +57,20 @@ internal static partial class Widgets
         Gtk.Internal.Accessible.UpdateRelation(widget.Handle.DangerousGetHandle(), 2, [Gtk.AccessibleRelation.PosInSet, Gtk.AccessibleRelation.SetSize], values);
     }
 
+    /// <summary>The keyboard stays in the message box while the arrows go through these.</summary>
+    public static void SetSuggestion(Gtk.TextView view, Gtk.ListBoxRow? row)
+    {
+        if (row is null)
+        {
+            view.ResetRelation(Gtk.AccessibleRelation.ActiveDescendant);
+            return;
+        }
+
+        using var value = new Value(row);
+        using var values = GObject.Internal.ValueArray2OwnedHandle.Create([value]);
+        Gtk.Internal.Accessible.UpdateRelation(view.Handle.DangerousGetHandle(), 1, [Gtk.AccessibleRelation.ActiveDescendant], values);
+    }
+
     /// <summary>How deep in a tree it is, and whether what belongs to it is shown.</summary>
     public static void SetTreePlace(Gtk.Widget widget, int level, bool? isOpen)
     {

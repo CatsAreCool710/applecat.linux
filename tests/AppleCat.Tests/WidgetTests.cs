@@ -58,7 +58,7 @@ public sealed class WidgetTests(ITestOutputHelper output)
 
                 start.Environment["GDK_BACKEND"] = "broadway";
                 start.Environment["GSK_RENDERER"] = "broadway";
-                start.Environment["GTK_A11Y"] = "none";
+                start.Environment["GTK_A11Y"] = "test";
                 start.Environment["GSETTINGS_BACKEND"] = "memory";
                 start.Environment["DBUS_SESSION_BUS_ADDRESS"] = "unix:path=/nonexistent";
                 start.Environment["PULSE_SERVER"] = "unix:/nonexistent";
@@ -155,6 +155,7 @@ public sealed class WidgetTests(ITestOutputHelper output)
             await CheckTypingAsync(test);
             CheckArrow(test);
             CheckTopic();
+            CheckSuggestions(test, box, loop);
             var above = CloseWhileReading(test, list);
             Settle(loop);
             var rows = ChangeBuffers(test, loop, box, look);
@@ -217,6 +218,28 @@ public sealed class WidgetTests(ITestOutputHelper output)
         Assert.Equal(4, buffer.CursorPosition);
         MainWindow.PutTopic(buffer, "other");
         Assert.Equal(0, buffer.CursorPosition);
+    }
+
+    private static void CheckSuggestions(TestApp test, Gtk.Box box, GLib.MainContext loop)
+    {
+        var view = Gtk.TextView.New();
+        var around = Widgets.Scrolled(view);
+        box.Append(around);
+        Settle(loop);
+        var suggestions = new SuggestionList(around, view, new Suggestions(test.App), _ => { });
+        suggestions.Show(new(["ann", "ana", "annie"], 1, ""));
+        Settle(loop);
+        var list = Inside(around).OfType<Gtk.ListBox>().Single();
+        var row = list.GetSelectedRow()!;
+        Assert.Equal(Gtk.AccessibleRole.List, list.AccessibleRole);
+        Assert.Equal(1, row.GetIndex());
+        Assert.Equal(Gtk.AccessibleRole.ListItem, row.AccessibleRole);
+        Assert.True(Gtk.Functions.TestAccessibleHasState(row, Gtk.AccessibleState.Selected));
+        Assert.True(Gtk.Functions.TestAccessibleHasRelation(view, Gtk.AccessibleRelation.ActiveDescendant));
+        suggestions.Show(null);
+        Assert.False(Gtk.Functions.TestAccessibleHasRelation(view, Gtk.AccessibleRelation.ActiveDescendant));
+        box.Remove(around);
+        Widgets.TakeApart(around);
     }
 
     private static async Task CheckTypingAsync(TestApp test)
