@@ -23,6 +23,38 @@ namespace AppleCat.Tests;
 /// <summary>The window that is there before any network, and what is typed in it.</summary>
 public sealed class StatusWindowTests
 {
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("no", false)]
+    [InlineData(" yes ", true)]
+    public async Task Escape_cancels_a_backup_at_its_first_question(string? typed, bool? expected)
+    {
+        var questions = 0;
+        var started = new List<bool>();
+        var said = new List<string>();
+        await TerminalApp.AskForHistoryAsync(question =>
+        {
+            Assert.Contains("Put the history in it too?", question, StringComparison.Ordinal);
+            Assert.Equal(1, ++questions);
+            return Task.FromResult(typed);
+        }, said.Add, history =>
+        {
+            started.Add(history);
+            return Task.CompletedTask;
+        }).WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        Assert.Equal(1, questions);
+        if (expected is { } includes)
+        {
+            Assert.Equal(includes, Assert.Single(started));
+            Assert.Empty(said);
+        }
+        else
+        {
+            Assert.Empty(started);
+            Assert.Equal("No backup made", Assert.Single(said));
+        }
+    }
+
     [Fact]
     public void A_numbered_link_keeps_its_network_until_the_answer() => OneThread.Run(async () =>
     {

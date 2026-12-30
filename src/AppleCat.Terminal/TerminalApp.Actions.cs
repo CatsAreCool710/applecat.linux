@@ -668,9 +668,23 @@ internal sealed partial class TerminalApp : IClientActions
             : Path.GetFullPath(path.StartsWith("~/", StringComparison.Ordinal) ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), path[2..]) : path);
     }
 
-    private async Task BackUpAsync()
+    private Task BackUpAsync() => AskForHistoryAsync(text => _questions.AskAsync(text, "Yes or no: "), text => Tell(text), BackUpAsync);
+
+    internal static async Task AskForHistoryAsync(Func<string, Task<string?>> ask, Action<string> say, Func<bool, Task> start)
     {
-        var hasHistory = await _questions.AgreesAsync("Settings and scripts are always in the backup. Put the history in it too? It is not encrypted there.");
+        var hasHistory = await Questions.YesNoAsync("Settings and scripts are always in the backup. Put the history in it too? It is not encrypted there.", ask);
+        if (hasHistory is { } choice)
+        {
+            await start(choice);
+        }
+        else
+        {
+            say("No backup made");
+        }
+    }
+
+    private async Task BackUpAsync(bool hasHistory)
+    {
         var password = await _questions.AskAsync(
             "Saved passwords and encryption keys are only in the backup when you type a password for it. Type one, or press Enter to leave them out. It isn't shown.", "Password: ", isSecret: true);
         if (password is null || (password.Length > 0 && password != await _questions.AskAsync("Type the password again.", "Password: ", isSecret: true)))
