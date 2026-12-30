@@ -30,6 +30,27 @@ public sealed partial class TerminalGuideTests
     private static readonly string[] _others = ["roomtemp"];
 
     [Fact]
+    public void The_usage_names_the_guide_setup_and_plain_layout()
+    {
+        Assert.Contains("/guide", Terminal.Program.Usage, StringComparison.Ordinal);
+        Assert.Contains("/setup", Terminal.Program.Usage, StringComparison.Ordinal);
+        Assert.Contains("/set terminal_layout plain", Terminal.Program.Usage, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_guide_names_the_accessibility_settings() => OneThread.Run(async () =>
+    {
+        await using var app = new TestApp();
+        app.App.Client = new Client();
+        var both = Guide.Named("look")!.Text + Guide.Named("screen-readers")!.Text;
+        var names = Options.Offered(app.App).Where(o => o.Section == "accessibility").Select(o => o.Name);
+        Assert.All(names.Union(["high_contrast", "nick_shapes", "theme"]), name => Assert.Contains(name, both, StringComparison.Ordinal));
+        Assert.Contains("/set -section accessibility", both, StringComparison.Ordinal);
+        Assert.Contains("/set theme light", both, StringComparison.Ordinal);
+        Assert.Contains("/set theme dark", both, StringComparison.Ordinal);
+    });
+
+    [Fact]
     public void Pages_on_the_website_have_their_terminal_addresses()
     {
         var text = string.Join('\n', Guide.Chapters.Select(c => c.Text));

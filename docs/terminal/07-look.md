@@ -50,6 +50,19 @@ Alt+Page up and Alt+Page down go through the nicks. They are in the order of the
 - `/set nick_brackets` says what is around a nick.
 - `/set group_traffic on` puts joins, parts and quits in a row in one line, and `/set fold_messages 500` shows only the start of longer messages. `/unfold` writes all of the newest one.
 
+## Accessibility
+
+Choose the size of the letters in your terminal. In AppleCat, `/set -section accessibility` lists the settings for making text easier to read.
+
+- `/set high_contrast on` makes colors stand out more from the background.
+- `/set nick_shapes on` gives each nick a shape so that you can tell people apart without colors.
+- `/set bold_text on` makes messages bold.
+- `/set sound_captions on` shows what a sound is for in the status bar when the bar is visible.
+
+If AppleCat cannot tell whether the terminal background is light or dark, choose the matching theme. Use `/set theme light` on a light background or `/set theme dark` on a dark one. To leave out colors, start with `NO_COLOR=1 applecat-cli`.
+
+[With a screen reader](screen-readers) describes the plain layout and what can be left off the screen. [Troubleshooting](troubleshooting) says how to report a problem on GitHub. You can also ask in [#applecat on irc.stormux.org](ircs://irc.stormux.org:6697/applecat). The channel is public. Don't post passwords there.
+
 ## Colors
 
 Colors follow your settings and your color theme, and are made readable on the background of your terminal.
@@ -57,7 +70,7 @@ Colors follow your settings and your color theme, and are made readable on the b
 - `/colortheme` lists the themes, and `/colortheme Midnight` uses one. `/colortheme show Twilight` shows a few messages in its colors. `/colortheme default` goes back to the usual ones.
 - `/set color.link orange` changes one color, and `/set color` lists all of them. `/colors -reset -yes` puts all back.
 - `/nick_color ann purple` gives ann a color of your own.
-- `/set bold_text on` makes messages bold, and `/set show_colors off` leaves out the colors that others put in theirs.
+- `/set show_colors off` leaves out the colors that others put in theirs.
 - `/colortheme save My colors` keeps the colors you have now as a theme, and `/colortheme export My colors` makes a file of it for others.
 
 ## What your terminal can do

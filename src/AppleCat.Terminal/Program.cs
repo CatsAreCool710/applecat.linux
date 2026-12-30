@@ -24,10 +24,13 @@ namespace AppleCat.Terminal;
 
 internal static class Program
 {
-    private const string Usage = """
+    internal const string Usage = """
         Usage: applecat-cli [--data FOLDER] [--take-over] [irc: LINK or PACKAGE]
 
-        AppleCat for IRC in a terminal. Inside, type /help for the commands.
+        AppleCat for IRC in a terminal. Type /help for the commands.
+        /guide opens the guide. /setup asks about your nick and screen reader.
+        For a plain layout, type /set terminal_layout plain. New messages then
+        appear above the line you type in. AppleCat remembers the choice.
 
           --data FOLDER  keeps settings, history and passwords in that folder
           --take-over    closes an AppleCat that is running with that folder, in a

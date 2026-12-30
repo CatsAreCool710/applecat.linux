@@ -96,6 +96,12 @@ With `/set terminal_layout plain`, new messages are only written above the line 
 
 These are about what AppleCat itself says. What is on the screen is read by your screen reader in its own way.
 
+## Text size and colors
+
+[How it looks](look) explains how to change the size of letters, use stronger contrast and tell nicks apart without colors. Some terminals do not report their background color. If the text is hard to read, choose a light or dark theme there.
+
+[Troubleshooting](troubleshooting) says how to report a problem on GitHub. You can also ask in [#applecat on irc.stormux.org](ircs://irc.stormux.org:6697/applecat). The channel is public. Don't post passwords there.
+
 ## Keys that clash
 
 If a key does something in your screen reader, your terminal or your desktop, it may not reach AppleCat. The commands for the same things always work, and `/bind` changes every key. [Keyboard shortcuts](keys) has more.
