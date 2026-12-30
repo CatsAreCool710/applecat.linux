@@ -174,6 +174,7 @@ public sealed class WidgetTests(ITestOutputHelper output)
             var look = new MessageLook(test.App.Preferences, WindowColors.Of(test.App.Preferences, false), _ => null, (_, _) => false);
             var list = new MessageList(() => look);
             await CheckTypingAsync(test);
+            CheckTrash();
             CheckArrow(test);
             CheckTopic();
             CheckSuggestions(test, box, loop);
@@ -406,6 +407,19 @@ public sealed class WidgetTests(ITestOutputHelper output)
         }
     }
 
+    /// <summary>Everything is in a folder of the test here, also the trash.</summary>
+    private static void CheckTrash()
+    {
+        var home = Environment.GetEnvironmentVariable("XDG_DATA_HOME")!;
+        Assert.Contains("applecat-widgets-", home, StringComparison.Ordinal);
+        var script = Path.Combine(home, "my greeting.js");
+        File.WriteAllText(script, "// mine");
+        Assert.True(MainWindow.Trash(script));
+        Assert.False(File.Exists(script));
+        Assert.Equal("// mine", File.ReadAllText(Path.Combine(home, "Trash", "files", "my greeting.js")));
+        Assert.False(MainWindow.Trash(script));
+    }
+
     private static async Task CheckTypingAsync(TestApp test)
     {
         var form = new Form();
@@ -431,11 +445,13 @@ public sealed class WidgetTests(ITestOutputHelper output)
         var settings = SettingsPages.Make(new(test.App, []), answers);
         Add(settings, TextPurpose.Number);
         Add(settings, TextPurpose.Url);
+        form.Secret("_Password", "cats");
         var view = new FormView(form, () => { }, task => task);
         try
         {
             Assert.Equal([Gtk.InputPurpose.Name, Gtk.InputPurpose.Name, Gtk.InputPurpose.Email, Gtk.InputPurpose.Number, Gtk.InputPurpose.Url],
                 Inside(view.Widget).OfType<Gtk.Entry>().Select(e => e.InputPurpose));
+            Assert.Equal(Gtk.InputPurpose.Password, Assert.IsType<Gtk.Text>(Assert.Single(Inside(view.Widget).OfType<Gtk.PasswordEntry>()).GetDelegate(), exactMatch: false).InputPurpose);
         }
         finally
         {

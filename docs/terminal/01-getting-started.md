@@ -16,7 +16,7 @@ If you unpack an update, the version in the folder name changes. Start the new c
 
 Quit AppleCat with `/quit`, then remove its package or the folder you unpacked.
 
-Removing the program leaves your settings and history in `~/.local/share/applecat`, or in `$XDG_DATA_HOME/applecat` if you set that. If you used `--data`, they stay in the folder you chose. Text logs usually stay in AppleCat logs in Documents. Files you received usually stay in Downloads. The key to your saved passwords stays in the keyring of your desktop, if you have one. Check the folders you chose before deleting anything.
+Removing the program leaves your settings and history in `~/.local/share/applecat`, or in `$XDG_DATA_HOME/applecat` if you set that. If you used `--data`, they stay in the folder you chose. Text logs usually stay in AppleCat logs in Documents. Files you received usually stay in Downloads. The key to your saved passwords stays in the keyring of your desktop, if you have one. To delete it, open the program for that, such as Passwords and Keys or KWallet Manager, and delete the entry AppleCat. A backup with a password of its own doesn't need it. Check the folders you chose before deleting anything.
 
 ## Checking a download
 

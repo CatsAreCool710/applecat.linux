@@ -70,18 +70,6 @@ public static class SystemPrograms
         }
     }
 
-    /// <summary>
-    /// Puts a file in the trash of the desktop, with GLib's own tool for that. Where there is none, or no trash for that
-    /// drive, the file stays, and the answer is false.
-    /// </summary>
-    public static bool Trash(string file) => Trash(file, "gio");
-
-    internal static bool Trash(string file, string name)
-    {
-        var path = Path.GetFullPath(file);
-        return File.Exists(path) && AskAsync(name, 5, "trash", "--", path).GetAwaiter().GetResult() is not null && !File.Exists(path);
-    }
-
     /// <summary>Opens a folder in the file manager, or a file in the program for it. Gives what went wrong, or null.</summary>
     public static string? Open(string target)
     {

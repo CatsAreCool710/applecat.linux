@@ -216,6 +216,18 @@ public sealed class StatusWindowTests
     });
 
     [Fact]
+    public void The_terminal_tells_that_a_certificate_was_left_out_of_the_backup() => OneThread.Run(async () =>
+    {
+        await using var app = new TestApp();
+        var folder = Directory.CreateDirectory(Path.Combine(app.App.DataFolder, "certificates"));
+        File.WriteAllText(Path.Combine(folder.FullName, "me.pem"), "-----BEGIN PRIVATE KEY-----\n");
+        var path = Path.Combine(app.App.DataFolder, "saved.zip");
+        Task<string> Save(string password) => TerminalApp.SaveBackupAsync(app.App, path, false, password).WaitAsync(TimeSpan.FromSeconds(15), TestContext.Current.CancellationToken);
+        Assert.Equal($"Backup saved in {path}, without saved passwords{Backup.LeftOut(1)}", await Save(""));
+        Assert.DoesNotContain("certificate", await Save("cats"), StringComparison.Ordinal);
+    });
+
+    [Fact]
     public void A_numbered_link_keeps_its_network_until_the_answer() => OneThread.Run(async () =>
     {
         using var server = new ScriptedServer();

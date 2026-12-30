@@ -68,7 +68,7 @@ Some scripts use a library, which is a script with functions for others. It is i
 - `/script news` says what an update brings, and `/script update` updates all of them. `/plugin` has the same.
 - `/script refresh` and `/plugin refresh` look for what is new there right away.
 - `/script update` leaves alone what you wrote yourself or changed. `/script update greet` asks whether to replace it, and then your files are kept in the folder `before-update`, among your scripts. Plugins work the same way.
-- `/script remove greet` and `/plugin remove Greet` ask what happens to its data: its settings, shortcuts and files. Type `keep` if you want to install it again later, or `delete`. Passwords and keys that it had are always deleted. The script itself goes to the trash of the desktop, if there is one.
+- `/script remove greet` and `/plugin remove Greet` ask what happens to its data: its settings, shortcuts and files. Type `keep` if you want to install it again later, or `delete`. Passwords and keys that it had are always deleted.
 - `/script cleanup` and `/plugin cleanup` list what removed ones left behind and how much that is. Type a number, several or `all` to delete it. That can't be undone, but a [backup](history) from before still has it.
 - `/set` and the name of one lists its settings.
 

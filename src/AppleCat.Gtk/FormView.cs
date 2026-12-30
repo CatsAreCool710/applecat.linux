@@ -216,6 +216,13 @@ internal sealed class FormView
     private Gtk.Box Secret(TextField field)
     {
         var entry = Gtk.PasswordEntry.New();
+
+        // It has no such property of its own, but the text in it does.
+        if (entry.GetDelegate() is Gtk.Text inside)
+        {
+            inside.InputPurpose = Gtk.InputPurpose.Password;
+        }
+
         entry.SetText(field.Value);
         entry.ActivatesDefault = true;
         Both(field, entry, () => entry.GetText(), entry.SetText);

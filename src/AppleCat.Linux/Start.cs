@@ -234,7 +234,6 @@ public sealed record Start(string Folder, string? Link, bool TakesOver = false, 
             Pause = pause,
             BouncerPlace = bouncerPlace,
         };
-        app.Extensions.Trash = new("the trash", SystemPrograms.Trash);
         app.Files.UsualFolder = SystemPrograms.Downloads();
         app.Failed += ErrorLog.Write;
         if (store.ReadingProblem is { } unread)

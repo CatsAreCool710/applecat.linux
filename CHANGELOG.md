@@ -231,7 +231,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Changed
 
-- A script that you remove goes to the trash, so you can get it back. AppleCat says so. Without a trash it is still deleted at once
+- Desktop: A script that you remove goes to the trash, so you can get it back. AppleCat says so. Without a trash it is still deleted at once
 - What's new, and what the pages of builds tell, are by development build with its number and date, and then by kind of change. After an update you only see the builds that you haven't had
 - Packages that use the system's .NET also use its SQLite
 - Terminal: The action for leaving is called Quit
@@ -316,6 +316,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Fixed
 
+- Desktop: Old changes to a script that you chose not to use go once the newer script is saved, and AppleCat no longer asks about them each time
 - Terminal: A question about a certificate waits until your line is empty, and no longer takes the rest of a message as its answer
 - The terminal and desktop versions can use the same shortcut for different commands, and resetting them in one leaves the other alone
 - Editing or saving a script leaves the drafts of others alone

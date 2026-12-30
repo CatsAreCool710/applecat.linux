@@ -185,7 +185,22 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
         var app = opened.App;
         speaker.Preferences = () => app.Preferences;
         speaker.IsInFront = () => app.IsActive;
+        app.Extensions.Trash = new("the trash", Trash);
         return new MainWindow(program, Gtk.ApplicationWindow.New(program), speaker, opened, folder, null, opened.App.Current, opened.App.Settings.Window);
+    }
+
+    /// <summary>Puts a file in the trash of the desktop. Some drives have none, and then the file stays.</summary>
+    internal static bool Trash(string file)
+    {
+        try
+        {
+            return Gio.FileHelper.NewForPath(file).Trash(null) && !File.Exists(file);
+        }
+        catch (GLib.GException e)
+        {
+            ErrorLog.Write(e);
+            return false;
+        }
     }
 
     /// <summary>Something in a menu or a list of choices that came up has the keyboard.</summary>

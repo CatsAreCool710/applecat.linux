@@ -35,27 +35,6 @@ public sealed class SystemTests : IDisposable
 
     public void Dispose() => Directory.Delete(_folder, recursive: true);
 
-    [Theory]
-    [InlineData("mv \"$3\" \"$3.trashed\"", true)]
-    [InlineData("exit 1", false)]
-    [InlineData("exit 0", false)]
-    [InlineData(null, false)]
-    public void A_removed_script_goes_to_the_trash_or_stays(string? does, bool isGone)
-    {
-        var program = Path.Combine(_folder, "trash-tool");
-        if (does is not null)
-        {
-            File.WriteAllText(program, $"#!/bin/sh\n[ \"$1 $2\" = 'trash --' ] || exit 2\n{does}\n");
-            File.SetUnixFileMode(program, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-        }
-
-        var script = Path.Combine(_folder, "my greeting.js");
-        File.WriteAllText(script, "// mine");
-        Assert.Equal(isGone, SystemPrograms.Trash(script, program));
-        Assert.Equal(!isGone, File.Exists(script));
-        Assert.Equal(isGone, File.Exists(script + ".trashed"));
-    }
-
     [Fact]
     public void The_last_messages_reach_the_disk_when_the_terminal_stops() => OneThread.Run(async () =>
     {
