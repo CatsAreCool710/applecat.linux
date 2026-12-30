@@ -67,7 +67,12 @@ internal sealed class Display
 
     private string? _barShown;
 
-    public int Width { get; private set; }
+    private int _columns;
+
+    /// <summary>Width for laying out messages, even when they have to wait for more room.</summary>
+    public int Width => Math.Max(10, _columns);
+
+    public bool HasRoom => _columns >= 10 && Height >= 2;
 
     public int Height => _height;
 
@@ -150,16 +155,31 @@ internal sealed class Display
         if (!IsFull)
         {
             _rows.AddRange(rows);
+            if (!HasRoom && _rows.Count > 1000)
+            {
+                _rows.RemoveRange(0, _rows.Count - 1000);
+            }
         }
     }
 
     public void Flush()
     {
-        if (_rows.Count > 0 && !_isHeld)
+        if (HasRoom && _rows.Count > 0 && !_isHeld)
         {
-            Native.Write(1, Screen.Insert(_rows, _height, _bar is null ? 1 : 2));
-            _rows.Clear();
+            Native.Write(1, TakeRows());
         }
+    }
+
+    internal string TakeRows()
+    {
+        if (!HasRoom)
+        {
+            return "";
+        }
+
+        var codes = Screen.Insert(_rows, _height, _bar is null ? 1 : 2);
+        _rows.Clear();
+        return codes;
     }
 
     /// <summary>What is before the line that is typed in.</summary>
@@ -176,6 +196,11 @@ internal sealed class Display
     /// <summary>The row of the status bar, or null for none.</summary>
     public void Bar(string? text)
     {
+        if (!HasRoom || Height < 3)
+        {
+            text = null;
+        }
+
         if (text == _bar)
         {
             return;
@@ -277,14 +302,27 @@ internal sealed class Display
         _frame.Reset();
     }
 
-    private void Measure() => (_height, Width) = Readline.Size();
+    private void Measure()
+    {
+        var (rows, columns) = Readline.Size();
+        Measure(rows, columns);
+    }
+
+    internal void Measure(int rows, int columns)
+    {
+        (_height, _columns) = (rows, columns);
+        if (!HasRoom || Height < 3)
+        {
+            _bar = null;
+        }
+    }
 
     /// <summary>Goes to the last row, below everything that is there, and writes the line anew.</summary>
     /// <param name="hasRoomForBar">Nothing that should stay is in the row above.</param>
     private void Settle(bool hasRoomForBar)
     {
         Native.Write(1, Screen.ToBottom);
-        if (_bar is { } bar)
+        if (HasRoom && Height >= 3 && _bar is { } bar)
         {
             Native.Write(1, (hasRoomForBar ? "" : "\n") + Screen.Bar(bar));
         }

@@ -160,11 +160,11 @@ internal sealed partial class TerminalApp
         }
     }
 
-    internal static void FollowPosition(ChatApp app, StatusWindow status, Func<Splits> splits, Func<bool> full, Func<ChatLine?> reading)
+    internal static void FollowPosition(ChatApp app, StatusWindow status, Func<Splits> splits, Func<bool> full, Func<ChatLine?> reading, Func<bool>? hasRoom = null)
     {
         // When Current changes, the core looks before the terminal has changed panes.
         bool Above(Conversation where) => splits().All.Any(p => p.Shown == where && p.Top is not null);
-        app.IsEndShown = () => !full() || !Above(status.ViewOf(app.Current));
+        app.IsEndShown = () => hasRoom?.Invoke() != false && (!full() || !Above(status.ViewOf(app.Current)));
         app.IsBeingReadAbove = where => full()
             ? Above(status.ViewOf(where))
             : reading() is { } line && where.Lines.Contains(line);
@@ -809,6 +809,11 @@ internal sealed partial class TerminalApp
     private void DrawAll()
     {
         LookAfterPanes();
+        if (!_display.HasRoom)
+        {
+            return;
+        }
+
         var (width, height) = (_display.Width, _display.Height);
         var rows = Enumerable.Range(0, height - 1).Select(_ => new List<(int X, string Text, int Width)>()).ToList();
         var moving = new List<(int Top, int Count)>();

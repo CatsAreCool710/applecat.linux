@@ -140,7 +140,7 @@ internal sealed partial class TerminalApp
             _status.MarkRead();
         }
 
-        if (IsFull && _app.IsActive)
+        if (IsFull && _display.HasRoom && _app.IsActive)
         {
             // Whoever sees the end of a conversation beside this one has read it.
             foreach (var pane in _splits.All.Where(p => p is { Top: null, Place.Height: > 0 } && p.Shown is { } shown && shown != _shown && shown.Unread + shown.Mentions > 0))
@@ -168,7 +168,7 @@ internal sealed partial class TerminalApp
         }
         else
         {
-            _display.Bar(ShowsBar ? BarRow(_display.Width) : null);
+            _display.Bar(_display.HasRoom && _display.Height >= 3 && ShowsBar ? BarRow(_display.Width) : null);
         }
     }
 

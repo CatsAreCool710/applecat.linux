@@ -372,9 +372,12 @@ internal static unsafe partial class Readline
         int columns;
         rl_reset_screen_size();
         rl_get_screen_size(&rows, &columns);
-        _columns = Math.Max(10, columns);
-        return (Math.Max(2, rows), _columns);
+        var size = Dimensions(rows, columns);
+        _columns = size.Columns;
+        return size;
     }
+
+    internal static (int Rows, int Columns) Dimensions(int rows, int columns) => (Math.Max(1, rows), Math.Max(1, columns));
 
     /// <summary>What the Up key and searching go through, oldest first.</summary>
     public static void SetHistory(IEnumerable<string> lines)

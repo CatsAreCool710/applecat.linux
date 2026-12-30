@@ -82,7 +82,7 @@ internal sealed class InputLine
             at += letter.Length;
         }
 
-        var row = Cut(cells, place < 0 ? before : place, before, Math.Max(4, width - 1), ref _left, out var column);
+        var row = Cut(cells, place < 0 ? before : place, before, Math.Max(0, width - 1), ref _left, out var column);
         var change = Change(_shown, row, _at, column, can);
         (_shown, _at) = (row, column);
         return change;
@@ -132,6 +132,34 @@ internal sealed class InputLine
             left = 0;
             column = caret;
             return cells;
+        }
+
+        // With only a few columns, use every cell for typing. Leave the cursor its own column.
+        if (width < 9)
+        {
+            left = Math.Max(0, caret - width);
+            var shortRow = new List<Cell>();
+            var start = 0;
+            foreach (var cell in cells)
+            {
+                if (start < left)
+                {
+                    left = Math.Max(left, start + cell.Width);
+                }
+                else if (start + cell.Width <= left + width)
+                {
+                    shortRow.Add(cell);
+                }
+                else
+                {
+                    break;
+                }
+
+                start += cell.Width;
+            }
+
+            column = Math.Max(0, caret - left);
+            return shortRow;
         }
 
         // Going a good way at once, so that it doesn't move with each letter. The cursor is never on a sign.

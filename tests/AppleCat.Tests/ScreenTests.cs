@@ -24,6 +24,48 @@ namespace AppleCat.Tests;
 /// <summary>What is sent to the terminal, read by a small terminal.</summary>
 public sealed class ScreenTests
 {
+    [Theory]
+    [InlineData(5, 3)]
+    [InlineData(80, 1)]
+    public void The_line_being_typed_keeps_its_row_in_a_tiny_terminal(int width, int height)
+    {
+        var display = new Display();
+        var screen = new SmallTerminal(width, height);
+        var size = Readline.Dimensions(height, width);
+        display.Measure(size.Rows, size.Columns);
+        display.Add(["cat"]);
+        var rows = display.TakeRows();
+        Assert.Empty(rows);
+        var line = new InputLine();
+        screen.Write(Screen.ToBottom + line.Show("#cats> ", "hello", 5, size.Columns, Abilities.Now));
+        Assert.EndsWith("lo", screen.Rows[^1], StringComparison.Ordinal);
+        Assert.All(screen.Rows[..^1], Assert.Empty);
+        Assert.Empty(screen.Scrollback);
+
+        display.Measure(4, 50);
+        screen = new SmallTerminal(50, 4);
+        line.Forget();
+        screen.Write(Screen.ToBottom + line.Show("#cats> ", "hello", 5, display.Width, Abilities.Now));
+        screen.Write(display.TakeRows());
+        Assert.Equal(["", "", "cat", "#cats> hello"], screen.Rows);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    public void The_typed_line_fits_even_with_only_a_few_columns(int width)
+    {
+        var line = new InputLine();
+        var screen = new SmallTerminal(width, 2);
+        var code = line.Show("#cats> ", "hello", 5, width, Abilities.Now);
+        Assert.True(code.Length < width);
+        screen.Write(Screen.ToBottom + code);
+        Assert.Equal("", screen.Rows[0]);
+        Assert.Equal("hello"[^(width - 1)..], screen.Rows[1]);
+    }
+
     [Fact]
     public void New_rows_go_above_the_line_that_is_typed_in()
     {

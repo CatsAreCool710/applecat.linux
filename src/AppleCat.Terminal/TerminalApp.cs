@@ -126,7 +126,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         _detached = new(_app);
         _app.IsActive = true;
         _app.Client = this;
-        FollowPosition(_app, _status, () => _splits, () => IsFull, () => _reading);
+        FollowPosition(_app, _status, () => _splits, () => IsFull, () => _reading, () => _display.HasRoom);
         _app.Written = () => _questions.Written;
         _questions.Asking = asking =>
         {
@@ -284,7 +284,15 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         }
     }
 
-    public void Resized() => _display.Resized();
+    public void Resized()
+    {
+        var hadRoom = _display.HasRoom;
+        _display.Resized();
+        if (!hadRoom && _display.HasRoom)
+        {
+            _app.LookedAgain();
+        }
+    }
 
     /// <summary>Leaves the terminal as the shell needs it, if that isn't done yet.</summary>
     public void GiveBack() => _display.GiveBack();
