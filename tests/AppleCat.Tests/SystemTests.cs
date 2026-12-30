@@ -24,6 +24,7 @@ using AppleCat.Desktop;
 using AppleCat.Forms;
 using AppleCat.Linux;
 using Microsoft.Win32.SafeHandles;
+using Tmds.DBus.Protocol;
 
 namespace AppleCat.Tests;
 
@@ -188,6 +189,43 @@ public sealed class SystemTests : IDisposable
         clock.Passed += TimeSpan.FromSeconds(3);
         watch.Tick();
         await server.Expect("PING ").WaitAsync(TimeSpan.FromSeconds(8), TestContext.Current.CancellationToken);
+    });
+
+    [Theory]
+    [InlineData("org.kde.plasmashell")]
+    [InlineData("org.gnome.Shell")]
+    [InlineData("com.canonical.Unity")]
+    public void A_new_dock_gets_the_same_number_again(string name) => OneThread.Run(async () =>
+    {
+        using var bus = new PrivateBus(_folder);
+        await bus.StartAsync();
+        using var listener = new DBusConnection(bus.Address);
+        await listener.ConnectAsync();
+        var counts = new System.Collections.Concurrent.ConcurrentQueue<long>();
+        await listener.AddMatchAsync(new MatchRule { Type = MessageType.Signal, Interface = LauncherIcon.Interface, Member = "Update" },
+            static (m, _) =>
+            {
+                var reader = m.GetBodyReader();
+                reader.ReadString();
+                return reader.ReadDictionaryOfStringToVariantValue()["count"].GetInt64();
+            }, new Action<Notification<long>>(n =>
+            {
+                if (n.HasValue)
+                {
+                    counts.Enqueue(n.Value);
+                }
+            }), false, ObserverFlags.None, null);
+        using var icon = new LauncherIcon(bus.Address);
+        await icon.ShowAsync(7, true);
+        await PrivateBus.WaitAsync(() => !counts.IsEmpty);
+        await icon.ShowAsync(7, true);
+        await icon.ShowAsync(9, true);
+        await PrivateBus.WaitAsync(() => counts.Contains(9));
+        Assert.Equal([7L, 9L], counts);
+        using var dock = new PrivateBus.Service(bus, name);
+        await dock.StartAsync();
+        await PrivateBus.WaitAsync(() => counts.Count >= 3);
+        Assert.Equal([7L, 9L, 9L], counts);
     });
 
     [Fact]
