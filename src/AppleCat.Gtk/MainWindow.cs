@@ -572,7 +572,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
         // What is said in a dialog answers no command, so it isn't a line in the messages.
         Asking += isAsking =>
         {
-            _app.HasDialog = isAsking;
+            WindowDialogs.Changed(_app, isAsking);
             if (!isAsking && _toOpen.Count > 0)
             {
                 Widgets.Later(() => _ = RunAsync(OpenWaitingAsync()));

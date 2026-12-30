@@ -67,6 +67,38 @@ public sealed class OpenWindowTests : IDisposable
     }
 
     [Fact]
+    public void Only_the_last_dialog_to_close_makes_the_messages_visible() => OneThread.Run(async () =>
+    {
+        await using var t = new TestApp();
+        var chat = t.App.Current = t.Network.OpenChat("ann");
+        t.App.IsActive = true;
+        void Changed(bool asking) => WindowDialogs.Changed(t.App, asking);
+        WindowDialogs.Asking += Changed;
+        try
+        {
+            await WindowDialogs.AskAsync(async () =>
+            {
+                await WindowDialogs.AskAsync(() =>
+                {
+                    Assert.False(t.App.Sees(chat));
+                    t.Network.Handle(new MessageEvent { Sender = new("ann", "u", "host.test"), Text = "hi", Kind = MessageKind.Message, Conversation = "ann" });
+                    Assert.Equal(1, chat.Unread);
+                    return Task.FromResult(true);
+                });
+                Assert.True(t.App.HasDialog);
+                Assert.Equal(1, chat.Unread);
+                return true;
+            });
+            Assert.True(t.App.Sees(chat));
+            Assert.Equal(0, chat.Unread);
+        }
+        finally
+        {
+            WindowDialogs.Asking -= Changed;
+        }
+    });
+
+    [Fact]
     public void Only_the_newest_search_counts_and_the_keyboard_stays_with_the_user() => OneThread.Run(async () =>
     {
         await using var app = new TestApp();
