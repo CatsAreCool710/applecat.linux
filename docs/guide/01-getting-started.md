@@ -25,6 +25,8 @@ Removing the program leaves your settings and history in `~/.local/share/appleca
 
 Setup asks for your nick, how AppleCat looks, and what it speaks and plays. It also asks whether to keep your messages on this computer, start AppleCat when you log in, and open `irc:` links in it. Nothing in it is final: Setup in the Help menu opens it again, and Settings (Ctrl+Comma) has much more.
 
+If most networks would refuse your nick, Setup asks whether to use it anyway. Changing your nick here changes it for the next connection on every network that used the old one. Networks with a nick of their own keep it.
+
 ## Joining a network
 
 Networks (Ctrl+N) lists the well-known ones. Choose one and press Enter to connect. For one that isn't there, choose Add.

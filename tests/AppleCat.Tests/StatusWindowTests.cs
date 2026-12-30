@@ -228,6 +228,45 @@ public sealed class StatusWindowTests
     });
 
     [Theory]
+    [InlineData("no", "ann")]
+    [InlineData("yes", "zoë")]
+    [InlineData(null, null)]
+    public async Task The_terminal_confirms_a_nick_that_might_not_work(string? answer, string? expected)
+    {
+        var questions = new List<string>();
+        var changed = new List<string>();
+        var nick = await TerminalApp.AskNickAsync("me", (question, _, _) =>
+        {
+            questions.Add(question);
+            return Task.FromResult(questions.Count switch
+            {
+                1 => "zoë",
+                2 => answer,
+                3 => "ann",
+                _ => throw new InvalidOperationException(),
+            });
+        }, value =>
+        {
+            changed.Add(value);
+            return true;
+        }).WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+        Assert.Contains(questions, q => q.Contains("Most networks refuse zoë as a nick", StringComparison.Ordinal));
+        Assert.Equal(expected, nick);
+        if (expected is null)
+        {
+            Assert.Empty(changed);
+        }
+        else
+        {
+            Assert.Equal(expected, Assert.Single(changed));
+        }
+    }
+
+    [Fact]
+    public void A_nick_cannot_contain_a_control_character() => Assert.False(TerminalApp.CanBeNick("a\u0007b"));
+
+    [Theory]
     [InlineData("ann", "ann")]
     [InlineData("2ann.b c", "annbc")]
     [InlineData("Åsa", "sa")]

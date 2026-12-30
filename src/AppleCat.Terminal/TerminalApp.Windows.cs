@@ -72,8 +72,7 @@ internal sealed partial class TerminalApp
         return nick.Length > 0 ? nick : "guest";
     }
 
-    internal static bool CanBeNick(string nick) =>
-        nick.Length > 0 && !nick.Any(char.IsWhiteSpace) && !char.IsAsciiDigit(nick[0]) && nick[0] is not ('#' or '&' or ':' or '@' or '+' or '/' or '-');
+    internal static bool CanBeNick(string nick) => Nicks.WhyDoubtful(nick).Problem is null;
 
     private void FillInNicks() => _app.UseNick(UsualNick);
 
@@ -88,13 +87,7 @@ internal sealed partial class TerminalApp
 
         var old = UsualNick;
         _nick = nick;
-        foreach (var network in _app.Networks.Where(n => n.Config.Nick == old).ToList())
-        {
-            var changed = network.Config.Copy();
-            changed.Nick = nick;
-            _app.ChangeNetwork(network, changed);
-        }
-
+        _app.ChangeUsualNick(old, nick);
         FillInNicks();
         Tell($"Your nick is {nick}{(_app.Networks.Any(n => n.IsConnected) ? " the next time you connect" : "")}");
         return true;

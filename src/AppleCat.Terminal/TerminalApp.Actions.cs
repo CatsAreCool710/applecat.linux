@@ -604,6 +604,33 @@ internal sealed partial class TerminalApp : IClientActions
 
     // ---- Longer things.
 
+    internal static async Task<string?> AskNickAsync(string usual, Func<string, string, string, Task<string?>> ask, Func<string, bool> change)
+    {
+        var nick = await ask("Which nick do you want to use?", "Nick: ", usual);
+        while (nick is { Length: > 0 } && nick != usual)
+        {
+            var use = true;
+            if (Nicks.WhyDoubtful(nick).Question is { } question)
+            {
+                if (await ask(question, "Yes or no: ", "") is not { } answer)
+                {
+                    return null;
+                }
+
+                use = Questions.Agrees(answer.Trim(), isRisky: false) == true;
+            }
+
+            if (use && change(nick))
+            {
+                break;
+            }
+
+            nick = await ask("Which nick do you want to use?", "Nick: ", nick);
+        }
+
+        return nick;
+    }
+
     /// <summary>What the first start asks, and /setup again. A command instead of an answer ends it.</summary>
     /// <param name="isWhole">Not only what nobody has been asked yet.</param>
     private async Task SetUpAsync(bool isWhole = true)
@@ -616,11 +643,7 @@ internal sealed partial class TerminalApp : IClientActions
             return command is null ? answer?.Text : null;
         }
 
-        var nick = isWhole ? await AskAsync("Which nick do you want to use?", "Nick: ", UsualNick) : "";
-        while (nick is { Length: > 0 } && nick != UsualNick && !ChangeNick(nick))
-        {
-            nick = await AskAsync("Which nick do you want to use?", "Nick: ", nick);
-        }
+        var nick = isWhole ? await AskNickAsync(UsualNick, AskAsync, ChangeNick) : "";
 
         // Whoever leaves the first question doesn't want the others.
         if (nick is not null)
