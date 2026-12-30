@@ -95,6 +95,25 @@ public sealed class SystemTests : IDisposable
     }
 
     [Fact]
+    public void Whether_there_may_be_passwords_from_before_is_known()
+    {
+        var none = LinuxSecrets.Open(_folder, []);
+        Assert.NotNull(none.Problem);
+        Assert.False(none.MayHave("otr/key"));
+        none.Keep("otr/key", "a");
+        Assert.True(none.MayHave("otr/key"));
+        Assert.False(none.IsKept("otr/key"));
+
+        var place = new Place("one");
+        LinuxSecrets.Open(_folder, [place]).Keep("net/account", "open sesame");
+        var locked = LinuxSecrets.Open(_folder, [new Place("one") { IsBroken = true }]);
+        Assert.True(locked.MayHave("otr/key"));
+        Assert.False(locked.IsKept("net/account"));
+        var open = LinuxSecrets.Open(_folder, [place]);
+        Assert.Equal((true, true, false), (open.MayHave("net/account"), open.IsKept("net/account"), open.MayHave("otr/key")));
+    }
+
+    [Fact]
     public void Passwords_are_kept_encrypted_with_a_key_from_elsewhere()
     {
         var place = new Place("one");

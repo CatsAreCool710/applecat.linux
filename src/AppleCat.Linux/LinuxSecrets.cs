@@ -96,7 +96,7 @@ public sealed class LinuxSecrets : SecretFile
             return new ForgetfulSecrets("Your saved passwords couldn't be read: " + e.Message);
         }
 
-        return new ForgetfulSecrets("This system has no keyring that AppleCat can use, so passwords are forgotten when it closes");
+        return new ForgetfulSecrets("This system has no keyring that AppleCat can use, so passwords are forgotten when it closes", mayHaveOlder: false);
     }
 
     protected override byte[] Protect(byte[] secret, byte[] name)
@@ -125,8 +125,9 @@ public sealed class LinuxSecrets : SecretFile
 
     private sealed record KeyNote(string Place, string Where);
 
-    /// <summary>For a system without a safe place. Nothing is written anywhere.</summary>
-    private sealed class ForgetfulSecrets(string problem) : ISecretStore
+    /// <summary>For a system without a safe place, or one that can't be reached now. Nothing is written anywhere.</summary>
+    /// <param name="mayHaveOlder">There are some from before that can't be read now, so nobody can tell which there are.</param>
+    private sealed class ForgetfulSecrets(string problem, bool mayHaveOlder = true) : ISecretStore
     {
         private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> _secrets = new();
 
@@ -135,6 +136,10 @@ public sealed class LinuxSecrets : SecretFile
         public IReadOnlyCollection<string> Names => [.. _secrets.Keys];
 
         public string? Find(string name) => _secrets.GetValueOrDefault(name);
+
+        public bool MayHave(string name) => mayHaveOlder || _secrets.ContainsKey(name);
+
+        public bool IsKept(string name) => false;
 
         public void Keep(string name, string? value)
         {
