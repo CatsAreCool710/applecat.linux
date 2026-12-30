@@ -506,7 +506,8 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
     internal static string Unwritten(string text, IEnumerable<string> written)
     {
         var rest = text;
-        foreach (var line in written.Where(l => l.Length > 0).Reverse())
+        var rows = written.Where(l => l.Length > 0).Reverse().ToList();
+        foreach (var line in rows)
         {
             // A setting is written as "name = value. What it does", and said as "name: value".
             if (line.Contains(text, StringComparison.Ordinal) || line.StartsWith(text.Replace(": ", " = ", StringComparison.Ordinal) + ". ", StringComparison.Ordinal))
@@ -519,6 +520,19 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
             if (rest.EndsWith(its, StringComparison.Ordinal))
             {
                 rest = rest[..^its.Length].TrimEnd();
+            }
+        }
+
+        // A list ends with the count on its own line. The answer starts with it, or adds "listed".
+        if (rest.Length > 0 && char.IsAsciiDigit(rest[0]))
+        {
+            var count = rest.Length < text.Length && rest.EndsWith('.') ? rest[..^1] : rest;
+            const string Listed = " listed";
+            var at = count.IndexOf(Listed, StringComparison.Ordinal);
+            var end = at + Listed.Length;
+            if (rows.Contains(count) || (at > 0 && (end == count.Length || count[end] == ' ') && rows.Contains(count.Remove(at, Listed.Length))))
+            {
+                return "";
             }
         }
 

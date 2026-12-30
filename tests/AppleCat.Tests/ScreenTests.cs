@@ -163,6 +163,12 @@ public sealed class ScreenTests
     }
 
     [Theory]
+    [InlineData("", "3 settings. theme. other. third.", "theme", "other", "third", "3 settings")]
+    [InlineData("", "86 networks listed", "86 networks")]
+    [InlineData("", "2 networks listed on Net", "2 networks on Net")]
+    [InlineData("86 networks listed", "86 networks listed", "8 networks")]
+    [InlineData("3 settings", "3 settings. theme. other. third.", "theme", "other", "third", "2 settings")]
+    [InlineData("No networks listed", "No networks listed", "No networks")]
     [InlineData("No topic", "No topic", "Cats")]
     [InlineData("", "ann joined", "ann joined #cats")]
     [InlineData("", "#cats: ann joined", "ann joined")]
