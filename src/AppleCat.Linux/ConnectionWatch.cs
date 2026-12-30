@@ -30,14 +30,16 @@ public sealed class ConnectionWatch : IDisposable
     private static readonly TimeSpan Moment = TimeSpan.FromSeconds(3);
     private readonly ChatApp _app;
     private DateTimeOffset _lastTick;
+    private long _lastStamp;
     private volatile bool _hasChanged;
-    private DateTimeOffset? _checksAt;
+    private long? _changedAt;
 
     public ConnectionWatch(ChatApp app)
     {
         ArgumentNullException.ThrowIfNull(app);
         _app = app;
         _lastTick = app.Clock.GetUtcNow();
+        _lastStamp = app.Clock.GetTimestamp();
         NetworkChange.NetworkAddressChanged += OnChanged;
     }
 
@@ -45,20 +47,23 @@ public sealed class ConnectionWatch : IDisposable
     public void Tick()
     {
         var now = _app.Clock.GetUtcNow();
-        var hasSlept = now - _lastTick > Gap;
-        _lastTick = now;
+        var stamp = _app.Clock.GetTimestamp();
+        // On Linux the clock for elapsed time can stop during sleep. Use both to notice a long pause,
+        // but only elapsed time for the wait afterwards.
+        var hasSlept = _app.Clock.GetElapsedTime(_lastStamp, stamp) > Gap || now - _lastTick > Gap;
+        (_lastTick, _lastStamp) = (now, stamp);
         if (hasSlept || _hasChanged)
         {
             // Several changes come in a row, and the network needs a moment, so it is once for all of them.
-            (_hasChanged, _checksAt) = (false, now + Moment);
+            (_hasChanged, _changedAt) = (false, stamp);
         }
 
-        if (_checksAt is not { } at || now < at)
+        if (_changedAt is not { } at || _app.Clock.GetElapsedTime(at, stamp) < Moment)
         {
             return;
         }
 
-        _checksAt = null;
+        _changedAt = null;
         foreach (var network in _app.Networks)
         {
             network.CheckNow();

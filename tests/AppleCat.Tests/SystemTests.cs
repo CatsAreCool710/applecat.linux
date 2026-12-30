@@ -159,6 +159,37 @@ public sealed class SystemTests : IDisposable
         Assert.Equal(Path.Combine(_folder, "Here"), Programs.Downloads(_folder, Path.GetRelativePath(Environment.CurrentDirectory, chosen)));
     }
 
+    private sealed class ClockWithTwoTimes : TimeProvider
+    {
+        public TimeSpan Passed { get; set; }
+
+        public TimeSpan Correction { get; set; }
+
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+
+        public override long GetTimestamp() => Passed.Ticks;
+
+        public override DateTimeOffset GetUtcNow() => DateTimeOffset.UnixEpoch + Passed + Correction;
+    }
+
+    [Fact]
+    public void Setting_the_clock_back_does_not_hold_up_a_connection_check() => OneThread.Run(async () =>
+    {
+        using var server = new ScriptedServer();
+        var clock = new ClockWithTwoTimes();
+        await using var test = new TestApp(server.Config(), clock: clock) { Server = server };
+        _ = test.Network.ConnectAsync();
+        await server.Accept();
+        await test.Until(() => test.Network.ConnectedFor is not null, "connected");
+        using var watch = new ConnectionWatch(test.App);
+        clock.Passed = TimeSpan.FromMinutes(1);
+        watch.Tick();
+        clock.Correction = TimeSpan.FromHours(-1);
+        clock.Passed += TimeSpan.FromSeconds(3);
+        watch.Tick();
+        await server.Expect("PING ").WaitAsync(TimeSpan.FromSeconds(8), TestContext.Current.CancellationToken);
+    });
+
     [Fact]
     public void What_it_was_started_with_is_read()
     {
