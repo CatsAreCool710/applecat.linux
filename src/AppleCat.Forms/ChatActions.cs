@@ -1560,9 +1560,28 @@ public sealed partial class ChatActions : IClientActions, IDisposable
         _window.Copy(text, "Copied" + _app.CopyNotice(text));
     }
 
-    private async Task ShowPictureAsync(ChatLine line)
+    private async Task ShowPictureAsync(ChatLine line, Conversation? home = null)
     {
-        if (Shown is { } shown && await _app.ShowPictureAsync(ChatApp.HomeOf(shown, line), line) is { } problem)
+        var pictures = PicturePages.Below(line).ToList();
+        if (pictures.Count > 1)
+        {
+            var names = pictures.Select(p => $"{PicturePages.Shown(p).Title}, {Uploads.Size(p.Image.Length)}").ToList();
+            if (await _window.PickAsync("Pictures", "_Pictures", names) is { } picked && !line.IsDeleted)
+            {
+                Enlarge(pictures[picked]);
+            }
+
+            return;
+        }
+
+        if (pictures is [var only])
+        {
+            Enlarge(only);
+            return;
+        }
+
+        home ??= Shown is { } shown ? ChatApp.HomeOf(shown, line) : null;
+        if (home is not null && await _app.ShowPictureAsync(home, line) is { } problem)
         {
             _window.Say(problem);
         }
@@ -1905,7 +1924,7 @@ public sealed partial class ChatActions : IClientActions, IDisposable
 
         if (PicturePages.Has(line))
         {
-            menu.Add(new("Show pictu_re", () => _ = ShowPictureAsync(line)));
+            menu.Add(new("Show pictu_re", () => _ = ShowPictureAsync(line, home)));
             if (line.Preview is { Image.IsEmpty: false })
             {
                 menu.Add(new("_Hide picture", () => LinkPreviews.Hide(line)));

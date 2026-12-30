@@ -588,6 +588,36 @@ public sealed class ActionTests
         Assert.Contains("The buffer changed, so nothing was put in", window.Said);
     });
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_picture_after_the_first_can_be_chosen_or_left_alone(bool agrees) => OneThread.Run(async () =>
+    {
+        await using var app = new TestApp();
+        var window = new TestWindow(app.App);
+        using var actions = new ChatActions(app.App, window);
+        app.App.Client = actions;
+        var chat = app.Network.OpenChat("ann");
+        app.App.Current = chat;
+        var line = Line(app, "ann", "pictures");
+        LinkPreview Picture(byte n) => new("https://example.org/" + n, "Picture " + n) { Image = new byte[] { n } };
+        line.Preview = Picture(1);
+        line.MorePictures = [Picture(2), Picture(3)];
+        chat.Lines.Add(window.Selected = line);
+        List<string> rows = [];
+        window.Next.Enqueue(p =>
+        {
+            var list = p.All[0].Tabs[0].Fields.OfType<ListField>().Single();
+            rows.AddRange(list.Rows);
+            list.Selected = 2;
+            return agrees;
+        });
+        actions.MessageMenu(line).Single(m => m.Title == "Show pictu_re").Run!();
+        Assert.Equal(3, rows.Count);
+        Assert.Equal("Picture 3, 1 byte", rows[2]);
+        Assert.Equal(agrees ? "Picture 3" : null, window.LastPages?.Title);
+    });
+
     [Fact]
     public void Enter_opens_the_link_of_a_message_and_never_joins() => OneThread.Run(async () =>
     {
