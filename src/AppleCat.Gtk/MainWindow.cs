@@ -76,7 +76,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
     private Gtk.Widget? _beforeMenus;
     private Action _updateMenus = static () => { };
     private string? _arriving;
-    private long _captionUntil;
+    private readonly AnswerCaption _answer = new();
     private long _soundUntil;
     private long _frameAt;
     private KeyChord? _down;
@@ -766,17 +766,39 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
             _actions.ChooseMessage(line);
         };
         _messages.OlderWanted += isAsked => _ = RunAsync(LoadOlderAsync(pane, isAsked));
+        _box.Edited += _answer.Typed;
+        _box.Writing.Sending += _answer.Typed;
         _box.Writing.Sending += _messages.Answering;
         _box.Writing.Sent += _messages.Answered;
         _messages.Rows.MenuWanted += (x, y) => Menus.Show(pane.Around.Widget, x, y, _actions.MessageMenu(pane.Messages.Rows.Selected));
         WatchPane();
     }
 
+    /// <summary>How long an answer stays at the bottom of a window, in milliseconds.</summary>
+    internal sealed class AnswerCaption
+    {
+        private long _until;
+        private bool _mayExpire;
+
+        public void Show(long now, int? seconds = null)
+        {
+            _until = now + (seconds ?? 10) * 1000L;
+            _mayExpire = seconds is not null;
+        }
+
+        public void Typed() => _mayExpire = true;
+
+        public void Hide() => _until = 0;
+
+        public bool MayHide(long now) => _mayExpire && _until > 0 && now >= _until;
+    }
+
     /// <summary>Shows something at the bottom of the window for a while.</summary>
-    private void ShowCaption(string text, int seconds)
+    private void ShowCaption(string text, int? seconds = null)
     {
         _caption.SetText(text.ReplaceLineEndings(" "));
-        _captionUntil = Environment.TickCount64 + (seconds * 1000);
+        _caption.TooltipText = text;
+        _answer.Show(Environment.TickCount64, seconds);
         ShowBar();
     }
 
@@ -788,17 +810,8 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
         ShowBar();
     }
 
-    /// <summary>
-    /// What a screen reader is told is seen too, or a command that can't be done would seem to do
-    /// nothing. Without a status bar, only what answers a command brings it out for a moment.
-    /// </summary>
-    private void ShowAnswer(string text)
-    {
-        if (_app.Preferences.ShowsStatusBar || _box.Writing.WasCommanded)
-        {
-            ShowCaption(Wording.Shorten(text, 300), seconds: 10);
-        }
-    }
+    /// <summary>Answers have a place even when the status bar is off.</summary>
+    private void ShowAnswer(string text) => ShowCaption(text);
 
     private void ShowBar()
     {
@@ -897,10 +910,11 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
             Measure();
         }
 
-        if (_captionUntil > 0 && Environment.TickCount64 > _captionUntil)
+        if (_answer.MayHide(Environment.TickCount64))
         {
             _caption.SetText("");
-            _captionUntil = 0;
+            _caption.TooltipText = null;
+            _answer.Hide();
             ShowBar();
         }
 

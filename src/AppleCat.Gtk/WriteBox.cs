@@ -61,6 +61,7 @@ internal sealed class WriteBox : ITextBox
             _isNew = true;
             if (!_isPutting)
             {
+                Edited?.Invoke();
                 _isTyped = _letters == before + 1;
                 _isChanged = true;
 
@@ -208,6 +209,9 @@ internal sealed class WriteBox : ITextBox
 
     /// <summary>The text, the caret or what is selected is new.</summary>
     public event Action? Moved;
+
+    /// <summary>The user changed the text. Restoring a draft doesn't count.</summary>
+    public event Action? Edited;
 
     public Gtk.TextView View { get; }
 

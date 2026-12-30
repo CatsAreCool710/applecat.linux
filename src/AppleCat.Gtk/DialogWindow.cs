@@ -41,7 +41,22 @@ internal sealed class DialogWindow
     /// <param name="isModal">The window it belongs to waits for it.</param>
     public DialogWindow(Gtk.Window? owner, Action<string> say, Func<IDialogs, Pages> make, bool isModal)
     {
-        _dialogs = new WindowDialogs(() => Window!, say);
+        var answer = Widgets.Text("").Margin(12, 6);
+        var spoken = Widgets.Scrolled(answer);
+        spoken.PropagateNaturalHeight = true;
+        spoken.MaxContentHeight = 144;
+        spoken.Visible = false;
+        _dialogs = new WindowDialogs(() => Window!, text =>
+        {
+            if (!_answer.Task.IsCompleted)
+            {
+                answer.SetText(text);
+                spoken.Visible = text.Length != 0;
+                spoken.GetVadjustment().Value = 0;
+            }
+
+            say(text);
+        });
         Window = Gtk.Window.New();
         _pages = make(_dialogs);
         Window.Title = _pages.Title;
@@ -214,7 +229,7 @@ internal sealed class DialogWindow
             middle = Widgets.Column(0, middle, Gtk.Separator.New(Gtk.Orientation.Horizontal), _below.Widget);
         }
 
-        Window.SetChild(Widgets.Column(0, middle, Gtk.Separator.New(Gtk.Orientation.Horizontal), buttons));
+        Window.SetChild(Widgets.Column(0, middle, Gtk.Separator.New(Gtk.Orientation.Horizontal), spoken, buttons));
         Activity.Watch(Window);
         Window.OnKey(OnKey);
         if (_pages.Dropped is { } dropped)

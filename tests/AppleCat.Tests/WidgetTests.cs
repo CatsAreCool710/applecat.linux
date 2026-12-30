@@ -30,6 +30,27 @@ public sealed class WidgetTests(ITestOutputHelper output)
     private const string Worker = "APPLECAT_TEST_WIDGETS";
 
     [Fact]
+    public void An_answer_stays_for_at_least_ten_seconds_and_until_typing()
+    {
+        var answer = new MainWindow.AnswerCaption();
+        answer.Show(100);
+        Assert.False(answer.MayHide(60000));
+        answer.Typed();
+        Assert.True(answer.MayHide(60000));
+        answer.Show(61000);
+        Assert.False(answer.MayHide(81000));
+        answer.Show(83000);
+        answer.Typed();
+        Assert.False(answer.MayHide(92999));
+        Assert.True(answer.MayHide(93000));
+        answer.Hide();
+        Assert.False(answer.MayHide(97000));
+        answer.Show(100000, seconds: 60);
+        Assert.False(answer.MayHide(159999));
+        Assert.True(answer.MayHide(160000));
+    }
+
+    [Fact]
     public async Task Rows_menus_and_windows_can_go_away()
     {
         if (Environment.GetEnvironmentVariable(Worker) is "yes")
@@ -159,6 +180,7 @@ public sealed class WidgetTests(ITestOutputHelper output)
             CheckButtons(look);
             CheckReadings(test);
             CheckNarrow(owner, loop);
+            CheckAnswer(owner, loop);
             var above = CloseWhileReading(test, list);
             Settle(loop);
             var rows = ChangeBuffers(test, loop, box, look);
@@ -351,6 +373,32 @@ public sealed class WidgetTests(ITestOutputHelper output)
                 row.Measure(Gtk.Orientation.Vertical, 360, out _, out var height, out _, out _);
                 Assert.True(height > buttons[0].GetHeight());
             }
+        }
+        finally
+        {
+            dialog.Window.Close();
+        }
+    }
+
+    private static void CheckAnswer(Gtk.Window owner, GLib.MainContext loop)
+    {
+        var words = new List<string>();
+        IDialogs? answers = null;
+        var dialog = new DialogWindow(owner, words.Add, dialogs =>
+        {
+            answers = dialogs;
+            return Pages.Reading("Editor", form => form.Reading("_Script"));
+        }, isModal: false);
+        _ = dialog.ShowAsync();
+        Settle(loop);
+        try
+        {
+            answers!.Say("Nothing selected");
+            answers.Say("Nothing to change");
+            Assert.Equal(["Nothing selected", "Nothing to change"], words);
+            var answer = Assert.Single(Inside(dialog.Window).OfType<Gtk.Label>(), l => l.GetText() == "Nothing to change");
+            Assert.True(answer.Wrap);
+            Assert.True(answer.IsVisible());
         }
         finally
         {

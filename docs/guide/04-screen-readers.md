@@ -25,6 +25,8 @@ Two voices take turns, though they sound the same:
 
 So what is spoken as it comes, and how a message reads in the list, are two things with settings of their own. Both are on the Speech page of Settings: Messages are read as, under How it is spoken, and Messages in the list are read as, under Lists. Each has presets, and a button to write your own. You can have the nick first in one and the time first in the other.
 
+An answer stays at the bottom of the window until the next answer, even with the status bar off. If you type or send another message it goes away once you have had ten seconds to read it. Point to the answer to see all of it. In a dialog, look above the buttons for its last answer.
+
 With no screen reader running, AppleCat is silent. The fallback voice, which comes from Speech Dispatcher, can speak then, if you turn it on under Accessibility, Fallback voice, or with `/set speech_fallback_voice on`. It speaks whenever AppleCat reaches neither Orca, Cthulhu nor Fenrir directly. So leave it off with another screen reader or an older Orca, or both speak.
 
 If Speech Dispatcher is unavailable, AppleCat tries again with the next sentence after 30 seconds. To try again sooner, turn the fallback voice off and on. You can also use Try the voice in Settings.
