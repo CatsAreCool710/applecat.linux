@@ -103,6 +103,19 @@ public sealed class SystemTests : IDisposable
     }
 
     [Fact]
+    public void A_restart_uses_the_updated_program()
+    {
+        var old = Path.Combine(_folder, "applecat");
+        File.WriteAllText(old, "first");
+        File.Move(old, old + ".old");
+        File.WriteAllText(old, "second");
+        Assert.Equal(old, Restart.ProgramPath(old));
+        Assert.Equal(old, Restart.ProgramPath(old + " (deleted)"));
+        Assert.Equal("/proc/self/exe", Restart.ProgramPath(null));
+        Assert.Equal("/proc/self/exe", Restart.ProgramPath(Path.Combine(_folder, "missing")));
+    }
+
+    [Fact]
     public void What_it_was_started_with_is_read()
     {
         Assert.Equal(new Start("/tmp/cats", null), Start.Read(["--data", "/tmp/cats"]));
