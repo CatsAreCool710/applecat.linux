@@ -687,7 +687,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
         }
 
         _people.Chosen += p => _actions.ChooseNick(p.Nick);
-        _conversations.MenuWanted += (x, y) => Menus.Show(_conversationBox, x, y, _actions.ConversationMenu(_conversations.Selected));
+        _conversations.MenuWanted += (x, y) => Menus.Show(_conversationBox, x, y, _actions.ConversationMenu(_conversations.Selected, _tree, OpenBranch));
         _people.MenuWanted += (x, y) => Menus.Show(_peopleBox, x, y, _actions.PeopleMenu(_shown, [.. _people.AllSelected.Select(p => p.Nick)]));
 
         var keys = Gtk.EventControllerKey.New();

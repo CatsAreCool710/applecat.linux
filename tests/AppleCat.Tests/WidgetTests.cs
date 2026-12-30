@@ -153,6 +153,7 @@ public sealed class WidgetTests(ITestOutputHelper output)
             var look = new MessageLook(test.App.Preferences, WindowColors.Of(test.App.Preferences, false), _ => null, (_, _) => false);
             var list = new MessageList(() => look);
             await CheckTypingAsync(test);
+            CheckArrow(test);
             var above = CloseWhileReading(test, list);
             Settle(loop);
             var rows = ChangeBuffers(test, loop, box, look);
@@ -176,6 +177,32 @@ public sealed class WidgetTests(ITestOutputHelper output)
         finally
         {
             loop.Release();
+        }
+    }
+
+    private static void CheckArrow(TestApp test)
+    {
+        var tree = new ConversationTree();
+        test.Network.OpenChat("jan");
+        var row = new ConversationRow(tree, _ => { });
+        var preferences = test.App.Preferences;
+        var normal = preferences.HasLargeTargets;
+        try
+        {
+            foreach (var large in new[] { false, true })
+            {
+                preferences.HasLargeTargets = large;
+                row.Show(test.Network.Server);
+                var arrow = row.Widget.GetFirstChild()!;
+                var size = large ? 44 : 24;
+                Assert.True(arrow.WidthRequest >= size && arrow.HeightRequest >= size,
+                    $"Arrow is {arrow.WidthRequest} by {arrow.HeightRequest} instead of {size}");
+            }
+        }
+        finally
+        {
+            preferences.HasLargeTargets = normal;
+            row.End();
         }
     }
 

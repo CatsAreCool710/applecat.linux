@@ -33,6 +33,7 @@ internal sealed class ConversationRow : IRow<Conversation>
 
     /// <summary>At a network in the tree: whether its conversations are shown, and what to click on to change that.</summary>
     private readonly Gtk.Image _arrow = Gtk.Image.New();
+    private readonly Gtk.Box? _target;
     private readonly ConversationTree? _tree;
     private Conversation? _shown;
     private readonly Gtk.GestureClick? _click;
@@ -42,7 +43,9 @@ internal sealed class ConversationRow : IRow<Conversation>
         : this()
     {
         _tree = tree;
-        _row.Prepend(_arrow);
+        _target = Widgets.Row(0, _arrow);
+        _target.AccessibleRole = Gtk.AccessibleRole.Presentation;
+        _row.Prepend(_target);
         _arrow.AccessibleRole = Gtk.AccessibleRole.Presentation;
         var click = _click = Gtk.GestureClick.New();
         click.OnPressed += (_, _) =>
@@ -54,7 +57,7 @@ internal sealed class ConversationRow : IRow<Conversation>
                 turned(shown);
             }
         };
-        _arrow.AddController(click);
+        _target.AddController(click);
     }
 
     /// <param name="open">For a tab, the conversation that is in the window.</param>
@@ -91,7 +94,7 @@ internal sealed class ConversationRow : IRow<Conversation>
     {
         if (_click is not null)
         {
-            _arrow.RemoveController(_click);
+            _target!.RemoveController(_click);
         }
 
         Widgets.TakeApart(_row);
@@ -113,8 +116,11 @@ internal sealed class ConversationRow : IRow<Conversation>
         {
             _shown = c;
             var (level, isOpen) = _tree.PlaceOf(c);
-            _row.MarginStart = level == 1 ? 6 : 28;
-            _arrow.Visible = isOpen is not null;
+            _name.GetLayout().GetPixelSize(out _, out var height);
+            var side = Math.Max(c.Network.App.Preferences.HasLargeTargets ? 44 : 24, (height * 3 + 1) / 2);
+            _row.MarginStart = level == 1 ? 6 : side + 12;
+            _target!.SetSizeRequest(side, side);
+            _target.Visible = isOpen is not null;
             _arrow.SetFromIconName(isOpen == false ? "pan-end-symbolic" : "pan-down-symbolic");
         }
         else if (_open is not null)

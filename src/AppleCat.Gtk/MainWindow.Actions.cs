@@ -330,7 +330,7 @@ internal sealed partial class MainWindow
         (Gtk.Box, IReadOnlyList<MenuEntry>)? menu = _messages.HasFocus ? (_pane.Around.Widget, _actions.MessageMenu(_messages.Rows.Selected))
             : _people.HasFocus ? (_peopleBox, _actions.PeopleMenu(_shown, [.. _people.AllSelected.Select(p => p.Nick)]))
             : _tabs.HasFocus ? (_tabBox, _actions.ConversationMenu(_tabs.Selected))
-            : _conversations.HasFocus ? (_conversationBox, _actions.ConversationMenu(_conversations.Selected)) : null;
+            : _conversations.HasFocus ? (_conversationBox, _actions.ConversationMenu(_conversations.Selected, _tree, OpenBranch)) : null;
         if (menu is not var (box, entries))
         {
             return false;
