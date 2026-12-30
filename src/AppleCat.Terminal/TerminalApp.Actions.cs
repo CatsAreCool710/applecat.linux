@@ -695,7 +695,7 @@ internal sealed partial class TerminalApp : IClientActions
         }
 
         var path = await AskFileAsync("Where should the backup go?", Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), $"AppleCat backup {_app.Clock.GetLocalNow():yyyy-MM-dd}.zip"));
+            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), AppleCat.Forms.MorePages.BackupName(_app.Clock.GetLocalNow())));
         if (path is null || (File.Exists(path) && !await _questions.AgreesAsync($"There is a file {path} already. Replace it?", isRisky: true)))
         {
             Tell("No backup made");
