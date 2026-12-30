@@ -73,6 +73,24 @@ public sealed class ListTests
     }
 
     [Fact]
+    public void Showing_more_rows_of_the_same_list_counts_them_only_once()
+    {
+        var times = 0;
+        var numbers = new Numbers(() =>
+        {
+            times++;
+            return [1, 1, 2, 1];
+        });
+        Assert.Equal((1, 3), numbers.Current[0]);
+        Assert.Equal((1, 1), numbers.Current[2]);
+        Assert.Equal((3, 3), numbers.Current[3]);
+        Assert.Equal(1, times);
+        numbers.Changed();
+        Assert.Equal((2, 3), numbers.Current[1]);
+        Assert.Equal(2, times);
+    }
+
+    [Fact]
     public void Rows_are_counted_without_what_divides_them_and_below_what_they_belong_to()
     {
         Assert.Equal([(0, 0), (1, 2), (0, 0), (2, 2)], Numbers.Of([0, 1, 0, 1]));

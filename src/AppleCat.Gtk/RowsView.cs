@@ -66,6 +66,7 @@ internal sealed partial class RowsView<T>
     private readonly FirstLetters _letters = new();
     private bool _isChanging;
     private bool _isSettleWaiting;
+    private readonly Numbers _numbers;
     private bool _isNumberWaiting;
 
     /// <param name="name">What the list is called.</param>
@@ -76,6 +77,7 @@ internal sealed partial class RowsView<T>
     public RowsView(string name, Func<T, string> spoken, Func<IRow<T>> make, bool opensOnClick = false, bool isAcross = false, bool takesSeveral = false)
     {
         _spoken = spoken;
+        _numbers = new(() => [.. _items.Select(i => Divides(i) ? 0 : PlaceOf?.Invoke(i).Level ?? 1)]);
         if (takesSeveral)
         {
             _several = Gtk.MultiSelection.New(_model);
@@ -103,8 +105,14 @@ internal sealed partial class RowsView<T>
         };
         factory.OnBind += (_, e) =>
         {
-            BoundOf(e.Object)?.Bind();
-            Number();
+            if (BoundOf(e.Object) is { } bound)
+            {
+                bound.Bind();
+                if (!_isNumberWaiting)
+                {
+                    bound.Number(_numbers.Current);
+                }
+            }
         };
         factory.OnUnbind += (_, e) => BoundOf(e.Object)?.Unbind();
         factory.OnTeardown += (_, e) => _bound.Remove(e.Object.Handle.DangerousGetHandle());
@@ -371,8 +379,8 @@ internal sealed partial class RowsView<T>
     {
         _items.RemoveRange(at, count);
         _items.InsertRange(at, added);
-        _model.Splice((uint)at, (uint)count, [.. added.Select(_ => "")]);
         Number();
+        _model.Splice((uint)at, (uint)count, [.. added.Select(_ => "")]);
     }
 
     /// <summary>What was selected is gone for good, unless it comes back right away.</summary>
@@ -401,6 +409,7 @@ internal sealed partial class RowsView<T>
     /// </summary>
     private void Number()
     {
+        _numbers.Changed();
         if (_isNumberWaiting)
         {
             return;
@@ -410,7 +419,7 @@ internal sealed partial class RowsView<T>
         Widgets.Later(() =>
         {
             _isNumberWaiting = false;
-            var numbers = Numbers.Of([.. _items.Select(i => Divides(i) ? 0 : PlaceOf?.Invoke(i).Level ?? 1)]);
+            var numbers = _numbers.Current;
             foreach (var bound in _bound.Values)
             {
                 bound.Number(numbers);
@@ -490,6 +499,11 @@ internal sealed partial class RowsView<T>
         if (_items.Count - start - end > 0 || items.Count - start - end > 0)
         {
             Replace(start, _items.Count - start - end, [.. items.Skip(start).Take(items.Count - start - end)]);
+        }
+        else if (PlaceOf is not null)
+        {
+            // The same items can now be at a different depth.
+            Number();
         }
     }
 
