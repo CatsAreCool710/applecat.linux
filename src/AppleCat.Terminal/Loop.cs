@@ -74,6 +74,9 @@ internal sealed unsafe class Loop : SynchronizationContext, IDisposable
 
     public event Action? Waited;
 
+    /// <summary>Whether what is typed is for us, and not for a program that has the terminal for a while.</summary>
+    public bool Listens { get; set; } = true;
+
     /// <summary>Lets others have their turn before going on.</summary>
     public Task YieldAsync()
     {
@@ -108,8 +111,10 @@ internal sealed unsafe class Loop : SynchronizationContext, IDisposable
         var files = stackalloc Native.Watched[3];
         files[0] = new() { File = _keyboard, Wanted = Native.CanRead };
         files[1] = new() { File = (int)_wakeRead.DangerousGetHandle(), Wanted = Native.CanRead };
+        var isGone = false;
         while (!_isEnding)
         {
+            files[0].File = isGone || !Listens ? -1 : _keyboard;
             if (_output is null || _output.Ready())
             {
                 Try(() => Idle?.Invoke());
@@ -138,7 +143,7 @@ internal sealed unsafe class Loop : SynchronizationContext, IDisposable
                 Try(() => Typed?.Invoke(typed));
                 if (typed is null)
                 {
-                    files[0].File = -1;
+                    isGone = true;
                 }
             }
             else if (WaitsUntil is { } due && Stopwatch.GetTimestamp() >= due)

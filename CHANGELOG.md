@@ -6,6 +6,8 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Added
 
+- Terminal: `/set help_pager on` has `/help` open the help at what you ask about in a pager such as less, instead of answering in the message list. It is the pager of your system, or the one that you choose with `/set pager`, such as w3m
+- Desktop: `/set help_window on`, or the box on the Typing tab in Settings, has `/help` and a name open the help window at that instead of answering in the message list. There is a help page with every setting too
 - **Copy AppleCat's folder to another computer, saved passwords included.** `/set password_storage folder` keeps the key to them in the folder, and `/set password_storage password` locks it with a password of your own, which AppleCat asks for at each start. On the desktop it is on the Encryption tab in Settings too
 - A setting for how many different sounds may play together. It is on the Flood protection tab under Sounds, and `/set sound_flood_together`. 1 is one sound at a time.
 - Manual pages and shell completion for applecat and applecat-cli
@@ -233,6 +235,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Changed
 
+- Tab and the suggestions offer settings, sounds, aliases and what comes after `/help`, `/ns`, `/cs` and `/znc` in alphabetical order
 - Desktop: If you leave the message list on its last message, you come back to the newest one. Choose "Last position" for "Return to the list at" in Settings, or `/set list_newest off`, to always come back to the same message
 - Desktop: Empty lists show why they are empty, such as No timers running, and more of them say it to screen readers
 - Desktop: Tab passes by the buttons for formatting, color and emoji. They are for the mouse, as everything they do has a key and is in the menus

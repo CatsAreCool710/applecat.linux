@@ -62,6 +62,12 @@ internal sealed class Display
         get => _isHeld;
         set
         {
+            if (IsLent)
+            {
+                _isHeldAfter = value;
+                return;
+            }
+
             if (_isHeld == value)
             {
                 return;
@@ -100,6 +106,10 @@ internal sealed class Display
 
     private string? _barShown;
 
+    /// <summary>Another program has the terminal until <see cref="TakeBack"/>. What comes in between waits.</summary>
+    public bool IsLent { get; private set; }
+
+    private bool _isHeldAfter;
     private int _columns;
 
     /// <summary>Width for laying out messages, even when they have to wait for more room.</summary>
@@ -384,6 +394,27 @@ internal sealed class Display
         _frame.Reset();
         Measure();
         Settle(hasRoomForBar: IsFull);
+    }
+
+    /// <summary>Gives the terminal to a program that we start, such as a pager.</summary>
+    public void Lend()
+    {
+        var isHeld = _isHeld;
+        Pause();
+        Native.Output?.Finish();
+        (_isHeld, _isHeldAfter, IsLent) = (true, isHeld, true);
+        Native.IsLent = true;
+    }
+
+    /// <summary>That program is done.</summary>
+    public void TakeBack()
+    {
+        if (IsLent)
+        {
+            Native.IsLent = IsLent = false;
+            Resume();
+            IsHeld = _isHeldAfter;
+        }
     }
 
     /// <summary>Empties the screen. What went up before stays in the scrollback.</summary>

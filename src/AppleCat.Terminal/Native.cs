@@ -186,10 +186,13 @@ internal static unsafe partial class Native
         return tcgetattr(0, settings) == 0 && (settings[0] & IUtf8) != 0;
     }
 
+    /// <summary>Another program has the terminal, and nothing of ours goes there.</summary>
+    public static bool IsLent { get; set; }
+
     /// <summary>Writes all of a text, however often the terminal takes only a part.</summary>
     public static void Write(int file, string text)
     {
-        if (text.Length > 0)
+        if (text.Length > 0 && !(IsLent && file == 1))
         {
             var bytes = Charset.Now.Bytes(text);
             if (file == 1 && Output is { } output)

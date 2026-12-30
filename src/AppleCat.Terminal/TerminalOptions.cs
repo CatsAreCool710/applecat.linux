@@ -89,8 +89,20 @@ internal static class TerminalOptions
     public static NamedSetting<Preferences> DetachedAway { get; } = Options.OfSystem(
         Section, "away_when_detached", "Marks you away while GNU Screen or tmux is detached, and back when you attach it again", "off", "on");
 
+    public static NamedSetting<Preferences> HelpPager { get; } = Options.OfSystem(
+        Section, "help_pager", "/help opens the help at what you ask about in a pager, instead of answering in the message list. See pager for which one", "off", "on");
+
+    public static NamedSetting<Preferences> Pager { get; } = Installed(Options.OfSystem(
+        Section, "pager", "The pager that help_pager opens the help in, such as less or w3m, with its options after it. Empty uses the one of your system: what the variable PAGER says, or else less or more"));
+
     public static ImmutableArray<NamedSetting<Preferences>> All { get; } =
-        [ScreenReader, Layout, StatusBar, StatusParts, TopicBar, TopicParts, BufferList, BufferListWidth, NickList, NickListWidth, Mouse, TypingPlace, Front, Holds, DetachedAway, Colors, Encoding, Background, WideSigns];
+        [ScreenReader, Layout, StatusBar, StatusParts, TopicBar, TopicParts, BufferList, BufferListWidth, NickList, NickListWidth, Mouse, TypingPlace, HelpPager, Pager, Front, Holds, DetachedAway, Colors, Encoding, Background, WideSigns];
+
+    private static NamedSetting<Preferences> Installed(NamedSetting<Preferences> setting) => setting with
+    {
+        Write = (p, value) => value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries) is [var program, ..] && Programs.Find(program) is null
+            ? $"There is no program named {program} here" : setting.Write(p, value),
+    };
 
     private static NamedSetting<Preferences> WithEffect(NamedSetting<Preferences> setting) => setting with
     {

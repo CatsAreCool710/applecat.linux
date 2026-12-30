@@ -310,6 +310,11 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
 
     public void Resized()
     {
+        if (_display.IsLent)
+        {
+            return;
+        }
+
         _mouse?.Cancel();
         var hadRoom = _display.HasRoom;
         _display.Resized();
@@ -325,16 +330,32 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
     /// <summary>The shell gets the terminal back until it calls us again.</summary>
     public void Pause()
     {
-        _display.Pause();
+        if (!_display.IsLent)
+        {
+            _display.Pause();
+        }
+
         _ = Native.kill(Native.getpid(), Native.SignalStop);
     }
 
     /// <summary>The shell called us, whether Ctrl+Z stopped us or something else did.</summary>
-    public void Resume() => _display.Resume();
+    public void Resume()
+    {
+        if (!_display.IsLent)
+        {
+            _display.Resume();
+        }
+    }
 
     /// <summary>Ctrl+C takes away what is there: a question, or what was written.</summary>
     public void Interrupted()
     {
+        if (_display.IsLent)
+        {
+            // It was for the program that has the terminal.
+            return;
+        }
+
         FinishChoice();
         if (_input.EndPaste())
         {
@@ -364,6 +385,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         }
 
         _isLeaving = true;
+        LeavePager();
         _questions.Scripts.End();
         Tell(why);
         _display.Flush();
@@ -1391,6 +1413,8 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
     {
         switch (request)
         {
+            case WindowRequest.Help when OpensHelp && ShowHelp(new HelpPlace("Commands", HelpPage.Commands(_app), "")):
+                break;
             case WindowRequest.Help:
                 TellCommands();
                 break;

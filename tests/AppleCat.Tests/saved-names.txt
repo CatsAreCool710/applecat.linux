@@ -22,6 +22,9 @@
 /set fenrir_notifications background
 /set fenrir_notifications off
 /set fenrir_socket
+/set help_pager
+/set help_pager off
+/set help_pager on
 /set hold_lines
 /set hold_lines auto
 /set hold_lines off
@@ -75,6 +78,7 @@
 /set notify_through_window none
 /set notify_through_window same
 /set notify_through_window terminal
+/set pager
 /set screen_reader
 /set screen_reader off
 /set screen_reader on
@@ -355,6 +359,7 @@ terminal/earlier_speech
 terminal/exit
 terminal/first_unread
 terminal/guide
+terminal/help_pager
 terminal/hold_lines
 terminal/italic
 terminal/last_query
@@ -385,6 +390,7 @@ terminal/nicks_up
 terminal/older
 terminal/page_down
 terminal/page_up
+terminal/pager
 terminal/person_down
 terminal/person_up
 terminal/plain

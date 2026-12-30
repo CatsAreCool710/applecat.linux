@@ -54,6 +54,10 @@ internal sealed partial class TerminalApp
         return true;
     }
 
+    bool IClientActions.OpensHelp => OpensHelp;
+
+    bool IClientActions.ShowHelp(HelpPlace place) => ShowHelp(place);
+
     bool IClientActions.ShowScreen(ScreenContent screen)
     {
         if (!screen.IsOpen)
