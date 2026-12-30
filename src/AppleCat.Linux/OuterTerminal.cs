@@ -104,7 +104,7 @@ public sealed record OuterTerminal(string Name, int Console, string Display, str
         }
 
         return name.StartsWith("/dev/pts/", StringComparison.Ordinal) && int.TryParse(name.AsSpan(9), NumberStyles.None, CultureInfo.InvariantCulture, out var number)
-            ? ((Others + (number >> 8)) << 8) | (number & 0xff) : 0;
+            ? (Others << 8) | (number & 0xff) | ((number & ~0xff) << 12) : 0;
     }
 
     /// <summary>The name of a process, what started it, and its terminal.</summary>

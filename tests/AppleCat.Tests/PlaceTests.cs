@@ -40,6 +40,18 @@ public sealed class PlaceTests : IDisposable
         Assert.Null(OuterTerminal.OfScreen("cats", _processes));
     }
 
+    [Theory]
+    [InlineData(0, 0x8800)]
+    [InlineData(255, 0x88ff)]
+    [InlineData(256, 0x108800)]
+    [InlineData(259, 0x108803)]
+    [InlineData(1000, 0x3088e8)]
+    public void A_terminal_can_have_a_number_above_255(int number, int device)
+    {
+        Add(12, "bash", 1, device, "WINDOWID=77");
+        Assert.Equal(77u, OuterTerminal.Find($"/dev/pts/{number}", _processes).Window);
+    }
+
     [Fact]
     public void What_runs_in_a_terminal_knows_its_window()
     {
