@@ -822,22 +822,24 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
     }
 
     /// <summary>Something can wait for one of the channels in a buffer, such as the link of an upload. The text itself is kept with the buffer.</summary>
-    private void TakeWaiting()
+    private void TakeWaiting() => TakeWaiting(Writes, _shown, _questions.Append);
+
+    internal static void TakeWaiting(Conversation? talk, Conversation? shown, Action<string> append)
     {
-        if (Writes is not { } talk)
+        if (talk is null)
         {
             return;
         }
 
-        if (talk != _shown && talk.Draft is { Length: > 0 } draft)
+        if (talk != shown && talk.Draft is { Length: > 0 } draft)
         {
-            _questions.Append(draft);
+            append(draft);
             talk.Draft = "";
         }
 
         if (talk.TakeWaiting() is { Length: > 0 } waiting)
         {
-            _questions.Append(waiting);
+            append(waiting);
         }
     }
 
@@ -1257,10 +1259,12 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         }
     }
 
-    private void OnUploaded(Conversation where, string link)
+    private void OnUploaded(Conversation where, string link) => Tell(AddUpload(where, link, _app.Current));
+
+    internal static string AddUpload(Conversation where, string link, Conversation? current)
     {
         Writing.AddTo(where, link);
-        Tell($"{link} is the link, and it is in the message{(where == _app.Current ? "" : " for " + where.Title)}");
+        return $"{link} is the link, and it is in the message{(where == current ? "" : " for " + where.Title)}";
     }
 
     private void OnWindowAsked(WindowRequest request, Conversation where, string text)

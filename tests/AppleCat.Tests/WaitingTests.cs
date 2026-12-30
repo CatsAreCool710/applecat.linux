@@ -92,6 +92,53 @@ public sealed class WaitingTests
         Assert.Equal(hasTitle ? ["My list", "2. old", "1. new", "Which?"] : new[] { "2. old", "1. new", "Which?" }, shown);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_pasted_command_does_not_run_elsewhere_after_the_question(bool close) => OneThread.Run(async () =>
+    {
+        using var server = new ScriptedServer();
+        await using var t = new TestApp(server.Config()) { Server = server };
+        _ = t.Network.ConnectAsync();
+        await server.Accept();
+        await t.Until(() => t.Network.IsConnected, "connected");
+        var status = new StatusWindow(t.App);
+        var one = t.Network.OpenChat("ann");
+        var two = t.Network.OpenChat("bob");
+        t.App.Current = one;
+        var written = new WrittenText("/msg ann hello", isPasted: true);
+        var message = WrittenText.None;
+        var agree = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        async Task<string?> SendAsync()
+        {
+            Assert.True(await agree.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
+            var now = t.App.Current!;
+            var stopped = TerminalApp.Stopped(one, one, status.Window, now, now, Commands.IsCommand(written.Text, t.App.Preferences),
+                () => TerminalApp.PutBack(one, now, written, message.Text, value => message = value, (buffer, value) => buffer.Draft = value.Text),
+                () => message = written);
+            if (stopped is null)
+            {
+                await Commands.TypedAsync(t.App, now, written.Text);
+            }
+
+            return stopped;
+        }
+
+        var sending = SendAsync();
+        t.App.Current = two;
+        if (close)
+        {
+            await t.Network.CloseAsync(one);
+        }
+
+        agree.SetResult(true);
+        var reason = await sending.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        Assert.DoesNotContain(await server.Rest(t), line => line.Contains("PRIVMSG", StringComparison.Ordinal));
+        Assert.Contains(close ? "was closed" : "something else is open", reason, StringComparison.Ordinal);
+        Assert.Equal(written.Text, close ? message.Text : one.Draft);
+        Assert.Empty(two.Draft);
+    });
+
     private static async Task<ChatNetwork> ConnectAsync(TestApp app, ScriptedServer server, bool isBouncer = false)
     {
         var config = server.Config();

@@ -293,15 +293,7 @@ internal sealed partial class TerminalApp
                     isPasted |= written.IsCommandPasted;
                     break;
                 case (PasteChoice.Upload or PasteChoice.Site) and var where:
-                    await Forms.Writing.SendLongAsync(here, text, where, () =>
-                    {
-                        if (!PutBack())
-                        {
-                            // Something else was begun there meanwhile.
-                            _app.KeepUnsent(here, text);
-                            RefreshHistory();
-                        }
-                    });
+                    await SendLongAsync(here, text, where, PutBack, RefreshHistory);
 
                     return;
             }
@@ -315,17 +307,10 @@ internal sealed partial class TerminalApp
             return;
         }
 
-        if (to != _status.Window && !(to.Kind == ConversationKind.Server ? _app.Networks.Contains(to.Network) : _app.Conversations.Contains(to.Buffer)))
+        if (Stopped(here, to, _status.Window, Writes, Here, IsCommand(text), PutBack, () =>
+            _questions.Message = _questions.Written.Length == 0 ? written : _questions.Message) is { } reason)
         {
-            _questions.Message = _questions.Written.Length == 0 ? written : _questions.Message;
-            Tell($"Not sent, because {to.Title} was closed");
-            return;
-        }
-
-        if (IsCommand(text) && (Writes != here || Here != to))
-        {
-            PutBack();
-            Tell($"The command wasn't run, because something else is open now. It is still in {here.Title}");
+            Tell(reason);
             return;
         }
 
@@ -356,25 +341,57 @@ internal sealed partial class TerminalApp
             here.ReplyingTo = null;
         }
 
-        // Nothing is lost, unless something else is there by now.
-        bool PutBack()
-        {
-            var buffer = here.Buffer;
-            if (_shown == buffer && _questions.Written.Length == 0)
-            {
-                _questions.Message = written;
-            }
-            else if (_shown != buffer && !buffer.IsClosed && buffer.Draft.Length == 0)
-            {
-                KeepDraft(buffer, written);
-            }
-            else
-            {
-                return false;
-            }
+        bool PutBack() => TerminalApp.PutBack(here, _shown, written, _questions.Written, value => _questions.Message = value, KeepDraft);
+    }
 
-            return true;
+    internal static Task SendLongAsync(Conversation here, string text, PasteChoice choice, Func<bool> putBack, Action refresh) =>
+        Forms.Writing.SendLongAsync(here, text, choice, () =>
+        {
+            if (!putBack())
+            {
+                here.Network.App.KeepUnsent(here, text);
+                refresh();
+            }
+        });
+
+    /// <summary>After answering, the place the question named may have closed or no longer be the one shown.</summary>
+    internal static string? Stopped(Conversation here, Conversation to, Conversation status, Conversation? writes, Conversation target,
+        bool isCommand, Func<bool> putBack, Action recover)
+    {
+        var app = here.Network.App;
+        if (to != status && !(to.Kind == ConversationKind.Server ? app.Networks.Contains(to.Network) : app.Conversations.Contains(to.Buffer)))
+        {
+            recover();
+            return $"Not sent, because {to.Title} was closed";
         }
+
+        if (isCommand && (writes != here || target != to))
+        {
+            putBack();
+            return $"The command wasn't run, because something else is open now. It is still in {here.Title}";
+        }
+
+        return null;
+    }
+
+    // Nothing is lost, unless something else is there by now.
+    internal static bool PutBack(Conversation here, Conversation? shown, WrittenText written, string now, Action<WrittenText> put, Action<Conversation, WrittenText> keep)
+    {
+        var buffer = here.Buffer;
+        if (shown == buffer && now.Length == 0)
+        {
+            put(written);
+        }
+        else if (shown != buffer && !buffer.IsClosed && buffer.Draft.Length == 0)
+        {
+            keep(buffer, written);
+        }
+        else
+        {
+            return false;
+        }
+
+        return true;
     }
 
     /// <summary>What a question for a file is completed as.</summary>
