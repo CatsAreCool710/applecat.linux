@@ -316,6 +316,8 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Fixed
 
+- `/plugin update` and `/script update` take in what you installed before the last version, unless its files look changed. A copy of the old one is kept
+- With `autofocus_query` on, `/msg` goes to the new chat even when the message takes a moment to go out
 - Desktop: Old changes to a script that you chose not to use go once the newer script is saved, and AppleCat no longer asks about them each time
 - Terminal: A question about a certificate waits until your line is empty, and no longer takes the rest of a message as its answer
 - The terminal and desktop versions can use the same shortcut for different commands, and resetting them in one leaves the other alone
