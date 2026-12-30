@@ -970,7 +970,7 @@ internal sealed partial class TerminalApp : IClientActions
                 await network.ConnectAsync();
             }
         }
-        else if (await _questions.AgreesAsync(plan.Question))
+        else if (plan.Network is { } chosen && await ChatActions.MayFollowAsync(chosen, link, () => _questions.AgreesAsync(plan.Question)))
         {
             await plan.FollowAsync(link);
         }
