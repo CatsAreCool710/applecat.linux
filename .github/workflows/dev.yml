@@ -92,6 +92,7 @@ jobs:
       - run: |
           # shellcheck disable=SC2086 # Nothing when there is none.
           python3 scripts/release.py dev-notes $BEFORE > notes.md
+          scripts/tag-fits.sh "v$VERSION" "$GITHUB_SHA"
           gh release create "v$VERSION" release/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
             --title "AppleCat $VERSION" --notes-file notes.md
       - name: Keep the newest three
