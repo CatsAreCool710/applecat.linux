@@ -21,7 +21,7 @@ Removing the program leaves your settings and history in `~/.local/share/appleca
 Type `applecat-cli`. AppleCat asks two things:
 
 1. **Your nick.** It suggests your name on this computer. The line starts empty. Press Enter to keep the suggestion, or type another nick. If most networks would refuse it, AppleCat asks whether to use it anyway.
-2. **Whether you use a screen reader.** With yes, it leaves out the status bar, as that would be read each time it changes. Alt+S says what is in it.
+2. **Whether you use a screen reader.** With yes, it leaves out the status bar and the lists of buffers and nicks at the sides. Alt+S says what is in the status bar.
 
 Escape leaves a question, and a command does too. `/setup` asks both again. Changing your nick there changes it for the next connection on every network that used the old one. Networks with a nick of their own keep it. `/nick ann` changes your nick, and `/set screen_reader on` or `off` changes the second answer.
 

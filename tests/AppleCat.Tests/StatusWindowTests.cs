@@ -294,6 +294,28 @@ public sealed class StatusWindowTests
     }
 
     [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    public void Setup_says_when_it_turns_off_the_lists_at_the_sides(bool buffers, bool nicks)
+    {
+        var preferences = new Preferences();
+        Assert.Null(TerminalOptions.BufferList.Write(preferences, buffers ? "on" : "off"));
+        Assert.Null(TerminalOptions.NickList.Write(preferences, nicks ? "on" : "off"));
+        var before = TerminalApp.UseReader(preferences, false);
+        Assert.Equal(buffers, TerminalOptions.BufferList.IsOn(preferences));
+        Assert.Equal(nicks, TerminalOptions.NickList.IsOn(preferences));
+        Assert.DoesNotContain("lists", before, StringComparison.Ordinal);
+        var answer = TerminalApp.UseReader(preferences, true);
+        Assert.False(TerminalOptions.BufferList.IsOn(preferences));
+        Assert.False(TerminalOptions.NickList.IsOn(preferences));
+        Assert.False(TerminalOptions.StatusBar.IsOn(preferences));
+        Assert.Equal(buffers || nicks, answer.Contains("lists at the sides", StringComparison.Ordinal));
+        Assert.Contains("lists at the sides", TerminalApp.ReaderQuestion, StringComparison.Ordinal);
+    }
+
+    [Theory]
     [InlineData("2", 1)]
     [InlineData("0", null)]
     [InlineData("3", null)]

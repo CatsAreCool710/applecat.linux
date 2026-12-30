@@ -631,6 +631,16 @@ internal sealed partial class TerminalApp : IClientActions
         return nick;
     }
 
+    internal const string ReaderQuestion = "Do you use a screen reader? Then AppleCat leaves out the status bar and the lists at the sides. Alt+S says what is in the status bar. Type yes or no.";
+
+    internal static string UseReader(Preferences preferences, bool does)
+    {
+        var lists = TerminalOptions.BufferList.IsOn(preferences) || TerminalOptions.NickList.IsOn(preferences);
+        _ = TerminalOptions.ScreenReader.Write(preferences, does ? "on" : "off");
+        var answer = !does ? "The status bar is on" : lists ? "The status bar and the lists at the sides are off" : "The status bar is off";
+        return answer + ". /set screen_reader changes it";
+    }
+
     /// <summary>What the first start asks, and /setup again. A command instead of an answer ends it.</summary>
     /// <param name="isWhole">Not only what nobody has been asked yet.</param>
     private async Task SetUpAsync(bool isWhole = true)
@@ -648,14 +658,13 @@ internal sealed partial class TerminalApp : IClientActions
         // Whoever leaves the first question doesn't want the others.
         if (nick is not null)
         {
-            var asked = "Do you use a screen reader? Then the status bar is left out, because it would be read each time it changes. Alt+S says what is in it. Type yes or no.";
+            var asked = ReaderQuestion;
             while (await AskAsync(asked, "Yes or no: ") is { } answer)
             {
                 bool? uses = answer.Length == 0 ? null : "yes".StartsWith(answer, StringComparison.OrdinalIgnoreCase) ? true : "no".StartsWith(answer, StringComparison.OrdinalIgnoreCase) ? false : null;
                 if (uses is { } does)
                 {
-                    _ = TerminalOptions.ScreenReader.Write(_app.Preferences, does ? "on" : "off");
-                    Tell(does ? "The status bar is off. /set screen_reader changes it" : "The status bar is on. /set screen_reader changes it");
+                    Tell(UseReader(_app.Preferences, does));
                     break;
                 }
 
