@@ -202,7 +202,7 @@ internal class WindowDialogs(Func<Gtk.Window> owner, Action<string> say) : IDial
 
     public void Browse(string address)
     {
-        if (Programs.Browse(address) is { } problem)
+        if (SystemPrograms.Browse(address) is { } problem)
         {
             say(problem);
         }
@@ -210,7 +210,7 @@ internal class WindowDialogs(Func<Gtk.Window> owner, Action<string> say) : IDial
 
     public void OpenPath(string folder)
     {
-        if ((Directory.Exists(folder) ? Programs.Open(folder) : "That folder isn't there any more") is { } problem)
+        if ((Directory.Exists(folder) ? SystemPrograms.Open(folder) : "That folder isn't there any more") is { } problem)
         {
             say(problem);
         }

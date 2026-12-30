@@ -17,6 +17,7 @@
 
 using System.ComponentModel;
 using System.Diagnostics;
+using AppleCat.Core;
 using AppleCat.Linux;
 
 namespace AppleCat.Terminal;
@@ -175,8 +176,13 @@ internal sealed class Sight : IDisposable
         }
     }
 
-    private async Task<string?> AskAsync(string program, string[] arguments)
+    private async Task<string?> AskAsync(string name, string[] arguments)
     {
+        if (Programs.Find(name) is not { } program)
+        {
+            return null;
+        }
+
         try
         {
             using var process = Process.Start(new ProcessStartInfo(program, arguments) { RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true })!;

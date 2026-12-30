@@ -161,7 +161,7 @@ internal sealed partial class TerminalApp
     private async Task CopyAsync(string text)
     {
         var paste = "";
-        if (!await Programs.CopyAsync(text))
+        if (!await SystemPrograms.CopyAsync(text))
         {
             // A text console has no clipboard. Fenrir has one of its own.
             if ((_sight.IsOnConsole || IsWithoutDesktop) && await _readers.CopyAsync(text))
@@ -202,14 +202,14 @@ internal sealed partial class TerminalApp
             return;
         }
 
-        if (!Programs.HasPlaceForBrowser())
+        if (!SystemPrograms.HasPlaceForBrowser())
         {
             Tell("Not opened, because there is no desktop here for a browser: " + address);
             return;
         }
 
         Tell("Opening " + address);
-        if (await Programs.BrowseAsync(address) is { } problem)
+        if (await SystemPrograms.BrowseAsync(address) is { } problem)
         {
             Tell($"{problem}: {address}");
         }

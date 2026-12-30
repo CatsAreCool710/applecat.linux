@@ -118,7 +118,7 @@ public sealed record Start(string Folder, string? Link, bool TakesOver = false, 
             Pause = pause,
             BouncerPlace = bouncerPlace,
         };
-        app.Files.UsualFolder = Programs.Downloads();
+        app.Files.UsualFolder = SystemPrograms.Downloads();
         app.Failed += ErrorLog.Write;
         if (store.Problem is { } unread)
         {

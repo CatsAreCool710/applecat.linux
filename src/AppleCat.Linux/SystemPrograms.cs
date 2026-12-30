@@ -24,11 +24,9 @@ using Microsoft.Win32.SafeHandles;
 namespace AppleCat.Linux;
 
 /// <summary>Other programs that AppleCat hands things to.</summary>
-public static class Programs
+public static class SystemPrograms
 {
-    /// <summary>Where a program is, or null when it isn't installed.</summary>
-    public static string? Find(string name) => (Environment.GetEnvironmentVariable("PATH") ?? "").Split(':', StringSplitOptions.RemoveEmptyEntries)
-        .Select(folder => Path.Combine(folder, name)).FirstOrDefault(File.Exists);
+    private const string Opener = "xdg-open";
 
     /// <summary>Opens a web address in the browser. Nothing else, whatever it says. Gives what went wrong, or null.</summary>
     public static string? Browse(string target) => !Links.IsSafe(target) ? "That link can't be opened" : Open(target);
@@ -36,25 +34,33 @@ public static class Programs
     /// <summary>Opens a folder in the file manager, or a file in the program for it. Gives what went wrong, or null.</summary>
     public static string? Open(string target)
     {
+        if (Programs.Find(Opener) is not { } program)
+        {
+            return Missing(Opener);
+        }
+
         try
         {
             using var nothing = File.OpenNullHandle();
-            using var process = Process.Start(Apart("xdg-open", [target], nothing, nothing));
+            using var process = Process.Start(Apart(program, [target], nothing, nothing));
             return null;
         }
         catch (Win32Exception e)
         {
             ErrorLog.Write(e);
-            return "It couldn't be opened, because xdg-open isn't installed";
+            return "It couldn't be opened: " + e.Message;
         }
     }
+
+    private static string Missing(string name) => $"It couldn't be opened, because {name} isn't installed";
 
     /// <summary>
     /// A program that has nothing to do with the terminal that this one runs in. It writes nothing there,
     /// goes on when the terminal is closed, and Ctrl+C and Ctrl+Z are not for it.
     /// </summary>
-    internal static ProcessStartInfo Apart(string name, IEnumerable<string> arguments, SafeFileHandle input, SafeFileHandle nothing) =>
-        new(name, arguments) { StartDetached = true, StandardInputHandle = input, StandardOutputHandle = nothing, StandardErrorHandle = nothing };
+    /// <param name="program">Its whole path, as <see cref="Programs.Find(string)"/> gives it. A name alone could also be found in the current folder.</param>
+    internal static ProcessStartInfo Apart(string program, IEnumerable<string> arguments, SafeFileHandle input, SafeFileHandle nothing) =>
+        new(program, arguments) { StartDetached = true, StandardInputHandle = input, StandardOutputHandle = nothing, StandardErrorHandle = nothing };
 
     /// <summary>The user's folder for downloads, which can have another name or place.</summary>
     public static string Downloads()
@@ -102,11 +108,16 @@ public static class Programs
     /// Opens a web address, and waits a little for what comes of it. Gives what went wrong, or null. A browser
     /// that is still there after that has opened it.
     /// </summary>
-    public static async Task<string?> BrowseAsync(string target, string program = "xdg-open", TimeSpan? limit = null)
+    public static async Task<string?> BrowseAsync(string target, string name = Opener, TimeSpan? limit = null)
     {
         if (!Links.IsSafe(target))
         {
             return "That link can't be opened";
+        }
+
+        if (Programs.Find(name) is not { } program)
+        {
+            return Missing(name);
         }
 
         try
@@ -118,7 +129,7 @@ public static class Programs
         catch (Win32Exception e)
         {
             ErrorLog.Write(e);
-            return "It couldn't be opened, because xdg-open isn't installed";
+            return "It couldn't be opened: " + e.Message;
         }
     }
 
@@ -149,7 +160,7 @@ public static class Programs
             all = [.. all, ("xclip", ["-selection", "clipboard"]), ("xsel", ["--clipboard", "--input"])];
         }
 
-        foreach (var (name, arguments) in all.Where(p => Find(p.Name) is not null))
+        foreach (var (name, arguments) in all.Where(p => Programs.Find(p.Name) is not null))
         {
             if (await CopyAsync(text, name, arguments).ConfigureAwait(false))
             {
@@ -164,6 +175,11 @@ public static class Programs
     internal static async Task<bool> CopyAsync(string text, string name, string[] arguments, TimeSpan? limit = null)
     {
         ArgumentNullException.ThrowIfNull(text);
+        if (Programs.Find(name) is not { } program)
+        {
+            return false;
+        }
+
         var most = limit ?? TimeSpan.FromSeconds(3);
         try
         {
@@ -172,7 +188,7 @@ public static class Programs
             Process process;
             using (input)
             {
-                process = Process.Start(Apart(name, arguments, input, nothing))!;
+                process = Process.Start(Apart(program, arguments, input, nothing))!;
             }
 
             using (process)

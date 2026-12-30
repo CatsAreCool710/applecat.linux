@@ -53,9 +53,15 @@ internal sealed class SystemCredential : IKeyPlace
 
     private static string? Run(string what, string input)
     {
+        if (Programs.Find("systemd-creds") is not { } program)
+        {
+            ErrorLog.Write("systemd-creds isn't installed");
+            return null;
+        }
+
         try
         {
-            using var process = Process.Start(new ProcessStartInfo("systemd-creds", ["--user", "--name=" + Id, what, "-", "-"])
+            using var process = Process.Start(new ProcessStartInfo(program, ["--user", "--name=" + Id, what, "-", "-"])
             {
                 RedirectStandardInput = true,
                 RedirectStandardOutput = true,

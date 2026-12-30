@@ -150,8 +150,8 @@ public sealed class SystemTests : IDisposable
     {
         foreach (var other in new[] { "file:///etc/passwd", "--help" })
         {
-            Assert.NotNull(Programs.Browse(other));
-            Assert.Equal("That link can't be opened", await Programs.BrowseAsync(other, "true"));
+            Assert.NotNull(SystemPrograms.Browse(other));
+            Assert.Equal("That link can't be opened", await SystemPrograms.BrowseAsync(other, "true"));
         }
     }
 
@@ -159,15 +159,15 @@ public sealed class SystemTests : IDisposable
     public async Task What_comes_of_a_link_is_told()
     {
         const string Link = "https://example.org/a;touch%20b?c=$(d)&e";
-        Assert.Null(await Programs.BrowseAsync(Link, "true"));
-        Assert.Equal("No browser opened it", await Programs.BrowseAsync(Link, "false"));
-        Assert.Contains("isn't installed", await Programs.BrowseAsync(Link, "no-such-program"), StringComparison.Ordinal);
+        Assert.Null(await SystemPrograms.BrowseAsync(Link, "true"));
+        Assert.Equal("No browser opened it", await SystemPrograms.BrowseAsync(Link, "false"));
+        Assert.Contains("isn't installed", await SystemPrograms.BrowseAsync(Link, "no-such-program"), StringComparison.Ordinal);
 
         // It gets the whole link as one word. A browser that stays open isn't waited for.
         var (program, got) = (Path.Combine(_folder, "browser"), Path.Combine(_folder, "got"));
         await File.WriteAllTextAsync(program, $"#!/bin/sh\nprintf '%s|' \"$@\" >'{got}'\nsleep 2\n", TestContext.Current.CancellationToken);
         File.SetUnixFileMode(program, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-        Assert.Null(await Programs.BrowseAsync(Link, program, TimeSpan.FromSeconds(0.5)));
+        Assert.Null(await SystemPrograms.BrowseAsync(Link, program, TimeSpan.FromSeconds(0.5)));
         Assert.Equal(Link + "|", await File.ReadAllTextAsync(got, TestContext.Current.CancellationToken));
     }
 
@@ -178,20 +178,20 @@ public sealed class SystemTests : IDisposable
     [InlineData("BROWSER=/usr/bin/lynx", false)]
     [InlineData("BROWSER=w3m:/opt/open-there", true)]
     public void A_browser_needs_a_desktop_or_no_terminal(string set, bool hasPlace) =>
-        Assert.Equal(hasPlace, Programs.HasPlaceForBrowser(n => set.Split('=') is [var name, var value] && name == n ? value : null));
+        Assert.Equal(hasPlace, SystemPrograms.HasPlaceForBrowser(n => set.Split('=') is [var name, var value] && name == n ? value : null));
 
     [Fact]
     public async Task Text_is_only_copied_when_the_program_took_it()
     {
         var got = Path.Combine(_folder, "got");
         var text = new string('x', 200_000) + "é";
-        Assert.True(await Programs.CopyAsync(text, "sh", ["-c", $"cat >'{got}'"]));
+        Assert.True(await SystemPrograms.CopyAsync(text, "sh", ["-c", $"cat >'{got}'"]));
         Assert.Equal(text, await File.ReadAllTextAsync(got, TestContext.Current.CancellationToken));
-        Assert.False(await Programs.CopyAsync("cats", "sh", ["-c", "cat >/dev/null; exit 1"]));
-        Assert.False(await Programs.CopyAsync("cats", "no-such-program", []));
+        Assert.False(await SystemPrograms.CopyAsync("cats", "sh", ["-c", "cat >/dev/null; exit 1"]));
+        Assert.False(await SystemPrograms.CopyAsync("cats", "no-such-program", []));
 
         // One that never reads doesn't hold anything up.
-        Assert.False(await Programs.CopyAsync(text, "sleep", ["30"], TimeSpan.FromSeconds(0.3)));
+        Assert.False(await SystemPrograms.CopyAsync(text, "sleep", ["30"], TimeSpan.FromSeconds(0.3)));
     }
 
     [Fact]
@@ -213,7 +213,7 @@ public sealed class SystemTests : IDisposable
             await using var pipe = new FileStream(output, FileAccess.Write);
             using (input)
             {
-                using var process = System.Diagnostics.Process.Start(Programs.Apart("sh", ["-c", "{ cut -d' ' -f1,6 /proc/$$/stat; cat; } >\"$0.new\"; echo lost; mv \"$0.new\" \"$0\"", file], input, nothing));
+                using var process = System.Diagnostics.Process.Start(SystemPrograms.Apart(Programs.Find("sh")!, ["-c", "{ cut -d' ' -f1,6 /proc/$$/stat; cat; } >\"$0.new\"; echo lost; mv \"$0.new\" \"$0\"", file], input, nothing));
             }
 
             await pipe.WriteAsync("cats"u8.ToArray(), TestContext.Current.CancellationToken);
