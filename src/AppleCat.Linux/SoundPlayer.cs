@@ -93,8 +93,8 @@ public sealed class SoundPlayer : IDisposable
     /// <summary>The file of AppleCat's own sound for something.</summary>
     public static string FileOf(SoundEvent sound) => Path.Combine(AppContext.BaseDirectory, "Sounds", Sounds.Of(sound).File + ".wav");
 
-    /// <summary>What to tell someone who hears nothing, or null.</summary>
-    public string? Problem => Sox.Problem is not null ? "Sounds need libsox, which comes with SoX" : _failure is { } failure ? "The last sound couldn't be played: " + failure : null;
+    /// <summary>What to tell someone about a file that they choose, or null.</summary>
+    public static string? WhyNot(string file) => !File.Exists(file) ? "There is no such file" : Sox.Problem == Sox.NotThere ? "Sounds need libsox, which comes with SoX" : Sox.WhyNot(file);
 
     /// <summary>Plays the user's file for something if there is one, and AppleCat's if not.</summary>
     public void Play(SoundEvent sound, IReadOnlyDictionary<SoundEvent, string> files, int volume)
@@ -202,7 +202,7 @@ public sealed class SoundPlayer : IDisposable
         }
 
         // Without any of them it would be the same for every sound.
-        var all = Sox.Problem ?? string.Join(". ", problems);
+        var all = Sox.Problem ?? Sox.WithHint(string.Join(". ", problems));
         if (_failure is null)
         {
             ErrorLog.Write($"{file} couldn't be played. {all}");

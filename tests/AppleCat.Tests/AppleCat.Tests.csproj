@@ -12,6 +12,7 @@
     </AssemblyAttribute>
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
     <PackageReference Include="xunit.v3.mtp-v2" />
+    <None Include="SoundFiles/*" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="../../applecat.core/src/AppleCat.Core/AppleCat.Core.csproj" />
     <ProjectReference Include="../../src/AppleCat.Forms/AppleCat.Forms.csproj" />
     <ProjectReference Include="../../src/AppleCat.Gtk/AppleCat.Gtk.csproj" />

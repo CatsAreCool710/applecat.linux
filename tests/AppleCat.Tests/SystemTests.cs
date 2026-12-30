@@ -308,6 +308,30 @@ public sealed class SystemTests : IDisposable
         Assert.True(Played(1, isStopped: true).Length < samples);
     }
 
+    [Theory]
+    [InlineData("wav")]
+    [InlineData("mp3")]
+    [InlineData("flac")]
+    [InlineData("ogg")]
+    [InlineData("opus")]
+    public void Every_kind_of_sound_that_can_be_added_is_played(string kind)
+    {
+        Assert.SkipUnless(Sox.Problem is null && File.Exists("/usr/share/alsa/alsa.conf"), "libsox or ALSA isn't here");
+        Assert.Contains(kind, OwnSounds.Kinds);
+        var (file, into) = (Path.Combine(AppContext.BaseDirectory, "SoundFiles", "beep." + kind), Path.Combine(_folder, kind + ".raw"));
+        Assert.Null(Sox.WhyNot(file));
+        Assert.Null(Sox.Play(file, 1, "alsa", $"file:'{into}',raw", TestContext.Current.CancellationToken));
+        var samples = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, short>(File.ReadAllBytes(into)).ToArray();
+
+        // A tone of 660 a second, for 0.4 seconds. Some kinds have a little silence around it.
+        Assert.InRange(samples.Zip(samples.Skip(1)).Count(p => p.First < -300 && p.Second >= -300), 250, 290);
+    }
+
+    [Theory]
+    [InlineData("Unable to load. libebur128.so.1: cannot open shared object file: No such file or directory", "libebur128.so.1")]
+    [InlineData("/usr/lib/libsox_ng.so.3: cannot open shared object file\nlibsox_ng.so.3.so: cannot open shared object file", null)]
+    public void What_libsox_needs_is_named(string said, string? expected) => Assert.Equal(expected, Sox.MissingIn(said, "libsox_ng.so.3"));
+
     [Fact]
     public void What_cant_be_played_is_told()
     {
@@ -318,6 +342,10 @@ public sealed class SystemTests : IDisposable
         var file = Path.Combine(_folder, "text.wav");
         File.WriteAllText(file, "not a sound");
         Assert.NotNull(Sox.Play(file, 1, "alsa", "null", TestContext.Current.CancellationToken));
+        Assert.NotNull(Sox.WhyNot(file));
+        var other = Path.Combine(_folder, "sound.nothing");
+        File.WriteAllText(other, "not a sound");
+        Assert.Contains("libsox-fmt-all", Sox.WhyNot(other), StringComparison.Ordinal);
     }
 
     [Fact]

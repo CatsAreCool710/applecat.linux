@@ -53,7 +53,7 @@ With one, look at Speak through under Speech, How it is spoken. It should be the
 
 **Too much is spoken.** See [With a screen reader](screen-readers).
 
-**There are no sounds.** Sounds has a switch, a volume and a profile. Many sounds in a short time are held back; Flood protection there says how many. Under When playing, the sounds can go to another device than you hear, and Play sounds with has PipeWire, PulseAudio and ALSA to choose from. A sound of your own plays for 15 seconds at most.
+**There are no sounds.** Sounds has a switch, a volume and a profile. Many sounds in a short time are held back; Flood protection there says how many. Under When playing, the sounds can go to another device than you hear, and Play sounds with has PipeWire, PulseAudio and ALSA to choose from. Sounds need libsox, which comes with SoX. On Debian and Ubuntu, `libsox-fmt-all` has the parts of it for mp3, flac, ogg and opus files and for PulseAudio. A sound of your own plays for 15 seconds at most.
 
 **Your spelling isn't checked.** That needs a hunspell dictionary for your language, such as from the package hunspell-en_us, hunspell-en-us or hunspell-en-US. The Spelling tab of the Writing page in Settings says what is missing.
 

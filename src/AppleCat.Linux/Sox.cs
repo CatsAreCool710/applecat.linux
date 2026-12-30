@@ -17,6 +17,7 @@
 
 using System.Globalization;
 using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
 
 namespace AppleCat.Linux;
 
@@ -42,6 +43,8 @@ public static unsafe partial class Sox
 
     static Sox() => NativeLibrary.SetDllImportResolver(typeof(Sox).Assembly, (name, _, _) => name == Library ? _library.Value : 0);
 
+    internal const string NotThere = "libsox isn't installed";
+
     /// <summary>Why it can't play anything, or null.</summary>
     public static string? Problem => _start.Value;
 
@@ -49,7 +52,7 @@ public static unsafe partial class Sox
     {
         if (_library.Value == 0)
         {
-            return "libsox isn't installed";
+            return _names.Select(MissingFor).FirstOrDefault(m => m is not null) is { } missing ? $"libsox needs {missing}, which isn't installed" : NotThere;
         }
 
         // It writes problems on the terminal by itself, in the middle of what is there. They are told from here.
@@ -63,6 +66,49 @@ public static unsafe partial class Sox
 
         return sox_format_init() != 0 || sox_init() != 0 ? "libsox couldn't start" : null;
     }
+
+    /// <summary>
+    /// What a library needs that isn't on this system, or null when it isn't there itself. libsox needs
+    /// every one that it was made with, also for kinds of files that nobody plays.
+    /// </summary>
+    private static string? MissingFor(string name)
+    {
+        try
+        {
+            NativeLibrary.Load(name);
+            return null;
+        }
+        catch (Exception e) when (e is DllNotFoundException or BadImageFormatException)
+        {
+            return MissingIn(e.Message, name);
+        }
+    }
+
+    /// <summary>The library that the system's own words say isn't there, unless it is the one that was asked for.</summary>
+    internal static string? MissingIn(string said, string asked) =>
+        Missing().Matches(said).Select(m => m.Groups[1].Value).FirstOrDefault(n => n != asked && n != "lib" + asked && !n.StartsWith(asked + ".", StringComparison.Ordinal));
+
+    [GeneratedRegex(@"([^\s/:]+\.so[^\s/:]*): cannot open shared object file")]
+    private static partial Regex Missing();
+
+    /// <summary>Why a file can't be read, or null.</summary>
+    public static string? WhyNot(string file)
+    {
+        if (Problem is { } problem)
+        {
+            return problem;
+        }
+
+        _said = null;
+        var from = sox_open_read(file, null, 0, null);
+        var said = from is null ? _said ?? Path.GetFileName(file) + " can't be read" : null;
+        Close(from);
+        return said is null ? null : WithHint(said);
+    }
+
+    /// <summary>Some systems have most kinds of files, and what plays them, in packages beside libsox.</summary>
+    internal static string WithHint(string said) => said.Contains("no handler", StringComparison.Ordinal)
+        ? said.TrimEnd('.') + ". On Debian and Ubuntu, the package libsox-fmt-all has what is missing" : said;
 
     [UnmanagedCallersOnly]
     private static void Listen(uint level, nint source, nint format, nint arguments)

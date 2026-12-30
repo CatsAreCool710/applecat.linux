@@ -32,7 +32,7 @@ internal sealed partial class MainWindow
     {
         Menus = _actions.Menus,
         Play = (sound, files, volume) => _outside.Player.Play(sound, files, volume),
-        WhyNotSound = file => File.Exists(file) ? _outside.Player.Problem : "There is no such file",
+        WhyNotSound = SoundPlayer.WhyNot,
         Devices = _outside.Player.Devices,
         Fonts = Fonts,
         HasSpelling = true,

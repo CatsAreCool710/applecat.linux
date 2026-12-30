@@ -59,7 +59,7 @@ Without a screen reader, nothing is spoken unless you type `/set speech_fallback
 
 **Too much is spoken.** See [With a screen reader](screen-readers).
 
-**There are no sounds.** `/set sounds`, `/set sound_volume` and `/soundprofile` say what is on. Many sounds in a short time are held back. `/set sound_system` has PipeWire, PulseAudio and ALSA to choose from. A sound of your own plays for 15 seconds at most.
+**There are no sounds.** `/set sounds`, `/set sound_volume` and `/soundprofile` say what is on. Many sounds in a short time are held back. `/set sound_system` has PipeWire, PulseAudio and ALSA to choose from. Sounds need libsox, which comes with SoX. On Debian and Ubuntu, `libsox-fmt-all` has the parts of it for mp3, flac, ogg and opus files and for PulseAudio. A sound of your own plays for 15 seconds at most.
 
 **There are no notifications.** `/notifications status` says what holds them back and where they go, and `/notifications test` sends one. Those of the desktop need one that is running for the same user, and come only while AppleCat isn't in front, unless you type `/set notify_in_front on`. Your desktop may have a Do not disturb of its own.
 

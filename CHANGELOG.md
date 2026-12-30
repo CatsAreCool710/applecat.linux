@@ -228,6 +228,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Changed
 
+- Sounds of your own and sound themes can be wav, mp3, flac, ogg or opus files, which play on every system. m4a files that you added before still play where the system can
 - Desktop: Settings opens faster: each page and tab is made only when you go to it, and fonts, voices and sound devices are looked for only on the pages that have them
 - Desktop: Settings that you didn't open stay as they are when you choose OK, also when a command changed them meanwhile
 - Desktop: Tab after a finished word says "No more matches" and stays in the message box, and only the next one leaves it
@@ -299,6 +300,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Fixed
 
+- When a sound file or all sounds can't be played, AppleCat names the library or package that is missing, already when you choose the file
 - Desktop: Up Arrow at the date above the first message goes to the messages before it, one by one. It loaded hundreds more each time without reading any
 - Terminal: Page up goes on from the first message on the screen when it loads older ones. It left out most of them
 - Terminal: In the plain layout, Page up and Alt+O go on past the first messages that were loaded, and Alt+O writes 50 lines at a time there too
