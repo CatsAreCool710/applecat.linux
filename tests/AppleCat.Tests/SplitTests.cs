@@ -234,6 +234,89 @@ public sealed class SplitTests
         Assert.False(splits.Remove(first));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_part_leaves_room_for_both_parts_on_the_other_side(bool beside)
+    {
+        var screen = new Area(0, 0, 100, 21);
+        var splits = new Splits();
+        var first = splits.Active;
+        splits.Split(beside);
+        splits.Split(beside);
+        splits.Active = first;
+        void Show()
+        {
+            Assert.True(splits.Arrange(screen));
+            Assert.All(splits.All, pane =>
+            {
+                Assert.True(pane.Place.Width >= Splits.LeastWidth);
+                Assert.True(pane.Place.Height >= Splits.LeastHeight);
+            });
+        }
+
+        Show();
+        for (var i = 0; i < 10 && splits.Grow(first, 3, beside); i++)
+        {
+            Show();
+        }
+
+        Assert.False(splits.Grow(first, 1, beside));
+        Assert.True(splits.Grow(first, -1, beside));
+        Show();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Dragging_to_the_edge_leaves_room_for_both_other_parts(bool beside)
+    {
+        var splits = new Splits();
+        splits.Split(beside);
+        splits.Split(beside);
+        var area = new Area(0, 0, 100, 21);
+        Assert.True(splits.Arrange(area));
+        var first = splits.All[0].Place;
+        var move = beside ? splits.Grip(first.Width, 0) : splits.Grip(0, first.Height - 1);
+        Assert.NotNull(move);
+        move(200, 200);
+        Assert.True(splits.Arrange(area));
+        Assert.Equal(beside ? [58, 20, 20] : new[] { 15, 3, 3 }, splits.All.Select(p => beside ? p.Place.Width : p.Place.Height));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Even_the_largest_step_makes_the_buffer_wider(bool onRight)
+    {
+        var splits = new Splits();
+        var pane = splits.Active;
+        splits.Split(isBeside: true);
+        if (onRight)
+        {
+            pane = splits.Active;
+        }
+
+        var area = new Area(0, 0, 81, 21);
+        Assert.True(splits.Arrange(area));
+        Assert.True(splits.Grow(pane, int.MaxValue, true));
+        Assert.True(splits.Arrange(area));
+        Assert.Equal(60, pane.Place.Width);
+        Assert.True(splits.Grow(pane, -int.MaxValue, true));
+        Assert.True(splits.Arrange(area));
+        Assert.Equal(20, pane.Place.Width);
+    }
+
+    [Fact]
+    public void Even_the_largest_step_makes_the_nick_list_wider() =>
+        Assert.Equal(TerminalOptions.MostWidth, TerminalApp.ListWidth(18, "WIDER", int.MaxValue, 78));
+
+    [Theory]
+    [InlineData(12)]
+    [InlineData(1)]
+    public void Wider_never_shrinks_a_list_that_does_not_fit(int most) =>
+        Assert.Equal(18, TerminalApp.ListWidth(18, "WIDER", int.MaxValue, most));
+
     [Fact]
     public void The_lines_between_the_parts_can_be_dragged()
     {
@@ -261,6 +344,21 @@ public sealed class SplitTests
         splits.IsZoomed = true;
         splits.Arrange(new(0, 0, 81, 20));
         Assert.Null(splits.Grip(5, 16));
+    }
+
+    [Fact]
+    public void A_divider_disappears_while_the_mouse_is_holding_it()
+    {
+        var splits = new Splits();
+        var other = splits.Split(isBeside: true);
+        var area = new Area(0, 0, 81, 20);
+        Assert.True(splits.Arrange(area));
+        var move = splits.Grip(40, 1);
+        Assert.NotNull(move);
+        Assert.True(splits.Remove(other));
+        move(55, 1);
+        Assert.True(splits.Arrange(area));
+        Assert.Equal(area, Assert.Single(splits.All).Place);
     }
 
     [Fact]

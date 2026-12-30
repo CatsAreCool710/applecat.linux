@@ -646,15 +646,28 @@ internal sealed partial class TerminalApp
     /// <summary>The open buffer when the list was drawn last. It is only looked for in the list when that changes, so that the wheel can go elsewhere.</summary>
     private Conversation? _listed;
 
-    private int MostForBuffers => _display.Width - 1 - LeastBesideList;
+    private int MostForBuffers => _display.Width - 1 - Math.Max(LeastBesideList, _splits.WidthNeeded);
 
     private static int MostForNicks(Pane pane) => pane.Place.Width - 1 - LeastBesideList;
 
-    /// <summary>Makes a list so many letters wide, as far as there is room. False when it is that already.</summary>
-    private bool Widen(NamedSetting<Preferences> setting, int width, int most)
+    internal static int ListWidth(int now, string how, int step, int most)
     {
-        width = Math.Clamp(width, TerminalOptions.LeastWidth, Math.Clamp(most, TerminalOptions.LeastWidth, TerminalOptions.MostWidth));
-        if (width == setting.WidthOf(_app.Preferences))
+        if (how == "WIDER" && now >= most)
+        {
+            return now;
+        }
+
+        step = Math.Min(step, TerminalOptions.MostWidth);
+        var width = how switch { "WIDER" => now + step, "NARROWER" => now - step, _ => step };
+        return Math.Clamp(width, TerminalOptions.LeastWidth, Math.Clamp(most, TerminalOptions.LeastWidth, TerminalOptions.MostWidth));
+    }
+
+    /// <summary>Makes a list so many letters wide, as far as there is room. False when it is that already.</summary>
+    private bool Widen(NamedSetting<Preferences> setting, int step, int most, string how = "")
+    {
+        var now = setting.WidthOf(_app.Preferences);
+        var width = ListWidth(now, how, step, most);
+        if (width == now)
         {
             return false;
         }
@@ -679,7 +692,8 @@ internal sealed partial class TerminalApp
                 var now = width.WidthOf(_app.Preferences);
                 var step = isNumber ? number : 2;
                 Arrange();
-                if (!Widen(width, words[0] switch { "WIDER" => now + step, "NARROWER" => now - step, _ => number }, isNicks ? MostForNicks(_splits.Active) : MostForBuffers))
+                var most = isNicks ? MostForNicks(_splits.Active) : MostForBuffers;
+                if (!Widen(width, step, most, words[0]))
                 {
                     Tell(words[0] == "NARROWER" ? "That is as narrow as it gets" : words[0] == "WIDER" ? "There is no room for that" : $"{name} at the side: {LettersOf(now)} wide");
                     return isNumber && words.Length == 1;
