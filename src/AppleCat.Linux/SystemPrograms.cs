@@ -28,9 +28,6 @@ public static class SystemPrograms
 {
     private const string Opener = "xdg-open";
 
-    /// <summary>Opens a web address in the browser. Nothing else, whatever it says. Gives what went wrong, or null.</summary>
-    public static string? Browse(string target) => !Links.IsSafe(target) ? "That link can't be opened" : Open(target);
-
     /// <summary>Opens a folder in the file manager, or a file in the program for it. Gives what went wrong, or null.</summary>
     public static string? Open(string target)
     {
@@ -105,7 +102,7 @@ public static class SystemPrograms
     private static readonly HashSet<string> _textBrowsers = ["www-browser", "links", "links2", "elinks", "lynx", "w3m", "browsh", "chawan", "cha"];
 
     /// <summary>
-    /// Opens a web address, and waits a little for what comes of it. Gives what went wrong, or null. A browser
+    /// Opens a web address, and nothing that isn't one, whatever it says. Then it waits a little for what comes of it. Gives what went wrong, or null. A browser
     /// that is still there after that has opened it.
     /// </summary>
     public static async Task<string?> BrowseAsync(string target, string name = Opener, TimeSpan? limit = null)

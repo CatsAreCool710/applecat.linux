@@ -178,7 +178,6 @@ public sealed class SystemTests : IDisposable
     {
         foreach (var other in new[] { "file:///etc/passwd", "--help" })
         {
-            Assert.NotNull(SystemPrograms.Browse(other));
             Assert.Equal("That link can't be opened", await SystemPrograms.BrowseAsync(other, "true"));
         }
     }

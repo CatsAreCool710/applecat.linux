@@ -75,7 +75,7 @@ public sealed partial class SystemProgramsTests : IDisposable
         Environment.SetEnvironmentVariable("PATH", path);
         const string Link = "https://example.org/";
         var answer = await SystemPrograms.BrowseAsync(Link);
-        Assert.Equal(answer, SystemPrograms.Browse(Link));
+        Assert.Equal(answer, SystemPrograms.Open(Link));
         Assert.True(answer is null or "It couldn't be opened, because xdg-open isn't installed", answer);
         Assert.Equal(answer is null, await SystemPrograms.CopyAsync("cats"));
         new SystemCredential().Find("cats");

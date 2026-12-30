@@ -200,9 +200,10 @@ internal class WindowDialogs(Func<Gtk.Window> owner, Action<string> say) : IDial
         return true;
     }
 
-    public void Browse(string address)
+    public async void Browse(string address)
     {
-        if (SystemPrograms.Browse(address) is { } problem)
+        // Without a program for it, nothing would show that nothing came of it.
+        if (await SystemPrograms.BrowseAsync(address) is { } problem)
         {
             say(problem);
         }
