@@ -71,9 +71,11 @@ for name in "$@"; do
         dotnet restore "$project" --runtime "$runtime" -p:SelfContained=true -p:NuGetLockFilePath=obj/linux.lock.json \
             -p:RestoreLockedMode=false -verbosity:quiet
         python3 scripts/packages.py applecat.core/src/AppleCat.Core src/AppleCat.Forms src/AppleCat.Linux "$project"
+        # ContinuousIntegrationBuild leaves out the folder that it is built in, so that anyone who builds the same
+        # source gets the same files.
         # shellcheck disable=SC2086 # Several options.
         dotnet publish "$project" --configuration Release --no-restore --runtime "$runtime" --self-contained \
-            --output "$program" "-p:Version=$version" -p:DebugType=none $quiet
+            --output "$program" "-p:Version=$version" -p:DebugType=none -p:ContinuousIntegrationBuild=true $quiet
         # Only for tracing .NET itself, with a library that hardly anyone has.
         rm -f "$program/libcoreclrtraceptprovider.so"
     fi
