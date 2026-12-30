@@ -115,17 +115,17 @@ internal sealed class Speaker : ISpeaker, IDisposable
 
     private void SayNow(string text, bool interrupts)
     {
-        if (text.Length == 0 || _readers.Say(text, interrupts))
+        if (text.Length == 0 || _readers.IsSilent || _readers.Say(text, interrupts))
         {
             return;
         }
 
-        if (_readers.Through != SpeechThrough.None && !_readers.WantsVoice)
+        if (_readers.Announces)
         {
             Window?.Announce(text, interrupts ? Gtk.AccessibleAnnouncementPriority.High : Gtk.AccessibleAnnouncementPriority.Medium);
         }
 
-        if (Preferences() is { } p && (p.UsesWindowsVoice || _readers.WantsVoice))
+        if (Preferences() is { } p && _readers.UsesVoice(p.UsesWindowsVoice, isTerminal: false))
         {
             _voice.Use(p.Voice, p.VoiceSpeed, p.VoiceVolume, p.VoicePitch);
             _voice.Say(text, interrupts);

@@ -542,12 +542,17 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
     /// </summary>
     private void Speak(string text, bool interrupts)
     {
+        if (_readers.IsSilent)
+        {
+            return;
+        }
+
         if ((!IsRead || IsLeftOut || (IsFull && _splits.Active.Top is not null && !_readers.IsFenrir)) && _readers.Say(text, interrupts))
         {
             return;
         }
 
-        if (_readers.WantsVoice || (_app is { Preferences.UsesWindowsVoice: true } && !_readers.IsThere && _readers.Behind != SpeechBehind.None))
+        if (_readers.UsesVoice(_app is { Preferences.UsesWindowsVoice: true }, isTerminal: true))
         {
             SpeakAloud(text, interrupts);
         }
@@ -593,6 +598,11 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
 
     private void SpeakAloud(string text, bool interrupts)
     {
+        if (_readers.IsSilent)
+        {
+            return;
+        }
+
         var p = _app.Preferences;
         _voice.Use(p.Voice, p.VoiceSpeed, p.VoiceVolume, p.VoicePitch);
         _voice.Say(text, interrupts);

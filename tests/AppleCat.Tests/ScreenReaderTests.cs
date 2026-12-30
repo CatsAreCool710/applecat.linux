@@ -425,6 +425,35 @@ public sealed class ScreenReaderTests : IDisposable
         Assert.Equal((SpeechThrough.Auto, SoundSystem.Auto), (readers.Through, player.Through));
     }
 
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    public async Task Choosing_silence_elsewhere_leaves_the_voice_here(bool hasReader, bool enabled)
+    {
+        using var stand = hasReader ? new StandIn(_folder) : null;
+        using var readers = new ScreenReaders(true, new Orca("unix:path=/nonexistent"), new Fenrir(_folder, "", _clock), new Seat(Path.Combine(_folder, "active"), "unix:path=/nonexistent"));
+        await readers.TickAsync();
+        Assert.Equal(hasReader, readers.IsThere);
+        foreach (var place in Enum.GetValues<Linux.Place>())
+        {
+            readers.LookFrom(place);
+            foreach (var behind in Enum.GetValues<SpeechBehind>())
+            {
+                readers.Behind = behind;
+                var here = place == Linux.Place.Here;
+                var silent = !here && behind == SpeechBehind.None;
+                var voice = !here && behind == SpeechBehind.Voice;
+                Assert.Equal(silent, readers.IsSilent);
+                Assert.Equal(!silent && (voice || (enabled && !readers.IsThere)), readers.UsesVoice(enabled, isTerminal: true));
+                // The desktop asks only if a reader did not take the text.
+                Assert.Equal(!silent && (voice || enabled), readers.UsesVoice(enabled, isTerminal: false));
+                Assert.Equal(!silent && !voice, readers.Announces);
+            }
+        }
+    }
+
     [Fact]
     public void The_console_in_front_is_known()
     {

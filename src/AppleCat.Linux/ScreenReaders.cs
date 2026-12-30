@@ -124,6 +124,15 @@ public sealed class ScreenReaders : IDisposable
     /// <summary>The fallback voice is to speak what comes in while the user is somewhere else.</summary>
     public bool WantsVoice => Place != Place.Here && Behind == SpeechBehind.Voice;
 
+    /// <summary>The user wants no speech while doing something else.</summary>
+    public bool IsSilent => Place != Place.Here && Behind == SpeechBehind.None;
+
+    /// <summary>A reader that takes no text by itself can still hear the window.</summary>
+    public bool Announces => !IsSilent && Through != SpeechThrough.None && !WantsVoice;
+
+    /// <summary>In the terminal, a reader may have spoken the text from the screen already.</summary>
+    public bool UsesVoice(bool enabled, bool isTerminal) => !IsSilent && (WantsVoice || (enabled && (!isTerminal || !IsThere)));
+
     /// <summary>Tells where the user is, and what AppleCat's terminal is if it is in one.</summary>
     public void LookFrom(Place place, uint window = 0, IReadOnlySet<int>? programs = null)
     {
