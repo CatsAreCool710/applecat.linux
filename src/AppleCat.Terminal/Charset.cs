@@ -115,7 +115,7 @@ internal sealed class Charset
             return name is null ? Utf8 : Find(name) ?? Utf8;
         }
 
-        var isOld = term.StartsWith("vt", StringComparison.Ordinal) && !saysUtf8;
+        var isOld = Abilities.IsVt(term) && !saysUtf8;
         return chosen is not null || isOld ? Ascii : Utf8;
     }
 

@@ -53,6 +53,21 @@ public sealed class LooksTests
     public void A_terminal_has_as_many_colors_as_it_says(int depth, string term, params string[] others) =>
         Assert.Equal((ColorDepth)depth, Of(term, [.. others.Chunk(2).Select(o => (o[0], o[1]))]).Depth);
 
+    [Theory]
+    [InlineData("vte", true)]
+    [InlineData("vte-256color", true)]
+    [InlineData("vt100", false)]
+    [InlineData("vt220", false)]
+    public void A_vte_terminal_is_not_an_old_vt(string term, bool modern)
+    {
+        var terminal = Of(term);
+        Assert.Equal(modern, terminal.MarksPastes);
+        Assert.Equal(modern, terminal.HasTitle);
+        Assert.Equal(modern, terminal.HasLinks);
+        Assert.Equal(modern, terminal.HasMouse);
+        Assert.Equal(modern ? "UTF-8" : "ASCII", Charset.Of(_ => null, term, false, _ => null).Name);
+    }
+
     [Fact]
     public void Old_terminals_get_nothing_that_they_would_write()
     {

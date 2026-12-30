@@ -126,7 +126,7 @@ internal sealed record Abilities
 
         // Those that would write what they don't know. Many descriptions are older than what they describe,
         // so a terminal that the system doesn't know counts as one of today.
-        var isOld = term is "" or "dumb" || Starts("linux", "vt", "ansi", "cons", "pcansi", "cygwin", "sun", "wy", "hp", "ibm", "tvi", "qnx", "minitel");
+        var isOld = term is "" or "dumb" || IsVt(term) || Starts("linux", "ansi", "cons", "pcansi", "cygwin", "sun", "wy", "hp", "ibm", "tvi", "qnx", "minitel");
         var isConsole = Starts("linux");
         var depth = DepthOf(variable, info, term, inside);
         return new()
@@ -155,6 +155,8 @@ internal sealed record Abilities
         };
     }
 
+    internal static bool IsVt(string term) => term is ['v', 't', >= '0' and <= '9', ..];
+
     private static ColorDepth DepthOf(Func<string, string?> variable, Terminfo? info, string term, Multiplexer inside)
     {
         if (variable("NO_COLOR") is { Length: > 0 } || term is "" or "dumb" || term.EndsWith("-m", StringComparison.Ordinal) || term.EndsWith("-mono", StringComparison.Ordinal))
@@ -182,7 +184,7 @@ internal sealed record Abilities
         if (info is null)
         {
             // One of today, whatever it is, has sixteen at least.
-            return term.StartsWith("vt", StringComparison.Ordinal) ? ColorDepth.None : term is "linux" or "ansi" or "screen" ? ColorDepth.Eight : ColorDepth.Sixteen;
+            return IsVt(term) ? ColorDepth.None : term is "linux" or "ansi" or "screen" ? ColorDepth.Eight : ColorDepth.Sixteen;
         }
 
         // The description of xterm itself says 8, and all that go by that name have the bright ones.
