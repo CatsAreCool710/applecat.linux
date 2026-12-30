@@ -232,7 +232,7 @@ public sealed class WaitingTests
     public void Whoever_attaches_again_is_back_even_before_the_server_said_away() => OneThread.Run(async () =>
     {
         using var server = new ScriptedServer();
-        await using var app = new TestApp();
+        await using var app = new TestApp(settings: new Settings()) { Server = server };
         var network = await ConnectAsync(app, server);
         var away = new DetachedAway(app.App);
         away.Tick(isAttached: true, isWanted: true);
@@ -256,17 +256,14 @@ public sealed class WaitingTests
         away.Tick(isAttached: true, isWanted: true);
         away.Tick(isAttached: false, isWanted: true);
         away.Tick(isAttached: true, isWanted: true);
-        await server.Send("PING :x");
-        await server.Expect("PONG");
-        Assert.Equal(3, server.Received.Count(l => l.StartsWith("AWAY", StringComparison.Ordinal)));
-        server.Hang();
+        Assert.Equal(3, (await server.Rest(app)).Count(l => l.StartsWith("AWAY", StringComparison.Ordinal)));
     });
 
     [Fact]
     public void Someone_who_was_seen_away_comes_back_once() => OneThread.Run(async () =>
     {
         using var server = new ScriptedServer();
-        await using var app = new TestApp();
+        await using var app = new TestApp(settings: new Settings()) { Server = server };
         var network = await ConnectAsync(app, server);
         var away = new DetachedAway(app.App);
         away.Tick(isAttached: false, isWanted: true);
@@ -280,8 +277,7 @@ public sealed class WaitingTests
         await server.Send(":s 305 me :You are back", "PING :x");
         await server.Expect("PONG");
         away.Tick(isAttached: true, isWanted: true);
-        Assert.Equal(2, server.Received.Count(l => l.StartsWith("AWAY", StringComparison.Ordinal)));
-        server.Hang();
+        Assert.Equal(2, (await server.Rest(app)).Count(l => l.StartsWith("AWAY", StringComparison.Ordinal)));
     });
 
     [Theory]
@@ -290,17 +286,14 @@ public sealed class WaitingTests
     public void A_bouncer_that_showed_itself_is_left_alone(bool isAllowed) => OneThread.Run(async () =>
     {
         using var server = new ScriptedServer();
-        await using var app = new TestApp();
+        await using var app = new TestApp(settings: new Settings()) { Server = server };
         app.App.Preferences.AutoAwayOnBouncers = isAllowed;
         var network = await ConnectAsync(app, server, isBouncer: true);
         Assert.Equal(BouncerKind.None, network.Config.Bouncer);
         Assert.Equal(BouncerKind.Soju, network.FoundBouncer);
         var away = new DetachedAway(app.App);
         away.Tick(isAttached: false, isWanted: true);
-        await server.Send("PING :x");
-        await server.Expect("PONG");
-        Assert.Equal(isAllowed, server.Received.Any(l => l.StartsWith("AWAY", StringComparison.Ordinal)));
-        server.Hang();
+        Assert.Equal(isAllowed, (await server.Rest(app)).Any(l => l.StartsWith("AWAY", StringComparison.Ordinal)));
     });
 
     [Theory]
@@ -311,7 +304,7 @@ public sealed class WaitingTests
     {
         using var server = new ScriptedServer();
         var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
-        await using var app = new TestApp(clock: clock);
+        await using var app = new TestApp(clock: clock, settings: new Settings()) { Server = server };
         var away = new DetachedAway(app.App);
         away.Tick(isAttached: true, isWanted: true);
         away.Tick(isAttached: false, isWanted: !isTurnedOnLater);
@@ -321,9 +314,7 @@ public sealed class WaitingTests
         // Not before a bouncer had the time to show itself.
         clock.Advance(TimeSpan.FromSeconds(2));
         away.Tick(isAttached: false, isWanted: true);
-        await server.Send("PING :x");
-        await server.Expect("PONG");
-        Assert.DoesNotContain(server.Received, l => l.StartsWith("AWAY", StringComparison.Ordinal));
+        Assert.DoesNotContain(await server.Rest(app), l => l.StartsWith("AWAY", StringComparison.Ordinal));
         clock.Advance(TimeSpan.FromSeconds(4));
         away.Tick(isAttached: false, isWanted: true);
         if (!isBouncer)
@@ -338,9 +329,6 @@ public sealed class WaitingTests
         await app.Until(() => !network.IsAway, "back");
         clock.Advance(TimeSpan.FromSeconds(10));
         away.Tick(isAttached: false, isWanted: true);
-        await server.Send("PING :y");
-        await server.Expect("PONG");
-        Assert.Equal(isBouncer ? 0 : 1, server.Received.Count(l => l.StartsWith("AWAY", StringComparison.Ordinal)));
-        server.Hang();
+        Assert.Equal(isBouncer ? 0 : 1, (await server.Rest(app)).Count(l => l.StartsWith("AWAY", StringComparison.Ordinal)));
     });
 }
