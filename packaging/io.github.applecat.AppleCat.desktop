@@ -11,6 +11,8 @@ Categories=Network;Chat;IRCClient;GTK;
 Keywords=IRC;chat;screen reader;accessibility;
 MimeType=x-scheme-handler/irc;x-scheme-handler/ircs;application/x-applecat-package;
 StartupNotify=true
+SingleMainWindow=true
+X-GNOME-UsesNotifications=true
 Actions=do-not-disturb;
 
 [Desktop Action do-not-disturb]

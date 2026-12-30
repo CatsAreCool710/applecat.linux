@@ -349,9 +349,10 @@ public static class Registration
         var path = quoted[1..^1].Replace("%%", "%", StringComparison.Ordinal).Replace(@"\\$", "$", StringComparison.Ordinal)
             .Replace(@"\\`", "`", StringComparison.Ordinal).Replace("\\\\\"", "\"", StringComparison.Ordinal).Replace(@"\\\\", @"\", StringComparison.Ordinal);
         var current = Entry(arguments, path) + end;
+        static string Earlier(string entry) => entry.Replace("SingleMainWindow=true\nX-GNOME-UsesNotifications=true\n", "", StringComparison.Ordinal);
         var old = current.Replace(Mark + "\n", "", StringComparison.Ordinal)
             .Replace("TryExec=" + Executable(path) + "\n", "", StringComparison.Ordinal);
-        return text == current || text == old ? path : null;
+        return text == current || text == old || text == Earlier(current) || text == Earlier(old) ? path : null;
     }
 
     private static string Executable(string path) => path.Replace(@"\", @"\\", StringComparison.Ordinal);
@@ -372,6 +373,8 @@ public static class Registration
         Categories=Network;Chat;IRCClient;
         MimeType={string.Join(';', _kinds)};
         StartupNotify=true
+        SingleMainWindow=true
+        X-GNOME-UsesNotifications=true
 
         """;
 
