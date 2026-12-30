@@ -32,6 +32,13 @@ public sealed partial class TerminalGuideTests
     private static readonly string[] _others = ["roomtemp"];
 
     [Fact]
+    public void The_help_channel_has_its_address_in_the_text()
+    {
+        var chapter = Assert.Single(Guide.Chapters, c => c.Name == "troubleshooting");
+        Assert.Contains("#applecat on irc.stormux.org (ircs://irc.stormux.org:6697/applecat)", chapter.Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Links_go_to_chapters_and_to_the_web()
     {
         Assert.InRange(Guide.Chapters.Count, 10, 30);
@@ -83,7 +90,7 @@ public sealed partial class TerminalGuideTests
         Assert.Same(Guide.Named("encryption-files"), Guide.Named("Encryption and files"));
         Assert.Null(Guide.Named("0"));
         Assert.Null(Guide.Named("certificates"));
-        Assert.Contains("(https://github.com/CatsAreCool710/applecat.linux)", Guide.Named("troubleshooting")!.Text, StringComparison.Ordinal);
+        Assert.Contains("(https://github.com/CatsAreCool710/applecat.linux/issues)", Guide.Named("troubleshooting")!.Text, StringComparison.Ordinal);
 
         // Together, they are all of it.
         Assert.All(Guide.Chapters, c =>
