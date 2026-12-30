@@ -67,11 +67,11 @@ With one, look at Speak through under Speech, How it is spoken. It should be the
 
 ## Passwords
 
-**AppleCat forgets passwords.** It keeps the key to them in the keyring of your desktop, or has systemd protect it. When it finds neither, it asks where to save them. If you chose to save none or closed the question, type `/set password_storage folder` to have them saved in its folder. [Updates and privacy](updates-privacy) has more.
+**AppleCat forgets passwords.** It keeps the key to them in the keyring of your desktop, or has systemd protect it. When it finds neither, it asks where to save them. If you chose to save none or closed the question, type `/set secret_storage folder` to have them saved in its folder. [Updates and privacy](updates-privacy) has more.
 
 **Your saved passwords can't be reached.** The keyring that has their key is locked or isn't running. Unlock it, and start AppleCat again. Until then, new passwords are forgotten when AppleCat closes, and the saved ones stay as they are.
 
-**The key to your saved passwords isn't on this computer.** AppleCat says so when its data folder was copied from another computer. The key stays in the keyring or with systemd there, so the copied passwords can't be read here. To take them along, type `/set password_storage folder` or `password` on the other computer, close AppleCat there, and copy the folder again. Or use `/backup create -password PASSWORD` there, and restore that backup here. Or type them again: close AppleCat, take `secrets.key` and `secrets.json` out of the folder, and start it again. AppleCat never deletes the two by itself.
+**The key to your saved passwords isn't on this computer.** AppleCat says so when its data folder was copied from another computer. The key stays in the keyring or with systemd there, so the copied passwords can't be read here. To take them along, type `/set secret_storage folder` or `password` on the other computer, close AppleCat there, and copy the folder again. Or use `/backup create -password PASSWORD` there, and restore that backup here. Or type them again: close AppleCat, take `secrets.key` and `secrets.json` out of the folder, and start it again. AppleCat never deletes the two by itself.
 
 **You forgot the password for your saved passwords.** Nobody can open them without it. Cancel the question, and AppleCat starts without them. To save passwords again, close it, take `secrets.key` and `secrets.json` out of the folder, and start it again.
 

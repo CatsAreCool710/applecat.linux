@@ -75,13 +75,13 @@
 /set notify_through_window none
 /set notify_through_window same
 /set notify_through_window terminal
-/set password_storage
-/set password_storage folder
-/set password_storage keyring
-/set password_storage password
 /set screen_reader
 /set screen_reader off
 /set screen_reader on
+/set secret_storage
+/set secret_storage folder
+/set secret_storage keyring
+/set secret_storage password
 /set sound_system
 /set sound_system alsa
 /set sound_system auto

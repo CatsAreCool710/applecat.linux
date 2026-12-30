@@ -50,7 +50,7 @@ On Debian and Ubuntu, the package `libsox-fmt-all` has the parts of SoX for ever
 
 Settings, history and errors are kept in `~/.local/share/applecat`, or in `$XDG_DATA_HOME/applecat`. To keep them elsewhere, add `-- --data FOLDER`. [Both versions share it](#using-both-versions).
 
-Passwords are encrypted in a file. The key is in your keyring, or is protected by systemd for your user where there is no keyring. `/set password_storage` can keep the key in AppleCat's folder instead, also locked with a password of your own, so that the folder can be copied to another computer.
+Passwords are encrypted in a file. The key is in your keyring, or is protected by systemd for your user where there is no keyring. `/set secret_storage` can keep the key in AppleCat's folder instead, also locked with a password of your own, so that the folder can be copied to another computer.
 
 ## Using both versions
 

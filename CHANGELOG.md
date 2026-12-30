@@ -233,6 +233,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Changed
 
+- `/set password_storage` is now called `/set secret_storage`, as it is about more than passwords: keys of scripts and plugins, channel keys and encryption keys are kept with them
 - Without a keyring or systemd, AppleCat asks where to save passwords, once, instead of forgetting them
 - Desktop: A script that you remove goes to the trash, so you can get it back. AppleCat says so. Without a trash it is still deleted at once
 - What's new, and what the pages of builds tell, are by development build with its number and date, and then by kind of change. After an update you only see the builds that you haven't had
