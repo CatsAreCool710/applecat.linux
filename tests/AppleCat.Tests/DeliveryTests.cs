@@ -176,6 +176,38 @@ public sealed class DeliveryTests : IDisposable
         Assert.Null(second.Next(isWaiting: false));
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData(Place.Console)]
+    [InlineData(Place.Desktop)]
+    public void What_only_the_terminal_can_do_is_left_for_it(Place? place)
+    {
+        using var readers = new ScreenReaders(fenrir: new Fenrir(_folder, "", _clock));
+        var delivery = new Delivery(readers);
+        var desktop = LinuxSettings.Ways.Single(w => w.Place == place).Setting;
+        var terminal = LinuxSettings.TerminalWays.Single(w => w.Place == place).Setting;
+        foreach (var mask in Enumerable.Range(0, 16).Select(i => (NotifyWays)i))
+        {
+            var p = new Preferences();
+            var saved = mask == NotifyWays.None ? "none" : mask.ToString().Replace(", ", ",", StringComparison.Ordinal).ToLowerInvariant();
+            Assert.Null(terminal.Write(p, saved));
+            var here = mask & (NotifyWays.Desktop | NotifyWays.Fenrir);
+            NotifyWays? expected = here == NotifyWays.None && mask != NotifyWays.None ? null : here;
+            delivery.Use(p, isTerminal: false);
+            Assert.Equal(expected, delivery.Chosen[place ?? Place.Here]);
+            if (place is null)
+            {
+                Assert.Equal(expected, delivery.Chosen[Place.Desktop]);
+                Assert.Equal(expected, delivery.Chosen[Place.Console]);
+            }
+
+            Assert.Equal(expected?.ToString().Replace(", ", ",", StringComparison.Ordinal).ToLowerInvariant() ?? "auto", desktop.Read(p));
+            Assert.Equal(saved, terminal.Read(p));
+            delivery.Use(p, isTerminal: true);
+            Assert.Equal(mask, delivery.Chosen[place ?? Place.Here]);
+        }
+    }
+
     [Fact]
     public void The_ways_are_chosen()
     {

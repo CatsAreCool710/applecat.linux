@@ -73,7 +73,7 @@ internal sealed class Speaker : ISpeaker, IDisposable
     {
         _readers.Use(preferences);
         _voice.Enable(preferences.UsesWindowsVoice);
-        Delivery.Use(preferences);
+        Delivery.Use(preferences, isTerminal: false);
     }
 
     /// <summary>Finds out where the user is. This is for the speech and notifications that come next.</summary>

@@ -60,14 +60,15 @@ public static class LinuxSettings
         readers.Behind = Of<SpeechBehind>(Behind, preferences);
     }
 
-    public static void Use(this Delivery delivery, Preferences preferences)
+    public static void Use(this Delivery delivery, Preferences preferences, bool isTerminal = true)
     {
         ArgumentNullException.ThrowIfNull(preferences);
         (delivery.Fenrir, delivery.Desktop) = (Of<NotifyWhen>(Fenrir, preferences), Of<NotifyWhen>(Desktop, preferences));
         (delivery.HasDesktop, delivery.KeepsEncrypted, delivery.SpeaksToo) = (preferences.ShowsNotifications, preferences.NotifiesEncrypted, SpeaksToo.Read(preferences) == "on");
-        var everywhere = WaysIn(TerminalWays.Single(w => w.Place is null).Setting.Read(preferences));
+        var ways = isTerminal ? TerminalWays : Ways;
+        var everywhere = WaysIn(ways.Single(w => w.Place is null).Setting.Read(preferences));
         delivery.Chosen = Enum.GetValues<Place>().ToDictionary(p => p, p =>
-            TerminalWays.FirstOrDefault(w => w.Place == p).Setting?.Read(preferences) is { } own and not Same ? WaysIn(own) : everywhere);
+            ways.FirstOrDefault(w => w.Place == p).Setting?.Read(preferences) is { } own and not Same ? WaysIn(own) : everywhere);
     }
 
     public static void Use(this SoundPlayer player, Preferences preferences)
@@ -106,7 +107,7 @@ public static class LinuxSettings
         return setting with
         {
             Choices = [.. words, .. parts, .. parts.Length == 2 ? [string.Join(",", parts)] : Array.Empty<string>()],
-            Read = p => setting.Read(p) is { Length: > 0 } saved ? saved : words[0],
+            Read = Read,
             Write = (p, value) =>
             {
                 string[] typed = [.. value.ToLowerInvariant().Split([',', ' '], StringSplitOptions.RemoveEmptyEntries).Distinct()];
@@ -119,6 +120,25 @@ public static class LinuxSettings
                     : $"{name} is {string.Join(", ", words)}, or one or more of {string.Join(", ", parts[..^1])} and {parts[^1]} with commas between them";
             },
         };
+
+        string Read(Preferences p)
+        {
+            var saved = setting.Read(p);
+            if (saved.Length == 0)
+            {
+                return words[0];
+            }
+
+            if (words.FirstOrDefault(w => w.Equals(saved, StringComparison.OrdinalIgnoreCase)) is { } word)
+            {
+                return word;
+            }
+
+            // Each program only uses the ways it knows. Leave the saved choice for the other one.
+            var chosen = saved.Split(',', StringSplitOptions.TrimEntries);
+            var here = string.Join(",", parts.Where(part => chosen.Contains(part, StringComparer.OrdinalIgnoreCase)));
+            return here.Length == 0 ? Auto : here;
+        }
     }
 
     private static NotifyWays? WaysIn(string text) => text == Auto ? null
