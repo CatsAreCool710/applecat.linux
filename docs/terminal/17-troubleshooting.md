@@ -83,6 +83,10 @@ If something odd started after you added one, turn it off and try again. `/debug
 
 **It isn't there.** It needs libotr, which most distributions have as a package.
 
+**Your key can't be read.** The keyring with your saved passwords is locked. Unlock it, and start AppleCat again. AppleCat doesn't make another key meanwhile, so nobody has to verify you again. If the old key is gone for good, `/otr newkey` makes another one.
+
+**A message can't be read.** The other program still has a chat that yours doesn't know any more. Type `/otr init` to start again, and ask them to say it once more.
+
 ## Finding out more
 
 - **`/rawlog open`** writes each line to and from the servers to a file, and `/rawlog close` ends it. Passwords are hidden in it. Messages aren't, so look through it before you show it to anyone. `/raw_log` shows the lines here.

@@ -77,7 +77,7 @@ From a file that has `servers = (` and `chatnets = {` in it, everything about ne
 
 ## Encryption on the way
 
-AppleCat connects with TLS unless you turn that off for a server. If a server's certificate has expired, is for another server or isn't signed by anyone your computer trusts, AppleCat doesn't connect. It tells you why, and asks whether to trust that one certificate. `/certificate trust` trusts the one that was just refused, and `/certificate trust FINGERPRINT` the one with that fingerprint, and no other. `/certificate trust none` goes back to the usual check.
+AppleCat connects with TLS unless you turn that off for a server. If a server's certificate has expired, is for another server or isn't signed by anyone your computer trusts, AppleCat doesn't connect. It tells you why, and asks whether to trust that one certificate. `/certificate trust` trusts the one that was just refused, and `/certificate trust FINGERPRINT` the one with that fingerprint, and no other. `/certificate trust none` goes back to the usual check. AppleCat doesn't ask whether a certificate was taken back before it runs out, since the question would tell others which servers you use.
 
 ## How it connects
 
