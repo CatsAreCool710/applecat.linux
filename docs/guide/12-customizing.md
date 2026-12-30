@@ -82,6 +82,8 @@ If you use another editor, `/script watch hello` loads the script again each tim
 
 New script and Edit, on the Scripts tab, open an editor. So do `/script new hello` and `/script edit hello`. What you change there is kept whenever you stop typing for two seconds. If AppleCat or the computer stops before you save, it is there the next time that you open the script.
 
+If the script changed meanwhile, AppleCat asks whether to open your changes or the newer script. Problems says when a draft couldn't be read. AppleCat keeps your new changes in another file then. If it can't keep them, it asks before you quit.
+
 - Ctrl+S saves. F5 saves the script and loads it again, so that you can try it at once.
 - If something is wrong with it, AppleCat says what and in which line, and puts the caret there. Problems keeps the message.
 - Ctrl+G goes to a line, Ctrl+F finds a text, and F3 and Shift+F3 go to the next and previous place with it.
