@@ -412,6 +412,8 @@ internal sealed partial class MainWindow
 
     // ---- The message box.
 
+    public Task SendAsync() => RunAsync(_box.Writing.SendAsync());
+
     public void Insert(string text) => _box.Writing.InsertName(text);
 
     public void InsertAsIs(string text) => _box.Writing.GoOnWith(text);
