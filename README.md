@@ -21,6 +21,8 @@ gh attestation verify FILE --repo CatsAreCool710/applecat.linux \
     --source-ref refs/heads/dev
 ```
 
+A release is made from `main`: for that, the workflow is `release.yml`, and the ref is `refs/heads/main`.
+
 ## Building it
 
 It needs the .NET 11 SDK. Get it with its libraries, which are submodules:

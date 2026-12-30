@@ -8,6 +8,18 @@ On Arch Linux, there are packages for the terminal version alone, for the deskto
 
 If IRC itself is new to you, [IRC basics](irc-basics) explains the words and the few commands that everybody uses.
 
+## Checking a download
+
+GitHub signs which project, workflow and commit made each download, so you can find out whether a file is really from there before you start it. With the [GitHub CLI](https://cli.github.com), type this in a terminal, with the name of the file in place of `FILE`:
+
+    gh attestation verify FILE --repo CatsAreCool710/applecat.linux --signer-workflow CatsAreCool710/applecat.linux/.github/workflows/dev.yml --source-ref refs/heads/dev
+
+It says that the verification succeeded, or that it failed. When it failed, don't start the file.
+
+That is for development builds. For a release, put `release.yml` in place of `dev.yml`, and `refs/heads/main` in place of `refs/heads/dev`.
+
+The packages for Arch Linux whose names end in `-bin` need none of this. They compare the download with a checksum, which is only put there when the signature is right.
+
 ## The first start
 
 Type `applecat-cli`. AppleCat asks two things:
