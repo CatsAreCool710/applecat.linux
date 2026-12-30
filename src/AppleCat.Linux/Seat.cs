@@ -32,11 +32,20 @@ public sealed class Seat : IDisposable
     private DBusConnection? _bus;
     private bool _hasFailed;
     private int _askedFor;
+    private long _askedAt;
+    private readonly int _desktop;
+    private readonly TimeProvider _clock;
 
     /// <param name="active">The file that names the console in front, for tests.</param>
     /// <param name="address">The bus to use instead of the system's, for tests.</param>
-    public Seat(string active = "/sys/class/tty/tty0/active", string? address = null) =>
+    /// <param name="desktop">The number of the console where the desktop version has its windows.</param>
+    /// <param name="clock">For asking again without waiting in tests.</param>
+    public Seat(string active = "/sys/class/tty/tty0/active", string? address = null, string? desktop = null, TimeProvider? clock = null)
+    {
         (_active, _address) = (active, address ?? DBusAddress.System ?? "unix:path=/run/dbus/system_bus_socket");
+        _desktop = NumberOf("tty" + desktop);
+        _clock = clock ?? TimeProvider.System;
+    }
 
     /// <summary>The number of the console in front, or 0 when there are none, such as over SSH or in a container.</summary>
     public int Front
@@ -64,16 +73,22 @@ public sealed class Seat : IDisposable
         return name.StartsWith("tty", StringComparison.Ordinal) && int.TryParse(name.AsSpan(3), NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? number : 0;
     }
 
-    /// <summary>Asks what the console in front shows, when it is another one than before.</summary>
+    /// <summary>Asks again while it shows text, as a desktop can start on the same console.</summary>
     public async Task TickAsync()
     {
         var front = Front;
-        if (front == 0 || front == _askedFor || _hasFailed)
+        if (front == 0 || (front == _askedFor && (IsText != true || _clock.GetElapsedTime(_askedAt) < TimeSpan.FromSeconds(30))))
         {
             return;
         }
 
-        _askedFor = front;
+        (_askedFor, _askedAt) = (front, _clock.GetTimestamp());
+        if (front == _desktop || _hasFailed)
+        {
+            IsText = front == _desktop ? false : null;
+            return;
+        }
+
         try
         {
             if (_bus is null)
@@ -90,13 +105,22 @@ public sealed class Seat : IDisposable
             });
 
             // Without anyone logged in there, it asks for a name.
-            IsText = session == "/" || await _bus.CallMethodAsync(Ask(_bus, session, "Session", "Type"),
-                static (Message m, object? _) => m.GetBodyReader().ReadVariantValue().GetString()) is not ("x11" or "wayland" or "mir");
+            var text = session == "/" || (await Property("Type") is not ("x11" or "wayland" or "mir") && await Property("Display") == "");
+            if (_askedFor == front)
+            {
+                IsText = text;
+            }
+
+            Task<string> Property(string name) => _bus.CallMethodAsync(Ask(_bus, session, "Session", name),
+                static (Message m, object? _) => m.GetBodyReader().ReadVariantValue().GetString());
         }
-        catch (Exception e) when (e is DBusExceptionBase or InvalidOperationException or IOException)
+        catch (Exception e) when (e is DBusExceptionBase or InvalidOperationException or IOException or TimeoutException)
         {
             // Another system than systemd. It isn't asked again.
-            (_hasFailed, IsText) = (true, null);
+            if (_askedFor == front)
+            {
+                (_hasFailed, IsText) = (true, null);
+            }
         }
     }
 

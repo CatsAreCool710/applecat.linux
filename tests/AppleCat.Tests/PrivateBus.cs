@@ -93,7 +93,9 @@ internal sealed class PrivateBus(string folder) : IDisposable
 
         public string Path => "/" + name.Replace('.', '/');
 
-        public bool HandlesChildPaths => false;
+        public bool HandlesChildPaths => name == "org.freedesktop.login1";
+
+        public string Display { get; set; } = "";
 
         private uint _next;
 
@@ -116,6 +118,14 @@ internal sealed class PrivateBus(string folder) : IDisposable
             var read = context.Request.GetBodyReader();
             switch (context.Request.MemberAsString)
             {
+                case "Get" when HandlesChildPaths:
+                    AppleCat.Linux.DesktopCalls.AnswerProperty(context, new()
+                    {
+                        ["ActiveSession"] = Struct.Create("one", new ObjectPath(Path + "/session/one")),
+                        ["Type"] = "tty",
+                        ["Display"] = Display,
+                    });
+                    break;
                 case "PresentMessage":
                     Heard.Enqueue(read.ReadString());
                     break;

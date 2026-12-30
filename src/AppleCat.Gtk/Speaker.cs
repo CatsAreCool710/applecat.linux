@@ -27,7 +27,7 @@ namespace AppleCat.Desktop;
 /// </summary>
 internal sealed class Speaker : ISpeaker, IDisposable
 {
-    private readonly ScreenReaders _readers = new();
+    private readonly ScreenReaders _readers = new(seat: new Seat(desktop: Environment.GetEnvironmentVariable("XDG_VTNR")));
     private readonly SystemVoice _voice = new();
 
     public Speaker() => (Now, Delivery) = (this, new(_readers));

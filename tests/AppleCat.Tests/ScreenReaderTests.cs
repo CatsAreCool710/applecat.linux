@@ -454,6 +454,35 @@ public sealed class ScreenReaderTests : IDisposable
         }
     }
 
+    [Theory]
+    [InlineData("", null, true)]
+    [InlineData(":0", null, false)]
+    [InlineData("", "3", false)]
+    [InlineData("", "4", true)]
+    public async Task A_desktop_can_start_on_a_text_console(string display, string? desktop, bool isText)
+    {
+        var active = Path.Combine(_folder, "active");
+        File.WriteAllText(active, "tty3");
+        using var bus = new PrivateBus(_folder);
+        await bus.StartAsync();
+        using var login = new PrivateBus.Service(bus, "org.freedesktop.login1") { Display = display };
+        await login.StartAsync();
+        using var seat = new Seat(active, bus.Address, desktop, _clock);
+        Task Check() => seat.TickAsync().WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        await Check();
+        Assert.Equal(isText, seat.IsText);
+        if (isText)
+        {
+            login.Display = ":1";
+            _clock.Advance(TimeSpan.FromSeconds(29));
+            await Check();
+            Assert.True(seat.IsText);
+            _clock.Advance(TimeSpan.FromSeconds(1));
+            await Check();
+            Assert.False(seat.IsText);
+        }
+    }
+
     [Fact]
     public void The_console_in_front_is_known()
     {
