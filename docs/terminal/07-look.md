@@ -11,11 +11,11 @@
 
 It has where you are, your nick, the modes, how slow the connection is, who is typing, and which buffers have something new. A `!` after a buffer there means that someone wants you. The title of the terminal says where you are and what is unread too.
 
-`/status_bar` turns it on and off. `/set status_bar_parts` says what is in it and in which order, from window, network, nick, modes, lag, typing, activity, scripts, more and time:
+`/status_bar` turns it on and off. `/set status_bar_parts` says what is in it and in which order, from window, network, nick, modes, lag, typing, activity, sound, scripts, more and time:
 
     /set status_bar_parts time window nick activity
 
-`more` says how much is below when you went back in the messages. `/set -default status_bar_parts` goes back to the usual ones.
+`sound` shows the name of a sound for five seconds when `/set sound_captions on` is in use. `more` says how much is below when you went back in the messages. `/set -default status_bar_parts` goes back to the usual ones.
 
 ## Who is typing
 

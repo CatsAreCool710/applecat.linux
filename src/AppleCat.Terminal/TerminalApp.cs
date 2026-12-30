@@ -109,6 +109,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
 
         _splits = Splits.Load(_own.Splits);
         _status = new(_app);
+        _caption = new(_app);
         _layout = NewLayout();
         _outside = new Outside(_app, _delivery, where =>
         {

@@ -40,6 +40,41 @@ internal sealed partial class TerminalApp
     private readonly ConditionalWeakTable<Conversation, Notes> _notes = [];
     private Splits _splits = new();
 
+    private readonly SoundCaption _caption;
+
+    internal sealed class SoundCaption
+    {
+        private readonly ChatApp _app;
+        private string _text = "";
+        private long _at;
+
+        public SoundCaption(ChatApp app)
+        {
+            _app = app;
+            app.Sounded += sound => Show(Sounds.Of(sound).Name);
+            app.SoundTried += (sound, _) => Show(Sounds.Of(sound).Name);
+            app.FileSounded += (_, about) => Show(Wording.Shorten(about, 100));
+            app.PreferencesChanged += () =>
+            {
+                if (!app.Preferences.ShowsSounds)
+                {
+                    _text = "";
+                }
+            };
+        }
+
+        private void Show(string name)
+        {
+            if (_app.Preferences.ShowsSounds)
+            {
+                _text = "Sound: " + name;
+                _at = _app.Clock.GetTimestamp();
+            }
+        }
+
+        public string Text => _app.Preferences.ShowsSounds && _app.Clock.GetElapsedTime(_at) < TimeSpan.FromSeconds(5) ? _text : "";
+    }
+
     internal sealed class Notes
     {
         private sealed record Wrapped(LineLayout Layout, int Width, int Count, List<string> Rows);
@@ -1069,6 +1104,9 @@ internal sealed partial class TerminalApp
                     break;
                 case "lag" when network is { IsConnected: true, Lag: { } lag } && lag.TotalMilliseconds > _app.Preferences.LeastLag * 10:
                     Add("lag " + Wording.Lag(lag));
+                    break;
+                case "sound":
+                    Add(_caption.Text);
                     break;
                 case "typing":
                     Add(talk.TypingText);

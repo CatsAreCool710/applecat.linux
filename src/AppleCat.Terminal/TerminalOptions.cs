@@ -30,7 +30,7 @@ internal static class TerminalOptions
     public const string Topic = "topic";
 
     /// <summary>The parts of the status bar, in their usual order.</summary>
-    public static readonly string[] Parts = ["window", "network", "nick", "modes", "lag", "typing", "activity", "scripts", "more"];
+    public static readonly string[] Parts = ["window", "network", "nick", "modes", "lag", "typing", "activity", "sound", "scripts", "more"];
 
     public static NamedSetting<Preferences> Layout { get; } = Options.OfSystem(
         Section, "terminal_layout", "windows takes the whole screen, which can be split to see several buffers. plain only writes new messages above the line you type in, and nothing changes afterwards", "windows", "plain");

@@ -197,6 +197,42 @@ public sealed class LooksTests
     }
 
     [Fact]
+    public void The_status_bar_can_name_a_sound() => OneThread.Run(async () =>
+    {
+        await using var app = new TestApp();
+        var preferences = app.App.Preferences;
+        preferences.ShowsSounds = true;
+        Assert.Contains("sound", TerminalOptions.PartsOf(preferences));
+        Assert.Null(TerminalOptions.StatusParts.Write(preferences, "sound nick"));
+        Assert.Equal(["sound", "nick"], TerminalOptions.PartsOf(preferences));
+        Assert.Null(TerminalOptions.TopicParts.Write(preferences, "sound"));
+        Assert.Equal(["sound"], TerminalOptions.TopPartsOf(preferences));
+    });
+
+    [Fact]
+    public void A_sound_name_stays_for_five_seconds() => OneThread.Run(async () =>
+    {
+        var clock = new Microsoft.Extensions.Time.Testing.FakeTimeProvider();
+        await using var app = new TestApp(clock: clock);
+        var caption = new TerminalApp.SoundCaption(app.App);
+        app.App.Preferences.ShowsSounds = false;
+        app.App.Hear(SoundEvent.Copied);
+        app.App.Preferences.ShowsSounds = true;
+        Assert.Empty(caption.Text);
+        app.App.Hear(SoundEvent.Copied);
+        clock.Advance(TimeSpan.FromSeconds(4));
+        Assert.Contains(Sounds.Of(SoundEvent.Copied).Name, caption.Text, StringComparison.Ordinal);
+        app.App.Hear(SoundEvent.BufferClosed, new Dictionary<SoundEvent, string>());
+        clock.Advance(TimeSpan.FromSeconds(1));
+        Assert.Contains(Sounds.Of(SoundEvent.BufferClosed).Name, caption.Text, StringComparison.Ordinal);
+        clock.Advance(TimeSpan.FromSeconds(4));
+        Assert.Empty(caption.Text);
+        app.App.Hear(SoundEvent.Copied);
+        app.App.Preferences.ShowsSounds = false;
+        Assert.Empty(caption.Text);
+    });
+
+    [Fact]
     public void The_status_bar_shows_what_matters_with_and_without_colors()
     {
         var preferences = new Preferences();
