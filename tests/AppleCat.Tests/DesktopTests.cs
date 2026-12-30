@@ -84,6 +84,8 @@ public sealed class DesktopTests
     }
 
     [Theory]
+    [InlineData("question", "Ctrl+Shift+Slash", 20, "ssharp")]
+    [InlineData("question", "Ctrl+Shift+Slash", 58, "comma")]
     [InlineData("exclam", "Ctrl+Shift+1", 10, "1")]
     [InlineData("less", "Ctrl+Shift+Comma", 59, "comma")]
     [InlineData("Cyrillic_ES", "Ctrl+Shift+C", 54, "Cyrillic_es", "c")]

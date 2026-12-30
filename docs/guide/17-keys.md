@@ -1,6 +1,6 @@
 # Keyboard shortcuts
 
-Most of these can be changed on the Keyboard shortcuts page of Settings, which can also give a key to a [command](commands). Ctrl+Slash shows the keys as they are now.
+Most of these can be changed on the Keyboard shortcuts page of Settings, which can also give a key to a [command](commands). Ctrl+Shift+Slash (Ctrl+? on many keyboards) shows the keys as they are now.
 
 Ctrl+Shift+U can start typing a character by its number in GTK or IBus. If it does, choose another key for Upload file under Keyboard shortcuts in Settings.
 
@@ -121,8 +121,8 @@ Ctrl+Shift+U can start typing a character by its number in GTK or IBus. If it do
 ## Help menu
 
 - **F1**: AppleCat help
-- **Ctrl+Shift+Slash**: Commands
-- **Ctrl+Slash**: Keyboard shortcuts
+- **Ctrl+Slash**: Commands
+- **Ctrl+Shift+Slash**: Keyboard shortcuts
 
 ## Not in a menu
 

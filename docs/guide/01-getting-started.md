@@ -43,7 +43,7 @@ Alt+1 opens the first buffer, Alt+2 the second and so on. The [keyboard shortcut
 
 In the list of buffers, each network has its buffers below it. Left puts them away, and Right shows them again. Enter or Space opens one, and typing its first letters finds it.
 
-F1 opens this guide, and Ctrl+F finds a part of it. Ctrl+Shift+Slash lists every command, as Commands in the Help menu does.
+F1 opens this guide, and Ctrl+F finds a part of it. Ctrl+Slash lists every command, as Commands in the Help menu does.
 
 ## Your account
 

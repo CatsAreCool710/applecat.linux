@@ -68,6 +68,12 @@ internal static partial class KeyNames
             };
         }
 
+        if (name == "question" && modifiers == (KeyModifiers.Ctrl | KeyModifiers.Shift))
+        {
+            // The key without Shift needn't be a slash.
+            return new("Slash", modifiers);
+        }
+
         if (name is "plus" or "equal")
         {
             // On some keyboards Shift is what makes it this letter, and isn't part of the shortcut.
