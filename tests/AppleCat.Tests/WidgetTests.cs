@@ -152,6 +152,7 @@ public sealed class WidgetTests(ITestOutputHelper output)
 
             var look = new MessageLook(test.App.Preferences, WindowColors.Of(test.App.Preferences, false), _ => null, (_, _) => false);
             var list = new MessageList(() => look);
+            await CheckTypingAsync(test);
             var above = CloseWhileReading(test, list);
             Settle(loop);
             var rows = ChangeBuffers(test, loop, box, look);
@@ -175,6 +176,43 @@ public sealed class WidgetTests(ITestOutputHelper output)
         finally
         {
             loop.Release();
+        }
+    }
+
+    private static async Task CheckTypingAsync(TestApp test)
+    {
+        var form = new Form();
+        var answers = new Answers();
+        void Add(Pages pages, TextPurpose purpose)
+        {
+            form.Add(pages.All.SelectMany(group => group.Tabs).SelectMany(tab => tab.Fields).OfType<TextField>().First(f => f.Purpose == purpose));
+        }
+
+        answers.Next.Enqueue(network =>
+        {
+            Add(network, TextPurpose.UserName);
+            Add(network, TextPurpose.Name);
+            return false;
+        });
+        await NetworkPages.EditAsync(answers, test.App, test.Network);
+        answers.Next.Enqueue(registration =>
+        {
+            Add(registration, TextPurpose.Email);
+            return false;
+        });
+        await AccountPages.RegisterAsync(answers, test.Network);
+        var settings = SettingsPages.Make(new(test.App, []), answers);
+        Add(settings, TextPurpose.Number);
+        Add(settings, TextPurpose.Url);
+        var view = new FormView(form, () => { }, task => task);
+        try
+        {
+            Assert.Equal([Gtk.InputPurpose.Name, Gtk.InputPurpose.Name, Gtk.InputPurpose.Email, Gtk.InputPurpose.Number, Gtk.InputPurpose.Url],
+                Inside(view.Widget).OfType<Gtk.Entry>().Select(e => e.InputPurpose));
+        }
+        finally
+        {
+            Widgets.TakeApart(view.Widget);
         }
     }
 

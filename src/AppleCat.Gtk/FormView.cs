@@ -179,6 +179,14 @@ internal sealed class FormView
     private Gtk.Box Entry(TextField field)
     {
         var entry = Gtk.Entry.New();
+        entry.InputPurpose = field.Purpose switch
+        {
+            TextPurpose.UserName or TextPurpose.Name => Gtk.InputPurpose.Name,
+            TextPurpose.Email => Gtk.InputPurpose.Email,
+            TextPurpose.Number => Gtk.InputPurpose.Number,
+            TextPurpose.Url => Gtk.InputPurpose.Url,
+            _ => Gtk.InputPurpose.FreeForm,
+        };
         entry.SetText(field.Value);
         entry.Editable = !field.IsReadOnly;
         entry.ActivatesDefault = field.Entered is null;
