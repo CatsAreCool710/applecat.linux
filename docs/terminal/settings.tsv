@@ -29,3 +29,4 @@ terminal	terminal_colors	How many colors the terminal has	auto, all, 256, 88, 16
 terminal	terminal_encoding	The letters that the terminal can show: utf-8, ascii, or another encoding such as ISO-8859-1. auto or nothing goes by what the system says	
 terminal	terminal_background	The background of the terminal: its own, or that of the color theme	own, theme
 terminal	terminal_wide_signs	On when the terminal shows signs such as arrows and Greek letters twice as wide, as some do for Chinese, Japanese and Korean	off, on
+encryption	password_storage	Where the key to your saved passwords is: with the system, in AppleCat's folder, or there and locked with a password	keyring, folder, password

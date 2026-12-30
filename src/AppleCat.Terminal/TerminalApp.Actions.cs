@@ -861,7 +861,7 @@ internal sealed partial class TerminalApp : IClientActions
             return new(false, "AppleCat stays open");
         }
 
-        await Backup.PrepareAsync(path, _folder, password, LinuxSecrets.Open, _app.Settings.AgreedLimits);
+        await Backup.PrepareAsync(path, _folder, password, ((MovableSecrets)_app.Secrets).OpenNext, _app.Settings.AgreedLimits);
         StartsAgain = true;
         Watch(LeaveSoonAsync());
         return new(true, "The backup is ready. AppleCat restarts to use it");
@@ -904,7 +904,7 @@ internal sealed partial class TerminalApp : IClientActions
                 }
 
                 Tell("Restoring");
-                await Backup.PrepareAsync(path, _folder, password, LinuxSecrets.Open, _app.Settings.AgreedLimits);
+                await Backup.PrepareAsync(path, _folder, password, ((MovableSecrets)_app.Secrets).OpenNext, _app.Settings.AgreedLimits);
                 StartsAgain = true;
                 await LeaveAsync();
                 return;

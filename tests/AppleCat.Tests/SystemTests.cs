@@ -343,6 +343,7 @@ public sealed class SystemTests : IDisposable
 
         var nowhere = Directory.CreateDirectory(Path.Combine(_folder, "other")).FullName;
         Assert.NotNull(LinuxSecrets.Open(nowhere, []).Problem);
+        Assert.True(LinuxSecrets.Open(nowhere, []).NeedsChoice);
         Assert.Empty(Directory.GetFiles(nowhere));
     }
 

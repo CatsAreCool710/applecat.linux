@@ -8,3 +8,4 @@ alerts	notify_through_console	The same while you are on a console with text. sam
 alerts	fenrir_notifications	Mentions and private messages go in Fenrir's list of notifications: background for where notify_through says so, always for all but those in the open buffer, or off. Fenrir speaks what goes there	background, always, off
 alerts	desktop_notifications	Mentions and private messages are notifications of the desktop: background for where notify_through says so, always for all but those in the open buffer, or off	background, always, off
 sounds	sound_system	What plays the sounds: auto for the first that works	auto, pipewire, pulseaudio, alsa
+encryption	password_storage	Where the key to your saved passwords is: with the system, in AppleCat's folder, or there and locked with a password	keyring, folder, password

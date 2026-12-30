@@ -102,7 +102,7 @@ They are in a file, encrypted with AES-GCM. The key is somewhere else, in the fi
 1. The keyring of the desktop, through libsecret.
 2. systemd, which encrypts it for this user on this computer. That helps on servers without a desktop.
 
-Without either, they are kept in memory only, and the user is told. A key beside the file would protect nothing.
+Without either, AppleCat asks. The user can also choose the key to be in the data folder, so that a copy of the folder works on another computer. As it is, it protects nothing from someone who has the folder, and the question says so. Locked with a password of the user's own, it does: the password goes through PBKDF2 with SHA-256, 600,000 times, and what comes out encrypts the key.
 
 ## One at a time
 

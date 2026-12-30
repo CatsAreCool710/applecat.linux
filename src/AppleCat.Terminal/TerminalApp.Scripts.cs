@@ -106,7 +106,8 @@ internal sealed partial class TerminalApp
                     return null;
                 }
 
-                value = answer.Trim();
+                // A space can be a part of a password.
+                value = isSecret ? answer : answer.Trim();
                 if (field.Kind == ExtensionSettingKind.Switch)
                 {
                     value = value.ToUpperInvariant() switch { "Y" or "YES" => "on", "N" or "NO" => "off", _ => value };

@@ -6,6 +6,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Added
 
+- **Copy AppleCat's folder to another computer, saved passwords included.** `/set password_storage folder` keeps the key to them in the folder, and `/set password_storage password` locks it with a password of your own, which AppleCat asks for at each start. On the desktop it is on the Encryption tab in Settings too
 - A setting for how many different sounds may play together. It is on the Flood protection tab under Sounds, and `/set sound_flood_together`. 1 is one sound at a time.
 - Manual pages and shell completion for applecat and applecat-cli
 - Desktop: A description for software centers and icons for different sizes and themes
@@ -232,6 +233,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Changed
 
+- Without a keyring or systemd, AppleCat asks where to save passwords, once, instead of forgetting them
 - Desktop: A script that you remove goes to the trash, so you can get it back. AppleCat says so. Without a trash it is still deleted at once
 - What's new, and what the pages of builds tell, are by development build with its number and date, and then by kind of change. After an update you only see the builds that you haven't had
 - Packages that use the system's .NET also use its SQLite

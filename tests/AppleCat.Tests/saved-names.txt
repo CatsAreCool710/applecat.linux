@@ -75,6 +75,10 @@
 /set notify_through_window none
 /set notify_through_window same
 /set notify_through_window terminal
+/set password_storage
+/set password_storage folder
+/set password_storage keyring
+/set password_storage password
 /set screen_reader
 /set screen_reader off
 /set screen_reader on
@@ -301,7 +305,10 @@ key whois
 key zoom_in
 key zoom_out
 secrets.key Place
+secrets.key Place folder
 secrets.key Place keyring
+secrets.key Place none
+secrets.key Place password
 secrets.key Place systemd
 secrets.key Where
 terminal.json SavedSplit.First

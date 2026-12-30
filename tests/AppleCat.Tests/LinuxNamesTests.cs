@@ -37,11 +37,15 @@ public sealed class LinuxNamesTests
         Assert.Equal("", string.Join('\n', GuideTests.WrongKeys(actions)));
     });
 
+    /// <summary>It depends on where the passwords are, so it isn't among the others.</summary>
+    private static readonly NamedSetting<Preferences> _passwords = ChatApp.PasswordStorageOf(LinuxSecrets.Open("/nonexistent", []));
+
     [Fact]
     public void No_setting_or_choice_goes_away() =>
         SavedNames.Check(SavedNamesTests.List, "/set ", LinuxSettings.All.Union(LinuxSettings.OfTerminal, EqualityComparer<NamedSetting<Preferences>>.Create((a, b) => a!.Name == b!.Name && a.Choices.Length == b.Choices.Length, s => s.Name.GetHashCode(StringComparison.Ordinal))).ToImmutableArray().AddRange(TerminalOptions.All)
             // This one was only here at first, and is the core's now.
             .Add(Options.Program.Single(o => o.Name == "speech_fallback_voice"))
+            .Add(_passwords)
             .SelectMany(s => s.Choices.Select(c => $"/set {s.Name} {c}").Prepend("/set " + s.Name))
             .Concat(TerminalOptions.Parts.Append("time").Select(p => $"/set {TerminalOptions.StatusParts.Name} {p}")));
 
@@ -53,7 +57,7 @@ public sealed class LinuxNamesTests
     public void The_guides_have_the_settings_that_only_Linux_has()
     {
         List<string> old = [];
-        foreach (var (guide, settings) in new[] { ("guide", LinuxSettings.All), ("terminal", LinuxSettings.OfTerminal.AddRange(TerminalOptions.All)) })
+        foreach (var (guide, settings) in new[] { ("guide", LinuxSettings.All.Add(_passwords)), ("terminal", LinuxSettings.OfTerminal.AddRange(TerminalOptions.All).Add(_passwords)) })
         {
             var file = Path.Combine(Path.GetDirectoryName(SavedNamesTests.List)!, "..", "..", "docs", guide, "settings.tsv");
             var text = string.Concat(settings.Select(s => $"{s.Section}\t{s.Name}\t{s.About}\t{string.Join(", ", s.Choices)}\n"));
@@ -84,11 +88,18 @@ public sealed class LinuxNamesTests
         var folder = Directory.CreateTempSubdirectory();
         try
         {
-            _ = LinuxSecrets.Open(folder.FullName, [new Drawer()]);
+            var secrets = LinuxSecrets.Open(folder.FullName, [new Drawer()]);
             using var note = JsonDocument.Parse(File.ReadAllText(Path.Combine(folder.FullName, "secrets.key")));
             IKeyPlace[] places = [new Keyring(), new SystemCredential()];
             SavedNames.Check(SavedNamesTests.List, "secrets.key ", note.RootElement.EnumerateObject().Select(p => "secrets.key " + p.Name)
-                .Concat(places.Select(p => "secrets.key Place " + p.Name)));
+                .Concat(places.Select(p => p.Name).Concat(new[] { PasswordStorage.Folder, PasswordStorage.Password }.Select(PlaceIn)).Append("none").Select(p => "secrets.key Place " + p)));
+
+            string PlaceIn(PasswordStorage storage)
+            {
+                Assert.Null(secrets.Change(storage, "cats"));
+                using var changed = JsonDocument.Parse(File.ReadAllText(Path.Combine(folder.FullName, "secrets.key")));
+                return changed.RootElement.GetProperty("Place").GetString()!;
+            }
         }
         finally
         {

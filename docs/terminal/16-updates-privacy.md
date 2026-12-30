@@ -22,6 +22,22 @@ Scripts and plugins have a check of their own: `/set update_scripts` is `never`,
 
 Settings and history are in `~/.local/share/applecat`, or in `$XDG_DATA_HOME/applecat` if you have set that. To keep them elsewhere, start AppleCat with `--data FOLDER`. The desktop version and the terminal version use the same folder.
 
-Passwords and keys are encrypted in a file there. The key to it is in the keyring of your desktop, or protected by systemd, version 256 or later, for your user where there is no keyring. Without either, AppleCat forgets passwords when it closes, and says so.
+Passwords and keys are encrypted in a file there. The key to it is in the keyring of your desktop, or protected by systemd, version 256 or later, for your user where there is no keyring.
+
+You can choose where the key is. Type `/set password_storage` and one of these:
+
+- `keyring`: as above. In a copy of the folder on another computer, you type your passwords again.
+- `folder`: in AppleCat's folder, in a file that only your user can read. When you copy the folder to another computer, the passwords go along, and anyone who has a copy can use them.
+- `password`: in the folder too, locked with a password of your own. AppleCat asks for it at each start, before it connects. If you forget it, the saved passwords are lost.
+
+When there is neither a keyring nor systemd, AppleCat asks which of the last two you want, or saves no passwords.
+
+## Taking AppleCat to another computer
+
+1. Type `/set password_storage folder` or `/set password_storage password`, if your passwords should come along.
+2. Close AppleCat, so that everything is in its files.
+3. Copy the whole folder `~/.local/share/applecat` to the same place there. Copy it only to a computer you trust.
+
+`/backup create -password PASSWORD` is another way. It makes one file, which can be restored on Windows and the Mac too.
 
 If something goes wrong, `errors.log` in that folder tells what. `/debugreport` puts the latest errors together with versions and changed settings, without names, addresses or messages, so that you can copy it into a report. Nothing is sent by itself.
