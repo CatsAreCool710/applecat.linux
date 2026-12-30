@@ -6,6 +6,8 @@
 
 On Arch Linux, there are packages for the terminal version alone, for the desktop version, and for both together. They are in [applecat-pkgbuilds](https://github.com/CatsAreCool710/applecat-pkgbuilds). For other systems, the [releases](https://github.com/CatsAreCool710/applecat.linux/releases) have an archive to unpack. Look under **Assets** for `applecat-cli`. The name ends in `x86_64.tar.gz` for x86-64 or `aarch64.tar.gz` for Arm64. The downloads need glibc 2.34 or later. For Alpine Linux or Void Linux with musl, use a build made for musl.
 
+Packages built from source for the system's .NET use the system's SQLite. The downloads include SQLite. Searching the history needs SQLite with FTS5.
+
 If IRC itself is new to you, [IRC basics](irc-basics) explains the words and the few commands that everybody uses.
 
 If you unpack an update, the version in the folder name changes. Start the new copy and change any shortcuts that still point to the old folder.

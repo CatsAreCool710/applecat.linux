@@ -24,6 +24,18 @@ cd "$(dirname "$0")/.."
 
 wrong() { echo "try-pack: $1" >&2; exit 1; }
 
+# The system packages are directories, ready to be put in the package manager.
+# Only check the files, so that cross builds can use this too.
+if [ "${1:-}" = --system ]; then
+    for name in applecat applecat-cli; do
+        folder=artifacts/$name/usr/lib/$name
+        [ -s "$folder/SQLitePCLRaw.provider.e_sqlite3.dll" ] || wrong "$name has no SQLite provider"
+        bundled=$(find "$folder" -name libe_sqlite3.so)
+        [ -z "$bundled" ] || wrong "$name should use the system's SQLite"
+    done
+    exit 0
+fi
+
 place=$(mktemp -d)
 trap 'rm -rf "$place"' EXIT
 for file in artifacts/release/*.tar.gz; do

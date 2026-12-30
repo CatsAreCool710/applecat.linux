@@ -24,7 +24,7 @@
 #   scripts/pack.sh [--system] [PROGRAM...]    applecat, applecat-cli, or both
 #
 # With --system, for those who make packages, there are only folders, artifacts/applecat and
-# artifacts/applecat-cli. The programs in them use the .NET of the system, and
+# artifacts/applecat-cli. The programs in them use the system's .NET and SQLite, and
 # "dotnet restore --locked-mode" has to be run before.
 set -eu
 cd "$(dirname "$0")/.."
@@ -63,7 +63,7 @@ for name in "$@"; do
     mkdir -p "$program" "$folder/usr/bin" "$folder/usr/share/doc/$name" "$folder/usr/share/licenses"
     if [ $kind = system ]; then
         # shellcheck disable=SC2086 # Several options.
-        dotnet publish "$project" --configuration Release --no-restore --output "$program" "-p:Version=$version" -p:DebugType=none $quiet
+        dotnet publish "$project" --configuration Release --no-restore -p:AppleCatSystemSqlite=programs --output "$program" "-p:Version=$version" -p:DebugType=none $quiet
     else
         # Everything is compared with the lock files first. The other ones are for .NET itself.
         dotnet restore "$project" --locked-mode -verbosity:quiet

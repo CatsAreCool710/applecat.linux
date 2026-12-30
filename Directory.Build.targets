@@ -1,4 +1,5 @@
 <Project>
+  <Import Project="packaging/SystemSqlite.targets" />
   <!-- SQLite comes for some 30 systems, phones among them. What is built here runs only on this one. -->
   <Target Name="KeepOwnSystem" AfterTargets="ResolvePackageAssets" Condition="'$(RuntimeIdentifier)' == ''">
     <ItemGroup>

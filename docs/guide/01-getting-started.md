@@ -7,6 +7,8 @@ AppleCat needs 64-bit Linux, on an x86-64 or ARM processor. This guide is about 
 - **On Arch Linux,** build a package from [applecat-pkgbuilds](https://github.com/CatsAreCool710/applecat-pkgbuilds): the desktop version, the terminal version, or both.
 - **Elsewhere,** on the page of the [development builds](https://github.com/CatsAreCool710/applecat.linux/releases), look under **Assets** for `applecat`, without `-cli`. The name ends in `x86_64.tar.gz` for x86-64 or `aarch64.tar.gz` for Arm64. The downloads need glibc 2.34 or later. For Alpine Linux or Void Linux with musl, use a build made for musl. Unpack it and start `usr/bin/applecat` in its folder. If you would like a package for your system, [ask for one](https://github.com/CatsAreCool710/applecat.linux/issues).
 
+Packages built from source for the system's .NET use the system's SQLite. The downloads include SQLite. Searching the history needs SQLite with FTS5.
+
 AppleCat needs GTK 4.14 or later, and the libraries ICU and OpenSSL, which nearly every system has. Some more is used when your system has it: a keyring or systemd for passwords, libsox, which comes with SoX, for sounds through PipeWire, PulseAudio or ALSA, Speech Dispatcher for the fallback voice, WebKitGTK for this guide and other pages, libotr for Off-the-Record, and hunspell dictionaries for spelling.
 
 Both versions share settings, history and passwords, and one of them runs at a time. When you start `applecat` while `applecat-cli` runs, it asks whether to close that one and go on here.

@@ -40,6 +40,8 @@ The first is `applecat`, for the desktop, and the second `applecat-cli`, for the
 
 ## What it uses
 
+Both versions keep history in SQLite. The downloads and ordinary builds include it. Packages made with `scripts/pack.sh --system` use the system's .NET and SQLite (`libsqlite3.so.0`). Searching the history needs SQLite with FTS5.
+
 The desktop version needs GTK 4.14 or later, and the terminal version GNU Readline, which is on nearly every system. What else is used when it is there: the keyring of your desktop, or systemd, for passwords; libsox, which comes with SoX, for sounds through PipeWire, PulseAudio or ALSA; Speech Dispatcher for the fallback voice; WebKitGTK for the guide and other pages to read; and libotr for Off-the-Record.
 
 Settings, history and errors are kept in `~/.local/share/applecat`, or in `$XDG_DATA_HOME/applecat`. To keep them elsewhere, add `-- --data FOLDER`. [Both versions share it](#using-both-versions).

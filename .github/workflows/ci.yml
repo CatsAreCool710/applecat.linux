@@ -36,6 +36,12 @@ jobs:
       - run: dotnet format --verify-no-changes --no-restore --exclude applecat.core
       - run: dotnet build --no-restore --configuration Release
       - run: scripts/test.sh
+      - name: System packages and history with both copies of SQLite
+        run: |
+          scripts/test.sh --system -class AppleCat.Tests.SqliteTests
+          scripts/pack.sh --system
+          scripts/try-pack.sh --system
+          scripts/test-history.sh
 
   repository:
     name: Secrets, scripts and commit messages

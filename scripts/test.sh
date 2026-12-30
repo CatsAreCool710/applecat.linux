@@ -22,11 +22,18 @@
 set -eu
 cd "$(dirname "$0")/.."
 
+# --system uses the copy of SQLite that comes with Linux.
+system=
+if [ "${1:-}" = --system ]; then
+    system=-p:AppleCatSystemSqlite=tests
+    shift
+fi
+
 # Leaves nothing running afterwards. To keep some of the computer free, set how many
 # things are built at once: git config applecat.jobs 4
 export MSBUILDDISABLENODEREUSE=1
 jobs=${APPLECAT_JOBS:-$(git config --get applecat.jobs || true)}
-quiet="${jobs:+-maxcpucount:$jobs} -p:UseSharedCompilation=false -verbosity:quiet -nologo"
+quiet="${jobs:+-maxcpucount:$jobs} -p:UseSharedCompilation=false -verbosity:quiet -nologo $system"
 apart="env -u DISPLAY -u WAYLAND_DISPLAY PULSE_SERVER=unix:/nonexistent PIPEWIRE_REMOTE=/nonexistent DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent LC_ALL=C.UTF-8"
 
 if [ "$(uname -s)" = Linux ]; then
@@ -37,7 +44,7 @@ if [ "$(uname -s)" = Linux ]; then
 fi
 
 # With lock files of its own, or the ones in git would get this one system added to them.
-folder=tests/AppleCat.Tests/bin/linux
+folder=tests/AppleCat.Tests/bin/linux${system:+-system}
 # shellcheck disable=SC2086 # Several options.
 dotnet publish tests/AppleCat.Tests --configuration Release --runtime linux-x64 --self-contained --output "$folder" -p:NuGetLockFilePath=obj/linux.lock.json $quiet
 export MSYS_NO_PATHCONV=1
