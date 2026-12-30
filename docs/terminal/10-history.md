@@ -22,7 +22,7 @@ When you keep it for less time or in less space than before, AppleCat first says
 - `/history list -closed` lists those that you closed and whose history is still there. Without `-closed`, the open ones are listed too.
 - `/history open #cats` opens one to read it, without joining the channel.
 - `/export -buffer #cats` writes it to a file.
-- `/deletehistory #cats` says how much there is of one, and with `-yes` deletes it for good.
+- `/deletehistory #cats` says how much there is of one, and with `-yes` deletes it for good. Messages that arrive while you decide stay.
 
 `/set history_closed` says what becomes of the history when you close a buffer: `keep`, `delete` or `ask`. With `ask`, you type `keep`, `delete` or `export` after closing it. `export` writes it to a text file first and then deletes it.
 
