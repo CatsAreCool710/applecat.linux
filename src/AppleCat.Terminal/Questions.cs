@@ -58,6 +58,23 @@ internal sealed class Questions(Display display, Action<string> say, Func<string
         }
     }
 
+    /// <summary>Something has come for the message box. Leave the cursor where the user was typing.</summary>
+    public void Append(string more)
+    {
+        var written = Message;
+        var text = written.Changed(AppleCat.Forms.Writing.Appended(written.Text, more));
+        var at = written.Text.Length == 0 ? text.Text.Length : IsAsking ? _before.Caret : Readline.Caret;
+        if (IsAsking)
+        {
+            _before = (text, at);
+        }
+        else
+        {
+            Put(text, at);
+            Readline.Draw();
+        }
+    }
+
     /// <summary>The text of the message. What is put there counts as typed, and what was there already stays what it was.</summary>
     public string Written
     {
