@@ -30,7 +30,8 @@ public sealed class TrayTests
         var menu = new IconMenu();
         var chosen = new List<string>();
         menu.Chosen += e => chosen.Add(e.Title);
-        IconEntry open = new("open", "_Open"), line = new("line", ""), quiet = new("quiet", "Quiet", IsOn: true), exit = new("exit", "E_xit");
+        IconEntry open = new("open", "_Open"), line = new("line", ""), quiet = new("quiet", "Quiet", IsOn: true), exit = MainWindow.QuitInTray(() => { });
+        Assert.Equal("exit", exit.Key);
         Assert.True(menu.Show([open, line, quiet, exit]));
         Assert.False(menu.Show([open, line, quiet, exit]));
         Assert.Equal("submenu", menu.Entry(0)!["children-display"].GetString());
@@ -38,7 +39,7 @@ public sealed class TrayTests
         Assert.Equal(4, ids.Distinct().Count());
         Assert.Equal("separator", menu.Entry(ids[1])!["type"].GetString());
         Assert.Equal(("checkmark", 1), (menu.Entry(ids[2])!["toggle-type"].GetString(), menu.Entry(ids[2])!["toggle-state"].GetInt32()));
-        Assert.Equal("E_xit", menu.Entry(ids[3])!["label"].GetString());
+        Assert.Equal("_Quit", menu.Entry(ids[3])!["label"].GetString());
         Assert.False(menu.Entry(ids[3])!.ContainsKey("toggle-type"));
         Assert.Null(menu.Entry(99));
         Assert.True(menu.Happened(0, "opened"));
@@ -47,7 +48,7 @@ public sealed class TrayTests
         Assert.True(menu.Happened(ids[3], "clicked"));
         Assert.False(menu.Happened(99, "clicked"));
         Assert.False(menu.Happened(-1, "clicked"));
-        Assert.Equal(["E_xit"], chosen);
+        Assert.Equal(["_Quit"], chosen);
     }
 
     [Fact]

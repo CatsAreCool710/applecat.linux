@@ -722,7 +722,7 @@ internal sealed partial class MainWindow
             else if (next is null && _app.Preferences.AsksBeforeExit && _app.Networks.Any(n => n.IsConnected))
             {
                 Present();
-                if (!await AgreesAsync("Exit AppleCat?"))
+                if (!await AgreesAsync("Quit AppleCat?", yes: "Quit"))
                 {
                     return;
                 }

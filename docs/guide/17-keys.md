@@ -34,7 +34,7 @@ Ctrl+Shift+U can start typing a character by its number in GTK or IBus. If it do
 - **Ctrl+N**: Networks
 - **Ctrl+Shift+B**: Bouncer
 - **Ctrl+Comma**: Settings
-- **Ctrl+Q**: Exit
+- **Ctrl+Q**: Quit
 
 ## Edit menu
 
