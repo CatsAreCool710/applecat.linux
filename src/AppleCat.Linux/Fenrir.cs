@@ -138,11 +138,22 @@ public sealed partial class Fenrir : IDisposable
         }
     }
 
-    /// <summary>Puts text on the clipboard that Fenrir has of its own. Returns whether it is there.</summary>
+    /// <summary>
+    /// Puts text on the clipboard that Fenrir has of its own. Returns whether it is there. Several lines become one, as
+    /// Fenrir may take each line that it gets for a command.
+    /// </summary>
     public async Task<bool> CopyAsync(string text)
     {
-        var command = "command clipboard " + text.ReplaceLineEndings("\n");
+        var command = "command clipboard " + OneLine(text);
         return IsThere && Encoding.UTF8.GetByteCount(command) <= MostBytes && await AskReaderAsync(command) is "";
+    }
+
+    /// <summary>A text with a space in place of each line end, and without other characters that aren't text.</summary>
+    internal static string OneLine(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        var line = text.ReplaceLineEndings("\n").Trim('\n').Replace('\n', ' ').Replace('\t', ' ');
+        return line.Any(char.IsControl) ? string.Concat(line.Where(c => !char.IsControl(c))) : line;
     }
 
     public void Dispose()

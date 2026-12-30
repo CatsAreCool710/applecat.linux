@@ -69,14 +69,20 @@ public sealed class ScreenReaderTests : IDisposable
     }
 
     [Fact]
-    public async Task Text_goes_on_the_clipboard_of_Fenrir_with_its_lines()
+    public async Task Text_goes_on_the_clipboard_of_Fenrir_as_one_command()
     {
         using var stand = new StandIn(_folder);
         using var fenrir = new Fenrir(_folder, "", _clock);
         Assert.False(await fenrir.CopyAsync("too early"));
         await fenrir.TickAsync();
-        Assert.True(await fenrir.CopyAsync("one\ntwo"));
-        Assert.Equal("command clipboard one\ntwo\n", stand.Next());
+        foreach (var end in new[] { "\n", "\r\n", "\r", "\f", "\u0085", "\u2028" })
+        {
+            Assert.True(await fenrir.CopyAsync($"one{end}command say two{end}"));
+            Assert.Equal("command clipboard one command say two\n", stand.Next());
+        }
+
+        Assert.True(await fenrir.CopyAsync("one\v\u001Etwo\tthree"));
+        Assert.Equal("command clipboard onetwo three\n", stand.Next());
         Assert.False(await fenrir.CopyAsync(new string('x', 9000)));
         stand.Answer = "Command remote control is disabled\n";
         Assert.False(await fenrir.CopyAsync("three"));

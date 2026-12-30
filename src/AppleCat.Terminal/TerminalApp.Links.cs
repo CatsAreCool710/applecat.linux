@@ -166,7 +166,7 @@ internal sealed partial class TerminalApp
             // A text console has no clipboard. Fenrir has one of its own.
             if ((_sight.IsOnConsole || IsWithoutDesktop) && await _readers.CopyAsync(text))
             {
-                paste = ". Fenrir+V pastes it";
+                paste = $". Fenrir+V pastes it{(text.Trim().Contains('\n', StringComparison.Ordinal) ? " in one line" : "")}";
             }
             else if (_sight.IsOnConsole)
             {
