@@ -16,6 +16,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 using System.Diagnostics;
+using System.Text;
 using AppleCat.Core;
 using AppleCat.Irc.Session;
 
@@ -58,6 +59,13 @@ internal sealed partial class TerminalApp
 
         if (_questions.IsSecret)
         {
+            if (ScrollKeys.GetValueOrDefault(Encoding.UTF8.GetString(key)) is { } scroll)
+            {
+                // The question can be longer than the screen.
+                scroll();
+                return;
+            }
+
             _questions.TakeSecret(key);
             return;
         }

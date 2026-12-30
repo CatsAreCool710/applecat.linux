@@ -39,6 +39,11 @@ internal sealed partial class TerminalApp : IClientActions
 
     /// <summary>What each key is for, as the keys are bound now.</summary>
     private WorkingKeys _keys = new();
+
+    /// <summary>What still works while a password is typed. Never a key that types something.</summary>
+    internal Dictionary<string, Action> ScrollKeys { get; } = [];
+
+    internal static bool ScrollsWhileSecret(string id, string sequence) => id is "page_up" or "page_down" or "to_end" && sequence is ['\e', _, ..];
     private bool _isBinding;
 
     /// <summary>Something that can be done.</summary>
@@ -351,6 +356,7 @@ internal sealed partial class TerminalApp : IClientActions
         }
 
         _bound.Clear();
+        ScrollKeys.Clear();
         _keys = new();
         void Bind(TerminalKey? key, string id, string about, Action run)
         {
@@ -359,6 +365,10 @@ internal sealed partial class TerminalApp : IClientActions
             {
                 Readline.Bind(sequence, run);
                 _bound.Add(sequence);
+                if (ScrollsWhileSecret(id, sequence))
+                {
+                    ScrollKeys[sequence] = run;
+                }
             }
         }
 

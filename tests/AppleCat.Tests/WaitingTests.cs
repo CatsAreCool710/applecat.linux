@@ -39,6 +39,19 @@ public sealed class WaitingTests
     }
 
     [Theory]
+    [InlineData("page_up", "Page up", true)]
+    [InlineData("page_down", "Page down", true)]
+    [InlineData("to_end", "Ctrl+End", true)]
+    [InlineData("page_up", "Ctrl+U", false)]
+    [InlineData("next", "Page up", false)]
+    public void A_long_question_about_a_password_can_be_scrolled(string id, string key, bool scrolls)
+    {
+        var sequences = TerminalKey.Parse(key)!.Sequences;
+        Assert.NotEmpty(sequences);
+        Assert.All(sequences, s => Assert.Equal(scrolls, TerminalApp.ScrollsWhileSecret(id, s)));
+    }
+
+    [Theory]
     [InlineData("/nosuchcommandatall", false)]
     [InlineData("/lastlog -nosuchoption", false)]
     [InlineData("/whois bob", false)]
