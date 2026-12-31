@@ -240,6 +240,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Changed
 
+- `/set -section notifications` has everything about notifications, also what only Linux has, such as `notify_through`
 - Terminal: The messages of a short buffer begin at the top, under the topic, and new ones come in below them until the screen is full
 - Terminal: colortheme_day and colortheme_night are gone from the list of settings, since a terminal doesn't tell whether the desktop is dark
 - Terminal: /set timestamps turns the time of messages on and off on the screen, not only when you read them
@@ -339,6 +340,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Fixed
 
+- `/help encryption` leads to `/help setkey`, for the keys of FiSH, instead of back to itself
 - Terminal: It starts after `su` too, where it said that the terminal can't be opened for writing
 - Desktop: Tab follows the choice for "Return to the list at"
 - Desktop: Tab goes straight to an empty list, and to the answer shown in a dialog, instead of a place that has no name for screen readers
