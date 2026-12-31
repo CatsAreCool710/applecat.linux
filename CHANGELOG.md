@@ -665,6 +665,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Security
 
+- AppleCat tells you once when a server refuses the safer login and gets the password itself, and which setting stops that. With `/network set sasl_method scram_sha256`, `/login` never sends it in another way either
 - A link to an e-mail address opens with only the address
 - AppleCat asks before it opens an ftp or gemini link, and names the site
 - The guides say how to check that a download is really from there
