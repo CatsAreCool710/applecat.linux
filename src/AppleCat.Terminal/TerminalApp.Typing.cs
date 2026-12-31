@@ -140,8 +140,8 @@ internal sealed partial class TerminalApp
     private bool TakesTyping(string text)
     {
         var place = TerminalOptions.TypingPlace.Read(_app.Preferences);
-        if (place == "messages" || !text.EndsWith(TypingEnd, StringComparison.Ordinal)
-            || text[..^TypingEnd.Length].Contains(' ', StringComparison.Ordinal) || Writes is not { TypingText.Length: > 0 } here)
+        if (place == "messages" || text.IndexOf(' ', StringComparison.Ordinal) is not (> 0 and var end)
+            || Writes is not { TypingText.Length: > 0 } here || text != here.TypingNotice(text[..end]))
         {
             return false;
         }
@@ -165,8 +165,6 @@ internal sealed partial class TerminalApp
         _typists ??= (here, "");
         return true;
     }
-
-    private const string TypingEnd = " is typing";
 
     /// <summary>The user is writing, and a screen reader would read all of that again when the line moves.</summary>
     private bool HoldsLine => Readline.Text.Length > 0 && (_readers.IsThere || TerminalOptions.ScreenReader.IsOn(_app.Preferences));

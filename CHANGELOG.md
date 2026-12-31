@@ -6,6 +6,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Added
 
+- Typing has its own choice of where it is told from: nowhere, the current buffer, private chats too, or all buffers. `/set sound_typing` is for the sound and `/set speech_typing` for speech, both are in Settings, and `/chanset` has them for one buffer
 - `applecat` starts AppleCat for the terminal when there is no desktop, or when only that version is installed
 - Start options: `--connect Libera --join cats` goes there without a question, `--nick`, `--command`, `--no-connect` and `--no-scripts` are for one start, and `--temp` starts with new settings and deletes them on closing. `--help` lists them all
 - Terminal: `/set short_buffers top` has the messages of a short buffer begin at the top, under the topic, and new ones come in below them until the screen is full
@@ -242,6 +243,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Changed
 
+- The typing sound comes only from the current buffer until you choose more, also when other sounds come from all buffers
 - A link to a channel, opened in a new AppleCat, first asks for your nick
 - **A channel that you join is for now only.** AppleCat doesn't join it again at the next start, unless you add it with `/channel add #cats` or type `/chanset join_on_connect on`. Channels that were in your lists stay there: `/channel list` shows them, and `/channel remove #cats` takes one off. `/set autojoin_joined on` brings back the old way
 - `/set -section notifications` has everything about notifications, also what only Linux has, such as `notify_through`
@@ -343,6 +345,9 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Fixed
 
+- After a reconnect, messages you sent could stay on "sending" and be spoken as if they were in another channel, though they went to the right one
+- In a buffer with several channels, typing says which channel it is in
+- Typing in a buffer that isn't open says where it is, such as "ann is typing in #cats". Until now it had a sound and no words
 - `/help encryption` leads to `/help setkey`, for the keys of FiSH, instead of back to itself
 - Terminal: It starts after `su` too, where it said that the terminal can't be opened for writing
 - Desktop: Tab follows the choice for "Return to the list at"

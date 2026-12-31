@@ -10,7 +10,7 @@ What is on the screen is read by your screen reader. AppleCat speaks through it 
 - `speech_open`, `speech_channels` and `speech_servers` are for the open buffer, other channels, and what servers say.
 - `speech_mentions` and `speech_private` are for mentions and private messages from any buffer.
 - `speech_background` is for everything while AppleCat is in the background. `speech_background_personal` speaks only mentions, private messages and notices to you then. Connecting and losing the connection are quiet too.
-- `speech_typing` is for who is typing, and `speech_typing_background` for that in the background.
+- `speech_typing` is for who is typing: `off`, `current`, `private` for private chats too, or `all`. `sound_typing` is the same for its sound. From another buffer the place is said, as in "ann is typing in #cats". `speech_typing_background` is for that in the background, and `/chanset` has all of these for one buffer.
 - `speech_levels` chooses by the kind of line, as in `/set speech_levels ALL -JOINS -PARTS -QUITS`.
 
 So this keeps AppleCat to what is for you, while you do something else:
