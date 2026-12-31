@@ -310,7 +310,8 @@ public sealed class SwitchTests : IDisposable
                 var other = await Task.Run(() => (SingleInstance.Start(path, out var found, Long), found), Cancel);
                 Assert.Null(other.Item1);
                 Assert.Equal(AppKind.Desktop, other.found!.Kind);
-                Assert.Equal(Socket, SingleInstance.SocketsFor(path)[0]);
+                // Without a folder for the session, it is in the data folder, so the way there differs.
+                Assert.Equal(Path.GetFileName(Socket), Path.GetFileName(SingleInstance.SocketsFor(path)[0]));
             }
 
             // An older version made the name from the path as it was given, so that is looked for as well.
