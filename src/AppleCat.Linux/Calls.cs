@@ -29,6 +29,9 @@ public enum AppKind
     Unknown,
     Desktop,
     Terminal,
+
+    /// <summary>None at all: the user only wants the one that is running to close.</summary>
+    None,
 }
 
 /// <summary>What another start can want of the AppleCat that is running.</summary>
@@ -40,7 +43,7 @@ public interface ICalled
     /// <summary>The ids of the networks that are in use, which whoever goes on connects to again.</summary>
     IReadOnlyList<string> Networks { get; }
 
-    /// <summary>AppleCat was started again. The text is a link or a package to open, or empty.</summary>
+    /// <summary>AppleCat was started again. The text is a link or a package to open, what the options say, or empty.</summary>
     /// <param name="token">What the desktop gave the one that was started, which allows a window to come to the front.</param>
     void Called(string text, string? token);
 
@@ -79,9 +82,9 @@ internal static partial class Calls
     public const string Close = "close";
     public const string Quiet = "quiet";
 
-    public static string NameOf(AppKind program) => program switch { AppKind.Desktop => "desktop", AppKind.Terminal => "terminal", _ => "" };
+    public static string NameOf(AppKind program) => program switch { AppKind.Desktop => "desktop", AppKind.Terminal => "terminal", AppKind.None => "none", _ => "" };
 
-    public static AppKind KindOf(string? name) => name switch { "desktop" => AppKind.Desktop, "terminal" => AppKind.Terminal, _ => AppKind.Unknown };
+    public static AppKind KindOf(string? name) => name switch { "desktop" => AppKind.Desktop, "terminal" => AppKind.Terminal, "none" => AppKind.None, _ => AppKind.Unknown };
 
     public static byte[] Frame<T>(T value, JsonTypeInfo<T> type)
     {

@@ -31,10 +31,12 @@ A network can have more than one server. When the first can't be reached, AppleC
 
 ## Channels to join
 
-Channels that you join are kept in the network's list by themselves, and joined again when it connects. `/chanset join_on_connect off` ends that for the open one.
+A channel that you join with `/join` or a link is for now: AppleCat doesn't join it again at the next start. After a lost connection, you are back in all the channels that you were in. Those in the network's list are joined every time it connects, and `/chanset join_on_connect on` puts the open one there.
+
+`/set autojoin_joined on` has every channel that you join stay in the list until you leave it.
 
 - `/channel list` lists them all.
-- `/channel add #cats Example KEY` adds one that has a key.
+- `/channel add #cats Example KEY` adds one, here with its key.
 - `/channel add -noauto #cats Example` keeps it without joining it.
 - `/channel add -bots "*!*@bots.example.org" -botcmd "msg $0 op PASSWORD" #cats Example` writes to a bot after joining, when it is there. `$0` is its nick.
 - `/channel remove #cats Example` takes it from the list.

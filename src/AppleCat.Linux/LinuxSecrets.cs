@@ -25,10 +25,12 @@ namespace AppleCat.Linux;
 /// </summary>
 public static class LinuxSecrets
 {
-    public static MovableSecrets Open(string folder) => Open(folder, [new Keyring(), new SystemCredential()]);
+    public static MovableSecrets Open(string folder) => Open(folder, TemporaryData.IsOne(folder) ? [] : [new Keyring(), new SystemCredential()]);
 
     internal static MovableSecrets Open(string folder, IReadOnlyList<IKeyPlace> places) => new(folder, new("keyring", "In the keyring, for this computer", places)
     {
+        // A folder for this time only leaves nothing behind in the keyring.
+        Usual = TemporaryData.IsOne(folder) ? PasswordStorage.Folder : PasswordStorage.System,
         WhyUnreachable = static place => place == SystemCredential.Place ? "systemd didn't give the key to them" : "the keyring that has their key is locked or isn't running",
     });
 }

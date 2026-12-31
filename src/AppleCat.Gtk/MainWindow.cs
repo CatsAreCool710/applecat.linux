@@ -220,11 +220,12 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
     /// <summary>Shows the window, and connects to what is connected to at the start.</summary>
     /// <param name="networks">The ids of networks that another one was using, in whose place this goes on.</param>
     /// <param name="isQuiet">It was started with the session, and not by the user.</param>
-    public Task BeginAsync(string? link, IReadOnlyList<string> networks, bool isQuiet) => RunAsync(BeginNowAsync(link, networks, isQuiet));
+    public Task BeginAsync(Start start, IReadOnlyList<string> networks) => RunAsync(BeginNowAsync(start, networks));
 
-    private async Task BeginNowAsync(string? link, IReadOnlyList<string> networks, bool isQuiet)
+    private async Task BeginNowAsync(Start start, IReadOnlyList<string> networks)
     {
-        ShowFirst(isQuiet);
+        _app.Take(start.Options);
+        ShowFirst(start.IsQuiet);
         _box.View.GrabFocus();
         _ = _speaker.WatchAsync();
         _ = _tray!.WatchAsync();
@@ -275,17 +276,19 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
             Say("The history can't be used: " + trouble);
         }
 
-        if (link is not null)
+        if (!_app.Settings.IsSetUp && _app.Networks.All(n => n.Config.Nick.Length == 0))
+        {
+            // Before anything is connected to, because that needs the nick.
+            await SetUpAsync();
+        }
+
+        if (start.Link is { } link)
         {
             await OpenLinkAsync(link);
         }
-        else if (!_app.Settings.IsSetUp && _app.Networks.All(n => n.Config.Nick.Length == 0))
+        else if (start.Options.HasWishes)
         {
-            await SetUpAsync();
-            if (_app.Current is null)
-            {
-                await _actions.ShowNetworksAsync();
-            }
+            await _app.FollowAsync(start.Options);
         }
         else if (_app.Current is null)
         {
@@ -321,7 +324,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
     {
         if (!IsAsking)
         {
-            await _actions.OpenLinkAsync(text);
+            await OpenNowAsync(text);
         }
         else if (!_toOpen.Contains(text) && _toOpen.Count < 20)
         {
@@ -333,9 +336,12 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
     {
         while (!IsAsking && _toOpen.TryDequeue(out var text))
         {
-            await _actions.OpenLinkAsync(text);
+            await OpenNowAsync(text);
         }
     }
+
+    private Task OpenNowAsync(string text) =>
+        StartOptions.FromText(text) is { } wishes ? _app.FollowAsync(wishes, isRunning: true) : _actions.OpenLinkAsync(text);
 
     public bool IsLeaving => _leaving is not null;
 
@@ -348,6 +354,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
     {
         _why = program switch
         {
+            AppKind.None => "AppleCat was asked to close",
             AppKind.Desktop => "Going on in another window",
             AppKind.Terminal => "Going on in the terminal version",
             _ => "Going on in another AppleCat",

@@ -38,7 +38,7 @@ internal static class StartQuestion
     {
         try
         {
-            if (!start.TakesOver && !await AgreesAsync(program, start.Link, other))
+            if (!start.TakesOver && !await AgreesAsync(program, start.Wish, other))
             {
                 return null;
             }
@@ -83,7 +83,7 @@ internal static class StartQuestion
             other.Text + ". Only one at a time can use your settings and history. If you go on here, the other one keeps what you were writing, disconnects and closes."), "Close it there and _go on here");
         if (link is not null)
         {
-            pages.Extras.Add(new("_Open the link there", () =>
+            pages.Extras.Add(new(StartOptions.FromText(link) is null ? "_Open the link there" : "Do that _there", () =>
             {
                 opensThere();
                 pages.Close();

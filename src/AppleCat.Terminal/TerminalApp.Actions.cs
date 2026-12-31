@@ -746,7 +746,8 @@ internal sealed partial class TerminalApp : IClientActions
 
     /// <summary>What the first start asks, and /setup again. A command instead of an answer ends it.</summary>
     /// <param name="isWhole">Not only what nobody has been asked yet.</param>
-    private async Task SetUpAsync(bool isWhole = true)
+    /// <param name="goesOn">It connects by itself after that, so nobody has to be told how.</param>
+    private async Task SetUpAsync(bool isWhole = true, bool goesOn = false)
     {
         WrittenText? command = null;
         async Task<string?> AskAsync(string question, string label, string usual = "")
@@ -791,7 +792,7 @@ internal sealed partial class TerminalApp : IClientActions
         {
             await DoAfterAsync(command);
         }
-        else if (isWhole)
+        else if (isWhole && !goesOn)
         {
             Tell(NetworksAfterSetup(_app));
         }

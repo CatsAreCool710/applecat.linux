@@ -212,7 +212,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
     public bool IsHeard => _readers.IsThere;
 
     /// <param name="networks">The ids of networks that another one was using, in whose place this goes on.</param>
-    public async void Begin(string? link, IReadOnlyList<string> networks)
+    public async void Begin(Start start, IReadOnlyList<string> networks)
     {
         // There is something to type in at once, and nothing has to be answered first.
         _shown = _status.Window;
@@ -244,7 +244,10 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
             Tell("Settings couldn't be saved: " + failure);
         }
 
-        var isFirst = !_app.Settings.IsSetUp && _app.Networks.All(n => n.Config.Nick.Length == 0);
+        bool HasNoNick() => !_app.Settings.IsSetUp && _app.Networks.All(n => n.Config.Nick.Length == 0);
+        var isNew = HasNoNick();
+        _app.Take(start.Options);
+        var isFirst = HasNoNick();
         FillInNicks();
         _app.Networks.CollectionChanged += (_, _) => FillInNicks();
         Greet();
@@ -262,13 +265,20 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
             Tell("The history can't be used: " + trouble);
         }
 
-        if (link is not null)
+        // Before anything is connected to, because that needs the nick.
+        var goesOn = start.Wish is not null;
+        if (networks.Count == 0 && (isNew || (!goesOn && !_own.WasAskedForReader)))
+        {
+            await SetUpAsync(isWhole: isFirst, goesOn);
+        }
+
+        if (start.Link is { } link)
         {
             await OpenLinkAsync(link);
         }
-        else if (networks.Count == 0 && (isFirst || !_own.WasAskedForReader))
+        else if (goesOn)
         {
-            await SetUpAsync(isWhole: isFirst);
+            await _app.FollowAsync(start.Options);
         }
     }
 
@@ -277,7 +287,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
     {
         if (!_isLeaving && text.Length > 0)
         {
-            _ = OpenLinkAsync(text);
+            _ = StartOptions.FromText(text) is { } wishes ? _app.FollowAsync(wishes, isRunning: true) : OpenLinkAsync(text);
         }
     }
 
@@ -294,8 +304,14 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
     {
         if (!_isLeaving && await MayLeaveAsync())
         {
+            if (program != AppKind.None)
+            {
+                _app.WillGoOn();
+            }
+
             await LeaveAsync(program switch
             {
+                AppKind.None => "AppleCat was asked to close",
                 AppKind.Desktop => "Going on in the desktop version",
                 AppKind.Terminal => "Going on in another terminal",
                 _ => "Going on in another AppleCat",

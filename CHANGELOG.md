@@ -6,6 +6,8 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Added
 
+- `applecat` starts AppleCat for the terminal when there is no desktop, or when only that version is installed
+- Start options: `--connect Libera --join cats` goes there without a question, `--nick`, `--command`, `--no-connect` and `--no-scripts` are for one start, and `--temp` starts with new settings and deletes them on closing. `--help` lists them all
 - Terminal: `/set short_buffers top` has the messages of a short buffer begin at the top, under the topic, and new ones come in below them until the screen is full
 - `/set answer_indent on` moves what commands answer, such as `/help` and `/names`, in by two letters where it has no time on screen
 - Terminal: `/help pager` tells how to read help in a pager, and which one
@@ -240,6 +242,8 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Changed
 
+- A link to a channel, opened in a new AppleCat, first asks for your nick
+- **A channel that you join is for now only.** AppleCat doesn't join it again at the next start, unless you add it with `/channel add #cats` or type `/chanset join_on_connect on`. Channels that were in your lists stay there: `/channel list` shows them, and `/channel remove #cats` takes one off. `/set autojoin_joined on` brings back the old way
 - `/set -section notifications` has everything about notifications, also what only Linux has, such as `notify_through`
 - Terminal: colortheme_day and colortheme_night are gone from the list of settings, since a terminal doesn't tell whether the desktop is dark
 - Terminal: /set timestamps turns the time of messages on and off on the screen, not only when you read them

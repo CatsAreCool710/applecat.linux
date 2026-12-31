@@ -24,20 +24,22 @@ namespace AppleCat.Terminal;
 
 internal static class Program
 {
-    internal const string Usage = """
-        Usage: applecat-cli [--data FOLDER] [--take-over] [irc: LINK or PACKAGE]
+    internal const string Usage = $"""
+        Usage: applecat-cli [OPTION]... [irc: LINK or PACKAGE]
 
         AppleCat for IRC in a terminal. Type /help for the commands.
         /guide opens the guide. /setup asks about your nick and screen reader.
         For a plain layout, type /set terminal_layout plain. New messages then
         appear above the line you type in. AppleCat remembers the choice.
 
+        {StartOptions.Usage}
           --data FOLDER  keeps settings, history and passwords in that folder
                          You can also write --data=FOLDER
           --take-over    closes an AppleCat that is running with that folder, in a
                          window or a terminal, without asking, and goes on here
-          --version      says which version this is
-          --help         says this
+          --quit         closes the AppleCat that is running
+          -v, --version  says which version this is
+          -h, --help     says this
         """;
 
     private static int Main(string[] args)
@@ -53,14 +55,26 @@ internal static class Program
             return Say(2, e.Message, 2);
         }
 
-        if (start.AsksForHelp)
+        if (start.Options.AsksForHelp)
         {
             return Say(1, Usage, 0);
         }
 
-        if (start.AsksForVersion)
+        if (start.Options.AsksForVersion)
         {
             return Say(1, "AppleCat " + ChatApp.Version, 0);
+        }
+
+        if (start.Options.Quits)
+        {
+            try
+            {
+                return Say(1, start.Quit(), 0);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                return Say(2, e.Message, 1);
+            }
         }
 
         if (Native.isatty(0) == 0 || Native.isatty(1) == 0)
@@ -73,27 +87,35 @@ internal static class Program
             return Say(2, "This terminal can't move its cursor, which AppleCat needs. TERM says which kind it is.", 2);
         }
 
+        var goesOn = false;
         try
         {
             Readline.Load();
-            Start.Make(start.Folder);
-            ErrorLog.Path = Path.Combine(start.Folder, "errors.log");
-            Start.NoteOpen(start.Folder);
+            start = start.Prepare();
             using var instance = SingleInstance.Start(start.Folder, out var other, waits: () => Say(1, "Waiting for the AppleCat that is running", 0)) ?? TakeOver(start, other!);
             if (instance is null)
             {
-                return start.Link is null ? 1 : 0;
+                return start.Wish is null ? 1 : 0;
             }
 
             if (!Run(start, instance))
             {
                 return 0;
             }
+
+            goesOn = true;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or DllNotFoundException)
         {
             ErrorLog.Write(e);
             return Say(2, "AppleCat can't start: " + e.Message, 1);
+        }
+        finally
+        {
+            if (!goesOn)
+            {
+                start.Finish();
+            }
         }
 
         Restart.Again(["--data", start.Folder]);
@@ -106,7 +128,7 @@ internal static class Program
     /// </summary>
     private static SingleInstance? TakeOver(Start start, RunningCopy other)
     {
-        var isLink = start.Link is not null;
+        var isLink = start.Wish is not null;
         if (!start.TakesOver)
         {
             if (other.IsOlder && !isLink)
@@ -119,7 +141,7 @@ internal static class Program
             {
                 if (isLink)
                 {
-                    Say(1, other.Open(start.Link!) ? "It opens there" : throw new IOException(other.Text + ", but doesn't answer."), 0);
+                    Say(1, other.Open(start.Wish!) ? "It opens there" : throw new IOException(other.Text + ", but doesn't answer."), 0);
                 }
 
                 return null;
@@ -207,7 +229,7 @@ internal static class Program
         TaskScheduler.UnobservedTaskException += Unobserved;
         loop.Post(() =>
         {
-            app.Begin(start.Link, instance.Networks);
+            app.Begin(start, instance.Networks);
             app.Watch(instance.ListenAsync(AppKind.Terminal, app));
         });
         try

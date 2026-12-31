@@ -25,10 +25,18 @@ namespace AppleCat.Linux;
 
 /// <summary>What AppleCat was started with: where its data is, and a link or a package to open.</summary>
 /// <param name="TakesOver">Another one that is running with that folder closes, without a question.</param>
-/// <param name="IsQuiet">The desktop started it with the session, so it stays out of the way.</param>
 /// <param name="SwitchesQuiet">Do not disturb is turned on or off, here or in the one that is running.</param>
-public sealed record Start(string Folder, string? Link, bool TakesOver = false, bool IsQuiet = false, bool SwitchesQuiet = false)
+public sealed record Start(string Folder, string? Link, bool TakesOver = false, bool SwitchesQuiet = false)
 {
+    /// <summary>The options that AppleCat has on every system.</summary>
+    public StartOptions Options { get; init; } = new();
+
+    /// <summary>The desktop started it with the session, so it stays out of the way.</summary>
+    public bool IsQuiet => Options.IsQuiet;
+
+    /// <summary>What the one that is running is to do instead of this one: a link or package, or what the options say. Null when it only comes to the front.</summary>
+    public string? Wish => Link ?? (Options.HasWishes ? Options.ToText() : null);
+
     /// <summary>Use the system's choice of dates and times on the main thread and its workers.</summary>
     public static void UseLocalTime()
     {
@@ -80,76 +88,64 @@ public sealed record Start(string Folder, string? Link, bool TakesOver = false, 
         return copy;
     }
 
-    public bool AsksForHelp { get; init; }
-
-    public bool AsksForVersion { get; init; }
-
     /// <summary>
-    /// Reads <c>--data FOLDER</c> or <c>--data=FOLDER</c>, <c>--take-over</c>, <c>--quiet</c>, <c>--do-not-disturb</c> and an irc: link or a package. Without a folder, it is
+    /// Reads the options of every AppleCat, <c>--take-over</c>, <c>--do-not-disturb</c> and an irc: link or a package. Without a folder, it is
     /// the usual place for the user's data.
     /// </summary>
     public static Start Read(IReadOnlyList<string> args)
     {
         ArgumentNullException.ThrowIfNull(args);
-        string? folder = null;
-        string? link = null;
-        var (takesOver, isQuiet, switchesQuiet) = (false, false, false);
-        for (var i = 0; i < args.Count && link is null; i++)
+        var options = StartOptions.Read(args, ItemOf, "--take-over", Registration.Quiet);
+        return new(options.Folder ?? (options.IsTemporary ? "" : UsualFolder()), options.Items is [var first, ..] ? first : null, options.Own.Contains("--take-over"), options.Own.Contains(Registration.Quiet))
         {
-            if (args[i] is "--help" or "-h" or "--version")
-            {
-                var version = args[i] == "--version";
-                return new(folder ?? UsualFolder(), null) { AsksForHelp = !version, AsksForVersion = version };
-            }
+            Options = options,
+        };
+    }
 
-            if (args[i] == "--data" || args[i].StartsWith("--data=", StringComparison.Ordinal))
-            {
-                if (folder is not null)
-                {
-                    throw new FormatException("Give --data only once.");
-                }
+    private static string? ItemOf(string text) =>
+        text.EndsWith(ExtensionPackage.Ending, StringComparison.OrdinalIgnoreCase) && File.Exists(text) ? Path.GetFullPath(text)
+        : Uri.TryCreate(text, UriKind.Absolute, out var file) && file.IsFile && file.LocalPath.EndsWith(ExtensionPackage.Ending, StringComparison.OrdinalIgnoreCase) && File.Exists(file.LocalPath)
+            // As file managers give it.
+            ? file.LocalPath
+        : IrcLink.Parse(text) is null ? null : text;
 
-                var path = args[i] == "--data" ? ++i < args.Count ? args[i] : "" : args[i]["--data=".Length..];
-                if (string.IsNullOrWhiteSpace(path) || path.StartsWith("--", StringComparison.Ordinal) || path == "-h")
-                {
-                    throw new FormatException("Give a folder after --data.");
-                }
+    /// <summary>Makes the data folder, so that there is a place for errors too. One for this time only is new.</summary>
+    public Start Prepare()
+    {
+        var start = Folder.Length > 0 ? this : this with { Folder = TemporaryData.Make() };
+        Make(start.Folder);
+        ErrorLog.Path = Path.Combine(start.Folder, "errors.log");
+        NoteOpen(start.Folder);
+        return start;
+    }
 
-                folder = Path.GetFullPath(path);
-            }
-            else if (args[i] == "--take-over")
-            {
-                takesOver = true;
-            }
-            else if (args[i] == Registration.Quietly)
-            {
-                isQuiet = true;
-            }
-            else if (args[i] == Registration.Quiet)
-            {
-                switchesQuiet = true;
-            }
-            else if (args[i].StartsWith("--", StringComparison.Ordinal))
-            {
-                throw new FormatException($"Unknown option {args[i]}. Use --help for the list of options.");
-            }
-            else if (args[i].EndsWith(ExtensionPackage.Ending, StringComparison.OrdinalIgnoreCase) && File.Exists(args[i]))
-            {
-                link = Path.GetFullPath(args[i]);
-            }
-            else if (Uri.TryCreate(args[i], UriKind.Absolute, out var file) && file.IsFile && file.LocalPath.EndsWith(ExtensionPackage.Ending, StringComparison.OrdinalIgnoreCase) && File.Exists(file.LocalPath))
-            {
-                // As file managers give it.
-                link = file.LocalPath;
-            }
-            else if (IrcLink.Parse(args[i]) is not null)
-            {
-                // Others write links, so nothing after one is an option.
-                link = args[i];
-            }
+    /// <summary>Deletes a folder that was only for this time. Nothing may use it any more.</summary>
+    public void Finish()
+    {
+        if (Folder.Length > 0 && TemporaryData.IsOne(Folder) && TemporaryData.Delete(Folder) is { } problem)
+        {
+            Console.Error.WriteLine($"{Folder} couldn't be deleted: {problem.Message}");
+        }
+    }
+
+    /// <summary>Has the one that is running close, and waits for that.</summary>
+    /// <returns>What to say about it.</returns>
+    /// <exception cref="IOException">It didn't close.</exception>
+    public string Quit()
+    {
+        if (!Directory.Exists(Folder) || !File.Exists(Path.Combine(Folder, "lock")))
+        {
+            return "AppleCat isn't running";
         }
 
-        return new(folder ?? UsualFolder(), link, takesOver, isQuiet, switchesQuiet);
+        using var ours = SingleInstance.Start(Folder, out var other);
+        if (ours is not null)
+        {
+            return "AppleCat isn't running";
+        }
+
+        other!.TakeOver(AppKind.None).Dispose();
+        return "AppleCat is closed";
     }
 
     /// <summary>The folder, or null when it is the one that AppleCat takes by itself.</summary>

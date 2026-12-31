@@ -744,6 +744,11 @@ internal sealed partial class MainWindow
 
             if (next is { } program)
             {
+                if (program != AppKind.None)
+                {
+                    _app.WillGoOn();
+                }
+
                 SayGoodbye(program);
             }
 

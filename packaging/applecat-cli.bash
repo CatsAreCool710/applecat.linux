@@ -31,7 +31,7 @@ _applecat_cli() {
             COMPREPLY+=("$prefix$entry")
         done < <(compgen -d -- "$word")
     elif [[ $word == -* ]]; then
-        mapfile -t COMPREPLY < <(compgen -W '--data --take-over --help --version -h' -- "$word")
+        mapfile -t COMPREPLY < <(compgen -W '--connect --join --nick --command --no-connect --no-scripts --temp --data --take-over --quit --help --version -c -n -h -v' -- "$word")
     else
         compopt -o default
     fi

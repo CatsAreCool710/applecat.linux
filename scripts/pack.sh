@@ -95,7 +95,9 @@ for name in "$@"; do
 
     # The libraries' own documentation is for those who write programs with them.
     rm -f "$program"/*.xml
-    ln -s "../lib/$name/$name" "$folder/usr/bin/$name"
+    [ "$name" = applecat ] || ln -s "../lib/$name/$name" "$folder/usr/bin/$name"
+    # Starts whichever of the two fits. Both have it, and packages have it in one of its own.
+    cp packaging/applecat.sh "$folder/usr/bin/applecat"
     ln -s "../../lib/$name/Licenses" "$folder/usr/share/licenses/$name"
     cp README.md CHANGELOG.md "$folder/usr/share/doc/$name/"
     share=$folder/usr/share
@@ -125,7 +127,7 @@ for name in "$@"; do
     # Everyone can use it, whatever the rights are that this was started with.
     find "$folder" -type d -exec chmod 755 {} +
     find "$folder" -type f -exec chmod 644 {} +
-    chmod 755 "$program/$name"
+    chmod 755 "$program/$name" "$folder/usr/bin/applecat"
 
     if [ $kind = download ]; then
         sh scripts/check-download.sh "$program"

@@ -22,7 +22,7 @@ namespace AppleCat.Tests;
 /// <summary>What the packages tell the desktop and the shell about the two programs.</summary>
 public sealed class PackageTests
 {
-    private static string FileIn(string name) => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(SavedNamesTests.List)!, "../..", name));
+    internal static string FileIn(string name) => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(SavedNamesTests.List)!, "../..", name));
 
     [Theory]
     [InlineData("SingleMainWindow=true")]
@@ -86,7 +86,7 @@ public sealed class PackageTests
     public void The_manual_and_the_shells_know_the_options_in_help(string name, string project)
     {
         var source = File.ReadAllText(FileIn($"src/AppleCat.{project}/Program.cs"));
-        var help = source.Split("\"\"\"")[1];
+        var help = source.Split("\"\"\"")[1] + AppleCat.Core.StartOptions.Usage;
         var options = System.Text.RegularExpressions.Regex.Matches(help, @"--[a-z-]+").Select(m => m.Value).Distinct().ToList();
         Assert.Contains("--data", options);
         Assert.Contains("--version", options);

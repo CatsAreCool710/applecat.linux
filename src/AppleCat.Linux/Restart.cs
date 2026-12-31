@@ -43,7 +43,16 @@ public static unsafe partial class Restart
 
         // How it was started: by itself, or by the dotnet program with the name of a file.
         var own = File.ReadAllText("/proc/self/cmdline").Split('\0', StringSplitOptions.RemoveEmptyEntries);
-        var all = own.Take(own.Length > 1 && own[1].EndsWith(".dll", StringComparison.Ordinal) ? 2 : 1).Concat(arguments).ToList();
+        var all = own.Take(own.Length > 1 && own[1].EndsWith(".dll", StringComparison.Ordinal) ? 2 : 1).ToList();
+        Become(ProgramPath(Environment.ProcessPath), [.. all, .. arguments]);
+    }
+
+    /// <summary>Goes on as another program in the same process. Only comes back when that failed.</summary>
+    /// <param name="program">Its whole path.</param>
+    /// <param name="all">Its arguments, with its own name first.</param>
+    public static void Become(string program, IReadOnlyList<string> all)
+    {
+        ArgumentNullException.ThrowIfNull(all);
         var pointers = stackalloc byte*[all.Count + 1];
         for (var i = 0; i < all.Count; i++)
         {
@@ -51,6 +60,6 @@ public static unsafe partial class Restart
         }
 
         pointers[all.Count] = null;
-        _ = execv(ProgramPath(Environment.ProcessPath), pointers);
+        _ = execv(program, pointers);
     }
 }

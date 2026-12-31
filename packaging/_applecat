@@ -17,10 +17,19 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 _arguments \
+    '(-c --connect)'{-c,--connect}'[Connect to a network or address]:network or address:' \
+    '--join=[Join a channel there]:channel:' \
+    '(-n --nick)'{-n,--nick}'[Use this nick for now]:nick:' \
+    '*--command=[Run a command after the start]:command:' \
+    '--no-connect[Do not connect automatically]' \
+    '--no-scripts[Do not load scripts and plugins]' \
+    '--temp[Start with new settings and delete them on closing]' \
     '--data=[Use a different data folder]:folder:_files -/' \
     '--take-over[Close the running copy and continue here]' \
     '--quiet[Start minimized or in the background]' \
+    '--background[Start minimized or in the background]' \
     '--do-not-disturb[Turn Do not disturb on or off]' \
+    '--quit[Close the running copy]' \
     '(-h --help)'{-h,--help}'[Show the options and quit]' \
-    '--version[Show the version and quit]' \
+    '(-v --version)'{-v,--version}'[Show the version and quit]' \
     '1:link or package:_files -g "*.applecat"'

@@ -4,11 +4,24 @@
 
 `applecat-cli` takes these after its name, and `applecat-cli --help` lists them:
 
+- `--connect Libera` connects to that network, or to an address such as `irc.example.org:6697`. `-c` is the same.
+- `--join cats` joins #cats there, for this time only.
+- `--nick ann` uses that nick, for this time only. In a new data folder, it is kept. `-n` is the same.
+- `--command "/away lunch"` runs a command after that. You can give it more than once.
+- `--no-connect` doesn't connect to any network by itself, and `--no-scripts` loads no scripts and plugins.
+- `--temp` starts with new settings and no history, and deletes them when AppleCat closes.
 - `--data FOLDER` or `--data=FOLDER` keeps settings, history and passwords in that folder. Give the folder just once, before any link or package.
 - `--take-over` closes an AppleCat that is running with the same folder, and goes on here.
+- `--quit` closes the AppleCat that is running.
 - `--version` says which version this is.
 - An `irc:` link opens that server or channel, as in `applecat-cli ircs://irc.example.org/cats`.
 - The path of an `.applecat` package installs that script or plugin, after a question.
+
+`applecat` starts the same when there is no desktop, or when the desktop version isn't installed. When AppleCat is running already, it can do what the options say.
+
+This has a data folder of its own, and goes to the channel each time:
+
+    applecat-cli --data ~/example-chat --connect irc.example.org --join help
 
 Ctrl+Z puts AppleCat in the background of your shell, and `fg` brings it back. It isn't connected for long there, as it stands still. GNU Screen or tmux keeps it going.
 

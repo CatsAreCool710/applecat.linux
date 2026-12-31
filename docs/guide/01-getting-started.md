@@ -11,11 +11,35 @@ Packages built from source for the system's .NET use the system's SQLite. The do
 
 AppleCat needs GTK 4.14 or later, and the libraries ICU and OpenSSL, which nearly every system has. Some more is used when your system has it: a keyring or systemd for passwords, libsox, which comes with SoX, for sounds through PipeWire, PulseAudio or ALSA, Speech Dispatcher for the fallback voice, WebKitGTK for this guide and other pages, libotr for Off-the-Record, and hunspell dictionaries for spelling. On Debian and Ubuntu, the package `libsox-fmt-all` has the parts of SoX for every kind of sound file and for PulseAudio.
 
+`applecat` opens the window when there is a desktop, and starts AppleCat for the terminal when there is none, as on a text console or over SSH. If only one of them is installed, it starts that one. `applecat-cli` always starts the one for the terminal.
+
 Both versions share settings, history and passwords, and one of them runs at a time. When you start `applecat` while `applecat-cli` runs, it asks whether to close that one and go on here.
 
 If IRC itself is new to you, [IRC basics](irc-basics) explains the words and the few commands that everybody uses.
 
 If you unpack an update, the new folder has a different version in its name. Start `usr/bin/applecat` from the new folder once. AppleCat updates its own entries for starting at login and opening links. If you changed an entry yourself, check where it points.
+
+## Start options
+
+You can tell AppleCat what to do when it starts:
+
+- `--connect Libera` connects to that network, or to an address such as `irc.example.org:6697`. `-c` is the same.
+- `--join cats` joins #cats there, for this time only.
+- `--nick ann` uses that nick, for this time only. In a new data folder, it is kept. `-n` is the same.
+- `--command "/away lunch"` runs a command after that. You can give it more than once.
+- `--no-connect` doesn't connect to any network by itself, and `--no-scripts` loads no scripts and plugins.
+- `--temp` starts with new settings and no history, and deletes them when AppleCat closes.
+- `--data FOLDER` keeps settings, history and passwords in that folder.
+- `--quiet` starts minimized, or without a window if AppleCat keeps running when it is closed.
+- `--take-over` closes an AppleCat that is running with the same folder without asking, and goes on here.
+- `--quit` closes the AppleCat that is running.
+- `--version` says which version it is, and `--help` lists all of these.
+
+For example, this has a data folder of its own, and goes to the channel each time:
+
+    applecat --data ~/example-chat --connect irc.example.org --join help
+
+When AppleCat is running already, it does what the options say.
 
 ## Removing AppleCat
 

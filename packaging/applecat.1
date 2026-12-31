@@ -27,7 +27,34 @@ The desktop and terminal versions share settings and history.
 An IRC link opens a server or channel.
 Give the path to an .applecat package to install a plugin or script.
 Put all options before the link or package.
+.PP
+Without a desktop, applecat starts
+.BR applecat\-cli (1).
 .SH OPTIONS
+.TP
+.BR \-c ", " \-\-connect " " \fInetwork\fR
+Connect to a network by its name, or to an address such as irc.example.org:6697.
+.TP
+.BI "\-\-join " channel
+Join a channel there, for this time only.
+The # can be left out.
+.TP
+.BR \-n ", " \-\-nick " " \fInick\fR
+Use this nick, for this time only.
+In a new data folder, it is kept.
+.TP
+.BI "\-\-command " command
+Run a command after that, such as "/away lunch".
+You can give this more than once.
+.TP
+.B \-\-no\-connect
+Do not connect to any network automatically.
+.TP
+.B \-\-no\-scripts
+Do not load scripts and plugins.
+.TP
+.B \-\-temp
+Start with new settings and no history, and delete them on closing.
 .TP
 .BI "\-\-data " folder
 Keep settings and history in this folder.
@@ -40,15 +67,20 @@ Close the copy using this folder without asking and continue here.
 .TP
 .B \-\-quiet
 Start minimized or, if AppleCat stays open in the background, without a window.
+.B \-\-background
+is the same.
 .TP
 .B \-\-do\-not\-disturb
 Turn Do not disturb on or off in the running copy.
 If none is running, start one and change it there.
 .TP
+.B \-\-quit
+Close the running copy.
+.TP
 .BR \-h ", " \-\-help
 Show the options and quit.
 .TP
-.B \-\-version
+.BR \-v ", " \-\-version
 Show the version and quit.
 .SH GETTING STARTED
 Press Ctrl+N for Networks and Ctrl+J to join a channel.

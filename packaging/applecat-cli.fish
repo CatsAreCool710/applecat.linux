@@ -15,7 +15,15 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
+complete -c applecat-cli -l connect -s c -x -d 'Connect to a network or address'
+complete -c applecat-cli -l join -x -d 'Join a channel there'
+complete -c applecat-cli -l nick -s n -x -d 'Use this nick for now'
+complete -c applecat-cli -l command -x -d 'Run a command after the start'
+complete -c applecat-cli -l no-connect -d 'Do not connect automatically'
+complete -c applecat-cli -l no-scripts -d 'Do not load scripts and plugins'
+complete -c applecat-cli -l temp -d 'Start with new settings and delete them on closing'
 complete -c applecat-cli -l data -x -a '(__fish_complete_directories)' -d 'Use a different data folder'
 complete -c applecat-cli -l take-over -d 'Close the running copy and continue here'
+complete -c applecat-cli -l quit -d 'Close the running copy'
 complete -c applecat-cli -l help -s h -d 'Show the options and quit'
-complete -c applecat-cli -l version -d 'Show the version and quit'
+complete -c applecat-cli -l version -s v -d 'Show the version and quit'

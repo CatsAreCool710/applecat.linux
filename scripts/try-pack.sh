@@ -57,5 +57,7 @@ for file in artifacts/release/*.tar.gz; do
     others=$(find "$folder" ! -type l ! -perm -o+r)
     [ -z "$others" ] || wrong "Only the owner can read $others"
     "$folder/usr/bin/$name" --version
+    # The command that starts either is in both, and finds the one that is there.
+    "$folder/usr/bin/applecat" --version >/dev/null || wrong "usr/bin/applecat in $file doesn't start"
     rm -r "$folder"
 done

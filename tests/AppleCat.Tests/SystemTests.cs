@@ -134,7 +134,7 @@ public sealed class SystemTests : IDisposable
     public void A_folder_can_follow_an_equals_sign()
     {
         var wanted = Path.Combine(_folder, "one two");
-        Assert.Equal(new Start(wanted, null), Start.Read(["--data=" + wanted]));
+        Assert.Equal(wanted, Start.Read(["--data=" + wanted]).Folder);
         Assert.False(Directory.Exists(wanted));
     }
 
@@ -142,10 +142,10 @@ public sealed class SystemTests : IDisposable
     public void Help_and_version_are_options_only_before_a_link()
     {
         const string Link = "irc://irc.example.org/cats";
-        Assert.True(Start.Read(["--help"]).AsksForHelp);
-        Assert.True(Start.Read(["-h"]).AsksForHelp);
-        Assert.True(Start.Read(["--version"]).AsksForVersion);
-        Assert.Equal(Start.Read([Link]), Start.Read([Link, "--help", "--version", "--dta"]));
+        Assert.True(Start.Read(["--help"]).Options.AsksForHelp);
+        Assert.True(Start.Read(["-h"]).Options.AsksForHelp);
+        Assert.True(Start.Read(["--version"]).Options.AsksForVersion);
+        Assert.True(Start.Read([Link, "--help", "--version", "--dta"]) is { Link: Link, Options: { AsksForHelp: false, AsksForVersion: false } });
         Assert.Contains("--data=FOLDER", Terminal.Program.Usage, StringComparison.Ordinal);
     }
 
@@ -231,10 +231,11 @@ public sealed class SystemTests : IDisposable
     [Fact]
     public void What_it_was_started_with_is_read()
     {
-        Assert.Equal(new Start("/tmp/cats", null), Start.Read(["--data", "/tmp/cats"]));
+        Assert.True(Start.Read(["--data", "/tmp/cats"]) is { Folder: "/tmp/cats", Link: null, Wish: null });
         Assert.Equal("irc://irc.example.org/cats", Start.Read(["irc://irc.example.org/cats", "--data", "/tmp/cats"]).Link);
 
-        Assert.Equal(new Start("/tmp/cats", null, TakesOver: true), Start.Read(["--take-over", "--data", "/tmp/cats"]));
+        Assert.True(Start.Read(["--take-over", "--data", "/tmp/cats"]) is { Folder: "/tmp/cats", TakesOver: true });
+        Assert.Equal("Stormux", StartOptions.FromText(Start.Read(["--connect", "Stormux"]).Wish!)?.Connect);
         Assert.False(Start.Read(["irc://irc.example.org/cats", "--take-over"]).TakesOver);
 
         // A link comes from anywhere, so what follows it is no option.

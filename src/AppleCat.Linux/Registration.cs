@@ -319,9 +319,14 @@ public static class Registration
 
         try
         {
-            // A package links the program in usr/bin to the executable in usr/lib.
-            return found is not null && Path.IsPathFullyQualified(found) && File.ResolveLinkTarget(found, true)?.FullName == path
-                ? "applecat" : path;
+            // In a package, applecat in usr/bin starts the program in usr/lib. In an older one it is a link to that.
+            if (found is null || !Path.IsPathFullyQualified(found))
+            {
+                return path;
+            }
+
+            var target = File.ResolveLinkTarget(found, true)?.FullName ?? found;
+            return target == path || Path.GetFullPath("../lib/applecat/applecat", Path.GetDirectoryName(target)!) == path ? "applecat" : path;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

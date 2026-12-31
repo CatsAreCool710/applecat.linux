@@ -29,6 +29,30 @@ Give the path to an .applecat package to install a plugin or script.
 Put all options before the link or package.
 .SH OPTIONS
 .TP
+.BR \-c ", " \-\-connect " " \fInetwork\fR
+Connect to a network by its name, or to an address such as irc.example.org:6697.
+.TP
+.BI "\-\-join " channel
+Join a channel there, for this time only.
+The # can be left out.
+.TP
+.BR \-n ", " \-\-nick " " \fInick\fR
+Use this nick, for this time only.
+In a new data folder, it is kept.
+.TP
+.BI "\-\-command " command
+Run a command after that, such as "/away lunch".
+You can give this more than once.
+.TP
+.B \-\-no\-connect
+Do not connect to any network automatically.
+.TP
+.B \-\-no\-scripts
+Do not load scripts and plugins.
+.TP
+.B \-\-temp
+Start with new settings and no history, and delete them on closing.
+.TP
 .BI "\-\-data " folder
 Keep settings and history in this folder.
 You can also use
@@ -38,10 +62,13 @@ Give each running copy its own folder.
 .B \-\-take\-over
 Close the copy using this folder without asking and continue here.
 .TP
+.B \-\-quit
+Close the running copy.
+.TP
 .BR \-h ", " \-\-help
 Show the options and quit.
 .TP
-.B \-\-version
+.BR \-v ", " \-\-version
 Show the version and quit.
 .SH GETTING STARTED
 Type /setup to choose a nick and screen reader settings.

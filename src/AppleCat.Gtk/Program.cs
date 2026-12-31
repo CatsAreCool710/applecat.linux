@@ -23,23 +23,25 @@ namespace AppleCat.Desktop;
 
 internal static partial class Program
 {
-    private const string Usage = """
-        Usage: applecat [--data FOLDER] [--take-over] [--quiet] [--do-not-disturb]
-                        [irc: LINK or PACKAGE]
+    private const string Usage = $"""
+        Usage: applecat [OPTION]... [irc: LINK or PACKAGE]
 
+        {StartOptions.Usage}
           --data FOLDER  keeps settings, history and passwords in that folder
                          You can also write --data=FOLDER
           --take-over    closes an AppleCat that is running with that folder, in a
                          window or a terminal, without asking, and goes on here
           --quiet        starts minimized, or without a window if AppleCat keeps
-                         running when it is closed
+                         running when it is closed. --background is the same
           --do-not-disturb
                          turns Do not disturb on or off in the AppleCat that is
                          running, or starts it and does that there
-          --version      says which version this is
-          --help         says this
+          --quit         closes the AppleCat that is running
+          -v, --version  says which version this is
+          -h, --help     says this
 
-        applecat-cli is AppleCat for the terminal.
+        Without a desktop, applecat starts AppleCat for the terminal, which is
+        applecat-cli.
         """;
 
     [LibraryImport("libc", StringMarshalling = StringMarshalling.Utf8)]
@@ -75,28 +77,52 @@ internal static partial class Program
             return 2;
         }
 
-        if (start.AsksForHelp)
+        if (start.Options.AsksForHelp)
         {
             Console.WriteLine(Usage);
             return 0;
         }
 
-        if (start.AsksForVersion)
+        if (start.Options.AsksForVersion)
         {
             Console.WriteLine("AppleCat " + ChatApp.Version);
             return 0;
         }
 
+        if (start.Options.Quits)
+        {
+            try
+            {
+                Console.WriteLine(start.Quit());
+                return 0;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Console.Error.WriteLine(e.Message);
+                return 1;
+            }
+        }
+
+        if (!DesktopThere.IsThere(Environment.GetEnvironmentVariable))
+        {
+            if (Programs.Find("applecat-cli") is { } terminal)
+            {
+                Restart.Become(terminal, ["applecat-cli", .. args]);
+            }
+
+            Console.Error.WriteLine("AppleCat's window needs a desktop, and there is none here. Install applecat-cli, which is AppleCat for the terminal.");
+            return 1;
+        }
+
         SingleInstance? instance = null;
+        var goesOn = false;
         try
         {
             RunningCopy? other = null;
             string? problem = null;
             try
             {
-                Start.Make(start.Folder);
-                ErrorLog.Path = Path.Combine(start.Folder, "errors.log");
-                Start.NoteOpen(start.Folder);
+                start = start.Prepare();
                 instance = SingleInstance.Start(start.Folder, out other);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -105,7 +131,7 @@ internal static partial class Program
                 problem = e.Message;
             }
 
-            if (other is not null && start is { IsQuiet: true, Link: null, TakesOver: false })
+            if (other is not null && start is { IsQuiet: true, Wish: null, TakesOver: false })
             {
                 // It runs, and nobody asked for its window.
                 return 0;
@@ -118,7 +144,7 @@ internal static partial class Program
 
             // A desktop gives this to what it starts, for the window that comes up.
             var token = Environment.GetEnvironmentVariable("XDG_ACTIVATION_TOKEN") ?? Environment.GetEnvironmentVariable("DESKTOP_STARTUP_ID");
-            if (other is { Kind: AppKind.Desktop } && !start.TakesOver && other.Open(start.Link ?? "", token))
+            if (other is { Kind: AppKind.Desktop } && !start.TakesOver && other.Open(start.Wish ?? "", token))
             {
                 // The one that is running comes to the front.
                 return 0;
@@ -128,6 +154,8 @@ internal static partial class Program
             {
                 return problem is null && ended is not null ? 0 : 1;
             }
+
+            goesOn = true;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or DllNotFoundException)
         {
@@ -138,6 +166,10 @@ internal static partial class Program
         finally
         {
             instance?.Dispose();
+            if (!goesOn)
+            {
+                start.Finish();
+            }
         }
 
         Restart.Again(["--data", start.Folder]);
@@ -200,7 +232,7 @@ internal static partial class Program
             }
 
             Registration.RenewStart(Start.Unusual(start.Folder));
-            _ = window.BeginAsync(start.Link, instance!.Networks, start.IsQuiet);
+            _ = window.BeginAsync(start, instance!.Networks);
             if (start.SwitchesQuiet)
             {
                 window.SwitchQuiet();
