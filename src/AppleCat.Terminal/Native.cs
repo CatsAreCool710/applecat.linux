@@ -55,6 +55,12 @@ internal static unsafe partial class Native
             : -1;
         if (handle < 0)
         {
+            // After su it still belongs to whoever logged in. This name opens the same one, for anyone in it.
+            handle = open("/dev/tty", WriteOnly | NoControllingTerminal | Nonblocking | CloseOnExec);
+        }
+
+        if (handle < 0)
+        {
             throw new IOException("The terminal can't be opened for writing");
         }
 

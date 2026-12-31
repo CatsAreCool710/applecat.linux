@@ -19,6 +19,7 @@ using System.Globalization;
 using System.Runtime.CompilerServices;
 using AppleCat.Core;
 using AppleCat.Forms;
+using AppleCat.Irc.Protocol;
 using AppleCat.Irc.Session;
 
 namespace AppleCat.Terminal;
@@ -79,9 +80,9 @@ internal sealed partial class TerminalApp
     {
         private sealed record Wrapped(LineLayout Layout, int Width, int Count, List<string> Rows);
 
-        private readonly ConditionalWeakTable<List<string>, Wrapped> _wrapped = [];
+        private readonly ConditionalWeakTable<List<IReadOnlyList<ChatLine>>, Wrapped> _wrapped = [];
 
-        public List<string> Rows(ChatLine? line, LineLayout layout, int width)
+        public List<string> Rows(ChatLine? line, LineLayout layout, ServerRules rules, int width)
         {
             var notes = Of(line);
             if (notes.Count == 0)
@@ -91,14 +92,14 @@ internal sealed partial class TerminalApp
 
             if (!_wrapped.TryGetValue(notes, out var saved) || saved.Layout != layout || saved.Width != width || saved.Count != notes.Count)
             {
-                saved = new(layout, width, notes.Count, [.. notes.SelectMany(n => n.Split('\n')).SelectMany(n => layout.Rows(n.TrimEnd('\r'), width))]);
+                saved = new(layout, width, notes.Count, [.. notes.SelectMany(n => n).SelectMany(n => layout.Rows(n, rules, width))]);
                 _wrapped.AddOrUpdate(notes, saved);
             }
 
             return saved.Rows;
         }
 
-        public void Add(Pane pane, string text, bool isAnswer, Func<int> height)
+        public void Add(Pane pane, IReadOnlyList<ChatLine> lines, bool isAnswer, Func<int> height)
         {
             var all = pane.Shown?.Lines.LastOrDefault() is { } line ? After.GetOrCreateValue(line) : First;
             if (all.Count >= 1000)
@@ -109,16 +110,16 @@ internal sealed partial class TerminalApp
 
             // An answer is one note, even when it fills many screens.
             var first = isAnswer ? height() : 0;
-            all.Add(text);
+            all.Add(lines);
             AfterNote(pane, isAnswer, first, isAnswer ? height() - first : 0);
         }
 
-        public List<string> First { get; } = [];
+        public List<IReadOnlyList<ChatLine>> First { get; } = [];
 
-        public ConditionalWeakTable<ChatLine, List<string>> After { get; } = [];
+        public ConditionalWeakTable<ChatLine, List<IReadOnlyList<ChatLine>>> After { get; } = [];
 
         /// <summary>What comes after a line, or before the first.</summary>
-        public List<string> Of(ChatLine? line) => line is null ? First : After.TryGetValue(line, out var there) ? there : [];
+        public List<IReadOnlyList<ChatLine>> Of(ChatLine? line) => line is null ? First : After.TryGetValue(line, out var there) ? there : [];
     }
 
     private bool IsFull => _display.IsFull;
@@ -150,6 +151,12 @@ internal sealed partial class TerminalApp
         }
     }
 
+    /// <summary>What AppleCat says looks like all other lines, with the time as the user wants it.</summary>
+    private IReadOnlyList<ChatLine> LinesFor(string text) => LinesFor(text, _app.Wording, _app.Clock.GetUtcNow());
+
+    internal static IReadOnlyList<ChatLine> LinesFor(string text, Wording wording, DateTimeOffset now) =>
+        [.. text.ReplaceLineEndings("\n").Split('\n').Where(l => !string.IsNullOrWhiteSpace(l)).Select(l => ChatLine.Saying(wording, l.TrimEnd(), now))];
+
     private void Note(string text, bool isAnswer, bool urgent)
     {
         if (_shown is not { } where)
@@ -160,7 +167,7 @@ internal sealed partial class TerminalApp
         var notes = _notes.GetOrCreateValue(where);
         var pane = _splits.Active;
         var wasAbove = pane.Top is not null;
-        notes.Add(pane, text, isAnswer, () => BlockOf(where, where.Lines.Count - 1, WidthOf(pane)).Count);
+        notes.Add(pane, LinesFor(text), isAnswer, () => BlockOf(where, where.Lines.Count - 1, WidthOf(pane)).Count);
         if (!isAnswer)
         {
             Arrived(pane, urgent ? text : "");
@@ -865,7 +872,7 @@ internal sealed partial class TerminalApp
 
         if (_notes.TryGetValue(where, out var notes))
         {
-            rows.AddRange(notes.Rows(line, _layout, width));
+            rows.AddRange(notes.Rows(line, _layout, where.Network.Rules, width));
         }
 
         return rows;

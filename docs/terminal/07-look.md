@@ -46,7 +46,7 @@ Alt+Page up and Alt+Page down go through the nicks. They are in the order of the
 ## Messages
 
 - `/format list` lists presets, and `/format messages 2` takes one. `/set message_layout` has nicks in columns, for example.
-- `/set timestamp_screen after` puts the time at the end of a message, and `none` leaves it out. `timestamp_format` says how it is written, `timestamp_seconds` adds seconds, and `timestamp_once` shows it only when it changes.
+- `/set timestamp_screen after` puts the time at the end of a message, and `none` leaves it out. `timestamp_format` says how it is written, `timestamp_seconds` adds seconds, and `timestamp_once` shows it only when it changes. `/set timestamp_skip_answers on` leaves out only the time of what commands answer, and `/set answer_indent on` moves what has no time in by two letters.
 - `/set nick_brackets` says what is around a nick.
 - `/set group_traffic on` puts joins, parts and quits in a row in one line, and `/set fold_messages 500` shows only the start of longer messages. `/unfold` writes all of the newest one.
 

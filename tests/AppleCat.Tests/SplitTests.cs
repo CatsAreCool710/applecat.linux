@@ -194,11 +194,11 @@ public sealed class SplitTests
         var pane = new Pane { Shown = t.Network.OpenChat("ann"), Rows = 22 };
         var notes = new TerminalApp.Notes();
         var layout = new LineLayout(t.App.Preferences, _paint, Rgb.Black);
-        List<string> Rows(int _) => notes.Rows(null, layout, 80);
+        List<string> Rows(int _) => notes.Rows(null, layout, t.Network.Rules, 80);
         int Height() => Rows(0).Count;
-        notes.Add(pane, string.Join('\n', Enumerable.Range(1, 1000).Select(n => $"Row {n}")), true, Height);
+        notes.Add(pane, TerminalApp.LinesFor(string.Join('\n', Enumerable.Range(1, 1000).Select(n => $"Row {n}")), t.App.Wording, DateTimeOffset.Now), true, Height);
         Assert.Contains("Row 1", TerminalApp.LinesOf(pane, 22, Rows)[0], StringComparison.Ordinal);
-        notes.Add(pane, "A message for you", false, Height);
+        notes.Add(pane, TerminalApp.LinesFor("A message for you", t.App.Wording, DateTimeOffset.Now), false, Height);
         Assert.Contains("Row 1", TerminalApp.LinesOf(pane, 22, Rows)[0], StringComparison.Ordinal);
         Assert.Equal(1001, Height());
     });

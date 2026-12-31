@@ -815,6 +815,12 @@ public sealed class PagesTests
     });
 
     [Fact]
+    public void In_the_terminal_each_change_is_one_line() =>
+        Assert.Equal(
+            ["What's new in AppleCat 0.2.0-dev.9, 2026-01-03", "Added: Splits, with /buffer split", "Added: More", "Fixed: Colors", "What's new in AppleCat 0.2.0-dev.7", "Fixed: Keys"],
+            Terminal.TerminalApp.NewsLines(Changelog.Join([new("0.2.0-dev.9", "2026-01-03", "### Added\n\n- Splits, with `/buffer split`\n- **More**\n\n### Fixed\n\n- Colors"), new("0.2.0-dev.7", "", "### Fixed\n\n- Keys")])));
+
+    [Fact]
     public void What_is_new_leaves_out_the_other_program()
     {
         const string All = "# Changelog\n\n## [0.2.0] Unreleased\n\n### Added\n\n- Terminal: Splits.\n- Desktop: A tray icon.\n- For both.\n\n### Changed\n\n- Desktop: Tabs.\n\n### Fixed\n\n- Terminal: Colors.\n";

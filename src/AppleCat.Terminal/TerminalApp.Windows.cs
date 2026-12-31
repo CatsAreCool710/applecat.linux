@@ -59,6 +59,29 @@ internal sealed partial class TerminalApp
         }
     }
 
+    /// <summary>What changed in each version, one change in a line, with what it is about before it.</summary>
+    /// <param name="news">In Markdown, with a heading for each version.</param>
+    internal static IEnumerable<string> NewsLines(string news)
+    {
+        var kind = "";
+        foreach (var line in news.ReplaceLineEndings("\n").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (line.StartsWith("### ", StringComparison.Ordinal))
+            {
+                kind = line[4..] + ": ";
+            }
+            else if (line.StartsWith("## ", StringComparison.Ordinal))
+            {
+                kind = "";
+                yield return "What's new in AppleCat " + line[3..];
+            }
+            else
+            {
+                yield return line.StartsWith("- ", StringComparison.Ordinal) ? kind + MorePages.TextOf(line[2..]) : MorePages.TextOf(line);
+            }
+        }
+    }
+
     // ---- The nick.
 
     internal string UsualNick => _app.UsualNick is { Length: > 0 } known ? known : _nick;

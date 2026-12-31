@@ -386,13 +386,13 @@ internal sealed partial class TerminalApp : IClientActions
             Tell("Raw log " + (_app.ShowsRawLines ? "on" : "off"));
         });
         Add("networks", "List networks", "", TellNetworks);
-        Add("commands_in_full", "List all commands with what they do", "", () => Write(string.Join('\n', Commands.Offered(_app).Select(c => $"/{c.Name} {c.Usage}".TrimEnd() + $". {c.About}"))));
+        Add("commands_in_full", "List all commands with what they do", "", () => Watch(ShowTextAsync(string.Join('\n', Commands.Offered(_app).Select(c => $"/{c.Name} {c.Usage}".TrimEnd() + $". {c.About}")))));
         Add("shortcuts", "List keyboard shortcuts", "Alt+K", TellKeys);
         Add("setup", "Setup", "", () => Watch(SetUpAsync()));
         Add("backup", "Back up", "", () => Watch(BackUpAsync()));
         Add("restore", "Restore a backup", "", () => Watch(RestoreAsync()));
         Add("guide", "Guide", "F1", () => Watch(ReadGuideAsync("")));
-        Add("whats_new", "What's new in each version", "", () => Write(MorePages.TextOf(MorePages.WhatIsNew(_app))));
+        Add("whats_new", "What's new in each version", "", () => Watch(ShowTextAsync(string.Join('\n', NewsLines(MorePages.AllNews(_app))))));
         Add("about", "About AppleCat", "", () => Tell($"AppleCat {ChatApp.Version} for Linux, in the terminal. Free software under the GNU General Public License, version 3 or later. Your data is in {_folder}"));
         Add("exit", "Quit", "", () => Watch(QuitAsync("")));
     }
@@ -587,7 +587,8 @@ internal sealed partial class TerminalApp : IClientActions
 
         lines.Add("Up and Down: What you sent before");
         lines.Add("Type /bind and a key with what it is for to change one, and /bind -list for everything that can have one");
-        Tell(string.Join('\n', lines));
+        var text = string.Join('\n', lines);
+        Watch(ShowTextAsync(text, () => Tell(text)));
     }
 
     internal static Task<WrittenText?> AskWithRowsAsync(int count, Func<int, string> text, Action<string> write,

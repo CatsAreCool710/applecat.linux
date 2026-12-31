@@ -6,6 +6,10 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Added
 
+- `/set answer_indent on` moves what commands answer, such as `/help` and `/names`, in by two letters where it has no time on screen
+- Terminal: `/help pager` tells how to read help in a pager, and which one
+- `/help screenreaders` has the settings and commands that people with a screen reader look at first
+- Terminal: `/set use_pager long` uses the pager only when a text doesn't fit on the screen
 - Terminal: `/set help_pager on` has `/help` open the help at what you ask about in a pager such as less, instead of answering in the message list. It is the pager of your system, or the one that you choose with `/set pager`, such as w3m
 - Desktop: `/set help_window on`, or the box on the Typing tab in Settings, has `/help` and a name open the help window at that instead of answering in the message list. There is a help page with every setting too
 - **Copy AppleCat's folder to another computer, saved passwords included.** `/set password_storage folder` keeps the key to them in the folder, and `/set password_storage password` locks it with a password of your own, which AppleCat asks for at each start. On the desktop it is on the Encryption tab in Settings too
@@ -235,6 +239,10 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Changed
 
+- Terminal: Everything that AppleCat says is a plain line like all others, with the time in front if you have it on, and without empty lines. That is so for lists, questions, the guide and what is new after an update too
+- Terminal: `/set timestamp_skip_answers on` leaves out the time of what commands answer on the screen too
+- Terminal: `help_pager` is now called `use_pager`, and is also for `/whats_new`, `/guide` and `/shortcuts`. With `/help`, the pager has only what you asked about
+- Desktop: With `/set help_window on`, `/help` and a name open a small window with only that, instead of a long page with everything. The names of other commands and settings in it are links, each opens in the same window, and Back returns. It works for everything that `/help` knows, such as `/help notifications` and `/help speech`
 - Tab and the suggestions offer settings, sounds, aliases and what comes after `/help`, `/ns`, `/cs` and `/znc` in alphabetical order
 - Desktop: If you leave the message list on its last message, you come back to the newest one. Choose "Last position" for "Return to the list at" in Settings, or `/set list_newest off`, to always come back to the same message
 - Desktop: Empty lists show why they are empty, such as No timers running, and more of them say it to screen readers
@@ -326,6 +334,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Fixed
 
+- Terminal: It starts after `su` too, where it said that the terminal can't be opened for writing
 - Desktop: Tab follows the choice for "Return to the list at"
 - Desktop: Tab goes straight to an empty list, and to the answer shown in a dialog, instead of a place that has no name for screen readers
 - With flood protection on, a sound no longer keeps a different one from playing. When someone quits, you hear the quit along with the server notice about it. The same sound still plays once, and up to four different ones play at once

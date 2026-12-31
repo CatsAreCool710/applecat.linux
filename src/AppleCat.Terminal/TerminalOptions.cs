@@ -89,14 +89,14 @@ internal static class TerminalOptions
     public static NamedSetting<Preferences> DetachedAway { get; } = Options.OfSystem(
         Section, "away_when_detached", "Marks you away while GNU Screen or tmux is detached, and back when you attach it again", "off", "on");
 
-    public static NamedSetting<Preferences> HelpPager { get; } = Options.OfSystem(
-        Section, "help_pager", "/help opens the help at what you ask about in a pager, instead of answering in the message list. See pager for which one", "off", "on");
+    public static NamedSetting<Preferences> UsesPager { get; } = Options.OfSystem(
+        Section, "use_pager", "What /help, /whats_new, /guide and /shortcuts show is in a pager, instead of in the message list: on is always, and long only when it doesn't fit on the screen. See pager for which one", "off", "long", "on");
 
     public static NamedSetting<Preferences> Pager { get; } = Installed(Options.OfSystem(
-        Section, "pager", "The pager that help_pager opens the help in, such as less or w3m, with its options after it. Empty uses the one of your system: what the variable PAGER says, or else less or more"));
+        Section, "pager", "The pager that use_pager opens long texts in, such as less or w3m, with its options after it. Empty uses the one of your system: what the variable PAGER says, or else less or more"));
 
     public static ImmutableArray<NamedSetting<Preferences>> All { get; } =
-        [ScreenReader, Layout, StatusBar, StatusParts, TopicBar, TopicParts, BufferList, BufferListWidth, NickList, NickListWidth, Mouse, TypingPlace, HelpPager, Pager, Front, Holds, DetachedAway, Colors, Encoding, Background, WideSigns];
+        [ScreenReader, Layout, StatusBar, StatusParts, TopicBar, TopicParts, BufferList, BufferListWidth, NickList, NickListWidth, Mouse, TypingPlace, UsesPager, Pager, Front, Holds, DetachedAway, Colors, Encoding, Background, WideSigns];
 
     private static NamedSetting<Preferences> Installed(NamedSetting<Preferences> setting) => setting with
     {

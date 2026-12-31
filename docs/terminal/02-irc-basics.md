@@ -46,7 +46,7 @@ A message that starts with `/` is a command. Tab finishes the name of one that y
 - `/help autofocus_query`: a setting, what it can be, what it is now, and how to change it
 - `/help plugin NowPlaying`: a plugin, with its commands, settings, texts and variables. For a script it is `/help script` and its name
 
-The answer is in the message list. With `/set help_pager on`, `/help` opens the help at that in a pager instead, and `q` brings you back. That is the pager of your system: what the variable `PAGER` says, or else less. `/set pager w3m` chooses another one, and options can come after it, such as `/set pager less -i`. `/set -clear pager` goes back to that of your system. New messages wait until you are back.
+The answer is in the message list. With `/set use_pager on` it is in a pager instead, and `q` brings you back. With `/set use_pager long`, only what doesn't fit on the screen is. Both are also for `/whats_new`, `/guide` and `/shortcuts`. That is the pager of your system: what the variable `PAGER` says, or else less. `/set pager w3m` chooses another one, and options can come after it, such as `/set pager less -i`. `/set -clear pager` goes back to that of your system. New messages wait until you are back.
 
 ## When you can't join or talk
 

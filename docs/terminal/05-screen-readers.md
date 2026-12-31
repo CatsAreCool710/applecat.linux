@@ -1,6 +1,6 @@
 # With a screen reader
 
-This page is about what AppleCat does with your screen reader.
+This page is about what AppleCat does with your screen reader. `/help screenreaders` has the settings and commands to look at first, in AppleCat itself.
 
 ## What it leaves out
 

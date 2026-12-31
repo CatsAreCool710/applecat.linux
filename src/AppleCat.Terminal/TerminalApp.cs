@@ -250,7 +250,10 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         await Start.BeginAsync(_app, networks);
         if (MorePages.NewsAfterUpdate(_app) is { } news)
         {
-            Write(MorePages.TextOf(news));
+            foreach (var line in NewsLines(news))
+            {
+                _status.Print(line);
+            }
         }
 
         if (_app.History.Problem is { } trouble)
@@ -646,9 +649,9 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
             return;
         }
 
-        foreach (var line in text.Split('\n'))
+        foreach (var line in LinesFor(text))
         {
-            _display.Add(_layout.Rows(line.TrimEnd('\r'), _display.Width));
+            _display.Add(_layout.Rows(line, Here.Network.Rules, _display.Width));
         }
     }
 
@@ -1413,7 +1416,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
     {
         switch (request)
         {
-            case WindowRequest.Help when OpensHelp && ShowHelp(new HelpPlace("Commands", HelpPage.Commands(_app), "")):
+            case WindowRequest.Help when OpensHelp && ShowHelp("Commands", new WebField("Commands", HelpPage.Commands(_app), static _ => { }).Text.ReplaceLineEndings("\n").Split('\n'), TellCommands):
                 break;
             case WindowRequest.Help:
                 TellCommands();

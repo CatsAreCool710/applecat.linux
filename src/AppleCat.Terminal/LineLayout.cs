@@ -64,7 +64,8 @@ internal sealed partial class LineLayout
             body.Add(new($"[{origin}] ", new(_composer.Chat("event"))));
         }
 
-        var time = _composer.Time(line);
+        // In the terminal the screen is what gets read.
+        var time = _preferences.SkipsAnswerTimes && line.IsAnswer ? "" : _composer.Time(line);
         if (_preferences.Layout == MessageLayout.Custom && !line.IsSeparator)
         {
             _composer.AddCustom(body, line, rules);
@@ -74,10 +75,16 @@ internal sealed partial class LineLayout
 
         if (!line.IsChat)
         {
+            var indents = _preferences.IndentsAnswers && line.IsAnswer && time.Length == 0;
+            if (indents)
+            {
+                body.Add(new(LineComposer.Indent));
+            }
+
             _composer.AddFrom(body, line);
             AddTold(body, line, network);
             AddBehind(body, line);
-            return Timed(time, body, width);
+            return Timed(time, body, width, indents ? LineComposer.Indent.Length : 0);
         }
 
         _composer.AddFrom(body, line);

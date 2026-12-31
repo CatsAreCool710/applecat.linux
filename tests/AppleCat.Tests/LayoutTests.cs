@@ -17,6 +17,7 @@
 
 using AppleCat.Core;
 using AppleCat.Core.Tests;
+using AppleCat.Irc.Protocol;
 using AppleCat.Terminal;
 
 namespace AppleCat.Tests;
@@ -30,19 +31,36 @@ public sealed class LayoutTests
         var paint = new Paint(ColorDepth.None, hasLinks: false);
         var layout = new LineLayout(new Preferences(), paint, Rgb.Black);
         var notes = new TerminalApp.Notes();
-        notes.First.AddRange(Enumerable.Repeat("a line", 1000));
-        var rows = notes.Rows(null, layout, 80);
+        var rules = ServerRules.Default;
+        var wording = new Wording(static () => new Preferences());
+        IReadOnlyList<ChatLine> Lines(string text) => TerminalApp.LinesFor(text, wording, DateTimeOffset.UnixEpoch);
+        notes.First.AddRange(Enumerable.Repeat(Lines("a line"), 1000));
+        var rows = notes.Rows(null, layout, rules, 80);
         for (var i = 0; i < 100; i++)
         {
-            Assert.Same(rows, notes.Rows(null, layout, 80));
+            Assert.Same(rows, notes.Rows(null, layout, rules, 80));
         }
 
-        var narrow = notes.Rows(null, layout, 40);
+        var narrow = notes.Rows(null, layout, rules, 40);
         Assert.NotSame(rows, narrow);
         var next = new LineLayout(new Preferences(), paint, Rgb.Black);
-        Assert.NotSame(narrow, notes.Rows(null, next, 40));
-        notes.First.Add("one more");
-        Assert.Equal(1001, notes.Rows(null, next, 40).Count);
+        Assert.NotSame(narrow, notes.Rows(null, next, rules, 40));
+        notes.First.Add(Lines("one\n\nmore"));
+        Assert.Equal(1002, notes.Rows(null, next, rules, 40).Count);
+    }
+
+    [Theory]
+    [InlineData(TimePlace.Before, false, "[12:30] one|[12:30] two", true)]
+    [InlineData(TimePlace.Before, true, "  one|  two", true)]
+    [InlineData(TimePlace.None, false, "  one|  two", true)]
+    [InlineData(TimePlace.Before, true, "one|two")]
+    [InlineData(TimePlace.None, false, "one|two")]
+    public void What_AppleCat_answers_looks_like_every_other_line(TimePlace time, bool skips, string shown, bool indents = false)
+    {
+        var p = new Preferences { ShownTime = time, SkipsAnswerTimes = skips, IndentsAnswers = indents, TimeFormat = TimeFormat.Hours24, TimeBrackets = Brackets.Square };
+        var layout = new LineLayout(p, new Paint(ColorDepth.None, hasLinks: false), Rgb.Black);
+        var at = new DateTimeOffset(new DateTime(2026, 1, 2, 12, 30, 0, DateTimeKind.Local));
+        Assert.Equal(shown, string.Join('|', TerminalApp.LinesFor("one\r\n\r\ntwo", new Wording(() => p), at).SelectMany(l => layout.Rows(l, ServerRules.Default, 60))));
     }
 
     private static void With(Action<Preferences> change, Action<Func<string[]>, Conversation> test, int width = 60) => OneThread.Run(async () =>

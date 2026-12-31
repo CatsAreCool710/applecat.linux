@@ -79,11 +79,11 @@ internal sealed partial class TerminalApp
 
             if (answer.Equals("all", StringComparison.OrdinalIgnoreCase))
             {
-                Write(chapter.Text);
+                await ShowTextAsync(chapter.Text);
             }
             else if (Guide.Numbered(answer, parts.Count) is { } at)
             {
-                Write(Guide.TextOf(chapter, parts[at]));
+                await ShowTextAsync(Guide.TextOf(chapter, parts[at]));
             }
             else if (int.TryParse(answer, out _))
             {
@@ -115,7 +115,7 @@ internal sealed partial class TerminalApp
             var written = (await _questions.AnswerAsync(question, "Part: "))?.Trimmed();
             if (written is { } answer && Guide.Numbered(answer.Text, found.Count) is { } at)
             {
-                Write(Guide.TextOf(found[at].Chapter, found[at].Place));
+                await ShowTextAsync(Guide.TextOf(found[at].Chapter, found[at].Place));
                 continue;
             }
 

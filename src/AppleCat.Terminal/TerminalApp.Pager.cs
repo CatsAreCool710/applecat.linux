@@ -24,26 +24,54 @@ namespace AppleCat.Terminal;
 /// <summary>The help in a pager, for those who want that instead of an answer in the message list.</summary>
 internal sealed partial class TerminalApp
 {
+    private static readonly TimeSpan _tooShortToRead = TimeSpan.FromMilliseconds(500);
     private Process? _pager;
 
-    private bool OpensHelp => TerminalOptions.HelpPager.Read(_app.Preferences) == "on";
+    private bool OpensHelp => TerminalOptions.UsesPager.Read(_app.Preferences) != "off";
 
-    /// <summary>False when there is no pager, and /help answers as always.</summary>
-    private bool ShowHelp(HelpPlace place)
+    /// <summary>False when there is no pager or it isn't wanted for a text this short, and /help answers as always.</summary>
+    private bool ShowHelp(HelpText help) => ShowHelp(help.Title, [.. help.Lines], () => Tell(string.Join('\n', help.Lines)));
+
+    private bool ShowHelp(string title, IReadOnlyList<string> lines, Action answer)
     {
-        if (_isLeaving || _display.IsLent || Pager.Find([TerminalOptions.Pager.Read(_app.Preferences), Environment.GetEnvironmentVariable("PAGER")], Programs.Find) is not { } pager)
+        if (PagerFor(lines) is not { } pager)
         {
             return false;
         }
 
-        Watch(ReadAsync(pager, place));
+        Watch(ReadAsync(pager, [title, .. lines], answer));
         return true;
     }
 
-    private async Task ReadAsync(Pager pager, HelpPlace place)
+    /// <summary>A text that someone asked for, in the pager or else between the messages.</summary>
+    /// <param name="write">Writes it there, if it isn't only to be written as it is.</param>
+    private async Task ShowTextAsync(string text, Action? write = null)
     {
-        var (text, line) = Pager.TextOf(place);
+        write ??= () => Write(text);
+        var lines = text.ReplaceLineEndings("\n").Split('\n');
+        if (PagerFor(lines) is { } pager)
+        {
+            await ReadAsync(pager, lines, write);
+        }
+        else
+        {
+            write();
+        }
+    }
 
+    /// <summary>Null when the text belongs between the messages.</summary>
+    private Pager? PagerFor(IReadOnlyList<string> lines)
+    {
+        // Beside each line in the message list is its time.
+        var how = TerminalOptions.UsesPager.Read(_app.Preferences);
+        return how == "off" || _isLeaving || _isHushed || _display.IsLent
+            || (how == "long" && lines.Where(l => !string.IsNullOrWhiteSpace(l)).Sum(l => _layout.Rows(l, Math.Max(10, _display.Width - 6)).Count) <= PageRows)
+            ? null : Pager.Find([TerminalOptions.Pager.Read(_app.Preferences), Environment.GetEnvironmentVariable("PAGER")], Programs.Find);
+    }
+
+    /// <param name="answer">Writes it between the messages. Some pagers, such as more, end by themselves when all fits on the screen, and nobody could read it.</param>
+    private async Task ReadAsync(Pager pager, IEnumerable<string> lines, Action answer)
+    {
         // The line with the command is still being taken off the screen.
         await _loop.YieldAsync();
         if (_isLeaving || _display.IsLent || Programs.Find(pager.Program) is not { } program)
@@ -56,19 +84,25 @@ internal sealed partial class TerminalApp
         try
         {
             var path = Path.Combine(folder.FullName, "help");
-            await File.WriteAllTextAsync(path, pager.TakesLine ? text : string.Join('\n', text.Split('\n').Skip(line - 1)));
+            await File.WriteAllTextAsync(path, string.Join('\n', lines) + "\n");
             _loop.Listens = false;
             _display.Lend();
-            using var process = _pager = Process.Start(new ProcessStartInfo(program, pager.ArgumentsFor(path, line)));
+            var since = Stopwatch.GetTimestamp();
+            using var process = _pager = Process.Start(new ProcessStartInfo(program, [.. pager.Arguments, path]));
             if (process is not null)
             {
                 await process.WaitForExitAsync();
+                if (!_isLeaving && Stopwatch.GetElapsedTime(since) < _tooShortToRead)
+                {
+                    GetBack();
+                    answer();
+                }
             }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
         {
             GetBack();
-            Tell($"The help couldn't be opened in {Path.GetFileName(pager.Program)}: {e.Message}");
+            Tell($"It couldn't be opened in {Path.GetFileName(pager.Program)}: {e.Message}");
         }
         finally
         {
@@ -112,24 +146,13 @@ internal sealed partial class TerminalApp
 /// <summary>A program that shows a text page by page.</summary>
 /// <param name="Program">Its whole path.</param>
 /// <param name="Arguments">What the user wants it to be started with.</param>
-/// <param name="TakesLine">It can start at a line, given as +12.</param>
-internal sealed record Pager(string Program, IReadOnlyList<string> Arguments, bool TakesLine)
+internal sealed record Pager(string Program, IReadOnlyList<string> Arguments)
 {
     /// <summary>The first that is there of those that the user chose, or else what most systems have. Null when there is none.</summary>
     /// <param name="chosen">What the setting says, and then the variable PAGER. cat isn't one, and is there for programs that would open one unasked.</param>
     public static Pager? Find(IEnumerable<string?> chosen, Func<string, string?> find)
     {
         return chosen.Append("less").Append("more").Select(c => (c ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)).Where(w => w.Length > 0 && Path.GetFileName(w[0]) != "cat").Select(w => find(w[0]) is { } program
-            ? new Pager(program, w[1..], Path.GetFileName(w[0]) is "less" or "more" or "w3m") : null).FirstOrDefault(p => p is not null);
-    }
-
-    public IEnumerable<string> ArgumentsFor(string path, int line) => [.. Arguments, .. TakesLine && line > 1 ? (string[])[$"+{line}"] : [], path];
-
-    /// <summary>The page as text below its title, and the line to start at, counted from 1.</summary>
-    public static (string Text, int Line) TextOf(HelpPlace place)
-    {
-        var (text, at) = new WebField(place.Title, place.Body, static _ => { }).TextAt(place.Anchor);
-        text = $"{place.Title}\n\n{text}".ReplaceLineEndings("\n") + "\n";
-        return (text, at == 0 ? 1 : 3 + new WebField(place.Title, place.Body, static _ => { }).TextAt(place.Anchor).Text[..at].ReplaceLineEndings("\n").Count(c => c == '\n'));
+            ? new Pager(program, w[1..]) : null).FirstOrDefault(p => p is not null);
     }
 }

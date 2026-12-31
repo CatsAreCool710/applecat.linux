@@ -77,7 +77,8 @@ internal sealed partial class TerminalApp
     private Task<bool>? DoOwnSetting(Typed typed)
     {
         NamedSetting<Preferences>? Find(string name) => TerminalOptions.All.FirstOrDefault(o => o.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
-        if (typed.Name == "help" && Find(typed.Rest.TrimStart('/')) is { } asked)
+        // Some have a subject of the same name, which tells more. And what goes in a pager all comes from one place.
+        if (typed.Name == "help" && !OpensHelp && Find(typed.Rest.TrimStart('/')) is { } asked && Help.Topic(asked.Name, _app) is null)
         {
             var (value, now) = (asked.Read(_app.Preferences), NowOf(asked));
             return Task.FromResult(Told(string.Join('\n',

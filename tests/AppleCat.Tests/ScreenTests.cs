@@ -97,28 +97,19 @@ public sealed class ScreenTests
     }
 
     [Theory]
-    [InlineData(null, "/bin/less", true, "+12 help")]
-    [InlineData("cat", "/bin/less", true, "+12 help")]
-    [InlineData("less -R", "/bin/less", true, "-R +12 help")]
-    [InlineData("/opt/more", "/opt/more", true, "+12 help")]
-    [InlineData("most -s", "/bin/most", false, "-s help")]
-    [InlineData("gone", "/bin/less", true, "+12 help")]
-    [InlineData("w3m", "/bin/w3m", true, "+12 help")]
-    public void The_pager_is_the_one_of_the_user(string? chosen, string program, bool takesLine, string arguments)
+    [InlineData(null, "/bin/less", "")]
+    [InlineData("cat", "/bin/less", "")]
+    [InlineData("less -R", "/bin/less", "-R")]
+    [InlineData("/opt/more", "/opt/more", "")]
+    [InlineData("most -s", "/bin/most", "-s")]
+    [InlineData("gone", "/bin/less", "")]
+    [InlineData("w3m", "/bin/w3m", "")]
+    public void The_pager_is_the_one_of_the_user(string? chosen, string program, string arguments)
     {
         var pager = Pager.Find([chosen], name => name == "gone" ? null : name[0] == '/' ? name : "/bin/" + name)!;
-        Assert.Equal((program, takesLine, arguments), (pager.Program, pager.TakesLine, string.Join(' ', pager.ArgumentsFor("help", 12))));
+        Assert.Equal((program, arguments), (pager.Program, string.Join(' ', pager.Arguments)));
         Assert.Null(Pager.Find([chosen], _ => null));
         Assert.Equal("/bin/w3m", Pager.Find(["w3m", chosen], name => "/bin/" + name)!.Program);
-    }
-
-    [Fact]
-    public void The_pager_starts_at_the_line_of_what_was_asked()
-    {
-        const string Body = "<h2>Chatting</h2>\n<p>Talk.</p>\n<h3 id=\"join\">/join CHANNEL</h3>\n<p>Goes there.</p>\n";
-        var (text, line) = Pager.TextOf(new("Commands", Body, "join"));
-        Assert.Equal("/join CHANNEL", text.Split('\n')[line - 1]);
-        Assert.Equal(("Commands", 1), (text.Split('\n')[0], Pager.TextOf(new("Commands", Body, "")).Line));
     }
 
     [Fact]

@@ -56,7 +56,7 @@ internal sealed partial class TerminalApp
 
     bool IClientActions.OpensHelp => OpensHelp;
 
-    bool IClientActions.ShowHelp(HelpPlace place) => ShowHelp(place);
+    bool IClientActions.ShowHelp(HelpText text) => ShowHelp(text);
 
     bool IClientActions.ShowScreen(ScreenContent screen)
     {

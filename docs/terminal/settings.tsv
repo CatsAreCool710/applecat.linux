@@ -22,8 +22,8 @@ terminal	nick_list_bar	With windows, the nicks are at the right side of a channe
 terminal	nick_list_bar_width	How many letters wide that is, or nothing for 18	
 terminal	mouse	With windows, a click goes to a part of the screen or opens a buffer or nick at the side, the wheel scrolls, and the lines between the parts can be dragged. Selecting text then takes Shift in most terminals	off, on
 terminal	typing_place	Where it says who is typing, when that is spoken: at the beginning of the line you type in, as a line between the messages, or at the beginning of the top line	line, messages, top
-terminal	help_pager	/help opens the help at what you ask about in a pager, instead of answering in the message list. See pager for which one	off, on
-terminal	pager	The pager that help_pager opens the help in, such as less or w3m, with its options after it. Empty uses the one of your system: what the variable PAGER says, or else less or more	
+terminal	use_pager	What /help, /whats_new, /guide and /shortcuts show is in a pager, instead of in the message list: on is always, and long only when it doesn't fit on the screen. See pager for which one	off, long, on
+terminal	pager	The pager that use_pager opens long texts in, such as less or w3m, with its options after it. Empty uses the one of your system: what the variable PAGER says, or else less or more	
 alerts	detect_front	How AppleCat knows whether its terminal is in front: auto for all it can use, terminal or desktop for what that one says, or off to take it as in front whenever GNU Screen or tmux shows AppleCat	auto, terminal, desktop, off
 terminal	hold_lines	While you are in another window of the desktop, new lines wait and are written when you come back, so that a screen reader in the terminal doesn't read them there. auto is only with Fenrir in the terminal	off, auto, on
 terminal	away_when_detached	Marks you away while GNU Screen or tmux is detached, and back when you attach it again	off, on
