@@ -104,6 +104,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         _app = _opened.App;
         _app.Kind = ClientKind.Cli;
         _app.SystemSettings = LinuxSettings.OfTerminal.AddRange(TerminalOptions.All);
+        _app.KeepTerminalSettings();
         _own = TerminalSettings.Load(folder);
         _migration = _own.MoveAsync(_app.Preferences, _app.SaveNowAsync);
 

@@ -28,7 +28,7 @@ All of it works the same. What you copy goes to the computer that you sit at, if
 
 ## Together with the desktop version
 
-Both versions share your settings, history and passwords, and one of them runs at a time. To go from one to the other, start the other one:
+Both versions share your networks, history, passwords and most settings, and one of them runs at a time. What you change in the terminal about colors, times, the look of messages, speech and moving around is only for the terminal. To go from one to the other, start the other one:
 
 - **`applecat`** opens a window that offers to close AppleCat in the terminal and go on there.
 - **`applecat-cli`** asks the same in the terminal. Enter alone means no.

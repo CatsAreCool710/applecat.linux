@@ -239,6 +239,9 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Changed
 
+- Terminal: colortheme_day and colortheme_night are gone from the list of settings, since a terminal doesn't tell whether the desktop is dark
+- Terminal: /set timestamps turns the time of messages on and off on the screen, not only when you read them
+- Terminal: What you set there about colors, times, the look of messages, speech, the screen reader and moving around is only for the terminal, and the desktop version keeps its own. Until you change one, it is as on the desktop
 - Terminal: Everything that AppleCat says is a plain line like all others, with the time in front if you have it on, and without empty lines. That is so for lists, questions, the guide and what is new after an update too
 - Terminal: `/set timestamp_skip_answers on` leaves out the time of what commands answer on the screen too
 - Terminal: `help_pager` is now called `use_pager`, and is also for `/whats_new`, `/guide` and `/shortcuts`. With `/help`, the pager has only what you asked about
