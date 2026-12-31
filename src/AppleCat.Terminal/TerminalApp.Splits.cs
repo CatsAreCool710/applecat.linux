@@ -998,7 +998,7 @@ internal sealed partial class TerminalApp
 
     /// <summary>The rows of messages that a pane has room for.</summary>
     /// <param name="fromTop">Those of a short conversation begin at the top, and otherwise end at the bottom.</param>
-    internal static List<string> LinesOf(Pane pane, int count, Func<int, List<string>> blockAt, Func<string, List<string>>? wrap = null, bool fromTop = true)
+    internal static List<string> LinesOf(Pane pane, int count, Func<int, List<string>> blockAt, Func<string, List<string>>? wrap = null, bool fromTop = false)
     {
         pane.Pending = null;
         var rows = new List<string>();

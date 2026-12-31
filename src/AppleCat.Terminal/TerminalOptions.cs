@@ -58,7 +58,7 @@ internal static class TerminalOptions
         Section, "topic_bar_parts", $"What is in the top line, in that order: {Topic}, {string.Join(", ", Parts)}, time. Nothing for {Topic} alone");
 
     public static NamedSetting<Preferences> ShortBuffers { get; } = Options.OfSystem(
-        Section, "short_buffers", "With windows, where the messages are while they don't fill the screen: top is under the topic, and new ones come in below. bottom is right above the status bar, and new ones move the others up", "top", "bottom");
+        Section, "short_buffers", "With windows, where the messages are while they don't fill the screen: bottom is right above the status bar, and new ones move the others up. top is under the topic, and new ones come in below", "bottom", "top");
 
     public static NamedSetting<Preferences> NickList { get; } = Options.OfSystem(Section, "nick_list_bar", "With windows, the nicks are at the right side of a channel", "off", "on");
 

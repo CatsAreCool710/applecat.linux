@@ -7,7 +7,7 @@
 - **`windows`** takes the whole screen, with the top line, the messages, the status bar and the line you type in. It can be split to show [several buffers](buffers).
 - **`plain`** only writes new messages above the line you type in. Nothing changes afterwards, and your terminal's own scrollback and search have the messages. The pages of Page up are written below what is there.
 
-With `windows`, the messages of a short buffer begin at the top, under the topic, and new ones come in below them until the screen is full. `/set short_buffers bottom` has them right above the status bar instead.
+With `windows`, the messages of a short buffer are right above the status bar, and new ones move the others up. `/set short_buffers top` has them begin at the top instead, under the topic, and new ones come in below them until the screen is full.
 
 ## The status bar
 

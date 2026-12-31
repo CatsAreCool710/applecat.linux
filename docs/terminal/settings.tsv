@@ -16,7 +16,7 @@ terminal	status_bar	A status bar above the line you type in	on, off
 terminal	status_bar_parts	What is in the status bar, in that order: window, network, nick, modes, lag, typing, activity, sound, scripts, more, time. Nothing for the usual ones	
 terminal	topic_bar	With windows, the top line of the screen has the topic, or the name of the buffer where there is no topic	on, off
 terminal	topic_bar_parts	What is in the top line, in that order: topic, window, network, nick, modes, lag, typing, activity, sound, scripts, more, time. Nothing for topic alone	
-terminal	short_buffers	With windows, where the messages are while they don't fill the screen: top is under the topic, and new ones come in below. bottom is right above the status bar, and new ones move the others up	top, bottom
+terminal	short_buffers	With windows, where the messages are while they don't fill the screen: bottom is right above the status bar, and new ones move the others up. top is under the topic, and new ones come in below	bottom, top
 terminal	buffer_list_bar	With windows, the buffers are at the left side of the screen, with their numbers and how much is unread	off, on
 terminal	buffer_list_bar_width	How many letters wide that is, or nothing for 18	
 terminal	nick_list_bar	With windows, the nicks are at the right side of a channel	off, on

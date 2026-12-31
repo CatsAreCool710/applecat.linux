@@ -53,26 +53,26 @@ public sealed class SplitTests
     });
 
     [Fact]
-    public void A_short_buffer_begins_at_the_top_or_ends_at_the_bottom() => OneThread.Run(async () =>
+    public void A_short_buffer_ends_at_the_bottom_or_begins_at_the_top() => OneThread.Run(async () =>
     {
         await using var t = new TestApp();
         var pane = new Pane { Shown = t.Network.OpenChat("ann"), Rows = 5 };
         var written = 2;
         List<string> Rows(int _) => [.. Enumerable.Range(1, written).Select(n => $"Row {n}")];
-        Assert.Equal(["Row 1", "Row 2", "", "", ""], TerminalApp.LinesOf(pane, 5, Rows));
-        Assert.Equal(["", "", "", "Row 1", "Row 2"], TerminalApp.LinesOf(pane, 5, Rows, fromTop: false));
+        Assert.Equal(["", "", "", "Row 1", "Row 2"], TerminalApp.LinesOf(pane, 5, Rows));
+        Assert.Equal(["Row 1", "Row 2", "", "", ""], TerminalApp.LinesOf(pane, 5, Rows, fromTop: true));
         written = 3;
-        Assert.Equal(["Row 1", "Row 2", "Row 3", "", ""], TerminalApp.LinesOf(pane, 5, Rows));
+        Assert.Equal(["Row 1", "Row 2", "Row 3", "", ""], TerminalApp.LinesOf(pane, 5, Rows, fromTop: true));
 
         // Once it is full, both are the same.
         written = 7;
         Assert.Equal(["Row 3", "Row 4", "Row 5", "Row 6", "Row 7"], TerminalApp.LinesOf(pane, 5, Rows));
-        Assert.Equal(TerminalApp.LinesOf(pane, 5, Rows), TerminalApp.LinesOf(pane, 5, Rows, fromTop: false));
+        Assert.Equal(TerminalApp.LinesOf(pane, 5, Rows), TerminalApp.LinesOf(pane, 5, Rows, fromTop: true));
 
         var its = t.App.Preferences;
-        Assert.Equal("top", TerminalOptions.ShortBuffers.Read(its));
-        Assert.Null(TerminalOptions.ShortBuffers.Write(its, "bottom"));
         Assert.Equal("bottom", TerminalOptions.ShortBuffers.Read(its));
+        Assert.Null(TerminalOptions.ShortBuffers.Write(its, "top"));
+        Assert.Equal("top", TerminalOptions.ShortBuffers.Read(its));
     });
 
     [Fact]
