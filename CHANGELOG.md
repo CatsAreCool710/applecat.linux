@@ -6,6 +6,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Added
 
+- Terminal: `/set short_buffers bottom` keeps the messages of a short buffer right above the status bar
 - `/set answer_indent on` moves what commands answer, such as `/help` and `/names`, in by two letters where it has no time on screen
 - Terminal: `/help pager` tells how to read help in a pager, and which one
 - `/help screenreaders` has the settings and commands that people with a screen reader look at first
@@ -239,6 +240,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Changed
 
+- Terminal: The messages of a short buffer begin at the top, under the topic, and new ones come in below them until the screen is full
 - Terminal: colortheme_day and colortheme_night are gone from the list of settings, since a terminal doesn't tell whether the desktop is dark
 - Terminal: /set timestamps turns the time of messages on and off on the screen, not only when you read them
 - Terminal: What you set there about colors, times, the look of messages, speech, the screen reader and moving around is only for the terminal, and the desktop version keeps its own. Until you change one, it is as on the desktop

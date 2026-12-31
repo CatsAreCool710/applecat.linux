@@ -954,7 +954,7 @@ internal sealed partial class TerminalApp
         pane.Rows = count;
         var (width, nicks) = (WidthOf(pane), NickWidthOf(pane));
         var wasAbove = pane.Top is not null;
-        var lines = LinesOf(pane, count, at => BlockOf(pane.Shown!, at, width), text => _layout.Rows(text, width));
+        var lines = LinesOf(pane, count, at => BlockOf(pane.Shown!, at, width), text => _layout.Rows(text, width), TerminalOptions.ShortBuffers.Read(_app.Preferences) == "top");
         if (wasAbove && pane.Top is null && pane == _splits.Active)
         {
             _app.LookedAgain();
@@ -996,8 +996,9 @@ internal sealed partial class TerminalApp
 
     private static string MoreOf(Pane pane) => pane.Below > 0 ? $"-- {Wording.Count(pane.Below, "line", "lines")} more --" : "-- more --";
 
-    /// <summary>The rows of messages that a pane has room for. Those of a short conversation are at the bottom.</summary>
-    internal static List<string> LinesOf(Pane pane, int count, Func<int, List<string>> blockAt, Func<string, List<string>>? wrap = null)
+    /// <summary>The rows of messages that a pane has room for.</summary>
+    /// <param name="fromTop">Those of a short conversation begin at the top, and otherwise end at the bottom.</param>
+    internal static List<string> LinesOf(Pane pane, int count, Func<int, List<string>> blockAt, Func<string, List<string>>? wrap = null, bool fromTop = true)
     {
         pane.Pending = null;
         var rows = new List<string>();
@@ -1039,7 +1040,7 @@ internal sealed partial class TerminalApp
             rows.RemoveRange(0, above);
         }
 
-        rows.InsertRange(0, Enumerable.Repeat("", count - rows.Count));
+        rows.InsertRange(fromTop ? rows.Count : 0, Enumerable.Repeat("", count - rows.Count));
         return rows;
     }
 

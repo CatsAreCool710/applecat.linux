@@ -57,6 +57,9 @@ internal static class TerminalOptions
     public static NamedSetting<Preferences> TopicParts { get; } = Options.OfSystem(
         Section, "topic_bar_parts", $"What is in the top line, in that order: {Topic}, {string.Join(", ", Parts)}, time. Nothing for {Topic} alone");
 
+    public static NamedSetting<Preferences> ShortBuffers { get; } = Options.OfSystem(
+        Section, "short_buffers", "With windows, where the messages are while they don't fill the screen: top is under the topic, and new ones come in below. bottom is right above the status bar, and new ones move the others up", "top", "bottom");
+
     public static NamedSetting<Preferences> NickList { get; } = Options.OfSystem(Section, "nick_list_bar", "With windows, the nicks are at the right side of a channel", "off", "on");
 
     public static NamedSetting<Preferences> NickListWidth { get; } = Options.OfSystem(Section, "nick_list_bar_width", "How many letters wide that is, or nothing for 18");
@@ -96,7 +99,7 @@ internal static class TerminalOptions
         Section, "pager", "The pager that use_pager opens long texts in, such as less or w3m, with its options after it. Empty uses the one of your system: what the variable PAGER says, or else less or more"));
 
     public static ImmutableArray<NamedSetting<Preferences>> All { get; } =
-        [ScreenReader, Layout, StatusBar, StatusParts, TopicBar, TopicParts, BufferList, BufferListWidth, NickList, NickListWidth, Mouse, TypingPlace, UsesPager, Pager, Front, Holds, DetachedAway, Colors, Encoding, Background, WideSigns];
+        [ScreenReader, Layout, StatusBar, StatusParts, TopicBar, TopicParts, ShortBuffers, BufferList, BufferListWidth, NickList, NickListWidth, Mouse, TypingPlace, UsesPager, Pager, Front, Holds, DetachedAway, Colors, Encoding, Background, WideSigns];
 
     private static NamedSetting<Preferences> Installed(NamedSetting<Preferences> setting) => setting with
     {

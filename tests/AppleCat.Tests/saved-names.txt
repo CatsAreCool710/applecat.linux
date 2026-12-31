@@ -83,6 +83,9 @@
 /set secret_storage folder
 /set secret_storage keyring
 /set secret_storage password
+/set short_buffers
+/set short_buffers bottom
+/set short_buffers top
 /set sound_system
 /set sound_system alsa
 /set sound_system auto
@@ -406,6 +409,7 @@ terminal/say_lag
 terminal/say_topic
 terminal/screen_reader
 terminal/setup
+terminal/short_buffers
 terminal/shortcuts
 terminal/status
 terminal/status_bar

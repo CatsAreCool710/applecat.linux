@@ -7,6 +7,8 @@
 - **`windows`** takes the whole screen, with the top line, the messages, the status bar and the line you type in. It can be split to show [several buffers](buffers).
 - **`plain`** only writes new messages above the line you type in. Nothing changes afterwards, and your terminal's own scrollback and search have the messages. The pages of Page up are written below what is there.
 
+With `windows`, the messages of a short buffer begin at the top, under the topic, and new ones come in below them until the screen is full. `/set short_buffers bottom` has them right above the status bar instead.
+
 ## The status bar
 
 It has where you are, your nick, the modes, how slow the connection is, who is typing, and which buffers have something new. A `!` after a buffer there means that someone wants you. The title of the terminal says where you are and what is unread too.
