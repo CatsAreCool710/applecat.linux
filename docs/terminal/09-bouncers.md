@@ -97,6 +97,8 @@ These stay here: the order of buffers, layouts, which private chats are open, hi
 
 **Muting:** a buffer that you mute for a time, such as two hours, is only muted here. One that stays muted is muted in your other programs too.
 
+**Blocking someone everywhere:** where your bouncer can do it, as soju can, `/ignore -bouncer ann` hides what ann says on that network in every program that uses your soju. It goes by the nick, so it ends if ann takes another. `/ignore -bouncer` lists them, also those you blocked from another program, and `/unignore -bouncer ann` ends it.
+
 **Detached channels:** `/bouncer channel modify` says which messages of a channel still come in while it is detached, what brings it back, and after how long without messages soju detaches it by itself. `/help bouncer` has the options.
 
 **Away:** soju marks you as away on a network while none of your programs is connected, and back when one is. `/bouncer away NAME off` turns that off.

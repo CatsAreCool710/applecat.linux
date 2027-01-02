@@ -26,8 +26,17 @@ What is said there stays out of the history, logs, notifications and scripts. `/
 
 ## Sending files
 
-- **To the server:** `/upload ~/Pictures/cat.jpg` uploads a file and gives you its link, with a server or bouncer that takes files, or with a place of your own, which `/set upload_site` names. `/upload` alone says how far it is. Where and when a photo was taken, and with what, is removed from JPEG, PNG and GIF pictures first, and your own file stays as it is. A name with a date in it becomes `picture`. Other pictures and videos that have such data, or may have it, are held back: `/upload -keep` sends that one as it is. `/upload -keep FILE` does that for any file, and `/set upload_clean_pictures off` sends all of them so.
+- **To the server:** `/upload ~/Pictures/cat.jpg` uploads a file and gives you its link, with a server or bouncer that takes files, or with an upload site of your own. `/upload` alone says how far it is. Where and when a photo was taken, and with what, is removed from JPEG, PNG and GIF pictures first, and your own file stays as it is. A name with a date in it becomes `picture`. Other pictures and videos that have such data, or may have it, are held back: `/upload -keep` sends that one as it is. `/upload -keep FILE` does that for any file, and `/set upload_clean_pictures off` sends all of them so.
 - **To a person (DCC):** `/dcc send ann ~/Pictures/cat.jpg` offers ann a file, which goes straight to them. Each of you learns the other's address, and one of you must be able to accept connections. It isn't encrypted, unless you type `/set file_encryption on` and their client can do that too.
+
+**Upload sites:** `/set upload_site` says where files go on networks that take none.
+
+- `/set upload_site catbox.moe` takes any file and needs no key. What you send without a key can't be deleted later.
+- `/set upload_site imgbb.com` takes only pictures. `/set upload_key KEY` gives it the API key of your account there.
+- `/set upload_site zipline https://files.example.org` is for a server of your own that runs Zipline. The other programs are chibisafe, xbackbone, rustypaste, linx and 0x0.
+- Many sites give you a ShareX file, which ends in `.sxcu`. `/upload -import ~/Downloads/mysite.sxcu` says where your files will go, and `/upload -import -yes ~/Downloads/mysite.sxcu` uses it.
+
+Your key is kept with your passwords and goes only to that site. `/set upload_prefer_site on` uses the site also where the server takes files. `/help upload_site` has more, also for any other site.
 
 `/dcc get ann` takes the file that ann offers, and `/dcc` lists the transfers. Files go to your folder for downloads, or to what `/set file_folder` says.
 
