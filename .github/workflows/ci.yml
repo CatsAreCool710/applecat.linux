@@ -22,7 +22,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, ubuntu-24.04-arm]
+        # The last is for the terminal version on a Mac.
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-15]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -31,12 +32,17 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
-      - run: sudo apt-get update && sudo apt-get install --yes libotr5t64
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install --yes libotr5t64
+      - if: runner.os == 'macOS'
+        run: brew install libotr readline sox
       - run: dotnet restore --locked-mode
-      - run: dotnet format --verify-no-changes --no-restore --exclude applecat.core
+      - if: runner.os == 'Linux'
+        run: dotnet format --verify-no-changes --no-restore --exclude applecat.core
       - run: dotnet build --no-restore --configuration Release
       - run: scripts/test.sh
       - name: System packages and history with both copies of SQLite
+        if: runner.os == 'Linux'
         run: |
           scripts/test.sh --system -class AppleCat.Tests.SqliteTests
           scripts/pack.sh --system

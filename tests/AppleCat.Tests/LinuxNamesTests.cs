@@ -40,7 +40,7 @@ public sealed class LinuxNamesTests
     /// <summary>It depends on where the passwords are, so it isn't among the others.</summary>
     private static readonly NamedSetting<Preferences> _passwords = ChatApp.PasswordStorageOf(LinuxSecrets.Open("/nonexistent", []));
 
-    [Fact]
+    [LinuxFact]
     public void No_setting_or_choice_goes_away() =>
         SavedNames.Check(SavedNamesTests.List, "/set ", LinuxSettings.All.Union(LinuxSettings.OfTerminal, EqualityComparer<NamedSetting<Preferences>>.Create((a, b) => a!.Name == b!.Name && a.Choices.Length == b.Choices.Length, s => s.Name.GetHashCode(StringComparison.Ordinal))).ToImmutableArray().AddRange(TerminalOptions.All)
             // This one was only here at first, and is the core's now.
@@ -50,16 +50,21 @@ public sealed class LinuxNamesTests
             .Concat(TerminalOptions.Parts.Append("time").Select(p => $"/set {TerminalOptions.StatusParts.Name} {p}")));
 
     /// <summary>
-    /// The website has every setting. Those that only Linux has are in a file beside each guide, which
-    /// this test writes when APPLECAT_WRITE_SETTINGS is 1.
+    /// The website has every setting. Those that only Linux has, or the terminal version on a Mac, are in a
+    /// file beside each guide, which this test writes when APPLECAT_WRITE_SETTINGS is 1.
     /// </summary>
-    [Fact]
+    [LinuxFact]
     public void The_guides_have_the_settings_that_only_Linux_has()
     {
         List<string> old = [];
-        foreach (var (guide, settings) in new[] { ("guide", LinuxSettings.All.Add(_passwords)), ("terminal", LinuxSettings.OfTerminal.AddRange(TerminalOptions.All).Add(_passwords)) })
+        foreach (var (name, settings) in new[]
         {
-            var file = Path.Combine(Path.GetDirectoryName(SavedNamesTests.List)!, "..", "..", "docs", guide, "settings.tsv");
+            ("guide/settings.tsv", LinuxSettings.All.Add(_passwords)),
+            ("terminal/settings.tsv", LinuxSettings.OfTerminal.AddRange(TerminalOptions.All).Add(_passwords)),
+            ("terminal/settings-mac.tsv", LinuxSettings.OfMac().AddRange(TerminalOptions.OfMac()).Add(ChatApp.PasswordStorageOf(LinuxSecrets.OpenOnMac("/nonexistent")))),
+        })
+        {
+            var file = Path.Combine(Path.GetDirectoryName(SavedNamesTests.List)!, "..", "..", "docs", name);
             var text = string.Concat(settings.Select(s => $"{s.Section}\t{s.Name}\t{s.About}\t{string.Join(", ", s.Choices)}\n"));
             Assert.All(text.Split('\n')[..^1], l => Assert.Equal(4, l.Split('\t').Length));
             if (Environment.GetEnvironmentVariable("APPLECAT_WRITE_SETTINGS") == "1")
@@ -69,7 +74,7 @@ public sealed class LinuxNamesTests
 
             if (!File.Exists(file) || File.ReadAllText(file).ReplaceLineEndings("\n") != text)
             {
-                old.Add($"docs/{guide}/settings.tsv is out of date. Run the tests with APPLECAT_WRITE_SETTINGS=1 to write it anew.");
+                old.Add($"docs/{name} is out of date. Run the tests with APPLECAT_WRITE_SETTINGS=1 to write it anew.");
             }
         }
 
@@ -82,7 +87,7 @@ public sealed class LinuxNamesTests
             .SelectMany(t => t.GetProperties().Select(p => $"terminal.json {t.Name}.{p.Name}")));
 
     /// <summary>Without these, saved passwords can't be read any more.</summary>
-    [Fact]
+    [LinuxFact]
     public void The_key_of_the_passwords_is_found_again()
     {
         var folder = Directory.CreateTempSubdirectory();

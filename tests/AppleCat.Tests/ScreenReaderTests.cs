@@ -261,7 +261,7 @@ public sealed class ScreenReaderTests : IDisposable
         Assert.Equal("speech_fallback_voice is on or off", voice.Write(p, "maybe"));
     }
 
-    [Fact]
+    [LinuxFact]
     public async Task Fenrir_gets_one_command_for_each_connection()
     {
         using var stand = new StandIn(_folder);
@@ -282,7 +282,7 @@ public sealed class ScreenReaderTests : IDisposable
         Assert.Null(stand.Next(isWaiting: false));
     }
 
-    [Fact]
+    [LinuxFact]
     public async Task Text_goes_on_the_clipboard_of_Fenrir_as_one_command_with_its_lines()
     {
         using var stand = new StandIn(_folder);
@@ -302,7 +302,7 @@ public sealed class ScreenReaderTests : IDisposable
         Assert.False(await fenrir.CopyAsync("three"));
     }
 
-    [Fact]
+    [LinuxFact]
     public async Task In_GNU_Screen_Fenrir_finds_the_reader_itself()
     {
         using var main = new StandIn(_folder, "fenrirscreenreader-daemon.sock") { Lists = Path.Combine(_folder, "fenrirscreenreader-12.sock") };
@@ -320,7 +320,7 @@ public sealed class ScreenReaderTests : IDisposable
         Assert.True(fenrir.IsThere);
     }
 
-    [Fact]
+    [LinuxFact]
     public async Task Fenrir_can_refuse_for_a_while()
     {
         using var stand = new StandIn(_folder);
@@ -365,7 +365,7 @@ public sealed class ScreenReaderTests : IDisposable
         Assert.Empty(Fenrir.Parts(" \n\e "));
     }
 
-    [Fact]
+    [LinuxFact]
     public async Task A_socket_that_was_left_behind_takes_nothing()
     {
         File.WriteAllText(Path.Combine(_folder, "fenrirscreenreader-daemon.sock"), "");
@@ -386,7 +386,7 @@ public sealed class ScreenReaderTests : IDisposable
         Assert.True(SpinWait.SpinUntil(() => !fenrir.IsThere, 5000));
     }
 
-    [Fact]
+    [LinuxFact]
     public async Task The_user_chooses_what_speaks()
     {
         using var stand = new StandIn(_folder);
@@ -431,7 +431,7 @@ public sealed class ScreenReaderTests : IDisposable
         Assert.Equal((SpeechThrough.Auto, SoundSystem.Auto), (readers.Through, player.Through));
     }
 
-    [Theory]
+    [LinuxTheory]
     [InlineData(true, false)]
     [InlineData(true, true)]
     [InlineData(false, false)]

@@ -34,7 +34,7 @@ public sealed class DeliveryTests : IDisposable
     public void Dispose() => Directory.Delete(_folder, recursive: true);
 
     /// <summary>One line for each place: where, whether Fenrir is in the terminal, and where a message goes by itself.</summary>
-    [Theory]
+    [LinuxTheory]
     [InlineData(Place.Here, true, NotifyWays.Fenrir)]
     [InlineData(Place.Here, false, NotifyWays.None)]
     [InlineData(Place.Window, true, NotifyWays.Fenrir)]
@@ -78,7 +78,7 @@ public sealed class DeliveryTests : IDisposable
         Assert.Equal(NotifyWays.None, Take());
     });
 
-    [Fact]
+    [LinuxFact]
     public Task A_message_is_heard_once() => With(isHere: true, async (delivery, stand) =>
     {
         await using var app = new TestApp();
@@ -153,7 +153,7 @@ public sealed class DeliveryTests : IDisposable
     });
 
     /// <summary>One Fenrir on the console and one in a terminal, and the user hears one of them.</summary>
-    [Fact]
+    [LinuxFact]
     public async Task The_right_Fenrir_is_told()
     {
         var (console, terminal) = (Path.Combine(_folder, "fenrirscreenreader-12.sock"), Path.Combine(_folder, "fenrirscreenreader-34.sock"));
@@ -179,7 +179,7 @@ public sealed class DeliveryTests : IDisposable
         Assert.Null(second.Next(isWaiting: false));
     }
 
-    [Theory]
+    [LinuxTheory]
     [InlineData(null)]
     [InlineData(Place.Console)]
     [InlineData(Place.Desktop)]
@@ -211,7 +211,7 @@ public sealed class DeliveryTests : IDisposable
         }
     }
 
-    [Fact]
+    [LinuxFact]
     public void The_ways_are_chosen()
     {
         var p = new Preferences();

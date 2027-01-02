@@ -96,7 +96,7 @@ public sealed partial class MacTests : IDisposable
         {
             using var reader = new StreamReader(typeof(Guide).Assembly.GetManifestResourceStream(name)!);
             var all = reader.ReadToEnd();
-            var (mac, linux) = (Guide.ForSystem(all, isMac: true), Guide.ForSystem(all, isMac: false));
+            var (mac, linux) = (SystemText.For(all, isMac: true), SystemText.For(all, isMac: false));
             Assert.DoesNotContain("<!--", mac + linux, StringComparison.Ordinal);
             Assert.DoesNotContain("-->", mac + linux, StringComparison.Ordinal);
             Assert.DoesNotMatch(OnlyMac(), linux);

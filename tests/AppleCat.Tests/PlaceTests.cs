@@ -40,7 +40,7 @@ public sealed class PlaceTests : IDisposable
         Assert.Null(OuterTerminal.OfScreen("cats", _processes));
     }
 
-    [Theory]
+    [LinuxTheory]
     [InlineData(0, 0x8800)]
     [InlineData(255, 0x88ff)]
     [InlineData(256, 0x108800)]
@@ -52,7 +52,7 @@ public sealed class PlaceTests : IDisposable
         Assert.Equal(77u, OuterTerminal.Find($"/dev/pts/{number}", _processes).Window);
     }
 
-    [Fact]
+    [LinuxFact]
     public void What_runs_in_a_terminal_knows_its_window()
     {
         Add(1, "systemd", 0, 0);

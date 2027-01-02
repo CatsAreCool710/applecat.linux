@@ -6,6 +6,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Added
 
+- In the window version, how a list such as that of `/lastlog` is spoken is your choice: how many lines there are and then the lines, only the lines, only how many, or nothing. You also choose from how many lines on a list isn't read out. Both are on the Speech page in Settings, and `/set speech_list` and `/set speech_list_lines`
 - Over SSH, the bell of your terminal rings for mentions and private messages, since sounds would only be heard at the computer that AppleCat runs on. `/set ssh_sounds play` plays them there as before, and `off` is silent
 - AppleCat for the terminal now runs on a Mac too, for those who like the terminal or come over SSH. It is `applecat-cli`, installed with Homebrew, and has nothing to do with the app with windows: its settings, history and passwords are its own. `/guide` explains it
 - Every kind of buffer can have its own sound when you go there. New are a buffer with several channels, a Status window, a buffer of your own without a channel, an encrypted private chat, another split, and another channel in the same buffer. They are off at first, under Buffers and commands in the sound settings, and `/set sound.switched_shared on` turns on the first

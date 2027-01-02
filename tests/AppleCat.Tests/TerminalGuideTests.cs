@@ -55,7 +55,7 @@ public sealed partial class TerminalGuideTests
     {
         var text = string.Join('\n', Guide.Chapters.Select(c => c.Text));
         foreach (var page in new[] { "scripting", "games", "plugins" })
-            Assert.Contains($"({Catalog.Site}terminal/{page}/)", text, StringComparison.Ordinal);
+            Assert.Contains($"({Catalog.Site}{(OperatingSystem.IsMacOS() ? "mac-" : "")}terminal/{page}/)", text, StringComparison.Ordinal);
     }
 
     [Fact]

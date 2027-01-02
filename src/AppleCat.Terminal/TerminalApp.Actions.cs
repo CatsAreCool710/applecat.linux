@@ -393,7 +393,7 @@ internal sealed partial class TerminalApp : IClientActions
         Add("restore", "Restore a backup", "", () => Watch(RestoreAsync()));
         Add("guide", "Guide", "F1", () => Watch(ReadGuideAsync("")));
         Add("whats_new", "What's new in each version", "", () => Watch(ShowTextAsync(string.Join('\n', NewsLines(MorePages.AllNews(_app))))));
-        Add("about", "About AppleCat", "", () => Tell($"AppleCat {ChatApp.Version} for Linux, in the terminal. Free software under the GNU General Public License, version 3 or later. Your data is in {_folder}"));
+        Add("about", "About AppleCat", "", () => Tell($"AppleCat {ChatApp.Version} for {(OperatingSystem.IsMacOS() ? "the Mac" : "Linux")}, in the terminal. Free software under the GNU General Public License, version 3 or later. Your data is in {_folder}"));
         Add("exit", "Quit", "", () => Watch(QuitAsync("")));
     }
 

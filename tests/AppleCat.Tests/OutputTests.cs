@@ -29,7 +29,7 @@ public sealed class OutputTests
 
     private static (SafeFileHandle Master, SafeFileHandle Slave) Pair()
     {
-        var library = NativeLibrary.Load("libc.so.6");
+        var library = NativeLibrary.Load(OperatingSystem.IsMacOS() ? "libSystem.dylib" : "libc.so.6");
         try
         {
             var open = Marshal.GetDelegateForFunctionPointer<OpenPair>(NativeLibrary.GetExport(library, "openpty"));

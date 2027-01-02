@@ -39,11 +39,18 @@ internal static class TerminalOptions
     public static NamedSetting<Preferences> ScreenReader { get; } = WithEffect(Options.OfSystem(
         Section, "screen_reader", "Leaves out what gets in the way of a screen reader. On turns the status bar and the lists of buffers and nicks at the sides off, and off turns the status bar on again. /status, /buffer and /names always say what is in them. The top line stays", "off", "on"));
 
-    public static NamedSetting<Preferences> Front { get; } = Options.OfSystem(
-        "alerts", "detect_front", OperatingSystem.IsMacOS() ? "How AppleCat knows whether its terminal is in front: auto for what the terminal says, or off to take it as in front whenever GNU Screen or tmux shows AppleCat" : "How AppleCat knows whether its terminal is in front: auto for all it can use, terminal or desktop for what that one says, or off to take it as in front whenever GNU Screen or tmux shows AppleCat", OperatingSystem.IsMacOS() ? ["auto", "off"] : ["auto", "terminal", "desktop", "off"]);
+    public static NamedSetting<Preferences> Front { get; } = FrontOf(OperatingSystem.IsMacOS());
 
-    public static NamedSetting<Preferences> Holds { get; } = Options.OfSystem(
-        Section, "hold_lines", "While you are in another window of the desktop, new lines wait and are written when you come back, so that a screen reader in the terminal doesn't read them there" + (OperatingSystem.IsMacOS() ? "" : ". auto is only with Fenrir in the terminal"), OperatingSystem.IsMacOS() ? ["off", "on"] : ["off", "auto", "on"]);
+    public static NamedSetting<Preferences> Holds { get; } = HoldsOf(OperatingSystem.IsMacOS());
+
+    private static NamedSetting<Preferences> FrontOf(bool isMac)
+    {
+        var how = isMac ? "auto for what the terminal says" : "auto for all it can use, terminal or desktop for what that one says";
+        return Options.OfSystem("alerts", "detect_front", $"How AppleCat knows whether its terminal is in front: {how}, or off to take it as in front whenever GNU Screen or tmux shows AppleCat", isMac ? ["auto", "off"] : ["auto", "terminal", "desktop", "off"]);
+    }
+
+    private static NamedSetting<Preferences> HoldsOf(bool isMac) => Options.OfSystem(
+        Section, "hold_lines", "While you are in another window of the desktop, new lines wait and are written when you come back, so that a screen reader in the terminal doesn't read them there" + (isMac ? "" : ". auto is only with Fenrir in the terminal"), isMac ? ["off", "on"] : ["off", "auto", "on"]);
 
     public static NamedSetting<Preferences> StatusBar { get; } = Options.OfSystem(
         Section, "status_bar", "A status bar above the line you type in", "on", "off");
@@ -104,6 +111,9 @@ internal static class TerminalOptions
 
     public static ImmutableArray<NamedSetting<Preferences>> All { get; } =
         [ScreenReader, Layout, StatusBar, StatusParts, TopicBar, TopicParts, ShortBuffers, BufferList, BufferListWidth, NickList, NickListWidth, Mouse, TypingPlace, UsesPager, Pager, Front, Holds, DetachedAway, SshSounds, Colors, Encoding, Background, WideSigns];
+
+    /// <summary>The same as they are on a Mac, for the website.</summary>
+    internal static ImmutableArray<NamedSetting<Preferences>> OfMac() => [.. All.Select(s => s == Front ? FrontOf(isMac: true) : s == Holds ? HoldsOf(isMac: true) : s)];
 
     private static NamedSetting<Preferences> Installed(NamedSetting<Preferences> setting) => setting with
     {

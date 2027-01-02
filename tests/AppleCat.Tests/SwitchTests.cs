@@ -53,9 +53,14 @@ public sealed class SwitchTests : IDisposable
     public async Task A_long_folder_has_a_short_place_for_its_socket()
     {
         var longName = Directory.CreateDirectory(Path.Combine(_folder, new string('ë', 100))).FullName;
-        var cache = Path.Combine(_folder, "cache");
+
+        // The folder for temporary files on a Mac is too long a place for a socket by itself.
+        var cache = OperatingSystem.IsMacOS() ? "/tmp/applecat-" + Guid.NewGuid().ToString("N")[..8] : Path.Combine(_folder, "cache");
+        using var gone = new Gone(cache);
         var paths = SingleInstance.SocketsFor(longName, cache);
-        var shortName = Assert.Single(paths, p => p.StartsWith(cache + "/", StringComparison.Ordinal));
+
+        // There is one more for the path as it was given, where that leads through a link, as all temporary folders do on a Mac.
+        var shortName = paths.First(p => p.StartsWith(cache + "/", StringComparison.Ordinal));
         var alias = Directory.CreateSymbolicLink(Path.Combine(_folder, "short"), longName).FullName;
         Assert.Contains(shortName, SingleInstance.SocketsFor(alias, cache));
         Assert.True(Encoding.UTF8.GetByteCount(shortName) <= 100);
@@ -63,6 +68,18 @@ public sealed class SwitchTests : IDisposable
         _ = first.ListenAsync(AppKind.Desktop, new Called(first));
         using var client = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
         await client.ConnectAsync(new UnixDomainSocketEndPoint(shortName), Cancel).AsTask().WaitAsync(Long, Cancel);
+    }
+
+    /// <summary>Deletes a folder that was made outside of the one for the tests.</summary>
+    private sealed class Gone(string folder) : IDisposable
+    {
+        public void Dispose()
+        {
+            if (Directory.Exists(folder))
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+        }
     }
 
     [Fact]

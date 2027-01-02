@@ -18,6 +18,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # Runs every test. They need Linux, so on Windows they run in WSL, where nothing has to be installed for it.
+# On a Mac, those of what only Linux has are left out.
 # They open no window, make no sound, and use none of the desktop's services.
 set -eu
 cd "$(dirname "$0")/.."
@@ -36,7 +37,7 @@ jobs=${APPLECAT_JOBS:-$(git config --get applecat.jobs || true)}
 quiet="${jobs:+-maxcpucount:$jobs} -p:UseSharedCompilation=false -verbosity:quiet -nologo $system"
 apart="env -u DISPLAY -u WAYLAND_DISPLAY PULSE_SERVER=unix:/nonexistent PIPEWIRE_REMOTE=/nonexistent DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent LC_ALL=C.UTF-8"
 
-if [ "$(uname -s)" = Linux ]; then
+if [ "$(uname -s)" = Linux ] || [ "$(uname -s)" = Darwin ]; then
     # shellcheck disable=SC2086 # Several options.
     dotnet build tests/AppleCat.Tests --configuration Release $quiet
     # shellcheck disable=SC2086 # Several words.

@@ -97,7 +97,7 @@ public sealed class HeardOnceTests : IDisposable
         Assert.False(ScreenReaders.IsFenrirHeard(isOnText: false, isHere: false, Place.Here));
     }
 
-    [Fact]
+    [LinuxFact]
     public Task In_front_the_Fenrir_of_the_terminal_gets_a_message_and_not_that_of_the_console() => With(async (_, seat) =>
     {
         _isText = true;

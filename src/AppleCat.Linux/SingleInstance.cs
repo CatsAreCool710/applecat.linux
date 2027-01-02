@@ -168,8 +168,7 @@ public sealed partial class SingleInstance : IDisposable
                 return null;
             }
 
-            // A Linux pathname socket needs a terminating zero in its 108 bytes.
-            var paths = _sockets.Where(p => Encoding.UTF8.GetByteCount(p) <= 107).ToList();
+            var paths = _sockets.Where(p => Encoding.UTF8.GetByteCount(p) <= LongestSocket).ToList();
             foreach (var path in paths)
             {
                 try
@@ -302,6 +301,9 @@ public sealed partial class SingleInstance : IDisposable
         _end.Dispose();
     }
 
+    /// <summary>The path of a socket needs a zero at its end, in 108 bytes on Linux and 104 on a Mac.</summary>
+    private static readonly int LongestSocket = OperatingSystem.IsMacOS() ? 103 : 107;
+
     private static string Cache => OperatingSystem.IsMacOS() ? MacSystem.Cache : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".cache");
 
     /// <summary>
@@ -317,8 +319,10 @@ public sealed partial class SingleInstance : IDisposable
         string[] names = [NameFor(RealPath(folder)), NameFor(Path.GetFullPath(folder))];
         string?[] places = [Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR"), folder, SessionBus.UsualFolder];
         // A shorter link to the same folder has to find the socket in the cache too. Keep the longer
-        // paths last so we can still reach an earlier version there.
-        var folders = places.Where(Directory.Exists).Append(cache ?? Cache).Where(p => Path.IsPathFullyQualified(p!));
+        // paths last so we can still reach an earlier version there. A Mac has no folder for the session, so the
+        // cache is first there: through a link, the way to the data folder can be too long.
+        cache ??= Cache;
+        var folders = (OperatingSystem.IsMacOS() ? places.Where(Directory.Exists).Prepend(cache) : places.Where(Directory.Exists).Append(cache)).Where(p => Path.IsPathFullyQualified(p!));
         return [.. names.SelectMany(name => folders.Select(p => Path.Combine(p!, name))).Distinct()
             .OrderBy(path => Encoding.UTF8.GetByteCount(path) > 100)];
     }

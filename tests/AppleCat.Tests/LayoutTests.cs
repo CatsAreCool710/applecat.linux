@@ -101,6 +101,9 @@ public sealed class LayoutTests
     public void A_letter_takes_as_many_cells_as_the_terminal_gives_it(string letter, int cells)
     {
         Native.UseUtf8();
+
+        // macOS has this vowel on top of the letter.
+        cells = OperatingSystem.IsMacOS() && letter == "कि" ? 1 : cells;
         Assert.Equal(cells, System.Globalization.StringInfo.ParseCombiningCharacters(letter) is { Length: 1 } ? Paint.Width(letter) : -1);
     }
 

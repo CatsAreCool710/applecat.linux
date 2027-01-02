@@ -260,7 +260,7 @@ public sealed class SystemTests : IDisposable
         try
         {
             Assert.Equal(usual, Start.Read([]).Folder);
-            Assert.EndsWith("/applecat", usual, StringComparison.Ordinal);
+            Assert.EndsWith(OperatingSystem.IsMacOS() ? "/applecat-cli" : "/applecat", usual, StringComparison.Ordinal);
             Assert.Null(Start.Unusual(usual));
             Assert.Equal(beside, Start.Unusual(beside));
 
@@ -396,7 +396,7 @@ public sealed class SystemTests : IDisposable
         Assert.Equal(Link + "|", await File.ReadAllTextAsync(got, TestContext.Current.CancellationToken));
     }
 
-    [Theory]
+    [LinuxTheory]
     [InlineData("DISPLAY=:0", true)]
     [InlineData("WAYLAND_DISPLAY=wayland-0", true)]
     [InlineData("SSH_CONNECTION=1", false)]
@@ -465,7 +465,7 @@ public sealed class SystemTests : IDisposable
     }
 
     /// <summary>What goes to the programs in this terminal, such as Ctrl+C, isn't for those that were only started from here.</summary>
-    [Fact]
+    [LinuxFact]
     public async Task Other_programs_are_apart_from_this_one()
     {
         var file = Path.Combine(_folder, "session");
@@ -633,7 +633,7 @@ public sealed class SystemTests : IDisposable
         }
     });
 
-    [Fact]
+    [LinuxFact]
     public void Notifications_are_looked_for_again() => OneThread.Run(async () =>
     {
         await using var app = new TestApp();

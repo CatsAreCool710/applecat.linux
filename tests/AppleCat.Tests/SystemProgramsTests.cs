@@ -90,11 +90,11 @@ public sealed partial class SystemProgramsTests : IDisposable
         return [.. _names.Where(n => File.Exists(Ran(n))).SelectMany(n => File.ReadAllLines(Ran(n)).Distinct().Select(l => $"{n} {l}"))];
     }
 
-    [Fact]
+    [LinuxFact]
     public async Task Those_of_the_system_are_used() =>
         Assert.Equal(_names.Select(n => n + " system"), await UseAsync($".:bin::{Path.Combine(_folder, "system")}"));
 
-    [Theory]
+    [LinuxTheory]
     [InlineData("/nonexistent")]
     [InlineData("/nonexistent:.::bin:./bin:")]
     public async Task One_that_only_lies_in_the_current_folder_is_not_installed(string path) => Assert.Empty(await UseAsync(path));
