@@ -232,6 +232,7 @@ internal sealed class FormView
     /// <summary>What is typed goes into the field, and what the program puts there is shown.</summary>
     private static void Both(TextField field, Gtk.Editable entry, Func<string> read, Action<string> write)
     {
+        entry.NeverOverwrite();
         entry.OnChanged += (_, _) => field.Value = read();
         field.Changed += () =>
         {
@@ -248,6 +249,7 @@ internal sealed class FormView
         var buffer = view.GetBuffer();
         Write();
         view.Editable = !field.IsReadOnly;
+        view.NeverOverwrite();
         view.AcceptsTab = false;
         view.WrapMode = Gtk.WrapMode.WordChar;
         view.Margin(2);

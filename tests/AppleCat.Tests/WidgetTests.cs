@@ -162,6 +162,19 @@ public sealed class WidgetTests(ITestOutputHelper output)
         Assert.True(loop.Acquire());
         try
         {
+            // What the Insert key turns on goes off again at once.
+            var view = Gtk.TextView.New();
+            view.NeverOverwrite();
+            view.Overwrite = true;
+            Assert.False(view.Overwrite);
+            foreach (var entry in new Gtk.Editable[] { Gtk.Entry.New(), Gtk.PasswordEntry.New() })
+            {
+                var inside = Assert.IsType<Gtk.Text>(entry.GetDelegate());
+                entry.NeverOverwrite();
+                inside.OverwriteMode = true;
+                Assert.False(inside.OverwriteMode);
+            }
+
             await using var test = new TestApp();
             var owner = Gtk.Window.New();
             new Theme(owner.GetDisplay()).Use(test.App.Preferences);

@@ -50,6 +50,7 @@ internal sealed class WriteBox : ITextBox
         View = Gtk.TextView.New().Named("Message");
         View.WrapMode = Gtk.WrapMode.WordChar;
         View.AcceptsTab = false;
+        View.NeverOverwrite();
         View.Margin(4);
         _buffer = View.GetBuffer();
         Writing = new Writing(app, dialogs, this);

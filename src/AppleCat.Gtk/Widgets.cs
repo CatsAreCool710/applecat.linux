@@ -382,6 +382,32 @@ internal static partial class Widgets
         }
     }
 
+    /// <summary>
+    /// The Insert key has each letter typed replace the next one, in all text fields of GTK. Screen readers use that key, and can
+    /// pass it on when it is pressed twice. Nothing tells of it then, so no field here does that.
+    /// </summary>
+    public static void NeverOverwrite(this Gtk.TextView view) => view.OnNew("overwrite", () =>
+    {
+        if (view.Overwrite)
+        {
+            view.Overwrite = false;
+        }
+    });
+
+    public static void NeverOverwrite(this Gtk.Editable entry)
+    {
+        if (entry.GetDelegate() is Gtk.Text text)
+        {
+            text.OnNew("overwrite-mode", () =>
+            {
+                if (text.OverwriteMode)
+                {
+                    text.OverwriteMode = false;
+                }
+            });
+        }
+    }
+
     /// <summary>Calls something when a property is new.</summary>
     public static void OnNew(this GObject.Object about, string property, Action changed) => about.OnNotify += (_, e) =>
     {

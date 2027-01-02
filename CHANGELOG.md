@@ -351,6 +351,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Fixed
 
+- Typing no longer replaces the letters after the cursor once the Insert key reached a text field, such as when a screen reader's Insert is pressed twice
 - The line at the bottom no longer keeps what was said when you went to a buffer, such as that you hadn't joined it yet. It was out of date once you had joined
 - After a reconnect, messages you sent could stay on "sending" and be spoken as if they were in another channel, though they went to the right one
 - In a buffer with several channels, typing says which channel it is in
