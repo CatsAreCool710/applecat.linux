@@ -100,7 +100,7 @@ internal sealed class SmallTerminal(int width, int height)
 
                 break;
             case 'K':
-                _rows[_at.Row] = Empty(width);
+                _rows[_at.Row].AsSpan(numbers is [2] ? 0 : Math.Min(_at.Column, width)).Fill(' ');
                 break;
             case 'r':
                 _region = numbers.Length == 2 ? (numbers[0] - 1, numbers[1] - 1) : (0, height - 1);

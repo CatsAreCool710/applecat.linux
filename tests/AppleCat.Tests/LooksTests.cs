@@ -89,6 +89,23 @@ public sealed class LooksTests
         Assert.Equal(modern ? "UTF-8" : "ASCII", Charset.Of(_ => null, term, false, _ => null).Name);
     }
 
+    [Theory]
+    [InlineData("TERM_PROGRAM", "iTerm.app", true)]
+    [InlineData("TERM_PROGRAM", "Apple_Terminal", false)]
+    [InlineData("STY", "1.x", false)]
+    public void Terminal_of_macOS_is_not_asked_what_it_writes_on_the_screen(string name, string value, bool asks)
+    {
+        var begin = Of("xterm-256color", (name, value)).Begin;
+        Assert.Contains("\e[?2004h", begin, StringComparison.Ordinal);
+        Assert.Equal(asks, begin.Contains("\e[?2004$p", StringComparison.Ordinal));
+
+        // Over SSH, the letter that such a terminal writes is taken away again.
+        var screen = new SmallTerminal(20, 2);
+        screen.Write("#cats> ");
+        screen.Write(begin.Replace("\e[?2004h", "", StringComparison.Ordinal).Replace("\e[?2004$p", "p", StringComparison.Ordinal).Replace("\e[?1004h", "", StringComparison.Ordinal));
+        Assert.Equal("#cats>", screen.Rows[0]);
+    }
+
     [Fact]
     public void Old_terminals_get_nothing_that_they_would_write()
     {

@@ -74,6 +74,9 @@ internal sealed record Abilities
     /// <summary>It says when something is pasted.</summary>
     public bool MarksPastes { get; init; } = true;
 
+    /// <summary>It can be asked about that, and writes nothing for it.</summary>
+    public bool AsksAboutPastes { get; init; } = true;
+
     /// <summary>It says when it comes to the front.</summary>
     public bool TellsFocus { get; init; } = true;
 
@@ -141,6 +144,7 @@ internal sealed record Abilities
             HasLinks = !isOld && inside != Multiplexer.Screen,
             HasTitle = !isOld,
             MarksPastes = !isOld,
+            AsksAboutPastes = inside != Multiplexer.Screen && variable("TERM_PROGRAM") != "Apple_Terminal",
             TellsFocus = !isOld,
             HasMouse = !isOld,
 
@@ -199,9 +203,10 @@ internal sealed record Abilities
 
     /// <summary>Turns on what is needed while AppleCat has the terminal.</summary>
     /// <remarks>
-    /// Not all that seem to know about pasting do, so it is asked as well. GNU Screen takes the question for something else.
+    /// Not all that seem to know about pasting do, so it is asked as well. GNU Screen takes the question for something else. Terminal
+    /// of macOS writes its last letter. Over SSH nobody knows that it is that one, so whatever was written is taken away again.
     /// </remarks>
-    public string Begin => (MarksPastes ? "\e[?2004h" + (Inside == Multiplexer.Screen ? "" : "\e[?2004$p") : "") + (TellsFocus ? "\e[?1004h" : "") + (Worn is { } colors ? Wear(colors) : "");
+    public string Begin => (MarksPastes ? "\e[?2004h" + (AsksAboutPastes ? "\e7\e[?2004$p\e8\e[K" : "") : "") + (TellsFocus ? "\e[?1004h" : "") + (Worn is { } colors ? Wear(colors) : "");
 
     public string End => (Worn is null ? "" : UsualColors) + (TellsFocus ? "\e[?1004l" : "") + (MarksPastes ? "\e[?2004l" : "");
 
