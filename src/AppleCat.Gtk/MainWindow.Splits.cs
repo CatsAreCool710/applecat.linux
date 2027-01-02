@@ -283,7 +283,10 @@ internal sealed partial class MainWindow
         _updateMenus();
         if (_shown is { } open && !isQuiet && Activity.IsAny)
         {
-            Say(_arriving ?? MorePages.SpokenOf(open));
+            _app.Announcer.Arrived(_arriving ?? MorePages.SpokenOf(open));
+
+            // Whoever goes on to another buffer is done with the last answer, as when they type.
+            _answer.Typed();
         }
 
         _arriving = null;
