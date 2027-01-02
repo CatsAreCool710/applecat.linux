@@ -19,6 +19,10 @@ A whole name such as `:heart:` becomes the emoji as you type it. After a message
 
 Ctrl+B is bold, Ctrl+Shift+I italic, Ctrl+U underline and Ctrl+Shift+X strikethrough. The same key again ends the style, and takes it off selected text that has it. Ctrl+O goes back to plain text. Format in the Edit menu also has monospace, reverse and colors.
 
+## Sending a picture
+
+Paste a picture, drop it on the window, or choose it with Upload file (Ctrl+Shift+U). AppleCat asks before it goes, and Enter sends it. Press Tab first to describe it for people who can't see it. The description goes before the link in the message box. With several pictures, each has a field of its own. [Encryption and files](encryption-files) says where files go and what is taken out of pictures.
+
 ## Answering
 
 The context menu of a message has Reply, React, Copy and what else can be done with it. Which of them are there depends on the server. Ctrl+R replies to the selected message, or to the newest one from someone else when none is selected, and Ctrl+E reacts to it. Escape in the message box cancels a reply.

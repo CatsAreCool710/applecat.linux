@@ -1370,13 +1370,63 @@ public sealed partial class ChatActions : IClientActions, IDisposable
         var files = await _window.OpenFilesAsync($"Send a file to {where.Title}");
 
         // Choosing it was the yes to it, but where the rest is encrypted, there is one thing more to know.
-        if (files.Count > 0 && (!where.IsEncrypted || await MaySendAsync(where, NameOf(files))))
+        await SendAllAsync(where, files, isAsked: !Uploads.IsEncryptedChat(where));
+    }
+
+    /// <summary>Asks about files, and for pictures what is in them, and sends them.</summary>
+    /// <param name="isAsked">The user said yes already, so that only pictures need a question.</param>
+    private async Task SendAllAsync(Conversation where, IReadOnlyList<string> files, bool isAsked)
+    {
+        if (files.Count == 0)
+        {
+            return;
+        }
+
+        List<string> pictures = [.. files.Where(f => MimeMapping.MimeUtility.GetMimeMapping(f).StartsWith("image/", StringComparison.Ordinal)).Distinct()];
+        var descriptions = pictures.Count > 0 ? await DescribeAsync(where, NameOf(files), pictures)
+            : isAsked || await MaySendAsync(where, NameOf(files)) ? [] : null;
+        if (descriptions is not null)
         {
             foreach (var file in files)
             {
-                _ = SendAsync(where, file);
+                _ = SendAsync(where, file, descriptions.GetValueOrDefault(file, ""));
             }
         }
+    }
+
+    /// <summary>
+    /// Asks whether pictures may go, and what they show, for people who can't see them. Enter alone sends them
+    /// without that. Null when they may not go.
+    /// </summary>
+    private async Task<Dictionary<string, string>?> DescribeAsync(Conversation where, string what, List<string> pictures)
+    {
+        if (!CanSendTo(where))
+        {
+            return null;
+        }
+
+        var descriptions = new Dictionary<string, string>();
+        return await _window.ShowAsync(own =>
+        {
+            NoteField? question = null;
+            var pages = Pages.Of(pictures.Count == 1 ? "Send picture" : "Send pictures", f =>
+            {
+                question = f.Note(Field.Escape(QuestionOf(where, what)));
+                foreach (var picture in pictures)
+                {
+                    f.Text($"{(pictures.Count == 1 ? "_Description" : "Description of " + Field.Escape(Path.GetFileName(picture)))}, for people who can't see it (optional)", "", d => descriptions[picture] = d);
+                }
+            }, "_Send");
+
+            // The question comes first, and not the field.
+            pages.StartField = question;
+            if (Uploads.IsEncryptedChat(where))
+            {
+                pages.MayAccept = () => own.AgreesAsync($"Send it all the same?\n\n{Uploads.NotEncrypted}.", isRisky: true, yes: "Send");
+            }
+
+            return pages;
+        }) && CanSendTo(where) ? descriptions : null;
     }
 
     private async Task SendLaterAsync()
@@ -1404,12 +1454,9 @@ public sealed partial class ChatActions : IClientActions, IDisposable
         }
 
         List<string> there = [.. files.Where(File.Exists)];
-        if (where is not null && there.Count > 0 && await MaySendAsync(where, NameOf(there)))
+        if (where is not null)
         {
-            foreach (var file in there)
-            {
-                _ = SendAsync(where, file);
-            }
+            await SendAllAsync(where, there, isAsked: false);
         }
     }
 
@@ -1419,12 +1466,12 @@ public sealed partial class ChatActions : IClientActions, IDisposable
     private Task _asksAboutHidden = Task.CompletedTask;
 
     /// <summary>Sends a file. When it has something hidden that can't be taken out, the user decides whether it goes all the same.</summary>
-    private async Task SendAsync(Conversation where, string file)
+    private async Task SendAsync(Conversation where, string file, string description)
     {
         var (name, before) = (Path.GetFileName(file), _app.Uploads.HeldBack);
 
         // Looked at right after it, since another file can be held back next.
-        if (!await _app.Uploads.SendFileAsync(where, file) && _app.Uploads.HeldBack is { Why: { Length: > 0 } why } held
+        if (!await _app.Uploads.SendFileAsync(where, file, description) && _app.Uploads.HeldBack is { Why: { Length: > 0 } why } held
             && !ReferenceEquals(held, before) && held.Where == where && held.Name == name)
         {
             await (_asksAboutHidden = AskAsync(_asksAboutHidden));
@@ -1435,7 +1482,7 @@ public sealed partial class ChatActions : IClientActions, IDisposable
             await before;
             if (await _window.AgreesAsync($"Send {name} as it is?\n\n{char.ToUpperInvariant(why[0])}{why[1..]}.", isRisky: true, yes: "Send"))
             {
-                _ = ReferenceEquals(_app.Uploads.HeldBack, held) ? _app.Uploads.SendHeldBackAsync(where) : _app.Uploads.SendFileAsync(where, file, keepsHidden: true);
+                _ = ReferenceEquals(_app.Uploads.HeldBack, held) ? _app.Uploads.SendHeldBackAsync(where) : _app.Uploads.SendFileAsync(where, file, keepsHidden: true, description: description);
             }
         }
     }
@@ -1446,9 +1493,33 @@ public sealed partial class ChatActions : IClientActions, IDisposable
     public async Task OfferPictureAsync(Conversation? where, byte[] picture)
     {
         ArgumentNullException.ThrowIfNull(picture);
-        if (where is not null && await MaySendAsync(where, $"the picture, {Uploads.Size(picture.Length)},"))
+        const string Name = "picture.png";
+        if (where is null || await DescribeAsync(where, $"the picture, {Uploads.Size(picture.Length)},", [Name]) is not { } descriptions)
         {
-            await _app.Uploads.SendPictureAsync(where, picture, "picture.png");
+            return;
+        }
+
+        if (descriptions.GetValueOrDefault(Name) is not { Length: > 0 } description)
+        {
+            await _app.Uploads.SendPictureAsync(where, picture, Name);
+            return;
+        }
+
+        // The core takes a description only with a file, which nobody else can read here.
+        var folder = Directory.CreateTempSubdirectory("applecat-picture-").FullName;
+        try
+        {
+            var file = Path.Combine(folder, Name);
+            await File.WriteAllBytesAsync(file, picture);
+            await SendAsync(where, file, description);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            _window.Say($"The picture wasn't sent: {e.Message}");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
         }
     }
 
@@ -1470,8 +1541,11 @@ public sealed partial class ChatActions : IClientActions, IDisposable
     }
 
     private async Task<bool> MaySendAsync(Conversation where, string what) =>
-        CanSendTo(where) && await _window.AgreesAsync($"Send {what} to {where.Title} through {_app.Uploads.Place(where.Network)}?\n\nAnyone who has the link can see it.{(Uploads.IsEncryptedChat(where) ? $" {Uploads.NotEncrypted}." : "")}",
-            isRisky: Uploads.IsEncryptedChat(where), yes: "Send") && CanSendTo(where);
+        CanSendTo(where) && await _window.AgreesAsync(QuestionOf(where, what), isRisky: Uploads.IsEncryptedChat(where), yes: "Send") && CanSendTo(where);
+
+    private string QuestionOf(Conversation where, string what) =>
+        $"Send {what} to {where.Title} through {_app.Uploads.Place(where.Network)}?\n\nAnyone who has the link can see it.{(Uploads.IsEncryptedChat(where) ? $" {Uploads.NotEncrypted}." : "")}";
+
     private async Task ChangeNickAsync()
     {
         var network = Shown!.Network;
