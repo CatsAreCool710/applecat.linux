@@ -66,13 +66,16 @@ internal static unsafe partial class Readline
     [
         "rl_clear_screen", "rl_clear_display", "rl_complete", "rl_possible_completions", "rl_insert_completions", "rl_menu_complete", "rl_backward_menu_complete",
         "rl_dump_functions", "rl_dump_variables", "rl_dump_macros",
+
+        // These end the line in ways that only a shell has a use for.
+        "rl_operate_and_get_next", "rl_insert_comment", "rl_vi_eof_maybe",
     ];
 
     private static readonly string[] _allMaps = ["emacs", "emacs-meta", "emacs-ctlx", "vi-insert", "vi-command"];
     private static nint _library;
     private static nint _prompt;
     private static int _columns = 80;
-    private static bool _accepted;
+    private static string? _accepted;
 
     /// <summary>Something went wrong in what a key does. It can't go through Readline.</summary>
     public static event Action<Exception>? Failed;
@@ -103,14 +106,41 @@ internal static unsafe partial class Readline
         }
     }
 
+    private const nuint Searching = 0x80;
+
     internal static bool UsesEscape
     {
         get
         {
-            const nuint Searching = 0x80;
             const nuint Number = 0x400;
-            return *(int*)Global("rl_editing_mode") == 0 || (*(nuint*)Global("rl_readline_state") & (Searching | Number)) != 0;
+            return *(int*)Global("rl_editing_mode") == 0 || IsIn(Searching | Number);
         }
+    }
+
+    private static bool IsIn(nuint states) => (*(nuint*)Global("rl_readline_state") & states) != 0;
+
+    /// <summary>The user is searching what they sent before, and the keys go there.</summary>
+    public static bool IsSearching
+    {
+        get
+        {
+            // The other one is that of vi, which looks for the whole text when Enter is pressed.
+            const nuint AtOnce = 0x100;
+            return IsIn(Searching | AtOnce);
+        }
+    }
+
+    /// <summary>Ends a search, with what was in the line before it. False when there is none.</summary>
+    public static bool EndSearch()
+    {
+        if (!IsSearching)
+        {
+            return false;
+        }
+
+        // Ctrl+G, which always means this there.
+        Take("\a"u8);
+        return true;
     }
 
     public static void Start(string prompt)
@@ -148,7 +178,11 @@ internal static unsafe partial class Readline
             var map = rl_get_keymap_by_name(name);
             foreach (var unwanted in _unwanted)
             {
-                _ = rl_unbind_function_in_map(Global(unwanted), map);
+                // Older versions don't have all of them.
+                if (NativeLibrary.TryGetExport(_library, unwanted, out var function))
+                {
+                    _ = rl_unbind_function_in_map(function, map);
+                }
             }
 
             // Older versions don't know these by themselves.
@@ -308,12 +342,19 @@ internal static unsafe partial class Readline
         while (_bytes.Count > 0)
         {
             rl_callback_read_char();
-            if (_accepted)
+            if (_accepted is { } text)
             {
                 // Readline consults the locale again as it starts the next line, after Accepted.
-                _accepted = false;
+                _accepted = null;
                 Native.UseUtf8();
                 TakeUtf8();
+
+                // A key of ~/.inputrc ended the line. That is Enter here, and nothing of the text may get lost.
+                if (_keys.TryGetValue("\r", out var enter))
+                {
+                    Put(text);
+                    Try(enter);
+                }
             }
         }
 
@@ -333,12 +374,18 @@ internal static unsafe partial class Readline
     /// <summary>Puts another text in the line. Undo doesn't bring the old one back.</summary>
     public static void Put(string text, int? caret = null)
     {
+        // Otherwise the next letters would go on with the search, and put something else there.
+        EndSearch();
         rl_replace_line(text.Replace("\0", "", StringComparison.Ordinal), 1);
         *(int*)Global("rl_point") = Encoding.UTF8.GetByteCount(text.AsSpan(0, Math.Clamp(caret ?? text.Length, 0, text.Length)));
     }
 
     /// <summary>Types a text where the cursor is.</summary>
-    public static void Insert(string text) => _ = rl_insert_text(text);
+    public static void Insert(string text)
+    {
+        EndSearch();
+        _ = rl_insert_text(text);
+    }
 
     /// <summary>Shows what changed.</summary>
     public static void Draw() => Native.Write(1, _line.Show(Prompt(), Text, Caret, _columns, Abilities.Now));
@@ -432,8 +479,8 @@ internal static unsafe partial class Readline
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static void Accepted(byte* line)
     {
+        _accepted = Marshal.PtrToStringUTF8((nint)line) ?? "";
         NativeMemory.Free(line);
-        _accepted = true;
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]

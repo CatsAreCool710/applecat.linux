@@ -92,7 +92,7 @@ internal sealed partial class TerminalApp
 
         if (!_questions.IsAsking && Readline.Text != before)
         {
-            if (kind == KeyKind.Typing || key is [(byte)' '])
+            if (!Readline.IsSearching && (kind == KeyKind.Typing || key is [(byte)' ']))
             {
                 FinishEmoji();
             }
@@ -215,6 +215,8 @@ internal sealed partial class TerminalApp
 
     private void Accept()
     {
+        // A key of ~/.inputrc can type something and end the line at once.
+        _questions.Took([]);
         if (_questions.IsAsking)
         {
             _questions.Accept();

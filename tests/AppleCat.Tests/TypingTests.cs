@@ -247,6 +247,69 @@ public sealed class TypingTests
     });
 
     [Fact]
+    public Task What_is_put_in_the_line_ends_a_search() => WithReadline(() => CheckSearch(isVi: false));
+
+    [Fact]
+    public Task What_is_put_in_the_line_ends_a_search_in_vi() => WithReadline(() => CheckSearch(isVi: true), "set editing-mode vi");
+
+    private static void CheckSearch(bool isVi)
+    {
+        Readline.SetHistory(["hello old message"]);
+        Readline.Put("mine");
+        void Search()
+        {
+            Readline.Take(isVi ? "\e"u8 : "\u0012"u8);
+            Readline.Take(isVi ? "/"u8 : "h"u8);
+            Readline.Take("e"u8);
+            Assert.True(Readline.IsSearching);
+        }
+
+        Search();
+        Assert.True(Readline.EndSearch());
+        Assert.False(Readline.EndSearch());
+        Assert.Equal("mine", Readline.Text);
+
+        Search();
+        Readline.Put("");
+        Assert.False(Readline.IsSearching);
+        Readline.Take(isVi ? "il"u8 : "l"u8);
+        Assert.Equal("l", Readline.Text);
+    }
+
+    private const string F12IsEnter = "\"\\e[24~\": accept-line";
+
+    [Fact]
+    public Task No_key_throws_a_message_away() => WithReadline(() => CheckEnd(isVi: false), F12IsEnter);
+
+    [Fact]
+    public Task No_key_throws_a_message_away_in_vi() => WithReadline(() => CheckEnd(isVi: true), "set editing-mode vi\n" + F12IsEnter);
+
+    private static void CheckEnd(bool isVi)
+    {
+        // These mean something only in a shell. Alt+# and Ctrl+D end the line there, and so does Ctrl+O.
+        var sent = new List<string>();
+        Readline.Bind("\r", () =>
+        {
+            sent.Add(Readline.Text);
+            Readline.Put("");
+        });
+        Readline.Put("my long message");
+        string[] keys = isVi ? ["\u0004", "\e", "#", "\u0004", "a"] : ["\u000f", "\e#"];
+        foreach (var key in keys)
+        {
+            Readline.Take(Encoding.UTF8.GetBytes(key));
+        }
+
+        Assert.Equal("my long message", Readline.Text);
+        Assert.Empty(sent);
+
+        // One that the user gave this is another Enter.
+        Readline.Take("\e[24~"u8);
+        Assert.Equal(["my long message"], sent);
+        Assert.Equal("", Readline.Text);
+    }
+
+    [Fact]
     public Task Escape_is_a_key_in_vi() => WithReadline(() => Assert.True(Readline.UsesEscape), "set editing-mode vi");
 
     [Fact]

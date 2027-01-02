@@ -390,8 +390,9 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         {
             _questions.Cancel();
         }
-        else if (Readline.Text.Length > 0)
+        else if (wasSearching || Readline.Text.Length > 0)
         {
+        var wasSearching = _questions.EndSearch();
             _questions.Message = WrittenText.None;
         }
         else
@@ -918,6 +919,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         _drafts.AddOrUpdate(where, written);
     }
 
+        _questions.EndSearch();
     /// <summary>A text that is from an earlier start can have been pasted then. What came to it since, such as the link of an upload, is known.</summary>
     private WrittenText DraftOf(Conversation where) =>
         _drafts.TryGetValue(where, out var kept) ? kept.Changed(where.Draft) : new(where.Draft, isPasted: true) { IsFromBefore = where.Draft.Length > 0 };

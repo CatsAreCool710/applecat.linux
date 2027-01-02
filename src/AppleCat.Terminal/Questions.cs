@@ -150,6 +150,7 @@ internal sealed class Questions(Display display, Action<string> say, Func<string
     public void Paste(string text)
     {
         // Several lines of a message stay several, and are sent when the user presses Enter.
+        EndSearch();
         var at = Readline.Caret;
         Readline.Insert(IsAsking ? text.ReplaceLineEndings(" ").Trim() : text);
         _line.Paste(Readline.Text, at);
@@ -158,6 +159,18 @@ internal sealed class Questions(Display display, Action<string> say, Func<string
 
     /// <summary>To be called after a key did something to the line.</summary>
     public void Took(byte[] key) => _line.Take(Readline.Text, key is [>= 0x20 and not 0x7F, ..] ? Encoding.UTF8.GetString(key) : "");
+
+    /// <summary>Ends a search in what was sent before, and gives whether there was one. What was in the line before it is there again.</summary>
+    public bool EndSearch()
+    {
+        if (!Readline.EndSearch())
+        {
+            return false;
+        }
+
+        Took([]);
+        return true;
+    }
 
     /// <summary>To be called after AppleCat itself changed the line.</summary>
     public void Follow()
@@ -200,6 +213,7 @@ internal sealed class Questions(Display display, Action<string> say, Func<string
             return null;
         }
 
+        EndSearch();
         _before = (_line.Now, Readline.Caret);
         try
         {
