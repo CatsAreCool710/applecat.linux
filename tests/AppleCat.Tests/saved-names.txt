@@ -280,6 +280,7 @@ key reply
 key restore
 key reverse
 key saved_history
+key say_formatting
 key scheduled
 key scripts
 key search

@@ -723,6 +723,15 @@ public sealed class Writing(ChatApp app, IDialogs dialogs, ITextBox box)
         app.Announcer.Answer(isOff ? name + " off" : name);
     }
 
+    /// <summary>Says how the next letter will look, also just after a code that begins or ends something.</summary>
+    public void SayFormatting()
+    {
+        const char Letter = '\ufffc';
+        var said = Wording.DescribeFormatting(box.Text[..box.Caret] + Letter);
+        var style = said[(said.LastIndexOf(Letter) + 1)..].Trim();
+        app.Announcer.Answer(style.Length == 0 ? "Plain text" : style);
+    }
+
     /// <summary>How text looks that is typed at the caret, or how all of what is selected looks.</summary>
     public TextStyle StyleNow
     {

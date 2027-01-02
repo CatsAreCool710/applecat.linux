@@ -470,6 +470,8 @@ internal sealed partial class MainWindow
         FocusBox();
     }
 
+    public void SayFormatting() => _box.Writing.SayFormatting();
+
     /// <summary>Files and pictures that were copied are sent. Text is for the message box itself.</summary>
     private bool Paste()
     {

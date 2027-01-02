@@ -46,6 +46,7 @@ Each message is one item, read in one go: who, what, and whatever else you chose
 - **Ctrl+1 to Ctrl+0** read the last ten messages, the newest first. Press twice to copy one, and three times to copy its link.
 - **Alt+Up and Alt+Down** go through the messages one by one and read them.
 - **F12** says the last thing again. **Shift+F12** goes back: each press says what came before that.
+- **Say formatting at the caret**, in Format in the Edit menu, says how the next letter you type will look, such as bold or a color. You can give it a shortcut in Settings.
 - **Ctrl+I** says where you are, how you are connected and what is unread.
 - **Alt+1 to Alt+0** open the first ten buffers. Alt+Shift+1 to Alt+Shift+0 open the next ten. For the others use Go to buffer or type the number, as in `/21`.
 

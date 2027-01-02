@@ -126,6 +126,9 @@ public interface IChatWindow : IDialogs
     /// <summary>Puts the character for bold and the like around what is selected, or at the cursor.</summary>
     void Format(char code, string name, string value = "");
 
+    /// <summary>Says how the next letter in the message box will look, which <see cref="Writing.SayFormatting"/> does.</summary>
+    void SayFormatting();
+
     void ShowMessageMenu();
 
     /// <summary>Whether a conversation can have a window of its own beside this one.</summary>
@@ -205,7 +208,7 @@ public sealed partial class ChatActions : IClientActions, IDisposable
     private static readonly (string Title, string[] Ids)[] MenuBar =
     [
         ("Apple_Cat", ["networks", "network_settings", "connect", "reconnect", "disconnect", "log_in", "bouncer", "", "change_nick", "own_profile", "away", "register", "", "settings", "", "close_window", "exit"]),
-        ("E_dit", ["undo", "redo", "", "cut", "copy_text", "copy_link", "paste", "select_all", "", "send", "", "search", "find_older", "find_newer", "", "view_message", "read_as_text", "show_picture", "bookmark", "", "emoji", "bold", "italic", "underline", "strikethrough", "monospace", "reverse", "color", "plain"]),
+        ("E_dit", ["undo", "redo", "", "cut", "copy_text", "copy_link", "paste", "select_all", "", "send", "", "search", "find_older", "find_newer", "", "view_message", "read_as_text", "show_picture", "bookmark", "", "emoji", "say_formatting", "bold", "italic", "underline", "strikethrough", "monospace", "reverse", "color", "plain"]),
         ("_View", ["full_screen", "own_window", "split_beside", "split_below", "next_split", "previous_split", "swap_splits", "split_grid", "close_split", "", "conversation_list", "unread_only", "nick_list", "fit_lists", "topic_bar", "status_bar", "always_on_top", "", "zoom_in", "zoom_out", "default_zoom"]),
         (BufferMenuTitle, BufferIds),
         ("_Go", ["go_to", "next", "previous", "next_network", "previous_network", "last_window", "last_query", "next_channel", "status_window", "activity", "previous_activity", "", "first_unread", "mentions_window", "links_window", "bookmarks", "", "messages", "next_area", "previous_area"]),
@@ -963,6 +966,7 @@ public sealed partial class ChatActions : IClientActions, IDisposable
         Add("read_as_text", "Read as te_xt", "Ctrl+Shift+Y", ReadAsText, HasShown);
         Add("show_picture", "Show pictu_re", "", () => _ = ShowPictureAsync(Message!), () => Message is { } line && PicturePages.Has(line));
         Add("bookmark", "Book_mark message", "", () => AddBookmark(Message!), HasMessage);
+        Add("say_formatting", "Say formatting at the _caret", "", _window.SayFormatting, HasShown, group: FormatMenu);
         Add("bold", "_Bold", "Ctrl+B", () => _window.Format('\u0002', "Bold"), HasShown, group: FormatMenu);
         Add("italic", "_Italic", "Ctrl+Shift+I", () => _window.Format('\u001d', "Italic"), HasShown, group: FormatMenu);
         Add("underline", "Underli_ne", "Ctrl+U", () => _window.Format('\u001f', "Underline"), HasShown, group: FormatMenu);

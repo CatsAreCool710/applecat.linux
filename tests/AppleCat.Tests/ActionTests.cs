@@ -111,6 +111,8 @@ internal sealed class TestWindow(ChatApp app) : Answers, IChatWindow
 
     public void Format(char code, string name, string value = "") => Did.Add("format " + name + value);
 
+    public void SayFormatting() => Did.Add("say formatting");
+
     public void ShowMessageMenu() => Did.Add("menu");
 
     public void ShowText(string title, string text, bool startsAtEnd = false, IReadOnlyList<AppleCat.Irc.Text.TextSpan>? parts = null)
