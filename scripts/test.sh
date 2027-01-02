@@ -35,7 +35,7 @@ fi
 export MSBUILDDISABLENODEREUSE=1
 jobs=${APPLECAT_JOBS:-$(git config --get applecat.jobs || true)}
 quiet="${jobs:+-maxcpucount:$jobs} -p:UseSharedCompilation=false -verbosity:quiet -nologo $system"
-apart="env -u DISPLAY -u WAYLAND_DISPLAY PULSE_SERVER=unix:/nonexistent PIPEWIRE_REMOTE=/nonexistent DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent LC_ALL=C.UTF-8"
+apart="env -u DISPLAY -u WAYLAND_DISPLAY -u SSH_CONNECTION -u SSH_CLIENT -u SSH_TTY PULSE_SERVER=unix:/nonexistent PIPEWIRE_REMOTE=/nonexistent DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent LC_ALL=C.UTF-8"
 
 if [ "$(uname -s)" = Linux ] || [ "$(uname -s)" = Darwin ]; then
     # shellcheck disable=SC2086 # Several options.
