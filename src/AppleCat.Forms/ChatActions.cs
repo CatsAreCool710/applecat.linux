@@ -207,13 +207,13 @@ public sealed partial class ChatActions : IClientActions, IDisposable
 
     private static readonly (string Title, string[] Ids)[] MenuBar =
     [
-        ("Apple_Cat", ["networks", "network_settings", "connect", "reconnect", "disconnect", "log_in", "bouncer", "", "change_nick", "own_profile", "away", "register", "", "settings", "", "close_window", "exit"]),
+        ("Apple_Cat", ["networks", "network_settings", "connect", "reconnect", "disconnect", "log_in", "bouncer", "", "change_nick", "real_name", "own_profile", "away", "register", "", "settings", "", "close_window", "exit"]),
         ("E_dit", ["undo", "redo", "", "cut", "copy_text", "copy_link", "paste", "select_all", "", "send", "", "search", "find_older", "find_newer", "", "view_message", "read_as_text", "show_picture", "bookmark", "", "emoji", "say_formatting", "bold", "italic", "underline", "strikethrough", "monospace", "reverse", "color", "plain"]),
         ("_View", ["full_screen", "own_window", "split_beside", "split_below", "next_split", "previous_split", "swap_splits", "split_grid", "close_split", "", "conversation_list", "unread_only", "nick_list", "fit_lists", "topic_bar", "status_bar", "always_on_top", "", "zoom_in", "zoom_out", "default_zoom"]),
         (BufferMenuTitle, BufferIds),
         ("_Go", ["go_to", "next", "previous", "next_network", "previous_network", "last_window", "last_query", "next_channel", "status_window", "activity", "previous_activity", "", "first_unread", "mentions_window", "links_window", "bookmarks", "", "messages", "next_area", "previous_area"]),
         ("_Speech", ["speech", "speech_background", "do_not_disturb", "", "repeat", "earlier_speech", "status", "lag"]),
-        (ToolsMenu, ["files", "scripts", "ignored", "message_requests", "timers", "scheduled", "saved_history", "import_logs", "operator", "capabilities", "raw", "", "backup", "restore"]),
+        (ToolsMenu, ["files", "scripts", "ignored", "message_requests", "spam_caught", "timers", "scheduled", "saved_history", "import_logs", "operator", "capabilities", "raw", "", "backup", "restore"]),
         (ExtrasMenu, []),
         ("_Help", ["help", "commands", "shortcuts", "setup", "", "update", "whats_new", "about"]),
     ];
@@ -949,6 +949,7 @@ public sealed partial class ChatActions : IClientActions, IDisposable
         Add("disconnect", "_Disconnect", "", () => _ = Shown!.Network.DisconnectAsync(), () => Shown is not null && Shown.Network.State != ConnectionState.Disconnected);
         Add("reconnect", "_Reconnect", "", () => Command("reconnect"), IsConnected);
         Add("change_nick", "Change nic_k…", "", () => _ = ChangeNickAsync(), IsConnected);
+        Add("real_name", "Real na_me and modes…", "", () => _ = ChangeRealNameAsync(Shown!.Network), IsConnected);
         Add("own_profile", "Your _profile…", "", () => _ = ChangeProfileAsync(Shown!.Network), () => Shown?.Network.Profiles.IsOffered == true);
         Add("away", "_Away", "", () => Command("away"), IsConnected, () => Shown?.Network.IsAway == true);
         Add("register", "Re_gister account…", "", () => _ = AccountPages.RegisterAsync(_window, Shown!.Network), () => Shown?.Network is { IsConnected: true, Account: null });
@@ -1017,6 +1018,7 @@ public sealed partial class ChatActions : IClientActions, IDisposable
         Add("send_file", "Upload _file…", "Ctrl+Shift+U", () => _ = SendFileAsync(), () => Shown?.Network.CanSendFiles == true);
         Add("send_later", "Send later…", "", () => _ = SendLaterAsync(), () => Shown is { IsTalk: true, Kind: not ConversationKind.Direct });
         Add("channel_modes", "Ch_annel tools…", "Ctrl+Shift+M", () => ChannelPages.Open(_window, Shown!), () => IsChannel() && Shown!.IsIn);
+        Add("rejoin", "Rejoin", "", () => _ = RejoinAsync(Shown!), () => IsChannel() && IsConnected());
         Add("whois", "W_hois", "", () => _ = Shown!.Network.WhoisAsync(Shown.Nick), () => Shown is { IsPrivate: true, Network.IsConnected: true });
         Add("send_to_person", "DCC _send…", "", () => _ = FilePages.SendAsync(_window, Shown!.Network, Shown.Nick), () => Shown is { IsPrivate: true, Network.IsConnected: true }, group: DirectMenu);
         Add("direct_chat", "DCC _chat", "", () => Command("dcc", "chat " + Shown!.Nick),
@@ -1077,6 +1079,7 @@ public sealed partial class ChatActions : IClientActions, IDisposable
         Add("scripts", "_Scripts and plugins…", "", () => ExtensionPages.Open(_window, _app, _window.ShowSettingsAsync, OpenFromPage));
         Add("ignored", "I_gnored, friends, relay bots and nick colors…", "", () => PeoplePages.Open(_window, Shown!.Network), HasShown);
         Add("message_requests", "Message re_quests…", "", () => Command("requests"), HasShown);
+        Add("spam_caught", "Caught s_pam…", "", () => SpamPages.Open(_window, _app));
         Add("timers", "_Timers…", "", () => TimerPages.Open(_window, _app, Shown!), HasShown);
         Add("scheduled", "Sche_duled messages…", "", () => LaterPages.Open(_window, _app));
         Add("saved_history", "Closed buffers and _history…", "", () => HistoryPages.Open(_window, _app));
@@ -1849,6 +1852,33 @@ public sealed partial class ChatActions : IClientActions, IDisposable
     }
 
     /// <summary>What everyone on a network can see about the user.</summary>
+    /// <summary>Leaves a channel and joins it again, or only joins it after a part or kick.</summary>
+    private Task RejoinAsync(Conversation channel) =>
+        channel.IsIn ? Commands.RunOwnAsync(_app, channel, "cycle", "") : _app.JoinAsync(channel.Network, channel.Name);
+
+    /// <summary>What the network's settings have for connecting, for the connection that is there now.</summary>
+    private async Task ChangeRealNameAsync(ChatNetwork network)
+    {
+        // A channel that we are in knows what it is now, if it was changed since connecting.
+        var before = network.Conversations.Select(c => c.FindPerson(network.Nick)?.Member.User.RealName).FirstOrDefault(n => !string.IsNullOrEmpty(n)) ?? network.Config.RealName;
+        TextField name = new("_Real name", before) { Purpose = TextPurpose.Name };
+        TextField modes = new("_Change your modes, such as +i or -w", "") { WhyNot = t => t.Length == 0 || t[0] is '+' or '-' ? null : "Start with + to turn modes on, or - to turn them off" };
+        if (!await _window.AskFieldsAsync($"Real name and modes on {network.Title}",
+            $"This is for as long as you are connected. The network's settings have what it starts with. Not every server lets you change your real name.\n\n{network.OwnModeText}.", name, modes))
+        {
+            return;
+        }
+
+        var isNew = name.Trimmed.Length > 0 && name.Trimmed != before.Trim();
+        var isSent = (!isNew || await Commands.RunOwnAsync(_app, network.Server, "setname", name.Trimmed))
+            && (modes.Trimmed.Length == 0 || await Commands.RunOwnAsync(_app, network.Server, "umode", modes.Trimmed));
+        if (isSent && (isNew || modes.Trimmed.Length == 0))
+        {
+            // The server tells about modes.
+            _window.Say(isNew ? "Real name sent" : "Nothing changed");
+        }
+    }
+
     private async Task ChangeProfileAsync(ChatNetwork network)
     {
         string[] labels = ["_Display name", "_Pronouns", "_Status", "_About you", "_Homepage", "Nick _color, such as 33AA55", "Address of a pic_ture"];
@@ -2506,6 +2536,7 @@ public sealed partial class ChatActions : IClientActions, IDisposable
         else if (c is { Kind: ConversationKind.Channel, IsIn: true })
         {
             menu.Add(new("Ch_annel tools…", () => ChannelPages.Open(_window, c)));
+            menu.Add(new("Rejoin", () => _ = RejoinAsync(c)));
         }
         else if (c.IsPrivate)
         {

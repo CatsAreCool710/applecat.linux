@@ -271,9 +271,11 @@ key protected
 key raw
 key react
 key read_as_text
+key real_name
 key reconnect
 key redo
 key register
+key rejoin
 key reopen
 key repeat
 key reply
@@ -294,6 +296,7 @@ key setup
 key shortcuts
 key show_picture
 key sounds_here
+key spam_caught
 key speech
 key speech_background
 key speech_here
