@@ -78,11 +78,15 @@ internal sealed partial class TerminalApp
 
     internal sealed class Notes
     {
+        /// <summary>Messages that were only written once more, for a screen reader that has nothing else to read, and where each is.</summary>
+        private readonly List<(List<IReadOnlyList<ChatLine>> In, IReadOnlyList<ChatLine> Note)> _again = [];
+
         private sealed record Wrapped(LineLayout Layout, int Width, int Count, List<string> Rows);
 
         private readonly ConditionalWeakTable<List<IReadOnlyList<ChatLine>>, Wrapped> _wrapped = [];
 
-        public List<string> Rows(ChatLine? line, LineLayout layout, ServerRules rules, int width)
+        /// <param name="rowsOf">Lays out a message that is written again.</param>
+        public List<string> Rows(ChatLine? line, LineLayout layout, ServerRules rules, int width, Func<ChatLine, List<string>>? rowsOf = null)
         {
             var notes = Of(line);
             if (notes.Count == 0)
@@ -92,14 +96,34 @@ internal sealed partial class TerminalApp
 
             if (!_wrapped.TryGetValue(notes, out var saved) || saved.Layout != layout || saved.Width != width || saved.Count != notes.Count)
             {
-                saved = new(layout, width, notes.Count, [.. notes.SelectMany(n => n).SelectMany(n => layout.Rows(n, rules, width))]);
+                saved = new(layout, width, notes.Count, [.. notes.SelectMany(n => n).SelectMany(n => rowsOf is not null && _again.Exists(a => a.Note[0] == n) ? rowsOf(n) : layout.Rows(n, rules, width))]);
                 _wrapped.AddOrUpdate(notes, saved);
             }
 
             return saved.Rows;
         }
 
-        public void Add(Pane pane, IReadOnlyList<ChatLine> lines, bool isAnswer, Func<int> height)
+        /// <summary>Writes a message again below the others, where it is new on the screen.</summary>
+        public void AddAgain(Pane pane, ChatLine line, Func<int> height)
+        {
+            IReadOnlyList<ChatLine> note = [line];
+            _again.Add((Add(pane, note, isAnswer: true, height), note));
+        }
+
+        /// <summary>Takes those away, when nobody is there any more to whom it would look as if something else came.</summary>
+        public void ForgetAgain()
+        {
+            foreach (var (there, note) in _again)
+            {
+                there.Remove(note);
+                _wrapped.Remove(there);
+            }
+
+            _again.Clear();
+        }
+
+        /// <returns>Where it is now.</returns>
+        public List<IReadOnlyList<ChatLine>> Add(Pane pane, IReadOnlyList<ChatLine> lines, bool isAnswer, Func<int> height)
         {
             var all = pane.Shown?.Lines.LastOrDefault() is { } line ? After.GetOrCreateValue(line) : First;
             if (all.Count >= 1000)
@@ -112,6 +136,7 @@ internal sealed partial class TerminalApp
             var first = isAnswer ? height() : 0;
             all.Add(lines);
             AfterNote(pane, isAnswer, first, isAnswer ? height() - first : 0);
+            return all;
         }
 
         public List<IReadOnlyList<ChatLine>> First { get; } = [];
@@ -164,10 +189,9 @@ internal sealed partial class TerminalApp
             return;
         }
 
-        var notes = _notes.GetOrCreateValue(where);
         var pane = _splits.Active;
         var wasAbove = pane.Top is not null;
-        notes.Add(pane, LinesFor(text), isAnswer, () => BlockOf(where, where.Lines.Count - 1, WidthOf(pane)).Count);
+        _notes.GetOrCreateValue(where).Add(pane, LinesFor(text), isAnswer, () => HeightOfLast(pane, where));
         if (!isAnswer)
         {
             Arrived(pane, urgent ? text : "");
@@ -175,6 +199,47 @@ internal sealed partial class TerminalApp
         else if (wasAbove && pane.Top is null)
         {
             _app.LookedAgain();
+        }
+    }
+
+    private string _toldInPlace = "";
+
+    private int HeightOfLast(Pane pane, Conversation where) => BlockOf(where, where.Lines.Count - 1, WidthOf(pane)).Count;
+
+    /// <summary>A message that the user went to, as the plain layout writes it. Nothing else moves, so that only this is read.</summary>
+    private void NoteAgain(ChatLine line)
+    {
+        var (pane, where) = (_splits.Active, _shown!);
+        var wasAbove = pane.Top is not null;
+        _notes.GetOrCreateValue(where).AddAgain(pane, line, () => HeightOfLast(pane, where));
+        if (wasAbove && pane.Top is null)
+        {
+            _app.LookedAgain();
+        }
+    }
+
+    /// <summary>Tells something without going away from where the user reads back: in the row below the messages.</summary>
+    private async Task TellInPlaceAsync(Pane pane, string text)
+    {
+        _toldInPlace = text;
+        if (pane.Notice == text && _readers.IsThere)
+        {
+            // It is there already, so nobody would read it again.
+            SpeakRead(text);
+            return;
+        }
+
+        if (pane.Notice.Length > 0 && !_readers.IsThere)
+        {
+            // Some compare the screen with how it was, and say only the letters that differ (see PutChoice).
+            pane.Notice = " ";
+            await Task.Delay(TimeSpan.FromMilliseconds(100));
+        }
+
+        if (pane.Top is not null)
+        {
+            pane.Notice = text;
+            Speak(text, interrupts: true);
         }
     }
 
@@ -206,10 +271,9 @@ internal sealed partial class TerminalApp
     {
         // When Current changes, the core looks before the terminal has changed panes.
         bool Above(Conversation where) => splits().All.Any(p => p.Shown == where && p.Top is not null);
+        bool IsRead(Conversation where) => reading() is { } line && where.Lines.Contains(line);
         app.IsEndShown = () => hasRoom?.Invoke() != false && (!full() || !Above(status.ViewOf(app.Current)));
-        app.IsBeingReadAbove = where => full()
-            ? Above(status.ViewOf(where))
-            : reading() is { } line && where.Lines.Contains(line);
+        app.IsBeingReadAbove = where => IsRead(where) || (full() && Above(status.ViewOf(where)));
     }
 
     // ---- What is where.
@@ -447,20 +511,41 @@ internal sealed partial class TerminalApp
     private async Task ScrollPageAsync(int step)
     {
         var (pane, where) = (_splits.Active, _shown!);
+        var wasAbove = pane.Top is not null;
         var page = pane.Rows - Math.Max(1, pane.HintRows);
         var rows = Math.Max(1, _app.Preferences.ScrollsHalfPages ? Math.Min(page, pane.Rows / 2) : page) * step;
         if (Scroll(pane, rows) || step > 0)
         {
+            if (pane.Notice == _toldInPlace)
+            {
+                // It was about where the user was.
+                pane.Notice = "";
+            }
+
             return;
         }
 
-        if (where != _status.Window && await Commands.LoadOlderAsync(_app, TalkOf(where), says: false) > 0 && _shown == where)
+        var loaded = where == _status.Window ? 0 : await Commands.LoadOlderAsync(_app, TalkOf(where), says: false);
+        if (_shown != where)
+        {
+            return;
+        }
+
+        if (loaded > 0)
         {
             Scroll(pane, rows);
+            return;
         }
-        else if (_shown == where)
+
+        var problem = loaded < 0 ? "Older messages can't be read" : "No older messages";
+        if (wasAbove && pane.Top is not null)
         {
-            SpeakOnly("No older messages");
+            await TellInPlaceAsync(pane, problem);
+        }
+        else
+        {
+            // All of it is on the screen, and there is room below it.
+            Tell(problem);
         }
     }
 
@@ -863,16 +948,15 @@ internal sealed partial class TerminalApp
     private List<string> BlockOf(Conversation where, int at, int width)
     {
         var line = at < 0 ? null : where.Lines[at];
-        List<string> rows = line is null ? []
-            : _layout.Rows(line, (_status.NetworkOf(line) ?? ChatApp.HomeOf(where, line).Network).Rules, width, where == _status.Window ? _status.OriginOf(line) : "", _status.NetworkOf(line) ?? ChatApp.HomeOf(where, line).Network);
-        if (line is not null && _marksReading && line == _reading && where == _shown)
+        var rows = line is null ? [] : RowsOf(where, line, width);
+        if (line is not null && _marksReading && line == _reading && where == _shown && !ReadsOnlyScreen)
         {
             rows = [.. rows.Select(r => Frame.Marked(r, width))];
         }
 
         if (_notes.TryGetValue(where, out var notes))
         {
-            rows.AddRange(notes.Rows(line, _layout, where.Network.Rules, width));
+            rows.AddRange(notes.Rows(line, _layout, where.Network.Rules, width, again => RowsOf(where, again, width)));
         }
 
         return rows;

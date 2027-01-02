@@ -108,6 +108,18 @@ Your terminal says whether it is in front. If it doesn't, or GNU Screen keeps th
 
 ## Reading messages
 
+The keys below go to a message that is there already, so your screen reader doesn't find it by itself.
+
+<!-- linux -->
+- **Fenrir, Orca and Cthulhu** get its text from AppleCat, and the message is marked on the screen.
+- **Any other screen reader** reads only what is new on the screen. So with an older Orca, `/set speech_through none` or `/set screen_reader on`, AppleCat writes the whole message once more below the others. The line you type in stays as it is, and these copies go away when you open another buffer.
+- **Over SSH,** AppleCat can't tell whether you have a screen reader at your computer, and always writes it again, unless Fenrir runs in the same terminal there.
+<!-- /linux -->
+
+<!-- mac
+VoiceOver reads only what is new on the screen. So while it runs, or when `screen_reader` is on, AppleCat writes the whole message once more below the others. The line you type in stays as it is, and these copies go away when you open another buffer. Over SSH, AppleCat can't tell whether you have a screen reader at your computer, and always writes it again.
+-->
+
 `/view` shows the last message. Below the text it tells you which words are bold, struck out or colored. `/view 3` does the same for the third message back.
 
 While you read back in the layout with windows, the screen keeps your place. A count tells you when new messages arrive, then at most once every ten seconds as more come. You still get mentions and private messages in full. Alt+S tells you if there is more below. Press Ctrl+End to catch up, or Page down to read on through a long answer.

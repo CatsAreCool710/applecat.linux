@@ -227,6 +227,30 @@ public sealed class SplitTests
     });
 
     [Fact]
+    public void A_message_written_again_is_whole_and_goes_away_with_the_buffer() => OneThread.Run(async () =>
+    {
+        await using var t = new TestApp();
+        var chat = t.Network.OpenChat("ann");
+        var pane = new Pane { Shown = chat, Rows = 22 };
+        var notes = new TerminalApp.Notes();
+        var layout = new LineLayout(t.App.Preferences, _paint, Rgb.Black);
+        var long1 = t.Network.NewLine(LineKind.Message, Levels.None, string.Join(' ', Enumerable.Range(1, 100).Select(n => $"word{n}")), DateTimeOffset.Now);
+        List<string> Rows(int _) => notes.Rows(null, layout, t.Network.Rules, 80);
+        int Height() => Rows(0).Count;
+        notes.Add(pane, TerminalApp.LinesFor("An answer", t.App.Wording, DateTimeOffset.Now), true, Height);
+        notes.AddAgain(pane, long1, Height);
+        Assert.Contains("word100", Rows(0)[^1], StringComparison.Ordinal);
+        Assert.Null(pane.Top);
+        notes.ForgetAgain();
+        Assert.Equal(1, Height());
+
+        // One that the whole screen can't hold begins at the top, as every long answer.
+        (pane.Rows, pane.Pending) = (3, null);
+        notes.AddAgain(pane, long1, Height);
+        Assert.Contains("word1 ", TerminalApp.LinesOf(pane, 3, Rows)[0], StringComparison.Ordinal);
+    });
+
+    [Fact]
     public void Older_lines_that_come_in_under_the_date_leave_no_one_behind_at_the_top() => OneThread.Run(async () =>
     {
         await using var t = new TestApp();

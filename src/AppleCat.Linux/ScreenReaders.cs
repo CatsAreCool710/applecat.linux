@@ -78,6 +78,13 @@ public sealed class ScreenReaders : IDisposable
     /// <summary>One of them is there, and takes text.</summary>
     public bool IsThere => Chosen().Any();
 
+    /// <summary>
+    /// Nothing takes text for the user, so a screen reader of theirs only has what is new on the screen. Over SSH that one is at
+    /// their own computer, and nobody here can tell whether there is one.
+    /// </summary>
+    /// <param name="saidSo">The user said that they have one.</param>
+    public bool ReadsOnlyScreen(bool saidSo) => IsOverSsh ? !HasFenrirHere : !IsThere && (IsAnyRunning || saidSo);
+
     /// <summary>It is Orca, which leaves out what changes in a terminal after some keys.</summary>
     public bool IsOrca => Chosen().FirstOrDefault() == SpeechThrough.Orca;
 

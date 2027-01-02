@@ -460,6 +460,25 @@ public sealed class ScreenReaderTests : IDisposable
         }
     }
 
+    [LinuxTheory]
+    [InlineData(false, false, false, false, false)]
+    [InlineData(false, false, false, true, true)]
+    [InlineData(false, false, true, false, true)]
+    [InlineData(false, true, false, false, true)]
+    [InlineData(true, false, false, true, false)]
+    public async Task What_takes_text_needs_no_message_on_the_screen_again(bool hasFenrir, bool isOverSsh, bool hasVoiceOver, bool saidSo, bool again)
+    {
+        using var stand = hasFenrir ? new StandIn(_folder) : null;
+        using var readers = new ScreenReaders(true, new Orca("unix:path=/nonexistent"), new Fenrir(_folder, "", _clock), new Seat(Path.Combine(_folder, "active"), "unix:path=/nonexistent"));
+        await readers.TickAsync();
+        (readers.IsOverSsh, readers.HasVoiceOver) = (isOverSsh, hasVoiceOver);
+        Assert.Equal(again, readers.ReadsOnlyScreen(saidSo));
+
+        // One that gets nothing from AppleCat reads the screen all the same.
+        readers.Through = SpeechThrough.None;
+        Assert.Equal(again || hasFenrir, readers.ReadsOnlyScreen(saidSo));
+    }
+
     [Theory]
     [InlineData("", null, true)]
     [InlineData(":0", null, false)]

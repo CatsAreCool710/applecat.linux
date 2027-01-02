@@ -135,7 +135,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         _links = new(_app, question => _questions.AgreesAsync(question, isRisky: true), text => Tell(text), OpenLinkAsync) { IsOverSsh = () => _where.Nearest?.IsOverSsh };
         _extensions = new(_app, (question, label, cancel) => _questions.AnswerAsync(question, label, cancel: cancel), question => _questions.AgreesAsync(question, isRisky: true), text => Tell(text), text => Write(text),
             command => Commands.TypedAsync(_app, Here, command), DoAfterAsync);
-        FollowPosition(_app, _status, () => _splits, () => IsFull, () => _reading, () => _display.HasRoom);
+        FollowPosition(_app, _status, () => _splits, () => IsFull, () => !IsFull || _marksReading ? _reading : null, () => _display.HasRoom);
         _app.Written = () => _questions.Written;
         _questions.Asking = asking =>
         {
@@ -392,13 +392,13 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
             return;
         }
 
+        var wasSearching = _questions.EndSearch();
         if (_questions.IsAsking)
         {
             _questions.Cancel();
         }
         else if (wasSearching || Readline.Text.Length > 0)
         {
-        var wasSearching = _questions.EndSearch();
             _questions.Message = WrittenText.None;
         }
         else
@@ -734,6 +734,11 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         }
     }
 
+    /// <summary>The user has a screen reader, as far as anyone knows.</summary>
+    private bool HasReader => _readers.IsAnyRunning || TerminalOptions.ScreenReader.IsOn(_app.Preferences);
+
+    private bool ReadsOnlyScreen => _readers.ReadsOnlyScreen(TerminalOptions.ScreenReader.IsOn(_app.Preferences));
+
     /// <summary>A line that was gone to. It isn't new on the screen, so nothing else reads it.</summary>
     private void SpeakRead(string text)
     {
@@ -857,8 +862,13 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         }
     }
 
-    private List<string> RowsOf(ChatLine line) =>
-        _layout.Rows(line, (_status.NetworkOf(line) ?? ChatApp.HomeOf(_shown!, line).Network).Rules, _display.Width, _shown == _status.Window ? _status.OriginOf(line) : "", _status.NetworkOf(line) ?? ChatApp.HomeOf(_shown!, line).Network);
+    private List<string> RowsOf(ChatLine line) => RowsOf(_shown!, line, _display.Width);
+
+    private List<string> RowsOf(Conversation where, ChatLine line, int width)
+    {
+        var network = _status.NetworkOf(line) ?? ChatApp.HomeOf(where, line).Network;
+        return _layout.Rows(line, network.Rules, width, where == _status.Window ? _status.OriginOf(line) : "", network);
+    }
 
     /// <summary>Mentions and private messages from elsewhere are written even when they aren't spoken.</summary>
     private void OnAlerted(Alert alert)
@@ -909,6 +919,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
     private void KeepDraft()
     {
         FinishChoice();
+        _questions.EndSearch();
         if (_shown is { } old)
         {
             KeepDraft(old, _questions.Message);
@@ -925,7 +936,6 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         _drafts.AddOrUpdate(where, written);
     }
 
-        _questions.EndSearch();
     /// <summary>A text that is from an earlier start can have been pasted then. What came to it since, such as the link of an upload, is known.</summary>
     private WrittenText DraftOf(Conversation where) =>
         _drafts.TryGetValue(where, out var kept) ? kept.Changed(where.Draft) : new(where.Draft, isPasted: true) { IsFromBefore = where.Draft.Length > 0 };
@@ -976,6 +986,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         {
             WriteGathered();
             KeepDraft();
+            _notes.GetOrCreateValue(old).ForgetAgain();
             old.Lines.CollectionChanged -= OnLines;
             _before = old;
         }
@@ -1244,9 +1255,12 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         if (IsFull)
         {
             (_reading, _marksReading) = (line, true);
-            ScrollTo(_splits.Active, line);
-            SpeakRead(line.ToString());
-            return;
+            if (!ReadsOnlyScreen)
+            {
+                ScrollTo(_splits.Active, line);
+                SpeakRead(line.ToString());
+                return;
+            }
         }
 
         var at = Math.Max(0, where.Lines.IndexOf(line));
@@ -1254,7 +1268,14 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         Write($"From {Wording.Moment(line.Time)}:");
         foreach (var one in where.Lines.Skip(at).Take(FirstLines))
         {
-            WriteLine(one);
+            if (IsFull)
+            {
+                NoteAgain(one);
+            }
+            else
+            {
+                WriteLine(one);
+            }
         }
 
         if (rest > FirstLines)
@@ -1387,7 +1408,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         _watch.Tick();
         _awake.Tick();
         Watch(_readers.TickAsync());
-        Readline.HasLongCodes = _readers.IsThere;
+        Readline.HasLongCodes = HasReader;
         Watch(_sight.TickAsync());
         var attached = _sight.IsAttached;
         if (attached && !_wasAttached)

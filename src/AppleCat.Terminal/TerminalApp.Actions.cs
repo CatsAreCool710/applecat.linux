@@ -476,9 +476,7 @@ internal sealed partial class TerminalApp : IClientActions
     {
         if (IsFull && _splits.Active.Top is not null)
         {
-            var text = $"{MoreOf(_splits.Active)}. {WhereText()}";
-            _splits.Active.Notice = text;
-            SpeakRead(text);
+            Watch(TellInPlaceAsync(_splits.Active, $"{MoreOf(_splits.Active)}. {WhereText()}"));
         }
         else
         {
@@ -538,14 +536,25 @@ internal sealed partial class TerminalApp : IClientActions
         if (IsFull)
         {
             _marksReading = true;
-            Reveal(_splits.Active, line);
-            SpeakRead(line.ToString());
-            return;
+            if (!ReadsOnlyScreen)
+            {
+                Reveal(_splits.Active, line);
+                SpeakRead(line.ToString());
+                return;
+            }
         }
 
         // It is written again, at the place where the user is, and doesn't count as new.
-        _display.Add(RowsOf(_reading));
-        SpeakWritten(_reading.ToString());
+        if (IsFull)
+        {
+            NoteAgain(line);
+        }
+        else
+        {
+            _display.Add(RowsOf(line));
+        }
+
+        SpeakWritten(line.ToString());
     }
 
     // ---- Lists.

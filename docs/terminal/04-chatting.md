@@ -16,7 +16,7 @@ Up and Down go through what you sent before, and Ctrl+R searches it. Ctrl+C empt
 
     /bind F2 bold
 
-A color takes its number after it, such as 4 for red. `/colors` shows the 16 usual ones with their numbers. The codes are letters in reverse in the line you type in: B for bold, C for a color, I, U, S for strikethrough, M for monospace, V for reverse, and O for plain text. While a screen reader runs, they are `^B`, `^C` and so on.
+A color takes its number after it, such as 4 for red. `/colors` shows the 16 usual ones with their numbers. The codes are letters in reverse in the line you type in: B for bold, C for a color, I, U, S for strikethrough, M for monospace, V for reverse, and O for plain text. While a screen reader runs, or with `/set screen_reader on`, they are `^B`, `^C` and so on.
 
 ## Answering
 
@@ -41,7 +41,7 @@ Alt+Shift+Left and Alt+Shift+Right go to the messages of the person who wrote th
 `/copy` copies the last message, and `/copy 3` the third last. `-words` copies only what was said, `-time` puts the time before it, and `/copy -last 5` copies the last five.
 
 <!-- linux -->
-- **On the desktop,** AppleCat uses `wl-copy` with Wayland, and `xclip` or `xsel` with X11. Without them, and over SSH, it sends the text to your terminal, which puts it on the clipboard of the computer you sit at. Some terminals don't allow that, or only when you turn it on, and none of them says whether it did.
+- **On the desktop,** AppleCat uses `wl-copy` with Wayland, and `xclip` or `xsel` with X11. Without them, and while you are there over SSH, it sends the text to your terminal, which puts it on the clipboard of the computer you sit at. Some terminals don't allow that, or only when you turn it on, and none of them says whether it did.
 - **In tmux,** when there is no desktop clipboard to use, AppleCat gives the text to tmux. Press the prefix and then `]` to paste it. [In a session](sessions) explains how `set-clipboard` affects copying to your computer.
 - **On a text console,** which has no clipboard, it goes on Fenrir's, and Fenrir+V pastes it.
 <!-- /linux -->
