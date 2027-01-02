@@ -174,7 +174,7 @@ internal sealed class DialogWindow
             buttons.AddButton(button);
             void Update()
             {
-                var hadFocus = button.HasFocus;
+                var hadFocus = button.IsFocus();
                 button.Sensitive = extra.CanRun?.Invoke() ?? true;
                 if (hadFocus && !button.Sensitive)
                 {

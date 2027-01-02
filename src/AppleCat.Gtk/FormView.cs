@@ -39,7 +39,16 @@ internal sealed class FormView
         foreach (var field in form.Fields)
         {
             var widget = Make(field);
-            void Update() => (widget.Visible, widget.Sensitive) = (field.IsShown, field.IsEnabled);
+            void Update()
+            {
+                var hadFocus = widget.HasFocusWithin();
+                (widget.Visible, widget.Sensitive) = (field.IsShown, field.IsEnabled);
+                if (hadFocus && !(field.IsShown && field.IsEnabled))
+                {
+                    MoveOn(field);
+                }
+            }
+
             field.Changed += Update;
             Update();
             _box.Append(widget);
@@ -88,6 +97,20 @@ internal sealed class FormView
             }
         }
     }
+
+    /// <summary>What has the keyboard was turned off. GTK leaves it nowhere then, so that a screen reader has nothing to say.</summary>
+    private void MoveOn(Field from)
+    {
+        // Buttons are mostly for the list above them. The others in the row are nearer than what is elsewhere.
+        var at = _form.Fields.IndexOf(from);
+        var stops = Stops().ConvertAll(s => (s.Widget, Place: _form.Fields.IndexOf(s.Field) - at, IsList: s.Field is ListField));
+        if (!stops.OrderBy(s => s is { IsList: true, Place: < 0 } ? 0 : s.Place >= 0 ? 1 : 2).ThenBy(s => Math.Abs(s.Place)).Any(s => s.Widget.GrabFocus()))
+        {
+            (_box.GetRoot() as Gtk.Window)?.ChildFocus(Gtk.DirectionType.TabForward);
+        }
+    }
+
+    private static bool CanUse(Field field) => field is { IsShown: true, IsEnabled: true };
 
     private Gtk.Widget Make(Field field) => field switch
     {
@@ -458,6 +481,9 @@ internal sealed class FormView
         picture.AlternativeText = field.Name;
         picture.ContentFit = Gtk.ContentFit.ScaleDown;
 
+        // What it scrolls in would have the keyboard otherwise, and that has no name.
+        picture.Focusable = true;
+
         // In its full size, what doesn't fit is scrolled to.
         var scroll = Gtk.ScrolledWindow.New();
         scroll.SetChild(picture);
@@ -466,7 +492,6 @@ internal sealed class FormView
         {
             var bars = field.IsFull ? Gtk.PolicyType.Automatic : Gtk.PolicyType.Never;
             picture.CanShrink = !field.IsFull;
-            picture.Focusable = field.IsFull;
             scroll.SetPolicy(bars, bars);
         }
 
@@ -501,27 +526,10 @@ internal sealed class FormView
     private Gtk.FlowBox Buttons(ButtonsField field)
     {
         var row = Widgets.Buttons();
+        var made = new List<(ButtonAction Action, Gtk.Button Button)>();
         foreach (var action in field.Buttons)
         {
             var button = Widgets.Button(action.Label, () => _ = _run(action.Run()));
-            void Update()
-            {
-                var hadFocus = button.HasFocus;
-                button.Sensitive = action.CanRun?.Invoke() ?? true;
-                if (hadFocus && !button.Sensitive)
-                {
-                    // The keyboard would be nowhere.
-                    Focus(_form.Fields.Take(_form.Fields.IndexOf(field)).LastOrDefault(f => f is ListField) ?? _form.Fields[0]);
-                }
-
-                if (action.LabelNow?.Invoke() is { } now && now != button.Label)
-                {
-                    button.Label = now;
-                }
-            }
-
-            field.Changed += Update;
-            Update();
             if (action.Spoken is { } spoken)
             {
                 Widgets.SetName(button, spoken);
@@ -532,9 +540,31 @@ internal sealed class FormView
                 button.TooltipText = keys.Shown;
             }
 
+            made.Add((action, button));
             row.AddButton(button);
         }
 
+        // All of them before the keyboard goes to one that is on.
+        void Update()
+        {
+            var focused = made.Find(b => b.Button.IsFocus()).Button;
+            foreach (var (action, button) in made)
+            {
+                button.Sensitive = action.CanRun?.Invoke() ?? true;
+                if (action.LabelNow?.Invoke() is { } now && now != button.Label)
+                {
+                    button.Label = now;
+                }
+            }
+
+            if (focused is { Sensitive: false })
+            {
+                MoveOn(field);
+            }
+        }
+
+        field.Changed += Update;
+        Update();
         _controls[field] = row;
         return row;
     }
@@ -690,14 +720,14 @@ internal sealed class FormView
     }
 
     /// <summary>What can have the keyboard, in order, with the name to know it again by.</summary>
-    private List<(string Name, Gtk.Widget Widget)> Stops()
+    private List<(string Name, Gtk.Widget Widget, Field Field)> Stops()
     {
-        var stops = new List<(string Name, Gtk.Widget Widget)>();
-        foreach (var field in _form.Fields.Where(f => _controls.ContainsKey(f)))
+        var stops = new List<(string Name, Gtk.Widget Widget, Field Field)>();
+        foreach (var field in _form.Fields.Where(f => CanUse(f) && _controls.ContainsKey(f)))
         {
             if (field is not ButtonsField)
             {
-                stops.Add(((field as NoteField)?.Text ?? field.Name, _controls[field]));
+                stops.Add(((field as NoteField)?.Text ?? field.Name, _controls[field], field));
                 continue;
             }
 
@@ -705,7 +735,7 @@ internal sealed class FormView
             {
                 if (at.GetFirstChild() is Gtk.Button { Sensitive: true } button)
                 {
-                    stops.Add((button.Label ?? "", button));
+                    stops.Add((button.Label ?? "", button, field));
                 }
             }
         }

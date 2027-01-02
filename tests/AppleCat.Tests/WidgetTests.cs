@@ -197,6 +197,11 @@ public sealed class WidgetTests(ITestOutputHelper output)
             CheckAnswer(owner, loop);
             CheckEmptyList(box, loop);
             CheckWhyEmpty(box, loop);
+            CheckOffButtons(box, loop);
+            CheckTurnedOff(box, loop);
+            CheckDialogButtons(owner, loop);
+            CheckPicture(owner, loop);
+            CheckWayThroughSettings(test, owner, loop);
             var above = CloseWhileReading(test, list);
             Settle(loop);
             var rows = ChangeBuffers(test, loop, box, look);
@@ -475,6 +480,158 @@ public sealed class WidgetTests(ITestOutputHelper output)
         Assert.NotNull(Why());
         box.Remove(view.Widget);
         Widgets.TakeApart(view.Widget);
+    }
+
+    /// <summary>Tab goes past buttons that can't be used, wherever in a row they are.</summary>
+    private static void CheckOffButtons(Gtk.Box box, GLib.MainContext loop)
+    {
+        foreach (var first in new[] { "0111", "1011", "1101", "1110", "0101", "1010", "0010", "0000", "1111" })
+        {
+            var on = first;
+            bool IsOn(int at) => on[at] == '1';
+            var form = new Form();
+            form.Check("Before", false);
+            var row = form.Buttons([.. Enumerable.Range(0, 4).Select(i => new ButtonAction($"b{i}", () => { }) { CanRun = () => IsOn(i) })]);
+            form.Check("After", false);
+            var view = new FormView(form, () => { }, _ => Task.CompletedTask);
+            box.Append(view.Widget);
+            Settle(loop);
+            Check();
+
+            // Those that are turned on later are reached too, and the others no longer.
+            on = string.Concat(first.Select(c => c == '1' ? '0' : '1'));
+            row.Refresh();
+            Check();
+            box.Remove(view.Widget);
+            Widgets.TakeApart(view.Widget);
+
+            void Check()
+            {
+                var window = (Gtk.Window)box.GetRoot()!;
+                string[] way = ["Before", .. Enumerable.Range(0, 4).Where(IsOn).Select(i => $"b{i}"), "After"];
+                view.FocusFirst();
+                Assert.Equal(way[1..], Reached(window, view.Widget, way.Length - 1, loop).Select(NameOf));
+                Assert.Equal(way[..^1].Reverse(), Reached(window, view.Widget, way.Length - 1, loop, Gtk.DirectionType.TabBackward).Select(NameOf));
+            }
+        }
+    }
+
+    /// <summary>From every tab of Settings, Tab gets to OK, past all that is off or empty, and never to what has no name.</summary>
+    private static void CheckWayThroughSettings(TestApp test, Gtk.Window owner, GLib.MainContext loop)
+    {
+        Pages? pages = null;
+        var dialog = new DialogWindow(owner, _ => { }, dialogs => pages = SettingsPages.Make(new(test.App, []), dialogs), isModal: false);
+        _ = dialog.ShowAsync();
+        Settle(loop);
+        try
+        {
+            for (var page = 0; page < pages!.All.Count; page++)
+            {
+                for (var tab = 0; tab < pages.All[page].Tabs.Count; tab++)
+                {
+                    dialog.Reveal(page, tab);
+                    Run(loop);
+                    var where = $"{pages.All[page].Title}, {pages.All[page].Tabs[tab].Title}";
+                    for (var at = 0; NameOf(dialog.Window.GetFocus()) != "OK"; at++)
+                    {
+                        Assert.True(at < 300, $"{where}: Tab doesn't get to OK");
+                        var before = dialog.Window.GetFocus();
+                        dialog.Window.ChildFocus(Gtk.DirectionType.TabForward);
+                        var now = dialog.Window.GetFocus();
+                        Assert.NotNull(now);
+                        Assert.True(now != before, $"{where}: Tab stays at {NameOf(now)}");
+                        Assert.False(now is Gtk.ScrolledWindow, $"{where}: Tab goes to what scrolls");
+                    }
+
+                    dialog.Window.SetFocus(null);
+                }
+            }
+        }
+        finally
+        {
+            dialog.Window.Close();
+        }
+    }
+
+    private static string? NameOf(Gtk.Widget? widget) => widget switch { Gtk.Button button => button.Label, Gtk.CheckButton check => check.Label, _ => widget?.GetType().Name };
+
+    /// <summary>A button that turns itself off, such as the one that removes the last entry, hands the keyboard on.</summary>
+    private static void CheckTurnedOff(Gtk.Box box, GLib.MainContext loop)
+    {
+        var window = (Gtk.Window)box.GetRoot()!;
+        foreach (var (off, hasList, to) in new[] { ("a", false, "b"), ("ab", false, "c"), ("c", false, "a"), ("abc", false, "After"), ("b", true, "list"), ("abc", true, "list") })
+        {
+            var now = "";
+            var form = new Form();
+            form.Note("What it is for");
+            var list = hasList ? form.Add(new ListField("_List")) : null;
+            var row = form.Buttons([.. "abc".Select(n => new ButtonAction(n.ToString(), () => { }) { CanRun = () => !now.Contains(n, StringComparison.Ordinal) })]);
+            form.Check("After", false);
+            var view = new FormView(form, () => { }, _ => Task.CompletedTask);
+            box.Append(view.Widget);
+            Settle(loop);
+            Assert.True(Inside(view.Widget).OfType<Gtk.Button>().First(b => b.Label == off[..1]).GrabFocus());
+            now = off;
+            row.Refresh();
+            Run(loop);
+            var focus = window.GetFocus();
+            Assert.NotNull(focus);
+            Assert.Equal(to, list is not null && view.Focused == list ? "list" : NameOf(focus));
+            box.Remove(view.Widget);
+            Widgets.TakeApart(view.Widget);
+        }
+    }
+
+    /// <summary>The same for the buttons at the bottom of a window.</summary>
+    private static void CheckDialogButtons(Gtk.Window owner, GLib.MainContext loop)
+    {
+        Pages? pages = null;
+        var isOn = false;
+        var dialog = new DialogWindow(owner, _ => { }, _ =>
+        {
+            pages = new Pages("Buttons");
+            var form = new Form();
+            form.Check("Field", false);
+            pages.Add("", form);
+            pages.Extras.Add(new ButtonAction("More", () => { }) { CanRun = () => isOn });
+            return pages;
+        }, isModal: false);
+        _ = dialog.ShowAsync();
+        Settle(loop);
+        try
+        {
+            Assert.Equal(["Cancel", "OK"], Reached(dialog.Window, dialog.Window, 2, loop).Select(NameOf));
+            Assert.Equal(["Cancel", "Field"], Reached(dialog.Window, dialog.Window, 2, loop, Gtk.DirectionType.TabBackward).Select(NameOf));
+            isOn = true;
+            pages!.RefreshExtras();
+            Assert.Equal(["More"], Reached(dialog.Window, dialog.Window, 1, loop).Select(NameOf));
+            isOn = false;
+            pages.RefreshExtras();
+            Assert.Equal("Cancel", NameOf(dialog.Window.GetFocus()));
+        }
+        finally
+        {
+            dialog.Window.Close();
+        }
+    }
+
+    /// <summary>The picture has the keyboard, with its name, and not what it scrolls in.</summary>
+    private static void CheckPicture(Gtk.Window owner, GLib.MainContext loop)
+    {
+        var bytes = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==");
+        var dialog = new DialogWindow(owner, _ => { }, own => PicturePages.Of(own, new ShownPicture("Cats", "Two cats", bytes), _ => { }), isModal: false);
+        _ = dialog.ShowAsync();
+        Settle(loop);
+        try
+        {
+            var reached = Reached(dialog.Window, dialog.Window, 8, loop);
+            Assert.DoesNotContain(reached, w => w is Gtk.ScrolledWindow);
+            Assert.Equal("Two cats", Assert.Single(reached.OfType<Gtk.Picture>().Distinct()).AlternativeText);
+        }
+        finally
+        {
+            dialog.Window.Close();
+        }
     }
 
     /// <summary>Everything that has the keyboard on the way, when Tab is pressed so many times.</summary>

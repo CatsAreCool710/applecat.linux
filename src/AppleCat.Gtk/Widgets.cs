@@ -235,6 +235,10 @@ internal static partial class Widgets
         {
             place.Focusable = false;
             place.AccessibleRole = Gtk.AccessibleRole.Presentation;
+
+            // GTK passes by what is off, but here it looks at the place only. At a button that is off in a
+            // place that is on, Tab would stay where it is, and never get any further.
+            button.BindProperty("sensitive", place, "sensitive", GObject.BindingFlags.SyncCreate);
         }
     }
 
