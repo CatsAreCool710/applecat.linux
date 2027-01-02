@@ -5,6 +5,7 @@ This page is about what AppleCat does with your screen reader.
 ## Which screen readers
 
 - **Orca,** version 49 or later, and **Cthulhu:** AppleCat hands them what it has to say directly. They speak it whatever window is in front.
+- **Linda** takes what AppleCat says under Orca's name. So it works the same way, and wherever you choose between screen readers, it is Orca.
 - **Fenrir,** in its newer version that is written in Go, gets it directly too, for while you are on a text console.
 - **Others,** and older versions of Orca, get what AppleCat says from its window.
 

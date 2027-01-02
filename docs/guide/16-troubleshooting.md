@@ -47,7 +47,7 @@
 
 Without a screen reader, nothing is spoken unless the fallback voice is on, under Accessibility, Fallback voice in Settings.
 
-With one, look at Speak through under Speech, How it is spoken. It should be the screen reader in use. AppleCat speaks to Orca directly from version 49 on, and to Fenrir in its newer version that is written in Go.
+With one, look at Speak through under Speech, How it is spoken. It should be the screen reader in use, and Orca for Linda. AppleCat speaks to Orca directly from version 49 on, and to Fenrir in its newer version that is written in Go.
 
 **The fallback voice says nothing.** It comes from Speech Dispatcher, which has to be installed.
 
