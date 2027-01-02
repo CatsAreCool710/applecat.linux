@@ -13,6 +13,7 @@
 - `--data FOLDER` or `--data=FOLDER` keeps settings, history and passwords in that folder. Give the folder just once, before any link or package.
 - `--take-over` closes an AppleCat that is running with the same folder, and goes on here.
 - `--quit` closes the AppleCat that is running.
+- `--do-not-disturb` turns Do not disturb on or off in the AppleCat that is running.
 - `--version` says which version this is.
 - An `irc:` link opens that server or channel, as in `applecat-cli ircs://irc.example.org/cats`.
 - The path of an `.applecat` package installs that script or plugin, after a question.

@@ -1030,14 +1030,17 @@ public sealed class MorePagesTests
         var window = new TestWindow(app.App);
         using var actions = new ChatActions(app.App, window);
         app.App.Current = first;
-        window.Agrees.Enqueue(true);
         if (beforeQuestion)
         {
             await app.Network.CloseAsync(first);
         }
         else
         {
-            window.WhenAsked = _ => app.Network.CloseAsync(first);
+            window.Next.Enqueue(pages =>
+            {
+                _ = app.Network.CloseAsync(first);
+                return true;
+            });
         }
 
         web.Answer.SetResult(new HttpResponseMessage { Content = new StringContent("https://files.example.org/photo") });
@@ -1086,6 +1089,15 @@ public sealed class MorePagesTests
             app.App.Current = second;
             return Task.CompletedTask;
         };
+
+        // A picture has a window, to describe it in.
+        string? question = null;
+        window.Next.Enqueue(pages =>
+        {
+            question = Assert.IsType<NoteField>(pages.StartField).Text;
+            app.App.Current = second;
+            return true;
+        });
         Conversation? received = null;
         app.App.Uploads.Finished += (where, _) => received = where;
         web.Answer.SetResult(new HttpResponseMessage { Content = new StringContent("https://files.example.org/photo") });
@@ -1113,7 +1125,7 @@ public sealed class MorePagesTests
         }
 
         var description = isPicture ? "the picture, 3 bytes," : "cats.txt";
-        Assert.StartsWith($"Send {description} to ann through files.example.org?", Assert.Single(window.Asked), StringComparison.Ordinal);
+        Assert.StartsWith($"Send {description} to ann through files.example.org?", isPicture ? question : Assert.Single(window.Asked), StringComparison.Ordinal);
         await app.Until(() => received is not null, "the upload is done");
         Assert.Same(first, received);
     });

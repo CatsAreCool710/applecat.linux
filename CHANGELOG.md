@@ -6,6 +6,18 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Added
 
+- Terminal: On a Mac, AppleCat says so when macOS keeps your terminal from reaching a computer in your own network, such as a bouncer at 192.168.1.5, and where to allow it
+- The server's buffer says where AppleCat connects to, or waits for the other person, while a file or direct chat starts
+- When someone's client offers a file from an address that only works inside their own network, you hear so with the offer
+- When a file or direct chat over DCC fails, AppleCat says in plain words why, who tried to connect to whom, and at which address and port. `/dcc` and the list of transfers show that too
+- The debug report says what speaks and whether the system is quiet
+- `/debug speech` says why you heard nothing: what took the last text, such as your screen reader, whether the system is quiet, and the last things that weren't spoken or had no sound, each with the time, the buffer and the reason. `/debug speech on` tells each further one as it happens
+- Desktop: Real name and modes in the AppleCat menu changes both while you are connected
+- Desktop: Rejoin in the menus of a channel leaves it and joins it again, or joins it again after a kick
+- Desktop: Caught spam in the Tools menu lists what spam protection caught. It wasn't spam lets that person through from then on
+- Desktop: When you send a picture, you can describe it for people who can't see it. The description goes before the link
+- Desktop: Say formatting at the caret, in Format in the Edit menu, says how the next letter you type will look
+- Who forgot the password for their saved passwords can put them aside and begin again, after a wrong try
 - In the window version, how a list such as that of `/lastlog` is spoken is your choice: how many lines there are and then the lines, only the lines, only how many, or nothing. You also choose from how many lines on a list isn't read out. Both are on the Speech page in Settings, and `/set speech_list` and `/set speech_list_lines`
 - Over SSH, the bell of your terminal rings for mentions and private messages, since sounds would only be heard at the computer that AppleCat runs on. `/set ssh_sounds play` plays them there as before, and `off` is silent
 - AppleCat for the terminal now runs on a Mac too, for those who like the terminal or come over SSH. It is `applecat-cli`, installed with Homebrew, and has nothing to do with the app with windows: its settings, history and passwords are its own. `/guide` explains it
@@ -18,9 +30,9 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - Terminal: `/help pager` tells how to read help in a pager, and which one
 - `/help screenreaders` has the settings and commands that people with a screen reader look at first
 - Terminal: `/set use_pager long` uses the pager only when a text doesn't fit on the screen
-- Terminal: `/set help_pager on` has `/help` open the help at what you ask about in a pager such as less, instead of answering in the message list. It is the pager of your system, or the one that you choose with `/set pager`, such as w3m
+- Terminal: `/set use_pager on` has `/help` open the help at what you ask about in a pager such as less, instead of answering in the message list. It is the pager of your system, or the one that you choose with `/set pager`, such as w3m
 - Desktop: `/set help_window on`, or the box on the Typing tab in Settings, has `/help` and a name open the help window at that instead of answering in the message list. There is a help page with every setting too
-- **Copy AppleCat's folder to another computer, saved passwords included.** `/set password_storage folder` keeps the key to them in the folder, and `/set password_storage password` locks it with a password of your own, which AppleCat asks for at each start. On the desktop it is on the Encryption tab in Settings too
+- **Copy AppleCat's folder to another computer, saved passwords included.** `/set secret_storage folder` keeps the key to them in the folder, and `/set secret_storage password` locks it with a password of your own, which AppleCat asks for at each start. On the desktop it is on the Encryption tab in Settings too
 - A setting for how many different sounds may play together. It is on the Flood protection tab under Sounds, and `/set sound_flood_together`. 1 is one sound at a time.
 - Manual pages and shell completion for applecat and applecat-cli
 - Desktop: A description for software centers and icons for different sizes and themes
@@ -247,6 +259,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Changed
 
+- Locking your saved passwords with a password gives them a new key, so an older copy of AppleCat's folder can't open them. What a restored backup replaced is locked too
 - `/debug sounds` says when a sound didn't play because you are here over SSH
 - Over SSH, messages for you that come while you are in another window go to your terminal, which can make a notification of them. They went to the desktop of the other computer
 - The last answer at the bottom of the window also goes away when you go to another buffer, once you have had ten seconds to read it
@@ -352,6 +365,51 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Fixed
 
+- Before AppleCat closes, it names the files, uploads, direct chats and long texts that would be cut off, and asks
+- It wasn't spam, for a caught message, also finds the person by their address when they have another nick
+- Files with a long name in Japanese, Chinese or another such script can be taken
+- An offer to someone who isn't on the network, or who leaves it, ends at once and no longer waits for 10 minutes
+- Stopping a download that went on from an earlier part keeps that part. For a new download, you hear that what had arrived was deleted
+- A file that has arrived is no longer deleted when another program, such as a virus scanner, holds on to it
+- Files, direct chats and uploads leave from the local address that you chose. If it can't be used, they aren't sent, and you hear why
+- People whose client puts a made-up address in a passive offer are no longer turned away
+- With a bouncer on your computer or behind a router, AppleCat no longer tells others an address that can't work. It uses the one that the server shows for you, or says what to set
+- Reactions in an encrypted chat no longer reach scripts that may not read encrypted chats
+- AppleCat starts without the message history, and says so, when the history can't be opened for any reason. Before, it could wait forever
+- With a bouncer, messages from a network whose clock is slow are spoken and have their sounds again
+- A channel from a link that can't be joined is no longer tried again, with its error and sound, each time that AppleCat reconnects
+- When the connection breaks during /cycle, the channel is joined again
+- A channel that you reopen or go to with a link while the connection is down is joined when it is back
+- A message that was on its way when the connection broke is kept in the history and the log, as one that may not have been sent. If it did arrive, that is put right later
+- Terminal: On a Mac, applecat-cli says at once that the AppleCat app uses the same data folder, when it does, and no longer after 20 seconds of waiting
+- Terminal: When a pager is killed, or AppleCat closes while one is open, the terminal is as before: the cursor is there, and you see what you type
+- Terminal: Terminal of macOS no longer shows a stray letter p when AppleCat starts
+- Terminal: In tmux or GNU Screen, copying and opening links go by where you are now. When you come over SSH to an AppleCat that was started on the desktop, the text goes to your own terminal, and a link is shown instead of opening where you can't see it
+- Terminal: The codes for bold and colors are `^B`, `^C` and so on in the line you type in with VoiceOver and with `/set screen_reader on` too
+- Terminal: Ctrl+Z where no shell could bring AppleCat back, such as after `ssh -t` or in a tmux window of its own, says so and AppleCat goes on
+- Terminal: Ctrl+O, Alt+#, and Ctrl+D with the vi keys, no longer throw away what you typed. A key that you gave accept-line in `~/.inputrc` sends, as Enter does
+- Terminal: Ctrl+C during a search with Ctrl+R ends the search and empties the line, and what AppleCat puts in the line meanwhile isn't lost
+- Terminal: Alt+S while you read back is heard once with Fenrir, and no longer twice
+- Terminal: Page up at the first message says "No older messages" on the screen too, so you hear it with VoiceOver and over SSH
+- Terminal: With VoiceOver, over SSH, or with `/set screen_reader on` and no screen reader that AppleCat can speak through, a message that you go to with Alt+Up and the other reading keys is written once more below the others, all of it, so that your screen reader reads it. The line you type in stays as it is
+- Up to 20 sounds can play together, as the setting says, and when that many play, a mention or private message ends the oldest instead of being left out
+- When a sound file of your own can't be played, AppleCat's own sound plays instead of nothing
+- Desktop: Changing only the name of a buffer of your own no longer has it take lines from every network when its network isn't connected
+- Desktop: In the window of a picture, Tab stops at the picture with its name, and not at a place without one
+- Desktop: When a button turns itself off, such as Remove after the last entry, the keyboard goes to the list or the next button, and no longer nowhere
+- Desktop: Tab no longer gets stuck in silence at a row of buttons where one of them is off, such as Reset to default in Settings
+- Link titles, pictures, and what scripts and plugins get from the web leave from the local address that you chose
+- A program that a script starts gets an empty input, so it can't wait for ever or take keys in the terminal
+- /soundprofile save and /colortheme save, add and export without a name say what is missing
+- /chanset -default works for protected, goes by autojoin_joined for join_on_connect, and Tab offers all settings after it
+- /chanset -clear and /network set -clear turn off every on or off setting
+- A nick that you set for a network after a start with --nick is used
+- --nick works while AppleCat is running already, also for connected networks. With --connect, it is for that network. --no-connect and --no-scripts say that only a start can use them
+- Terminal: What speech_list is in the desktop version doesn't count in the terminal version
+- Desktop: /urls, /url -all, /history list, /awaylist and the list of soju certificates are read out as /set speech_list says
+- A backup says when your saved passwords, or some of them, can't be read and aren't in it
+- FiSH keys work as soon as you have typed the password for your saved passwords
+- /unban and /unmute with a nick go by the list as the server has it now, and say when it couldn't be had
 - Typing no longer replaces the letters after the cursor once the Insert key reached a text field, such as when a screen reader's Insert is pressed twice
 - The line at the bottom no longer keeps what was said when you went to a buffer, such as that you hadn't joined it yet. It was out of date once you had joined
 - After a reconnect, messages you sent could stay on "sending" and be spoken as if they were in another channel, though they went to the right one

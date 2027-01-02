@@ -70,13 +70,31 @@ Without VoiceOver, nothing is spoken unless you type `/set speech_fallback_voice
 
 **Too much is spoken.** See [With a screen reader](screen-readers).
 
+**A channel or chat is silent.** `/ftts here` turns its speech on or off. `/chanset` says whether it is muted and what is spoken of it. Messages with a text from `/set speech_filters` aren't spoken anywhere.
+
+**You heard nothing when a message came.** Type `/debug speech`. It says what took the last text, such as your screen reader, and lists the last things that weren't spoken or had no sound, each with the reason.
+
+**There are no sounds.** Type `/debug sounds`: from then on, AppleCat says of each sound whether it played, and if not, why. `/debug sounds off` ends that. These are the usual reasons:
+
 <!-- linux -->
-**There are no sounds.** `/set sounds`, `/set sound_volume` and `/soundprofile` say what is on. Many sounds in a short time are held back. `/set sound_system` has PipeWire, PulseAudio and ALSA to choose from. Sounds need libsox, which comes with SoX. On Debian and Ubuntu, `libsox-fmt-all` has the parts of it for mp3, flac, ogg and opus files and for PulseAudio. A sound of your own plays for 15 seconds at most.
+1. Sounds are off, or the volume is low. `/set sounds` and `/set sound_volume` say that, and `/soundprofile` which sounds there are.
+2. Do not disturb is on. `/dnd` turns it on or off.
+3. The buffer is muted. `/chanset muted off` ends that.
+4. There were many in a short time. `/set sound_limit off` lets them all play.
+5. They go elsewhere. `/set sound_system` has PipeWire, PulseAudio and ALSA to choose from, and over SSH, `/set ssh_sounds` decides.
+6. SoX is missing. Sounds need libsox, which comes with it. On Debian and Ubuntu, `libsox-fmt-all` has the parts of it for mp3, flac, ogg and opus files and for PulseAudio.
 <!-- /linux -->
 
 <!-- mac
-**There are no sounds.** `/set sounds`, `/set sound_volume` and `/soundprofile` say what is on. Many sounds in a short time are held back. Sounds need SoX: type `brew install sox` in your shell if it is missing. Over SSH, `/set ssh_sounds` decides. A sound of your own plays for 15 seconds at most.
+1. Sounds are off, or the volume is low. `/set sounds` and `/set sound_volume` say that, and `/soundprofile` which sounds there are.
+2. Do not disturb is on. `/dnd` turns it on or off.
+3. The buffer is muted. `/chanset muted off` ends that.
+4. There were many in a short time. `/set sound_limit off` lets them all play.
+5. You are connected over SSH. `/set ssh_sounds` decides what you hear then.
+6. SoX is missing. Type `brew install sox` in your shell.
 -->
+
+A sound of your own plays for 15 seconds at most.
 
 <!-- linux -->
 **There are no notifications.** `/notifications status` says what holds them back and where they go, and `/notifications test` sends one. Those of the desktop need one that is running for the same user, and come only while AppleCat isn't in front, unless you type `/set notify_in_front on`. Your desktop may have a Do not disturb of its own.
@@ -100,13 +118,39 @@ Without VoiceOver, nothing is spoken unless you type `/set speech_fallback_voice
 **Your saved passwords can't be read.** The file `secrets.key` in AppleCat's folder has the key to them. Without it, type your passwords again. If you copied the folder from Linux, type `/set secret_storage folder` there first, close AppleCat, and copy it again.
 -->
 
-**You forgot the password for your saved passwords.** Nobody can open them without it. Cancel the question, and AppleCat starts without them. To save passwords again, close it, take `secrets.key` and `secrets.json` out of the folder, and start it again.
+**You forgot the password for your saved passwords.** Nobody can open them without it. After a wrong try, you can choose to put them aside and start without them. The files stay in the data folder, with `.locked` at the end of their names, in case you remember it. Then type your passwords again.
 
 ## Files
 
-**A file offered to you, or by you, doesn't start.** It goes straight from one computer to the other, so one of the two has to accept connections. `/set file_connection` can have the other side do that. If you are behind a router, choose a few ports with `/set file_ports` and open them in the router. When the server or your bouncer takes files, uploading is much easier.
+**A file or direct chat over DCC doesn't start.** It goes straight from one computer to the other, so one of the two has to let the other connect. AppleCat says what went wrong, and who tried to connect to which address and port. `/dcc` and the server's buffer have that too.
+
+- **Nobody answered:** the address may be wrong, or a router or firewall is in between. If AppleCat adds that the server shows another address for that person, their client gave a wrong one. They have to correct it, or offer the file as a passive (reverse) DCC.
+- **The connection was refused:** the computer is there, but their client isn't waiting any more, or their router doesn't pass the port on. Ask them to offer it again.
+- **An address that only works inside the same network:** it starts with 10, 192.168, 172.16 to 172.31 or 100.64 to 100.127. It works only when both of you are in the same home or company. Otherwise the one who gave it has to set the address of their router.
+- **They didn't connect:** they may not have accepted, or couldn't reach you. AppleCat says which address and port their client was told.
+- **They didn't answer:** they may not have accepted, or their client doesn't know passive offers. Type `/set file_connection listen`, and they connect to you.
+
+**You are behind a router, and others have to connect to you.** Easiest is to connect to them: leave `/set file_connection` on `automatic`. When someone makes you a passive offer, or their client can't take one, you need three things:
+
+1. Choose a few ports, such as with `/set file_ports 5000-5010`. Each file or chat that waits needs one. If they are all in use, AppleCat says so.
+2. In the router, have these ports passed on to this computer.
+3. Type `/set file_address 203.0.113.5` with the address that your router has on the internet. Once it is set, `automatic` has others connect to you as well. When the router gets a new address, change it here. If your provider shares one address among several homes, nobody can connect to you, and you have to connect to them.
+
+**You or the other person use a bouncer.** The server shows the bouncer's address and not the person's own. If you use one, AppleCat can't find out your address by itself, so set `file_address` as above. If the other person does, AppleCat turns their first try away: "Someone at 203.0.113.9 connected and was turned away". If it can only be them, send or take the file again within an hour, and that address is let in. When the server or bouncer takes files, uploading is easier.
+
+**You use a proxy.** AppleCat can connect to others through it, but nobody can connect to you. So you can offer files, and take those where you connect to the other person. A passive offer fails with "They want to connect to this computer, which can't be done through a proxy". Ask for a normal one, or for an upload.
+
+**You chose a local address,** such as that of a VPN. Files, direct chats, uploads, link titles and what scripts get from the web leave from it too. If this computer doesn't have it at the moment, or it is IPv4 and the other one IPv6, AppleCat doesn't go another way and says so.
+
+**It still isn't clear.** Type `/rawlog open`, try again, and then `/rawlog close`. The file has the offer as it was sent, where the address is often one long number. It has addresses of you and others in it, so look before you send it to anyone. `/debugreport` has the settings that you changed and the latest errors, without addresses.
+
+**An upload was held back.** The file tells where or when it was made, or with what, and AppleCat can't remove that. [Encryption and files](encryption-files) says what to do.
 
 **A transfer won't continue.** If the sender doesn't answer within 15 seconds, AppleCat keeps the part you have. Ask for another offer. To start over in a separate file, type `/dcc get -new ann cat.jpg` with the sender's nick and the file name.
+
+## Starting
+
+**AppleCat starts slowly.** Once after an update that is usual. If it is slow each time, start it without scripts and plugins: `applecat-cli --no-scripts`. If it is fast then, unload them one by one. If not, tell us, and send the debug report with it.
 
 ## Scripts and plugins
 
@@ -135,6 +179,7 @@ If something odd started after you added one, turn it off and try again. `/debug
 ## Finding out more
 
 - **`/rawlog open`** writes each line to and from the servers to a file, and `/rawlog close` ends it. Passwords are hidden in it. Messages aren't, so look through it before you show it to anyone. `/raw_log` shows the lines here.
+- **`/debug speech`** says what took the last spoken text, and why the last things weren't spoken or had no sound.
 - **`/debug sounds`** shows each sound, and why it didn't play.
 - **`/debug line`** tells all about the newest line, such as its levels and hidden characters.
 - **`/cap`** lists what a server can do and what of that is used.
