@@ -139,12 +139,15 @@ public sealed class ReadBackTests : IDisposable
             "-method", $"{typeof(ReadBackTests).FullName}.{test}", "-noColor"];
         Tmux(["new-session", "-d", "-x", "70", "-y", "40", "sh", "-c", "\"$@\"; stty -a >\"$0\"", Path.Combine(_folder.FullName, "end"), .. program]);
         await SeesAsync(s => CountOf(s, "[") > 0 && s.Length > 40);
-        for (var n = 1; n <= 40; n++)
+
+        // An older tmux can't say what is pasted, and several lines at once would count as that. So each waits for the one before.
+        foreach (var text in Enumerable.Range(1, 40).Select(n => $"line {n} of many").Concat([_long, "last one"]))
         {
-            Keys($"/echo line {n} of many", "Enter");
+            Keys("/echo " + text, "Enter");
+            await SeesAsync(s => CountOf(s, text) == 1 && !s.Contains("/echo", StringComparison.Ordinal));
         }
 
-        Keys("/echo " + _long, "Enter", "/echo last one", "Enter", Draft);
+        Keys(Draft);
         await SeesAsync(s => CountOf(s, "last one") == 1 && s.EndsWith(Draft, StringComparison.Ordinal));
         await check();
     }
