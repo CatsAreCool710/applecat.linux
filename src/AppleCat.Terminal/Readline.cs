@@ -34,7 +34,7 @@ internal static unsafe partial class Readline
 {
     private const string Library = "readline";
 
-    static Readline() => NativeLibrary.SetDllImportResolver(typeof(Readline).Assembly, (name, _, _) => name == Library ? _library : 0);
+    static Readline() => NativeLibrary.SetDllImportResolver(typeof(Readline).Assembly, (name, _, _) => name == Library && (_library != 0 || TryLoad(out _library)) ? _library : 0);
 
     /// <summary>The library that macOS has under this name is another one, so there it is that of Homebrew.</summary>
     private static readonly string[] _libraries = OperatingSystem.IsMacOS() ? Sox.InHomebrew("readline", "libreadline.8.dylib") : ["libreadline.so.8"];

@@ -799,15 +799,20 @@ public sealed class SystemTests : IDisposable
     {
         Assert.SkipUnless(Sox.Problem is null, "libsox isn't here");
         Alsa.BeQuiet();
-        Assert.Contains("no_such_device", Sox.Play(SoundPlayer.FileOf(SoundEvent.Message), 1, "alsa", "no_such_device", TestContext.Current.CancellationToken), StringComparison.Ordinal);
+        var driver = OperatingSystem.IsMacOS() ? "coreaudio" : "alsa";
+        if (!OperatingSystem.IsMacOS())
+        {
+            Assert.Contains("no_such_device", Sox.Play(SoundPlayer.FileOf(SoundEvent.Message), 1, "alsa", "no_such_device", TestContext.Current.CancellationToken), StringComparison.Ordinal);
+        }
+
         Assert.NotNull(Sox.Play(SoundPlayer.FileOf(SoundEvent.Message), 1, "no_such_driver", "", TestContext.Current.CancellationToken));
         var file = Path.Combine(_folder, "text.wav");
         File.WriteAllText(file, "not a sound");
-        Assert.NotNull(Sox.Play(file, 1, "alsa", "null", TestContext.Current.CancellationToken));
+        Assert.NotNull(Sox.Play(file, 1, driver, "null", TestContext.Current.CancellationToken));
         Assert.NotNull(Sox.WhyNot(file));
         var other = Path.Combine(_folder, "sound.nothing");
         File.WriteAllText(other, "not a sound");
-        Assert.Contains("libsox-fmt-all", Sox.WhyNot(other), StringComparison.Ordinal);
+        Assert.Equal(!OperatingSystem.IsMacOS(), Sox.WhyNot(other)!.Contains("libsox-fmt-all", StringComparison.Ordinal));
     }
 
     [Fact]
