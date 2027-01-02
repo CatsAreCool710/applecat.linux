@@ -143,19 +143,26 @@ public static class SystemPrograms
     /// Whether a browser can come up at all: on a desktop, or where the user has named one that needs none,
     /// such as one that hands links to another computer. One of text would need the terminal of this program.
     /// </summary>
-    public static bool HasPlaceForBrowser(Func<string, string?>? variable = null)
+    /// <param name="isOverSsh">Where the user is now, or null when only what AppleCat was started with tells that.</param>
+    public static bool HasPlaceForBrowser(Func<string, string?>? variable = null, bool? isOverSsh = null)
     {
         variable ??= Environment.GetEnvironmentVariable;
         if (OperatingSystem.IsMacOS())
         {
-            return !MacSystem.IsOverSsh(variable);
+            return !(isOverSsh ?? MacSystem.IsOverSsh(variable));
         }
 
         bool Has(string name) => variable(name) is { Length: > 0 };
-        return Has("DISPLAY") || Has("WAYLAND_DISPLAY") || Has("WSL_DISTRO_NAME") || (variable("BROWSER") ?? "")
+        return (!HasLeftDesktop(variable, isOverSsh) && (Has("DISPLAY") || Has("WAYLAND_DISPLAY") || Has("WSL_DISTRO_NAME"))) || (variable("BROWSER") ?? "")
             .Split(':', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
             .Any(b => !_textBrowsers.Contains(Path.GetFileName(b.Split(' ')[0])));
     }
+
+    /// <summary>
+    /// AppleCat was started on the desktop of this computer, and its tmux or GNU Screen is attached from another one now. A desktop
+    /// that came along over SSH is still the one of the user.
+    /// </summary>
+    private static bool HasLeftDesktop(Func<string, string?> variable, bool? isOverSsh) => isOverSsh == true && !MacSystem.IsOverSsh(variable);
 
     private static readonly HashSet<string> _textBrowsers = ["www-browser", "links", "links2", "elinks", "lynx", "w3m", "browsh", "chawan", "cha"];
 
@@ -207,11 +214,17 @@ public static class SystemPrograms
     /// Puts text on the clipboard with whichever program there is for it. It goes in through a pipe, so
     /// that other users don't see it among the running programs. Gives whether one of them took it.
     /// </summary>
-    public static async Task<bool> CopyAsync(string text)
+    /// <param name="isOverSsh">Where the user is now, or null when only what AppleCat was started with tells that.</param>
+    public static async Task<bool> CopyAsync(string text, bool? isOverSsh = null)
     {
         if (OperatingSystem.IsMacOS())
         {
-            return !MacSystem.IsOverSsh() && await CopyAsync(text, MacSystem.Clipboard, []).ConfigureAwait(false);
+            return !(isOverSsh ?? MacSystem.IsOverSsh()) && await CopyAsync(text, MacSystem.Clipboard, []).ConfigureAwait(false);
+        }
+
+        if (HasLeftDesktop(Environment.GetEnvironmentVariable, isOverSsh))
+        {
+            return false;
         }
 
         (string Name, string[] Arguments)[] all = Environment.GetEnvironmentVariable("WAYLAND_DISPLAY") is { Length: > 0 } ? [("wl-copy", [])] : [];

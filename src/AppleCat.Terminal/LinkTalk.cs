@@ -29,8 +29,11 @@ internal sealed class LinkTalk(ChatApp app, Func<string, Task<bool>> agrees, Act
     /// <summary>Hands a link to the system, and gives what went wrong.</summary>
     internal Func<string, Task<string?>> OpenOutside { get; init; } = static link => SystemPrograms.BrowseAsync(link);
 
-    /// <summary>Whether another program could show itself.</summary>
-    internal Func<bool> HasPlace { get; init; } = static () => SystemPrograms.HasPlaceForBrowser();
+    /// <summary>Whether the user is at another computer now, or null when nobody knows.</summary>
+    internal Func<bool?> IsOverSsh { get; init; } = static () => null;
+
+    /// <summary>Whether another program could show itself, by what <see cref="IsOverSsh"/> says.</summary>
+    internal Func<bool?, bool> HasPlace { get; init; } = static isOverSsh => SystemPrograms.HasPlaceForBrowser(isOverSsh: isOverSsh);
 
     public async Task OpenAsync(string address)
     {
@@ -52,9 +55,10 @@ internal sealed class LinkTalk(ChatApp app, Func<string, Task<bool>> agrees, Act
             return;
         }
 
-        if (!HasPlace())
+        var isOverSsh = IsOverSsh();
+        if (!HasPlace(isOverSsh))
         {
-            tell("Not opened, because " + (Environment.GetEnvironmentVariable("SSH_CONNECTION") is { Length: > 0 } ? "a browser would open on the computer that AppleCat runs on: " : "there is no desktop here for a browser: ") + "" + opening.Target);
+            tell("Not opened, because " + (isOverSsh ?? Environment.GetEnvironmentVariable("SSH_CONNECTION") is { Length: > 0 } ? "a browser would open on the computer that AppleCat runs on: " : "there is no desktop here for a browser: ") + opening.Target);
             return;
         }
 

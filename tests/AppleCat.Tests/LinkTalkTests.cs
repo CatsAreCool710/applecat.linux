@@ -39,7 +39,7 @@ public sealed class LinkTalkTests
         return Task.CompletedTask;
     })
     {
-        HasPlace = () => hasPlace,
+        HasPlace = _ => hasPlace,
         OpenOutside = link =>
         {
             _opened.Add(link);

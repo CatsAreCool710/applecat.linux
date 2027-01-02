@@ -132,7 +132,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         _detached = new(_app);
         _app.IsActive = true;
         _app.Client = this;
-        _links = new(_app, question => _questions.AgreesAsync(question, isRisky: true), text => Tell(text), OpenLinkAsync);
+        _links = new(_app, question => _questions.AgreesAsync(question, isRisky: true), text => Tell(text), OpenLinkAsync) { IsOverSsh = () => _where.Nearest?.IsOverSsh };
         _extensions = new(_app, (question, label, cancel) => _questions.AnswerAsync(question, label, cancel: cancel), question => _questions.AgreesAsync(question, isRisky: true), text => Tell(text), text => Write(text),
             command => Commands.TypedAsync(_app, Here, command), DoAfterAsync);
         FollowPosition(_app, _status, () => _splits, () => IsFull, () => _reading, () => _display.HasRoom);

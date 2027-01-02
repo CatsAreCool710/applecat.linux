@@ -180,10 +180,10 @@ internal sealed partial class TerminalApp
     private async Task CopyAsync(string text)
     {
         var paste = "";
-        if (!await SystemPrograms.CopyAsync(text))
+        if (!await SystemPrograms.CopyAsync(text, _where.Nearest?.IsOverSsh))
         {
             // A text console has no clipboard. Fenrir has one of its own.
-            if ((_sight.IsOnConsole || IsWithoutDesktop) && await _readers.CopyAsync(text))
+            if ((_sight.IsOnConsole || (IsWithoutDesktop && !_readers.IsOverSsh)) && await _readers.CopyAsync(text))
             {
                 paste = ". Fenrir+V pastes it";
             }
