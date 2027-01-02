@@ -54,7 +54,7 @@ internal sealed class BusWatch(string? address, TimeProvider? clock = null) : ID
         {
             if ((address ?? SessionBus.Address) is not { } session)
             {
-                if (Interlocked.Exchange(ref _missing, 1) == 0)
+                if (Interlocked.Exchange(ref _missing, 1) == 0 && !OperatingSystem.IsMacOS())
                 {
                     ErrorLog.Write("There is no desktop session bus");
                 }

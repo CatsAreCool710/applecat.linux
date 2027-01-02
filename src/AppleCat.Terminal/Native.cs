@@ -25,9 +25,12 @@ namespace AppleCat.Terminal;
 internal static unsafe partial class Native
 {
     private const string C = "libc";
-    public const int SignalStop = 19;
+
+    /// <summary>Its numbers for the same things are others.</summary>
+    private static readonly bool _isMac = OperatingSystem.IsMacOS();
+    public static readonly int SignalStop = _isMac ? 17 : 19;
     private const int Interrupted = 4;
-    private const int Again = 11;
+    private static readonly int Again = _isMac ? 35 : 11;
 
     [StructLayout(LayoutKind.Sequential)]
     public struct Watched
@@ -48,7 +51,8 @@ internal static unsafe partial class Native
     /// <summary>Use a separate handle. Making the shell's own output nonblocking would affect its other programs.</summary>
     public static SafeFileHandle OpenOutput(int file)
     {
-        const int WriteOnly = 1, NoControllingTerminal = 0x100, Nonblocking = 0x800, CloseOnExec = 0x80000;
+        const int WriteOnly = 1;
+        var (NoControllingTerminal, Nonblocking, CloseOnExec) = _isMac ? (0x20000, 0x4, 0x1000000) : (0x100, 0x800, 0x80000);
         var name = Marshal.PtrToStringUTF8(ttyname(file));
         var handle = name is not null && Path.IsPathFullyQualified(name)
             ? open(name, WriteOnly | NoControllingTerminal | Nonblocking | CloseOnExec)
@@ -67,6 +71,8 @@ internal static unsafe partial class Native
         return new(handle, ownsHandle: true);
     }
 
+    private static bool IsForNow(int error) => error == Interrupted || error == Again;
+
     /// <summary>1 for ready, 0 to wait, -1 for gone.</summary>
     public static int Writable(int file, int wait)
     {
@@ -80,7 +86,7 @@ internal static unsafe partial class Native
         fixed (byte* data = bytes)
         {
             var count = write(file, data, (nuint)Math.Min(4096, bytes.Length));
-            return count >= 0 ? (int)count : Marshal.GetLastPInvokeError() is Interrupted or Again ? 0 : -1;
+            return count >= 0 ? (int)count : IsForNow(Marshal.GetLastPInvokeError()) ? 0 : -1;
         }
     }
 
@@ -126,7 +132,7 @@ internal static unsafe partial class Native
     [LibraryImport(C)]
     private static partial int tcgetattr(int file, uint* settings);
 
-    private const int Letters = 0;
+    private static readonly int Letters = _isMac ? 2 : 0;
 
     /// <summary>
     /// Has the C library, and Readline with it, take text as UTF-8, whatever the terminal has. What is
@@ -172,7 +178,7 @@ internal static unsafe partial class Native
 
     private static string? Codeset()
     {
-        const int Encoding = 14;
+        var Encoding = _isMac ? 0 : 14;
         return Marshal.PtrToStringUTF8(nl_langinfo(Encoding));
     }
 
@@ -253,7 +259,7 @@ internal static unsafe partial class Native
                 return new Span<byte>(buffer, (int)count).ToArray();
             }
 
-            if (count == 0 || Marshal.GetLastPInvokeError() is not (Interrupted or Again))
+            if (count == 0 || !IsForNow(Marshal.GetLastPInvokeError()))
             {
                 return null;
             }

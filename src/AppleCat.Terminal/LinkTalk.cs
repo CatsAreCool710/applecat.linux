@@ -54,7 +54,7 @@ internal sealed class LinkTalk(ChatApp app, Func<string, Task<bool>> agrees, Act
 
         if (!HasPlace())
         {
-            tell("Not opened, because there is no desktop here for a browser: " + opening.Target);
+            tell("Not opened, because " + (Environment.GetEnvironmentVariable("SSH_CONNECTION") is { Length: > 0 } ? "a browser would open on the computer that AppleCat runs on: " : "there is no desktop here for a browser: ") + "" + opening.Target);
             return;
         }
 

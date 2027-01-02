@@ -48,7 +48,7 @@ public sealed partial class SystemVoice : IDisposable
     private sealed record Choice(string Name, int Speed, int Volume, int Pitch);
     private sealed record Request(Choice Choice, string? Text = null, bool Interrupts = false, TaskCompletionSource<IReadOnlyList<string>>? Names = null);
 
-    public SystemVoice() : this(new Dispatcher(), TimeProvider.System)
+    public SystemVoice() : this(OperatingSystem.IsMacOS() ? new MacVoice() : new Dispatcher(), TimeProvider.System)
     {
     }
 

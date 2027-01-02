@@ -31,6 +31,9 @@ namespace AppleCat.Linux;
 /// <param name="IsRemote">Its window is on another computer or belongs to Windows, and nobody here knows of that.</param>
 public sealed record OuterTerminal(string Name, int Console, string Display, string Authority, uint Window, IReadOnlySet<int> Programs, bool IsWayland, bool IsRemote)
 {
+    /// <summary>The user sits at another computer, so what sounds or comes up on this one doesn't reach them.</summary>
+    public bool IsOverSsh { get; init; }
+
     /// <summary>The terminals where a GNU Screen is attached. Null when that can't be seen.</summary>
     /// <param name="session">Its name, which starts with the number of its process.</param>
     /// <param name="processes">Where the system lists them, for tests.</param>
@@ -59,6 +62,11 @@ public sealed record OuterTerminal(string Name, int Console, string Display, str
     public static OuterTerminal Find(string name, string processes = "/proc")
     {
         ArgumentNullException.ThrowIfNull(name);
+        if (OperatingSystem.IsMacOS())
+        {
+            return MacSystem.Terminal(name);
+        }
+
         var number = DeviceOf(name);
         Dictionary<string, string>? best = null;
         var process = 0;
@@ -76,9 +84,11 @@ public sealed record OuterTerminal(string Name, int Console, string Display, str
         }
 
         string Of(string variable) => best?.GetValueOrDefault(variable) ?? "";
+        var isOverSsh = Of("SSH_CONNECTION").Length > 0 || Of("SSH_TTY").Length > 0;
         return new(name, Seat.NumberOf(name), Of("DISPLAY"), Of("XAUTHORITY"),
             uint.TryParse(Of("WINDOWID"), NumberStyles.None, CultureInfo.InvariantCulture, out var window) ? window : 0,
-            Above(process, processes), Of("WAYLAND_DISPLAY").Length > 0, Of("SSH_CONNECTION").Length > 0 || Of("SSH_TTY").Length > 0 || Of("WSL_DISTRO_NAME").Length > 0);
+            Above(process, processes), Of("WAYLAND_DISPLAY").Length > 0, isOverSsh || Of("WSL_DISTRO_NAME").Length > 0)
+        { IsOverSsh = isOverSsh };
     }
 
     /// <summary>A process and those that started it, but not the first ones, which started everything.</summary>

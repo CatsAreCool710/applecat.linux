@@ -29,6 +29,9 @@ public enum SoundSystem
     PipeWire,
     PulseAudio,
     Alsa,
+
+    /// <summary>What a Mac has, and nothing else.</summary>
+    CoreAudio,
 }
 
 /// <summary>
@@ -46,7 +49,7 @@ public sealed class SoundPlayer : IDisposable
     /// <summary>How long the last sounds may go on when AppleCat closes.</summary>
     private static readonly TimeSpan Ending = TimeSpan.FromSeconds(2);
 
-    private static readonly SoundSystem[] _all = [SoundSystem.PulseAudio, SoundSystem.PipeWire, SoundSystem.Alsa];
+    private static readonly SoundSystem[] _all = OperatingSystem.IsMacOS() ? [SoundSystem.CoreAudio] : [SoundSystem.PulseAudio, SoundSystem.PipeWire, SoundSystem.Alsa];
     private readonly HashSet<CancellationTokenSource> _playing = [];
     private readonly Lock _lock = new();
     private volatile Known? _devices;
@@ -265,6 +268,7 @@ public sealed class SoundPlayer : IDisposable
     /// <summary>What of libsox to use. PipeWire answers for PulseAudio, and where it doesn't, ALSA can reach it.</summary>
     private static (string Driver, string Device)[] DriversOf(SoundSystem system, string device) => system switch
     {
+        SoundSystem.CoreAudio => [("coreaudio", device)],
         SoundSystem.Alsa => [("alsa", device)],
         SoundSystem.PipeWire => [("pulseaudio", device), ("alsa", "pipewire")],
         _ => [("pulseaudio", device)],
@@ -287,6 +291,7 @@ public sealed class SoundPlayer : IDisposable
 
             _askedAt[asked] = Clock.GetTimestamp();
             var found = List?.Invoke(asked) ?? (asked == SoundSystem.Alsa ? Alsa.ReadDevices()
+                : asked == SoundSystem.CoreAudio ? AskMacAsync().GetAwaiter().GetResult() ?? []
                 : Programs.Find("pactl") is { } pactl ? AskAsync(pactl).GetAwaiter().GetResult() ?? [] : []);
             if (found.Length == 0)
             {
@@ -300,6 +305,29 @@ public sealed class SoundPlayer : IDisposable
 
             return found;
         }
+    }
+
+    private static async Task<(string Name, string Id)[]?> AskMacAsync()
+    {
+        try
+        {
+            return await SystemPrograms.AskAsync("/usr/sbin/system_profiler", 10, "SPAudioDataType", "-json").ConfigureAwait(false) is { } text ? ReadMacDevices(text) : null;
+        }
+        catch (Exception e) when (e is JsonException or InvalidOperationException or KeyNotFoundException)
+        {
+            ErrorLog.Write(e);
+            return null;
+        }
+    }
+
+    /// <summary>What a Mac says there is. Those for recording alone have no outputs.</summary>
+    internal static (string Name, string Id)[] ReadMacDevices(string json)
+    {
+        using var all = JsonDocument.Parse(json);
+        return [.. all.RootElement.GetProperty("SPAudioDataType").EnumerateArray()
+            .SelectMany(g => g.TryGetProperty("_items", out var items) ? items.EnumerateArray().ToArray() : [])
+            .Where(d => d.TryGetProperty("coreaudio_device_output", out _))
+            .Select(d => d.GetProperty("_name").GetString() ?? "").Where(n => n.Length > 0).Select(n => (n, n))];
     }
 
     internal static async Task<(string Name, string Id)[]?> AskAsync(string pactl)

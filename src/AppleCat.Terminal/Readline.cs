@@ -18,6 +18,7 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
+using AppleCat.Linux;
 
 namespace AppleCat.Terminal;
 
@@ -31,7 +32,27 @@ namespace AppleCat.Terminal;
 /// </remarks>
 internal static unsafe partial class Readline
 {
-    private const string Library = "libreadline.so.8";
+    private const string Library = "readline";
+
+    static Readline() => NativeLibrary.SetDllImportResolver(typeof(Readline).Assembly, (name, _, _) => name == Library ? _library : 0);
+
+    /// <summary>The library that macOS has under this name is another one, so there it is that of Homebrew.</summary>
+    private static readonly string[] _libraries = OperatingSystem.IsMacOS() ? Sox.InHomebrew("readline", "libreadline.8.dylib") : ["libreadline.so.8"];
+
+    public static bool TryLoad(out nint library)
+    {
+        library = 0;
+        foreach (var name in _libraries)
+        {
+            if (NativeLibrary.TryLoad(name, out library))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private static readonly string[] _maps = ["emacs", "vi-insert", "vi-command"];
     private static readonly Dictionary<string, Action> _keys = [];
 
@@ -59,9 +80,9 @@ internal static unsafe partial class Readline
     /// <summary>Finds the library, or throws a <see cref="DllNotFoundException"/>.</summary>
     public static void Load()
     {
-        if (_library == 0 && !NativeLibrary.TryLoad(Library, out _library))
+        if (_library == 0 && !TryLoad(out _library))
         {
-            throw new DllNotFoundException("it needs GNU Readline 8. The package is called readline, and libreadline8 or libreadline8t64 on Debian and Ubuntu.");
+            throw new DllNotFoundException(OperatingSystem.IsMacOS() ? "it needs GNU Readline 8. To install it, type: brew install readline" : "it needs GNU Readline 8. The package is called readline, and libreadline8 or libreadline8t64 on Debian and Ubuntu.");
         }
     }
 

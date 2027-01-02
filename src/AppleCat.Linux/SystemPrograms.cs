@@ -26,7 +26,7 @@ namespace AppleCat.Linux;
 /// <summary>Other programs that AppleCat hands things to.</summary>
 public static class SystemPrograms
 {
-    private const string Opener = "xdg-open";
+    private static string Opener => OperatingSystem.IsMacOS() ? MacSystem.Opener : "xdg-open";
 
     /// <summary>Asks a desktop program a question. It may be missing, busy or no longer runnable.</summary>
     /// <param name="name">Its name, or its whole path.</param>
@@ -98,8 +98,17 @@ public static class SystemPrograms
     /// goes on when the terminal is closed, and Ctrl+C and Ctrl+Z are not for it.
     /// </summary>
     /// <param name="program">Its whole path, as <see cref="Programs.Find(string)"/> gives it. A name alone could also be found in the current folder.</param>
-    internal static ProcessStartInfo Apart(string program, IEnumerable<string> arguments, SafeFileHandle input, SafeFileHandle nothing) =>
-        new(program, arguments) { StartDetached = true, StandardInputHandle = input, StandardOutputHandle = nothing, StandardErrorHandle = nothing };
+    internal static ProcessStartInfo Apart(string program, IEnumerable<string> arguments, SafeFileHandle input, SafeFileHandle nothing)
+    {
+        var start = new ProcessStartInfo(program, arguments) { StartDetached = true, StandardInputHandle = input, StandardOutputHandle = nothing, StandardErrorHandle = nothing };
+        if (OperatingSystem.IsMacOS())
+        {
+            // Over SSH there can be no language, and then the clipboard takes text for that of an old Mac.
+            start.Environment["LC_ALL"] = "en_US.UTF-8";
+        }
+
+        return start;
+    }
 
     /// <summary>The user's folder for downloads, which can have another name or place.</summary>
     public static string Downloads() =>
@@ -137,6 +146,11 @@ public static class SystemPrograms
     public static bool HasPlaceForBrowser(Func<string, string?>? variable = null)
     {
         variable ??= Environment.GetEnvironmentVariable;
+        if (OperatingSystem.IsMacOS())
+        {
+            return !MacSystem.IsOverSsh(variable);
+        }
+
         bool Has(string name) => variable(name) is { Length: > 0 };
         return Has("DISPLAY") || Has("WAYLAND_DISPLAY") || Has("WSL_DISTRO_NAME") || (variable("BROWSER") ?? "")
             .Split(':', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
@@ -149,13 +163,14 @@ public static class SystemPrograms
     /// Opens a web address, and nothing that isn't one, whatever it says. Then it waits a little for what comes of it. Gives what went wrong, or null. A browser
     /// that is still there after that has opened it.
     /// </summary>
-    public static async Task<string?> BrowseAsync(string target, string name = Opener, TimeSpan? limit = null)
+    public static async Task<string?> BrowseAsync(string target, string? name = null, TimeSpan? limit = null)
     {
         if (!Links.IsSafe(target))
         {
             return "That link can't be opened";
         }
 
+        name ??= Opener;
         if (Programs.Find(name) is not { } program)
         {
             return Missing(name);
@@ -194,6 +209,11 @@ public static class SystemPrograms
     /// </summary>
     public static async Task<bool> CopyAsync(string text)
     {
+        if (OperatingSystem.IsMacOS())
+        {
+            return !MacSystem.IsOverSsh() && await CopyAsync(text, MacSystem.Clipboard, []).ConfigureAwait(false);
+        }
+
         (string Name, string[] Arguments)[] all = Environment.GetEnvironmentVariable("WAYLAND_DISPLAY") is { Length: > 0 } ? [("wl-copy", [])] : [];
         if (Environment.GetEnvironmentVariable("DISPLAY") is { Length: > 0 })
         {

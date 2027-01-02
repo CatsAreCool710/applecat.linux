@@ -25,7 +25,14 @@ namespace AppleCat.Linux;
 /// </summary>
 public static class LinuxSecrets
 {
-    public static MovableSecrets Open(string folder) => Open(folder, TemporaryData.IsOne(folder) ? [] : [new Keyring(), new SystemCredential()]);
+    public static MovableSecrets Open(string folder) => OperatingSystem.IsMacOS() ? OpenOnMac(folder) : Open(folder, TemporaryData.IsOne(folder) ? [] : [new Keyring(), new SystemCredential()]);
+
+    /// <summary>
+    /// The terminal version leaves the keychain alone, as that is usually locked over SSH. So the key is in the data
+    /// folder, which only the user can look into, and a password of the user can lock it.
+    /// </summary>
+    internal static MovableSecrets OpenOnMac(string folder) =>
+        new(folder, new("system", "With the system", []) { Usual = PasswordStorage.Folder, IsOnlyInFolder = true });
 
     internal static MovableSecrets Open(string folder, IReadOnlyList<IKeyPlace> places) => new(folder, new("keyring", "In the keyring, for this computer", places)
     {

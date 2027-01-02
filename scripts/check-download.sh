@@ -25,7 +25,7 @@ for name in dotnet-LICENSE.txt dotnet-THIRD-PARTY-NOTICES.txt; do
         exit 1
     fi
 done
-for file in "$folder"/*.xml "$folder"/libclrgc.so "$folder"/libclrgcexp.so "$folder"/libmscordaccore.so "$folder"/libmscordbi.so "$folder"/createdump; do
+for file in "$folder"/*.xml "$folder"/libclrgc.so "$folder"/libclrgcexp.so "$folder"/libmscordaccore.so "$folder"/libmscordbi.so "$folder"/createdump "$folder"/libmscordaccore.dylib "$folder"/libmscordbi.dylib; do
     if [ -f "$file" ]; then
         echo "pack: $file does not belong in the download" >&2
         exit 1

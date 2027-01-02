@@ -28,6 +28,7 @@ terminal	pager	The pager that use_pager opens long texts in, such as less or w3m
 notifications	detect_front	How AppleCat knows whether its terminal is in front: auto for all it can use, terminal or desktop for what that one says, or off to take it as in front whenever GNU Screen or tmux shows AppleCat	auto, terminal, desktop, off
 terminal	hold_lines	While you are in another window of the desktop, new lines wait and are written when you come back, so that a screen reader in the terminal doesn't read them there. auto is only with Fenrir in the terminal	off, auto, on
 terminal	away_when_detached	Marks you away while GNU Screen or tmux is detached, and back when you attach it again	off, on
+sounds	ssh_sounds	Over SSH, what you get for sounds: bell rings the bell of your terminal for mentions and private messages, play plays all sounds and the fallback voice on the computer that AppleCat runs on, and off is none	bell, play, off
 terminal	terminal_colors	How many colors the terminal has	auto, all, 256, 88, 16, 8, none
 terminal	terminal_encoding	The letters that the terminal can show: utf-8, ascii, or another encoding such as ISO-8859-1. auto or nothing goes by what the system says	
 terminal	terminal_background	The background of the terminal: its own, or that of the color theme	own, theme

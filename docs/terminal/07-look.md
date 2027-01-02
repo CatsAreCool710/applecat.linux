@@ -79,11 +79,11 @@ Colors follow your settings and your color theme, and are made readable on the b
 
 ## What your terminal can do
 
-AppleCat finds this out by itself, on the Linux console and in GNU Screen and tmux too. If it is wrong, these set it:
+AppleCat finds this out by itself, in GNU Screen and tmux too. If it is wrong, these set it:
 
 - `/terminal_colors` is `auto`, `all`, `256`, `88`, `16`, `8` or `none`. `NO_COLOR` turns colors off as well.
 - `/terminal_encoding` is `auto`, `utf-8`, `ascii`, or another encoding such as `ISO-8859-1`. Letters that it doesn't have are written with the closest ones, and emoji by their names. With `auto`, it is what `LC_ALL`, `LC_CTYPE` or `LANG` say.
-- `/terminal_background` is `own`, or `theme` for the background of your color theme while AppleCat runs. That doesn't work in GNU Screen or on the Linux console.
+- `/terminal_background` is `own`, or `theme` for the background of your color theme while AppleCat runs. That doesn't work in GNU Screen or on a console with text.
 - `/terminal_wide_signs on` is for terminals that show signs such as arrows twice as wide, as some do for Chinese, Japanese and Korean.
 
 Ctrl+L draws the screen again.

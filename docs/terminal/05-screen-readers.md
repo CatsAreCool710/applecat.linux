@@ -19,11 +19,19 @@ Who is typing comes at the beginning of the line you type in. While you write so
 
 ## Who says what
 
+<!-- linux -->
 - **What comes on the screen** is read by your screen reader, on a text console and in a terminal window. AppleCat leaves that to it, so nothing is said twice.
 - **While AppleCat isn't on the screen,** it hands your screen reader what there is to say. That is so on another console, on the desktop while AppleCat runs on a console, and in another window of tmux or GNU Screen.
+<!-- /linux -->
+
+<!-- mac
+- **What comes on the screen** is read by VoiceOver, as in any terminal. AppleCat leaves that to it, so nothing is said twice.
+- **While you are somewhere else,** messages for you are notifications, which VoiceOver reads. The fallback voice can speak the rest.
+-->
 
 What you hear in the second case is up to the settings for the background, such as only mentions and private messages. [Speech, sounds and notifications](speech-sounds) has them.
 
+<!-- linux -->
 ## Which screen readers
 
 - **Fenrir,** in its newer version that is written in Go
@@ -70,6 +78,33 @@ The terminal says whether it is in front, or else the desktop does. In GNU Scree
 With no screen reader running, AppleCat is silent. `/set speech_fallback_voice on` turns on a voice for that, which also speaks what is on the screen. It comes from Speech Dispatcher, and is off at first. It speaks whenever AppleCat reaches neither Fenrir, Orca nor Cthulhu directly, so leave it off with another screen reader or an older Orca, or both speak. `voice`, `voice_speed`, `voice_pitch` and `voice_volume` say how it sounds.
 
 If Speech Dispatcher is unavailable, AppleCat tries again with the next sentence after 30 seconds. To try again sooner, turn the fallback voice off and on.
+<!-- /linux -->
+
+<!-- mac
+## Messages for you
+
+Mentions, private messages and whatever else you have notifications on for are told by where you are:
+
+- **In AppleCat,** they are on the screen.
+- **In another window of the Mac,** or of tmux or GNU Screen, they are notifications of macOS. The first time, macOS may ask whether Script Editor may send them, as AppleCat in a terminal shows them through that.
+- **Over SSH,** the notifications of the Mac that AppleCat runs on wouldn't reach you. So your terminal gets them, if it can show any.
+
+`/notifications status` says where AppleCat thinks you are, and where messages for you go from each place. `/notifications test` sends one after five seconds, so that you can go to another window first.
+
+To have it another way:
+
+- `/set notify_through` takes `auto`, `none`, or one or more of `desktop`, `terminal` and `bell`, with commas between them. `notify_through_window`, `notify_through_desktop` and `notify_through_detached` are for one place.
+- `/set desktop_notifications always` makes every message for you a notification, wherever you are.
+- `/set speech_background_through voice` has the fallback voice speak what comes while you are somewhere else, and `none` leaves it all out.
+
+## When it gets wrong where you are
+
+Your terminal says whether it is in front. If it doesn't, or GNU Screen keeps that to itself, you count as in AppleCat. `/set detect_front off` always does that.
+
+## The fallback voice
+
+`/set speech_fallback_voice on` turns on a voice of the Mac for when VoiceOver isn't running. It is off at first. `voice`, `voice_speed`, `voice_pitch` and `voice_volume` say how it sounds, and `say -v '?'` in your shell lists the voices. Over SSH it is silent, as it would speak at the other computer. `/set ssh_sounds play` has it speak there all the same.
+-->
 
 ## Reading messages
 
@@ -81,7 +116,7 @@ While you read back in the layout with windows, the screen keeps your place. A c
 - **Alt+Shift+Up and Alt+Shift+Down** read the mentions of you, **Alt+Shift+Left and Alt+Shift+Right** the messages of the same person, and **Alt+Shift+Page up and Alt+Shift+Page down** those with a link.
 - **Alt+R** replies to the message that was read last.
 - **Alt+J** goes to the first message you haven't read.
-- **F12** says the last thing again. **Shift+F12** goes back: each press says what came before that. `/again 3` says what was said three back. On the Linux console, Shift+F12 is the same key as F12, so give it another one there, such as with `/bind F11 earlier_speech`.
+- **F12** says the last thing again. **Shift+F12** goes back: each press says what came before that. `/again 3` says what was said three back. Where your terminal sends the same for both, as a console with text does, give it another key, such as with `/bind F11 earlier_speech`.
 - **`/last 3`** reads the third newest message, and `/spell` spells the nick of whoever spoke last.
 
 How a message reads there has settings of its own. `/format reading` with a preset changes it, and `/format list` lists the presets.
@@ -106,6 +141,12 @@ These are about what AppleCat itself says. What is on the screen is read by your
 
 ## Keys that clash
 
+<!-- linux -->
 On a Linux text console, Alt+Left and Alt+Right can switch consoles, and the console can take Alt+Up too. If these keys don't reach AppleCat, use `/bind` to choose other keys for the previous and next buffer and the previous message.
+<!-- /linux -->
+
+<!-- mac
+VoiceOver takes what you press together with Control+Option, and AppleCat doesn't get that. If Alt+A writes a special letter, [Getting started](getting-started) says how to have the Option key work as Alt.
+-->
 
 If a key does something in your screen reader, your terminal or your desktop, it may not reach AppleCat. The commands for the same things always work, and `/bind` changes every key. [Keyboard shortcuts](keys) has more.

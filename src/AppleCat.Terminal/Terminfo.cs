@@ -53,7 +53,7 @@ internal sealed unsafe class Terminfo
     /// <summary>What is known about a terminal, or null when the system doesn't know it.</summary>
     public static Terminfo? Read(string term)
     {
-        if (term.Length == 0 || !NativeLibrary.TryLoad("libreadline.so.8", out var library))
+        if (term.Length == 0 || !Readline.TryLoad(out var library))
         {
             return null;
         }

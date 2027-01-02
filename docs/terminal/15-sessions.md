@@ -17,7 +17,13 @@
 - An `irc:` link opens that server or channel, as in `applecat-cli ircs://irc.example.org/cats`.
 - The path of an `.applecat` package installs that script or plugin, after a question.
 
+<!-- linux -->
 `applecat` starts the same when there is no desktop, or when the desktop version isn't installed. When AppleCat is running already, it can do what the options say.
+<!-- /linux -->
+
+<!-- mac
+When AppleCat is running already, it can do what the options say.
+-->
 
 This has a data folder of its own, and goes to the channel each time:
 
@@ -37,8 +43,9 @@ In tmux, `/copy` can keep the text in a tmux buffer. Press the tmux prefix (usua
 
 ## Over SSH
 
-All of it works the same. What you copy goes to the computer that you sit at, if its terminal allows that. Sounds and speech are those of the computer that AppleCat runs on. If the connection is lost, AppleCat closes, unless it runs in GNU Screen or tmux.
+All of it works the same. What you copy goes to the computer that you sit at, if its terminal allows that. Sounds would be heard at the computer that AppleCat runs on, so your terminal's bell rings for mentions and private messages instead. `/set ssh_sounds play` plays them there all the same, such as when the sound of that computer comes to yours, and `off` is silent. Messages for you that come while you are in another window go to your terminal, which makes a notification of them if it can. If the connection is lost, AppleCat closes, unless it runs in GNU Screen or tmux.
 
+<!-- linux -->
 ## Together with the desktop version
 
 Both versions share your networks, history, passwords and most settings, and one of them runs at a time. What you change in the terminal about colors, times, the look of messages, speech and moving around is only for the terminal. To go from one to the other, start the other one:
@@ -50,6 +57,13 @@ Both versions share your networks, history, passwords and most settings, and one
 The one that was running keeps what you were writing, disconnects and closes. The new one connects to the same networks and opens the same buffer. You are no longer away then, file transfers stop, and Off-the-Record chats have to be started again. If the other one doesn't answer or doesn't close, the new one says so and doesn't start.
 
 With an `irc:` link or a package, you can also have the running one open it.
+<!-- /linux -->
+
+<!-- mac
+## Together with the AppleCat app
+
+The app with windows and the terminal version are two programs, each with settings, history and passwords of its own. Both can run at the same time. With a bouncer, both can be in the same channels under the same nick.
+-->
 
 ## Two at once
 

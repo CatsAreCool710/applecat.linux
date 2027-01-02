@@ -67,7 +67,11 @@ public sealed class PlaceTests : IDisposable
 
         Add(30, "sshd-session", 1, 0);
         Add(31, "bash", 30, OuterTerminal.DeviceOf("/dev/pts/4"), "SSH_CONNECTION=192.0.2.1 5 192.0.2.2 22");
-        Assert.True(OuterTerminal.Find("/dev/pts/4", _processes).IsRemote);
+        Assert.True(OuterTerminal.Find("/dev/pts/4", _processes) is { IsRemote: true, IsOverSsh: true });
+
+        // The window of WSL is one of Windows, and yet on the same computer.
+        Add(32, "bash", 1, OuterTerminal.DeviceOf("/dev/pts/5"), "WSL_DISTRO_NAME=cats");
+        Assert.True(OuterTerminal.Find("/dev/pts/5", _processes) is { IsRemote: true, IsOverSsh: false });
 
         Add(41, "bash", 1, OuterTerminal.DeviceOf("/dev/tty3"));
         Assert.Equal(3, OuterTerminal.Find("/dev/tty3", _processes).Console);

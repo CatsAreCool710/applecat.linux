@@ -44,6 +44,7 @@ internal static class Program
 
     private static int Main(string[] args)
     {
+        Shortcuts.IsInTerminal = true;
         Start.UseLocalTime();
         Start start;
         try

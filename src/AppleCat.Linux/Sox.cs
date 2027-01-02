@@ -30,7 +30,12 @@ public static unsafe partial class Sox
     private const string Library = "sox";
 
     /// <summary>What it is called on one system or another. Newer ones have a libsox that goes on under a longer name.</summary>
-    private static readonly string[] _names = ["libsox_ng.so.3", "libsox.so.3", "libsox.so"];
+    private static readonly string[] _names = OperatingSystem.IsMacOS() ? [.. InHomebrew("sox", "libsox.dylib"), .. InHomebrew("sox_ng", "libsox_ng.dylib")]
+        : ["libsox_ng.so.3", "libsox.so.3", "libsox.so"];
+
+    /// <summary>Where Homebrew puts a library: in its own folder, or in that of a Mac with Intel.</summary>
+    public static string[] InHomebrew(string formula, string library) =>
+        [.. new[] { Environment.GetEnvironmentVariable("HOMEBREW_PREFIX"), "/opt/homebrew", "/usr/local" }.Where(p => Path.IsPathFullyQualified(p ?? "")).Distinct().Select(p => Path.Combine(p!, "opt", formula, "lib", library))];
 
     private static readonly Lazy<nint> _library = new(() => _names.Select(n => NativeLibrary.TryLoad(n, out var found) ? found : 0).FirstOrDefault(f => f != 0));
 
@@ -107,7 +112,7 @@ public static unsafe partial class Sox
     }
 
     /// <summary>Some systems have most kinds of files, and what plays them, in packages beside libsox.</summary>
-    internal static string WithHint(string said) => said.Contains("no handler", StringComparison.Ordinal)
+    internal static string WithHint(string said) => said.Contains("no handler", StringComparison.Ordinal) && !OperatingSystem.IsMacOS()
         ? said.TrimEnd('.') + ". On Debian and Ubuntu, the package libsox-fmt-all has what is missing" : said;
 
     [UnmanagedCallersOnly]
@@ -123,7 +128,7 @@ public static unsafe partial class Sox
     }
 
     /// <summary>Plays a file and waits until it has ended.</summary>
-    /// <param name="driver">What of libsox plays it: pulseaudio or alsa.</param>
+    /// <param name="driver">What of libsox plays it: pulseaudio, alsa or coreaudio.</param>
     /// <param name="device">What the driver knows the device as, or nothing for the usual one.</param>
     /// <returns>What went wrong before anything was heard, or null.</returns>
     public static string? Play(string file, double strength, string driver, string device, CancellationToken stop)

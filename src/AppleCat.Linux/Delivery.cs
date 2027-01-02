@@ -177,7 +177,7 @@ public sealed class Delivery(ScreenReaders readers)
         var program = Notifier();
         List<string> lines =
         [
-            found.Length > 0 ? $"Screen readers found: {found}" : "No screen reader that takes text from programs was found",
+            found.Length > 0 ? $"Screen readers found: {found}" : OperatingSystem.IsMacOS() ? "VoiceOver isn't running here" : "No screen reader that takes text from programs was found",
             program is null ? "Nothing here shows notifications of the desktop"
                 : $"Notifications of the desktop are shown by {program}" + (readers.IsAnyOfDesktop && !IsReadAloud ? ". The screen reader can't read those, so AppleCat speaks the messages too" : ""),
         ];
@@ -250,6 +250,9 @@ public sealed class Delivery(ScreenReaders readers)
             Place.Window when readers.HasFenrirHere && Fenrir != NotifyWhen.Off => isNews ? NotifyWays.None : NotifyWays.Fenrir,
             Place.Console when readers.HasFenrir && Fenrir != NotifyWhen.Off => isNews ? NotifyWays.None : NotifyWays.Fenrir,
             Place.Detached when readers.IsOnText && readers.HasFenrir && Fenrir != NotifyWhen.Off => isNews ? NotifyWays.None : NotifyWays.Fenrir,
+
+            // The desktop of this computer isn't the one that the user sits at.
+            Place.Desktop or Place.Window when readers.IsOverSsh => NotifyWays.Terminal,
             _ => NotifyWays.Desktop,
         };
         if (place == Place.Here)

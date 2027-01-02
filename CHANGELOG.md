@@ -6,6 +6,8 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Added
 
+- Over SSH, the bell of your terminal rings for mentions and private messages, since sounds would only be heard at the computer that AppleCat runs on. `/set ssh_sounds play` plays them there as before, and `off` is silent
+- AppleCat for the terminal now runs on a Mac too, for those who like the terminal or come over SSH. It is `applecat-cli`, installed with Homebrew, and has nothing to do with the app with windows: its settings, history and passwords are its own. `/guide` explains it
 - Every kind of buffer can have its own sound when you go there. New are a buffer with several channels, a Status window, a buffer of your own without a channel, an encrypted private chat, another split, and another channel in the same buffer. They are off at first, under Buffers and commands in the sound settings, and `/set sound.switched_shared on` turns on the first
 - Typing has its own choice of where it is told from: nowhere, the current buffer, private chats too, or all buffers. `/set sound_typing` is for the sound and `/set speech_typing` for speech, both are in Settings, and `/chanset` has them for one buffer
 - `applecat` starts AppleCat for the terminal when there is no desktop, or when only that version is installed
@@ -244,6 +246,8 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Changed
 
+- `/debug sounds` says when a sound didn't play because you are here over SSH
+- Over SSH, messages for you that come while you are in another window go to your terminal, which can make a notification of them. They went to the desktop of the other computer
 - The last answer at the bottom of the window also goes away when you go to another buffer, once you have had ten seconds to read it
 - The typing sound comes only from the current buffer until you choose more, also when other sounds come from all buffers
 - A link to a channel, opened in a new AppleCat, first asks for your nick

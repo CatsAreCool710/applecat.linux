@@ -30,7 +30,15 @@ Only mentions from a channel that isn't open are spoken, unless you ask for more
 
 ## Sounds
 
-More than 70 events have a sound. `/set sounds off` turns all of them off, and `/set sound_volume 30` changes how loud they are. Sounds come through PipeWire, PulseAudio or ALSA, whichever works. `/set sound_system` chooses one, and `/set sound_device` the device by its name.
+More than 70 events have a sound. `/set sounds off` turns all of them off, and `/set sound_volume 30` changes how loud they are.
+
+<!-- linux -->
+Sounds come through PipeWire, PulseAudio or ALSA, whichever works. `/set sound_system` chooses one, and `/set sound_device` the device by its name.
+<!-- /linux -->
+
+<!-- mac
+SoX plays them, which Homebrew installs with AppleCat. `/set sound_device` chooses another device than the usual one, by its name.
+-->
 
 If that device is missing, Alt+S tells you once. Sounds can go to the usual device until yours is back. AppleCat checks again when a sound plays, at most once every five seconds.
 
@@ -55,7 +63,13 @@ AppleCat keeps copies of the files that you add, so they still play when the fil
 
 ## Notifications
 
+<!-- linux -->
 They are for mentions, private messages and more. They go to your desktop or to Fenrir, by where you are, and [With a screen reader](screen-readers) says how to choose that. `/set notify_through terminal` leaves them to your terminal, where it can show them, and `/set notify_through bell` only rings its bell.
+<!-- /linux -->
+
+<!-- mac
+They are for mentions, private messages and more. They are those of macOS, or of your terminal over SSH, and [With a screen reader](screen-readers) says how to change that. `/set ssh_sounds` says what you get for sounds over SSH.
+-->
 
 `/notifications status` says what you are notified of and where that goes, and `/notifications test` sends one after five seconds. `/set notifications off` turns them off. `/set notify_` lists what each of them is for, such as `notify_kicks` and `notify_friends`.
 

@@ -27,7 +27,7 @@ public static partial class SessionBus
     /// Its address, or null when there is none. It isn't always told, such as over SSH, on a console
     /// or in a terminal multiplexer that was started before the desktop. It still has its usual place.
     /// </summary>
-    public static string? Address => Find(DBusAddress.Session, Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR"), UsualFolder);
+    public static string? Address => OperatingSystem.IsMacOS() ? null : Find(DBusAddress.Session, Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR"), UsualFolder);
 
     /// <summary>Where systemd puts what lasts as long as the session.</summary>
     internal static string UsualFolder => $"/run/user/{getuid()}";

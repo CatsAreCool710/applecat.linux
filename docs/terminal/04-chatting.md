@@ -40,9 +40,17 @@ Alt+Shift+Left and Alt+Shift+Right go to the messages of the person who wrote th
 
 `/copy` copies the last message, and `/copy 3` the third last. `-words` copies only what was said, `-time` puts the time before it, and `/copy -last 5` copies the last five.
 
+<!-- linux -->
 - **On the desktop,** AppleCat uses `wl-copy` with Wayland, and `xclip` or `xsel` with X11. Without them, and over SSH, it sends the text to your terminal, which puts it on the clipboard of the computer you sit at. Some terminals don't allow that, or only when you turn it on, and none of them says whether it did.
 - **In tmux,** when there is no desktop clipboard to use, AppleCat gives the text to tmux. Press the prefix and then `]` to paste it. [In a session](sessions) explains how `set-clipboard` affects copying to your computer.
 - **On a text console,** which has no clipboard, it goes on Fenrir's, and Fenrir+V pastes it.
+<!-- /linux -->
+
+<!-- mac
+- **On your Mac,** it goes on the clipboard, and Command+V pastes it.
+- **Over SSH,** AppleCat sends the text to your terminal, which puts it on the clipboard of the computer you sit at. iTerm2 can do that, when you allow it in its settings. Terminal, which comes with macOS, can't.
+- **In tmux over SSH,** AppleCat gives the text to tmux. Press the prefix and then `]` to paste it. [In a session](sessions) explains how `set-clipboard` affects copying to your computer.
+-->
 
 ## Links
 
@@ -50,7 +58,13 @@ Alt+Shift+Left and Alt+Shift+Right go to the messages of the person who wrote th
 
 `/url` opens the newest link, and `/url 2` the second newest. `/urls` lists the links here with their numbers, `/url copy 1` copies one, and `/url goto 1` goes to its message. `/title` says what the page of the last link is called.
 
+<!-- linux -->
 A browser needs a desktop. Over SSH or on a text console, AppleCat says that there is none, and shows the whole link. If a program of yours can open links there, name it in `$BROWSER`.
+<!-- /linux -->
+
+<!-- mac
+Over SSH, a browser would open on the Mac that AppleCat runs on, where you don't see it. So AppleCat shows the whole link instead.
+-->
 
 `/set link_titles on` looks up the title of every new link. That is off at first, because the sites see your address, or that of your proxy.
 

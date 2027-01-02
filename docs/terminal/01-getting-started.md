@@ -4,16 +4,31 @@
 
 ## Installing
 
+<!-- linux -->
 On Arch Linux, there are packages for the terminal version alone, for the desktop version, and for both together. They are in [applecat-pkgbuilds](https://github.com/CatsAreCool710/applecat-pkgbuilds). For other systems, the [releases](https://github.com/CatsAreCool710/applecat.linux/releases) have an archive to unpack. Look under **Assets** for `applecat-cli`. The name ends in `x86_64.tar.gz` for x86-64 or `aarch64.tar.gz` for Arm64. The downloads need glibc 2.34 or later. For Alpine Linux or Void Linux with musl, use a build made for musl.
 
 Packages built from source for the system's .NET use the system's SQLite. The downloads include SQLite. Searching the history needs SQLite with FTS5.
+<!-- /linux -->
+
+<!-- mac
+On a Mac, it comes with [Homebrew](https://brew.sh):
+
+    brew install catsarecool710/applecat/applecat-cli
+
+Homebrew also installs what it needs: Readline for the line you type in, SoX for the sounds, and libotr for Off-the-Record chats. It is for Macs with Apple silicon.
+
+It has nothing to do with the AppleCat app for the Mac, which has windows. Each has settings, history and passwords of its own, and both can run at the same time. `/backup create` in one and `/backup restore` in the other takes them along.
+-->
 
 If IRC itself is new to you, [IRC basics](irc-basics) explains the words and the few commands that everybody uses.
 
+<!-- linux -->
 If you unpack an update, the version in the folder name changes. Start the new copy and change any shortcuts that still point to the old folder.
+<!-- /linux -->
 
 ## Removing AppleCat
 
+<!-- linux -->
 Quit AppleCat with `/quit`, then remove its package or the folder you unpacked.
 
 Removing the program leaves your settings and history in `~/.local/share/applecat`, or in `$XDG_DATA_HOME/applecat` if you set that. If you used `--data`, they stay in the folder you chose. Text logs usually stay in AppleCat logs in Documents. Files you received usually stay in Downloads. The key to your saved passwords stays in the keyring of your desktop, if you have one. To delete it, open the program for that, such as Passwords and Keys or KWallet Manager, and delete the entry AppleCat. A backup with a password of its own doesn't need it. Check the folders you chose before deleting anything.
@@ -29,6 +44,13 @@ It says that the verification succeeded, or that it failed. When it failed, don'
 That is for development builds. For a release, put `release.yml` in place of `dev.yml`, and `refs/heads/main` in place of `refs/heads/dev`.
 
 The packages for Arch Linux whose names end in `-bin` need none of this. They compare the download with a checksum, which is only put there when the signature is right.
+<!-- /linux -->
+
+<!-- mac
+Quit AppleCat with `/quit`, then type `brew uninstall applecat-cli`.
+
+Your settings, history and passwords stay in `~/Library/Application Support/applecat-cli`. If you used `--data`, they stay in the folder you chose. Text logs are in AppleCat logs in your home folder, and files you received in Downloads, unless you chose other folders. Delete these yourself if you don't want them any more.
+-->
 
 ## The first start
 
@@ -64,7 +86,15 @@ To connect to a network whenever AppleCat starts, type `/network modify -auto Li
 
 ## Finding your way
 
+<!-- linux -->
 You start in the status buffer, which is always number 1. Each channel and private chat gets a buffer of its own. Alt+1 opens the first, Alt+2 the second and so on, and Alt+A goes to the next one with something unread. [Buffers](buffers) has more.
+<!-- /linux -->
+
+<!-- mac
+You start in the status buffer, which is always number 1. Each channel and private chat gets a buffer of its own. Alt+1 opens the first, Alt+2 the second and so on, and Alt+A goes to the next one with something unread. [Buffers](buffers) has more.
+
+**Alt is the Option key.** Most terminals on a Mac use it for special letters until you change that. In Terminal, turn on **Use Option as Meta Key** in the settings under Profiles, Keyboard. In iTerm2, it is **Left Option Key: Esc+** under Profiles, Keys.
+-->
 
 - `/help` lists the commands, and `/help join` explains one.
 - `/set` lists the settings, `/set speech` those with speech in their name, and `/set NAME VALUE` changes one. AppleCat saves by itself.

@@ -29,7 +29,23 @@ internal static partial class Guide
 
     /// <summary>The chapters in their order. A link outside the guide has its address after it, as there is nothing to press.</summary>
     public static IReadOnlyList<GuideChapter> Chapters => field ??= GuidePages.ReadAll(Assembly.GetExecutingAssembly(),
-        t => WebLink().Replace(GuidePages.OnTheWeb(t, "terminal"), "$1 ($2)"));
+        t => WebLink().Replace(GuidePages.OnTheWeb(ForSystem(t, OperatingSystem.IsMacOS()), "terminal"), "$1 ($2)"));
+
+    /// <summary>
+    /// Takes out what is for the other system. What only Linux has is between two marks, and what only a Mac has is
+    /// in a comment, so that the website shows the guide for Linux.
+    /// </summary>
+    internal static string ForSystem(string text, bool isMac)
+    {
+        text = text.ReplaceLineEndings("\n");
+        return isMac ? OnlyMac().Replace(OnlyLinux().Replace(text, ""), "$1") : OnlyMac().Replace(OnlyLinux().Replace(text, "$1"), "");
+    }
+
+    [GeneratedRegex(@"<!-- linux -->\n(.*?\n)<!-- /linux -->\n", RegexOptions.Singleline)]
+    private static partial Regex OnlyLinux();
+
+    [GeneratedRegex(@"<!-- mac\n(.*?\n)-->\n", RegexOptions.Singleline)]
+    private static partial Regex OnlyMac();
 
     /// <summary>The chapter with a name, a title or a number. The number counts when it is in the list that was shown.</summary>
     public static GuideChapter? Named(string words) =>

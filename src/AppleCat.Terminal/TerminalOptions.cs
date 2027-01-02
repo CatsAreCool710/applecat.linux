@@ -40,10 +40,10 @@ internal static class TerminalOptions
         Section, "screen_reader", "Leaves out what gets in the way of a screen reader. On turns the status bar and the lists of buffers and nicks at the sides off, and off turns the status bar on again. /status, /buffer and /names always say what is in them. The top line stays", "off", "on"));
 
     public static NamedSetting<Preferences> Front { get; } = Options.OfSystem(
-        "alerts", "detect_front", "How AppleCat knows whether its terminal is in front: auto for all it can use, terminal or desktop for what that one says, or off to take it as in front whenever GNU Screen or tmux shows AppleCat", "auto", "terminal", "desktop", "off");
+        "alerts", "detect_front", OperatingSystem.IsMacOS() ? "How AppleCat knows whether its terminal is in front: auto for what the terminal says, or off to take it as in front whenever GNU Screen or tmux shows AppleCat" : "How AppleCat knows whether its terminal is in front: auto for all it can use, terminal or desktop for what that one says, or off to take it as in front whenever GNU Screen or tmux shows AppleCat", OperatingSystem.IsMacOS() ? ["auto", "off"] : ["auto", "terminal", "desktop", "off"]);
 
     public static NamedSetting<Preferences> Holds { get; } = Options.OfSystem(
-        Section, "hold_lines", "While you are in another window of the desktop, new lines wait and are written when you come back, so that a screen reader in the terminal doesn't read them there. auto is only with Fenrir in the terminal", "off", "auto", "on");
+        Section, "hold_lines", "While you are in another window of the desktop, new lines wait and are written when you come back, so that a screen reader in the terminal doesn't read them there" + (OperatingSystem.IsMacOS() ? "" : ". auto is only with Fenrir in the terminal"), OperatingSystem.IsMacOS() ? ["off", "on"] : ["off", "auto", "on"]);
 
     public static NamedSetting<Preferences> StatusBar { get; } = Options.OfSystem(
         Section, "status_bar", "A status bar above the line you type in", "on", "off");
@@ -74,6 +74,10 @@ internal static class TerminalOptions
     public static NamedSetting<Preferences> TypingPlace { get; } = Options.OfSystem(
         Section, "typing_place", "Where it says who is typing, when that is spoken: at the beginning of the line you type in, as a line between the messages, or at the beginning of the top line", "line", "messages", "top");
 
+    /// <summary>Over SSH, the computer that AppleCat runs on isn't the one that the user hears.</summary>
+    public static NamedSetting<Preferences> SshSounds { get; } = Options.OfSystem(
+        "sounds", "ssh_sounds", "Over SSH, what you get for sounds: bell rings the bell of your terminal for mentions and private messages, play plays all sounds and the fallback voice on the computer that AppleCat runs on, and off is none", "bell", "play", "off");
+
     /// <summary>What isn't chosen by the user is found out from the terminal.</summary>
     public const string Auto = "auto";
 
@@ -99,7 +103,7 @@ internal static class TerminalOptions
         Section, "pager", "The pager that use_pager opens long texts in, such as less or w3m, with its options after it. Empty uses the one of your system: what the variable PAGER says, or else less or more"));
 
     public static ImmutableArray<NamedSetting<Preferences>> All { get; } =
-        [ScreenReader, Layout, StatusBar, StatusParts, TopicBar, TopicParts, ShortBuffers, BufferList, BufferListWidth, NickList, NickListWidth, Mouse, TypingPlace, UsesPager, Pager, Front, Holds, DetachedAway, Colors, Encoding, Background, WideSigns];
+        [ScreenReader, Layout, StatusBar, StatusParts, TopicBar, TopicParts, ShortBuffers, BufferList, BufferListWidth, NickList, NickListWidth, Mouse, TypingPlace, UsesPager, Pager, Front, Holds, DetachedAway, SshSounds, Colors, Encoding, Background, WideSigns];
 
     private static NamedSetting<Preferences> Installed(NamedSetting<Preferences> setting) => setting with
     {

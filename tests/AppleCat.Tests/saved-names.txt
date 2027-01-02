@@ -111,6 +111,10 @@
 /set speech_through fenrir
 /set speech_through none
 /set speech_through orca
+/set ssh_sounds
+/set ssh_sounds bell
+/set ssh_sounds off
+/set ssh_sounds play
 /set status_bar
 /set status_bar off
 /set status_bar on
@@ -411,6 +415,7 @@ terminal/screen_reader
 terminal/setup
 terminal/short_buffers
 terminal/shortcuts
+terminal/ssh_sounds
 terminal/status
 terminal/status_bar
 terminal/status_bar_parts

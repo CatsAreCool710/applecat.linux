@@ -16,6 +16,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Globalization;
 using AppleCat.Core;
 using Microsoft.Win32.SafeHandles;
 using Tmds.DBus.Protocol;
@@ -28,7 +31,7 @@ namespace AppleCat.Linux;
 /// </summary>
 public sealed class Awake(ChatApp app) : IDisposable
 {
-    private SafeFileHandle? _held;
+    private IDisposable? _held;
     private bool _isAsking;
     private bool _hasFailed;
 
@@ -58,8 +61,47 @@ public sealed class Awake(ChatApp app) : IDisposable
         _held = null;
     }
 
+    /// <summary>The program for it ends when this one does, or when it is ended here.</summary>
+    private static Caffeinated? HoldOnMac()
+    {
+        try
+        {
+            using var nothing = File.OpenNullHandle();
+            return new(Process.Start(SystemPrograms.Apart("/usr/bin/caffeinate", ["-i", "-w", Environment.ProcessId.ToString(CultureInfo.InvariantCulture)], nothing, nothing))!);
+        }
+        catch (Exception e) when (e is Win32Exception or InvalidOperationException)
+        {
+            ErrorLog.Write(e);
+            return null;
+        }
+    }
+
+    private sealed class Caffeinated(Process process) : IDisposable
+    {
+        public void Dispose()
+        {
+            try
+            {
+                process.Kill();
+            }
+            catch (Exception e) when (e is Win32Exception or InvalidOperationException)
+            {
+                // It has ended already.
+            }
+
+            process.Dispose();
+        }
+    }
+
     private async Task HoldAsync()
     {
+        if (OperatingSystem.IsMacOS())
+        {
+            _held = HoldOnMac();
+            _hasFailed = _held is null;
+            return;
+        }
+
         _isAsking = true;
         try
         {

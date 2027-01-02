@@ -41,6 +41,13 @@ public static unsafe partial class Restart
     {
         ArgumentNullException.ThrowIfNull(arguments);
 
+        if (OperatingSystem.IsMacOS())
+        {
+            var program = Environment.ProcessPath!;
+            Become(program, [program, .. Path.GetFileName(program) == "dotnet" ? [Environment.GetCommandLineArgs()[0]] : Array.Empty<string>(), .. arguments]);
+            return;
+        }
+
         // How it was started: by itself, or by the dotnet program with the name of a file.
         var own = File.ReadAllText("/proc/self/cmdline").Split('\0', StringSplitOptions.RemoveEmptyEntries);
         var all = own.Take(own.Length > 1 && own[1].EndsWith(".dll", StringComparison.Ordinal) ? 2 : 1).ToList();

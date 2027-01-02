@@ -144,6 +144,7 @@ def print_notes(body):
         print(f"- [Terminal for x86-64]({base}/applecat-cli-{version}-linux-x86_64.tar.gz)")
         print(f"- [Desktop for Arm64]({base}/applecat-{version}-linux-aarch64.tar.gz)")
         print(f"- [Terminal for Arm64]({base}/applecat-cli-{version}-linux-aarch64.tar.gz)")
+        print(f"- [Terminal for a Mac with Apple silicon]({base}/applecat-cli-{version}-macos-arm64.tar.gz), which Homebrew installs: `brew install catsarecool710/applecat/applecat-cli`")
         print("\n---\n")
     print(body)
 

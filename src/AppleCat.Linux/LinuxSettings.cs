@@ -43,14 +43,23 @@ public static class LinuxSettings
     /// <summary>What tells of messages in general, and in each place. The desktop version has no terminal, and is never detached.</summary>
     public static ImmutableArray<(Place? Place, NamedSetting<Preferences> Setting)> Ways { get; } = WaysOf(isTerminal: false);
 
-    public static ImmutableArray<(Place? Place, NamedSetting<Preferences> Setting)> TerminalWays { get; } = WaysOf(isTerminal: true);
+    public static ImmutableArray<(Place? Place, NamedSetting<Preferences> Setting)> TerminalWays { get; } = WaysOf(isTerminal: true, OperatingSystem.IsMacOS());
 
-    public static NamedSetting<Preferences> Sounds { get; } = Options.OfSystem("sounds", "sound_system", "What plays the sounds: auto for the first that works", ChoicesOf<SoundSystem>());
+    public static NamedSetting<Preferences> Sounds { get; } = Options.OfSystem("sounds", "sound_system", "What plays the sounds: auto for the first that works", [.. ChoicesOf<SoundSystem>().Where(s => s != "coreaudio")]);
 
     public static ImmutableArray<NamedSetting<Preferences>> All { get; } = AllWith(Ways);
 
     /// <summary>The same for the terminal version, which has more ways and places.</summary>
-    public static ImmutableArray<NamedSetting<Preferences>> OfTerminal { get; } = AllWith(TerminalWays);
+    public static ImmutableArray<NamedSetting<Preferences>> OfTerminal { get; } = OperatingSystem.IsMacOS() ? OfMac() : AllWith(TerminalWays);
+
+    /// <summary>The same on a Mac, which has neither Fenrir nor text consoles, and only one way to play sounds.</summary>
+    internal static ImmutableArray<NamedSetting<Preferences>> OfMac() =>
+    [
+        Options.OfSystem("speech", "speech_background_through", "What speaks while you are somewhere else: voice for the fallback voice, none for nothing, or same for whatever speaks while you are in AppleCat", "same", "voice", "none"),
+        Options.OfSystem("speech", "speech_notified", "The fallback voice also speaks messages that became a notification", "off", "on"),
+        .. WaysOf(isTerminal: true, isMac: true).Select(w => w.Setting),
+        Options.OfSystem("alerts", "desktop_notifications", "Mentions and private messages are notifications of macOS: background for where notify_through says so, always for all but those in the open buffer, or off", ChoicesOf<NotifyWhen>()),
+    ];
 
     /// <summary>Uses what the user has chosen.</summary>
     public static void Use(this ScreenReaders readers, Preferences preferences)
@@ -83,9 +92,9 @@ public static class LinuxSettings
     private static ImmutableArray<NamedSetting<Preferences>> AllWith(ImmutableArray<(Place? Place, NamedSetting<Preferences> Setting)> ways) =>
         [Speech, Behind, SpeaksToo, FenrirSocket, .. ways.Select(w => w.Setting), Fenrir, Desktop, Sounds];
 
-    private static ImmutableArray<(Place? Place, NamedSetting<Preferences> Setting)> WaysOf(bool isTerminal)
+    private static ImmutableArray<(Place? Place, NamedSetting<Preferences> Setting)> WaysOf(bool isTerminal, bool isMac = false)
     {
-        string[] ways = [.. Enum.GetValues<NotifyWays>().Where(w => w != NotifyWays.None && (isTerminal || w <= NotifyWays.Desktop)).Select(w => w.ToString().ToLowerInvariant())];
+        string[] ways = [.. Enum.GetValues<NotifyWays>().Where(w => w != NotifyWays.None && (isTerminal || w <= NotifyWays.Desktop) && (!isMac || w != NotifyWays.Fenrir)).Select(w => w.ToString().ToLowerInvariant())];
         var which = $"{string.Join(", ", ways[..^1])} and {ways[^1]}";
         NamedSetting<Preferences> Way(string name, string about, params string[] first) => Several(name, about, [.. first, Auto, "none"], ways);
         NamedSetting<Preferences> At(string name, string where) => Way(name, $"The same while {where}. same is what notify_through says", Same);
@@ -93,8 +102,8 @@ public static class LinuxSettings
         [
             (null, Way("notify_through", $"What tells you of messages for you: auto for what suits where you are, none, or one or more of {which}, with commas between them")),
             .. isTerminal ? [(Place.Window, At("notify_through_window", "you are in another window of GNU Screen or tmux"))] : Array.Empty<(Place?, NamedSetting<Preferences>)>(),
-            (Place.Desktop, At("notify_through_desktop", "you are in another window of the desktop")),
-            (Place.Console, At("notify_through_console", "you are on a console with text")),
+            (Place.Desktop, At("notify_through_desktop", $"you are in another window {(isMac ? "of the Mac" : "of the desktop")}")),
+            .. isMac ? Array.Empty<(Place?, NamedSetting<Preferences>)>() : [(Place.Console, At("notify_through_console", "you are on a console with text"))],
             .. isTerminal ? [(Place.Detached, At("notify_through_detached", "GNU Screen or tmux is detached"))] : Array.Empty<(Place?, NamedSetting<Preferences>)>(),
         ];
     }

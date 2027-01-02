@@ -152,7 +152,7 @@ public sealed record Start(string Folder, string? Link, bool TakesOver = false, 
     public static string? Unusual(string folder) => folder == UsualFolder() ? null : folder;
 
     /// <summary>The folder that the user's logs go to when no other was chosen.</summary>
-    public static string LogFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments, Environment.SpecialFolderOption.DoNotVerify), "AppleCat logs");
+    public static string LogFolder => OperatingSystem.IsMacOS() ? MacSystem.LogFolder : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments, Environment.SpecialFolderOption.DoNotVerify), "AppleCat logs");
 
     private const UnixFileMode OnlyUser = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
 
@@ -271,6 +271,11 @@ public sealed record Start(string Folder, string? Link, bool TakesOver = false, 
 
     private static string UsualFolder()
     {
+        if (OperatingSystem.IsMacOS())
+        {
+            return MacSystem.DataFolder;
+        }
+
         // The specification says to ignore a path that isn't whole.
         var data = Environment.GetEnvironmentVariable("XDG_DATA_HOME");
         return Path.Combine(

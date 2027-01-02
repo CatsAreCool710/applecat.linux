@@ -48,6 +48,9 @@ public sealed class Outside : IDisposable
 
     public SoundPlayer Player { get; } = new();
 
+    /// <summary>What to do instead of playing a sound, such as ringing the bell of a terminal on another computer. It says whether it did that. One from a file of a script or plugin has no event.</summary>
+    public Func<SoundEvent?, bool>? Takes { get; init; }
+
     /// <summary>Something to do besides, when an alert comes that the user hasn't seen.</summary>
     public event Action<Alert>? Alerted;
 
@@ -105,13 +108,30 @@ public sealed class Outside : IDisposable
         }
     }
 
-    private void OnSound(SoundEvent sound) =>
-        Player.Play(sound, _files ??= SoundThemes.FilesOf(_app.DataFolder, _app.Preferences.SoundTheme, _app.Preferences.SoundFiles), _app.Preferences.SoundVolume);
+    private void OnSound(SoundEvent sound)
+    {
+        if (Takes?.Invoke(sound) != true)
+        {
+            Player.Play(sound, _files ??= SoundThemes.FilesOf(_app.DataFolder, _app.Preferences.SoundTheme, _app.Preferences.SoundFiles), _app.Preferences.SoundVolume);
+        }
+    }
 
-    private void OnSoundTried(SoundEvent sound, IReadOnlyDictionary<SoundEvent, string> files) => Player.Play(sound, files, _app.Preferences.SoundVolume);
+    private void OnSoundTried(SoundEvent sound, IReadOnlyDictionary<SoundEvent, string> files)
+    {
+        if (Takes?.Invoke(sound) != true)
+        {
+            Player.Play(sound, files, _app.Preferences.SoundVolume);
+        }
+    }
 
     /// <summary>One that a script or plugin plays.</summary>
-    private void OnFileSound(string path, string about) => Player.Play(path, _app.Preferences.SoundVolume);
+    private void OnFileSound(string path, string about)
+    {
+        if (Takes?.Invoke(null) != true)
+        {
+            Player.Play(path, _app.Preferences.SoundVolume);
+        }
+    }
 
     private void OnPreferences()
     {

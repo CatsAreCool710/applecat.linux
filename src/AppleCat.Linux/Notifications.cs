@@ -42,6 +42,7 @@ public sealed class Notifications : IDisposable
     public Notifications(string? address = null, TimeProvider? clock = null)
     {
         _clock = clock ?? TimeProvider.System;
+        Program = OperatingSystem.IsMacOS() ? "macOS" : null;
         _watch = new(address, _clock);
         _watch.Lost += () =>
         {
@@ -67,6 +68,16 @@ public sealed class Notifications : IDisposable
     public async Task ShowAsync(Alert alert, bool hasSeveralNetworks, bool isQuiet = false)
     {
         ArgumentNullException.ThrowIfNull(alert);
+        if (OperatingSystem.IsMacOS())
+        {
+            if (!isQuiet)
+            {
+                await MacSystem.NotifyAsync(TitleOf(alert, hasSeveralNetworks), alert.Text);
+            }
+
+            return;
+        }
+
         await SendAsync(async desktop =>
         {
             if (!isQuiet || desktop.CanBeQuiet)
@@ -82,7 +93,7 @@ public sealed class Notifications : IDisposable
     }
 
     /// <summary>Shows something about AppleCat itself.</summary>
-    public Task TellAsync(string title, string text) => SendAsync(desktop =>
+    public Task TellAsync(string title, string text) => OperatingSystem.IsMacOS() ? MacSystem.NotifyAsync(title, text) : SendAsync(desktop =>
         desktop.Bus.CallMethodAsync(Write(desktop, title, text, [], 0, isQuiet: false)));
 
     private async Task SendAsync(Func<Desktop, Task> send)
@@ -241,10 +252,13 @@ public sealed class Notifications : IDisposable
     /// </summary>
     internal static bool KeepsQuietly(string program) => program == "gnome-shell";
 
+    private static string TitleOf(Alert alert, bool hasSeveralNetworks) =>
+        hasSeveralNetworks && alert.Conversation.Kind != ConversationKind.Server ? $"{alert.Title} ({alert.Conversation.Network.Title})" : alert.Title;
+
     private static MessageBuffer Write(Desktop desktop, Alert alert, bool hasSeveralNetworks, uint before, bool isQuiet)
     {
         var where = alert.Conversation;
-        var title = hasSeveralNetworks && where.Kind != ConversationKind.Server ? $"{alert.Title} ({where.Network.Title})" : alert.Title;
+        var title = TitleOf(alert, hasSeveralNetworks);
         List<string> actions = [];
         if (desktop.HasActions)
         {

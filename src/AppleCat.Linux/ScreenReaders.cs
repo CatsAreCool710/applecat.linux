@@ -15,6 +15,7 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+using System.Diagnostics;
 using AppleCat.Core;
 
 namespace AppleCat.Linux;
@@ -72,7 +73,7 @@ public sealed class ScreenReaders : IDisposable
     }
 
     /// <summary>Any screen reader runs, whatever is spoken through, and also one that takes no text from programs.</summary>
-    public bool IsAnyRunning => _desktop.IsThere || _desktop.IsReaderOn || _fenrir.IsThere;
+    public bool IsAnyRunning => HasVoiceOver || _desktop.IsThere || _desktop.IsReaderOn || _fenrir.IsThere;
 
     /// <summary>One of them is there, and takes text.</summary>
     public bool IsThere => Chosen().Any();
@@ -93,7 +94,27 @@ public sealed class ScreenReaders : IDisposable
     public Task WatchAsync() => _desktop.WatchAsync();
 
     /// <summary>Call this now and then.</summary>
-    public Task TickAsync() => Task.WhenAll(_seat.TickAsync(), _fenrir.TickAsync(), _desktop.TickAsync());
+    public Task TickAsync()
+    {
+        if (!OperatingSystem.IsMacOS())
+        {
+            return TickReadersAsync();
+        }
+
+        if (_lookedAt is not { } at || Stopwatch.GetElapsedTime(at) > TimeSpan.FromSeconds(5))
+        {
+            (_lookedAt, HasVoiceOver) = (Stopwatch.GetTimestamp(), MacSystem.HasVoiceOver());
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private long? _lookedAt;
+
+    /// <summary>VoiceOver runs on this Mac. It reads the terminal by itself, and takes no text from a program in one.</summary>
+    public bool HasVoiceOver { get; internal set; }
+
+    private Task TickReadersAsync() => Task.WhenAll(_seat.TickAsync(), _fenrir.TickAsync(), _desktop.TickAsync());
 
     /// <summary>What speaks while the user is somewhere else.</summary>
     public SpeechBehind Behind { get; set; }
@@ -107,6 +128,9 @@ public sealed class ScreenReaders : IDisposable
     /// <summary>The user is at another computer, so the console of this one says nothing about them.</summary>
     public bool IsRemote { get; set; }
 
+    /// <summary>The user sits at another computer. In WSL, they don't, though the window belongs to Windows.</summary>
+    public bool IsOverSsh { get; set; }
+
     /// <summary>Fenrir runs, wherever.</summary>
     public bool HasFenrir => _fenrir.IsThere;
 
@@ -119,7 +143,7 @@ public sealed class ScreenReaders : IDisposable
     public bool IsCthulhuThere => _desktop.Has(SpeechThrough.Cthulhu);
 
     /// <summary>The desktop has a screen reader, also one that takes no text from programs.</summary>
-    public bool IsAnyOfDesktop => _desktop.IsThere || _desktop.IsReaderOn;
+    public bool IsAnyOfDesktop => HasVoiceOver || _desktop.IsThere || _desktop.IsReaderOn;
 
     /// <summary>The fallback voice is to speak what comes in while the user is somewhere else.</summary>
     public bool WantsVoice => Place != Place.Here && Behind == SpeechBehind.Voice;
@@ -131,7 +155,7 @@ public sealed class ScreenReaders : IDisposable
     public bool Announces => !IsSilent && Through != SpeechThrough.None && !WantsVoice;
 
     /// <summary>In the terminal, a reader may have spoken the text from the screen already.</summary>
-    public bool UsesVoice(bool enabled, bool isTerminal) => !IsSilent && (WantsVoice || (enabled && (!isTerminal || !IsThere)));
+    public bool UsesVoice(bool enabled, bool isTerminal) => !IsSilent && (WantsVoice || (enabled && !HasVoiceOver && (!isTerminal || !IsThere)));
 
     /// <summary>Tells where the user is, and what AppleCat's terminal is if it is in one.</summary>
     public void LookFrom(Place place, uint window = 0, IReadOnlySet<int>? programs = null)
@@ -144,6 +168,7 @@ public sealed class ScreenReaders : IDisposable
     /// <summary>Those that were found, in words, or nothing.</summary>
     public string Found => string.Join(" and ", new[]
     {
+        HasVoiceOver ? "VoiceOver" : "",
         _desktop.Which is SpeechThrough.Orca or SpeechThrough.Cthulhu ? _desktop.Which.ToString() : "",
         !_desktop.IsThere && _desktop.IsReaderOn ? "one of the desktop that takes no text from programs" : "",
         !_fenrir.IsThere ? "" : _fenrir.IsHere ? "Fenrir in this terminal" : "Fenrir on the console",

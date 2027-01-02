@@ -119,7 +119,11 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
             {
                 _app.Current = where;
             }
-        });
+        })
+        {
+            Takes = TakesSound,
+        };
+        _app.HoldsSound = WhyHeld;
         _outside.Alerted += OnAlerted;
         _outside.Rang += OnRang;
         _watch = new(_app);
@@ -734,7 +738,8 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
 
     private void SpeakAloud(string text, bool interrupts)
     {
-        if (_readers.IsSilent)
+        // VoiceOver has read it from the screen. And over SSH, the voice would speak to someone else.
+        if (_readers.IsSilent || (_readers.HasVoiceOver && !_readers.WantsVoice) || SoundsOverSsh is not null)
         {
             return;
         }
@@ -1276,7 +1281,31 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
     }
 
     public string DescribeNotifications() =>
-        _delivery.Describe(_where.Source, Linux.Place.Here, Linux.Place.Window, Linux.Place.Desktop, Linux.Place.Console, Linux.Place.Detached);
+        _delivery.Describe(_where.Source, [Linux.Place.Here, Linux.Place.Window, Linux.Place.Desktop, .. OperatingSystem.IsMacOS() ? Array.Empty<Place>() : [Linux.Place.Console], Linux.Place.Detached]);
+
+    /// <summary>Over SSH, the sounds would be heard at the other computer. The terminal has its bell, for messages to the user.</summary>
+    private bool TakesSound(SoundEvent? sound)
+    {
+        if (SoundsOverSsh is not { } wanted)
+        {
+            return false;
+        }
+
+        if (wanted == "bell" && IsForBell(sound))
+        {
+            Display.Send("\a");
+        }
+
+        return true;
+    }
+
+    private string? WhyHeld(SoundEvent sound) =>
+        SoundsOverSsh is { } wanted && (wanted == "off" || !IsForBell(sound)) ? $"you are here over SSH, and ssh_sounds is {wanted}" : null;
+
+    private static bool IsForBell(SoundEvent? sound) => sound is SoundEvent.Mention or SoundEvent.Private;
+
+    /// <summary>What there is for sounds over SSH, or null when they are played as always.</summary>
+    private string? SoundsOverSsh => _readers.IsOverSsh && TerminalOptions.SshSounds.Read(_app.Preferences) is var wanted and not "play" ? wanted : null;
 
     /// <summary>Notifications that the terminal is to make.</summary>
     private void OnRang(Alert alert, NotifyWays ways)
@@ -1292,6 +1321,7 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
         var isActive = place == Linux.Place.Here;
         _delivery.Place = place;
         _readers.IsRemote = _where.Nearest?.IsRemote == true;
+        _readers.IsOverSsh = _where.Nearest?.IsOverSsh == true;
         _readers.LookFrom(place, _where.Nearest?.Window ?? 0, _where.Nearest?.Programs);
         _display.IsHeld = place == Linux.Place.Desktop && TerminalOptions.Holds.Read(_app.Preferences) switch
         {

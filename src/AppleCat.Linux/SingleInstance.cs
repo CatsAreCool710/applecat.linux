@@ -302,7 +302,7 @@ public sealed partial class SingleInstance : IDisposable
         _end.Dispose();
     }
 
-    private static string Cache => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".cache");
+    private static string Cache => OperatingSystem.IsMacOS() ? MacSystem.Cache : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".cache");
 
     /// <summary>
     /// Where the socket is, and after that where else one can be: over SSH or after su, a program may not

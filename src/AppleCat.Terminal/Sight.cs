@@ -164,7 +164,7 @@ internal sealed class Sight : IDisposable
     private bool HasTerminal()
     {
         var user = Environment.UserName;
-        string[] folders = [Variable("SCREENDIR"), $"/run/screens/S-{user}", $"/run/screen/S-{user}", $"/tmp/screens/S-{user}", Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".screen")];
+        string[] folders = [Variable("SCREENDIR"), $"/run/screens/S-{user}", $"/run/screen/S-{user}", $"/tmp/screens/S-{user}", $"/tmp/uscreens/S-{user}", Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".screen")];
         try
         {
             return folders.Where(f => f.Length > 0).Select(f => Path.Combine(f, _screen)).FirstOrDefault(File.Exists) is not { } socket

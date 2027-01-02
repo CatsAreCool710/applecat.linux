@@ -23,6 +23,8 @@
 #
 #   scripts/pack.sh [--system] [PROGRAM...]    applecat, applecat-cli, or both
 #
+# On a Mac, it makes the terminal version for the Mac, which has no desktop version here.
+#
 # With --system, for those who make packages, there are only folders, artifacts/applecat and
 # artifacts/applecat-cli. The programs in them use the system's .NET and SQLite, and
 # "dotnet restore --locked-mode" has to be run before.
@@ -36,10 +38,13 @@ if [ "${1:-}" = --system ]; then
 fi
 [ $# -gt 0 ] || set -- applecat applecat-cli
 
+system=linux
+[ "$(uname -s)" != Darwin ] || system=macos
 processor=${APPLECAT_PROCESSOR:-$(uname -m)}
-case $processor in
-    x86_64) runtime=linux-x64 ;;
-    aarch64) runtime=linux-arm64 ;;
+case $system-$processor in
+    linux-x86_64) runtime=linux-x64 ;;
+    linux-aarch64) runtime=linux-arm64 ;;
+    macos-arm64) runtime=osx-arm64; set -- applecat-cli ;;
     *) echo "There are no downloads for $processor." >&2; exit 1 ;;
 esac
 
@@ -68,7 +73,7 @@ for name in "$@"; do
     esac
 
     folder=artifacts/$name
-    [ $kind = system ] || folder=artifacts/$name-$version-linux-$processor
+    [ $kind = system ] || folder=artifacts/$name-$version-$system-$processor
     rm -rf "${folder:?}"
     program=$folder/usr/lib/$name
     mkdir -p "$program" "$folder/usr/bin" "$folder/usr/share/doc/$name" "$folder/usr/share/licenses"
@@ -90,19 +95,28 @@ for name in "$@"; do
             -p:DebugType=none -p:ContinuousIntegrationBuild=true $quiet
         # Only for tracing .NET itself, with a library that hardly anyone has.
         rm -f "$program/libcoreclrtraceptprovider.so"
-        rm -f "$program/libclrgc.so" "$program/libclrgcexp.so" "$program/libmscordaccore.so" "$program/libmscordbi.so" "$program/createdump"
+        rm -f "$program/libclrgc.so" "$program/libclrgcexp.so" "$program/libmscordaccore.so" "$program/libmscordbi.so" "$program/createdump" \
+            "$program/libclrgc.dylib" "$program/libclrgcexp.dylib" "$program/libmscordaccore.dylib" "$program/libmscordbi.dylib"
     fi
 
     # The libraries' own documentation is for those who write programs with them.
     rm -f "$program"/*.xml
     [ "$name" = applecat ] || ln -s "../lib/$name/$name" "$folder/usr/bin/$name"
     # Starts whichever of the two fits. Both have it, and packages have it in one of its own.
-    cp packaging/applecat.sh "$folder/usr/bin/applecat"
+    [ $system = macos ] || cp packaging/applecat.sh "$folder/usr/bin/applecat"
     ln -s "../../lib/$name/Licenses" "$folder/usr/share/licenses/$name"
     cp README.md CHANGELOG.md "$folder/usr/share/doc/$name/"
     share=$folder/usr/share
     mkdir -p "$share/man/man1" "$share/bash-completion/completions" "$share/fish/vendor_completions.d" "$share/zsh/site-functions"
-    cp "packaging/$name.1" "$share/man/man1/"
+    if [ $system = macos ]; then
+        # The Mac has other folders, and its app is another program.
+        sed -e '/^The desktop and terminal versions share/d' -e 's|^\.I ~/\.local/share/applecat$|.I ~/Library/Application Support/applecat-cli|' \
+            -e 's|^\.I ~/Documents/AppleCat logs$|.I ~/AppleCat logs|' -e "s|^The usual folder for text logs, .*|The usual folder for text logs.|" \
+            -e '/^\.B XDG_DATA_HOME$/,/^If this is/d' -e '/^\.B BROWSER$/,/^Helps/d' -e '/^\.SH SEE ALSO$/,$d' "packaging/$name.1" \
+            | sed -e '/^\.TP$/{' -e '$!N' -e '/^\.TP\n\.TP$/D' -e '}' >"$share/man/man1/$name.1"
+    else
+        cp "packaging/$name.1" "$share/man/man1/"
+    fi
     cp "packaging/$name.bash" "$share/bash-completion/completions/$name"
     cp "packaging/$name.fish" "$share/fish/vendor_completions.d/"
     cp "packaging/_$name" "$share/zsh/site-functions/"
@@ -127,12 +141,16 @@ for name in "$@"; do
     # Everyone can use it, whatever the rights are that this was started with.
     find "$folder" -type d -exec chmod 755 {} +
     find "$folder" -type f -exec chmod 644 {} +
-    chmod 755 "$program/$name" "$folder/usr/bin/applecat"
+    chmod 755 "$program/$name"
+    [ $system = macos ] || chmod 755 "$folder/usr/bin/applecat"
 
     if [ $kind = download ]; then
         sh scripts/check-download.sh "$program"
-        tar -C artifacts --sort=name --owner=0 --group=0 --numeric-owner "--mtime=@$(git log -1 --format=%ct)" \
-            -czf "artifacts/release/$name-$version-linux-$processor.tar.gz" "$(basename "$folder")"
+        # The tar of a Mac can't sort. GNU tar is there under another name, when it is there.
+        gnu=tar
+        [ $system = linux ] || gnu=$(command -v gtar) || { echo "pack: this needs GNU tar, which is gnu-tar in Homebrew" >&2; exit 1; }
+        "$gnu" -C artifacts --sort=name --owner=0 --group=0 --numeric-owner "--mtime=@$(git log -1 --format=%ct)" \
+            -czf "artifacts/release/$name-$version-$system-$processor.tar.gz" "$(basename "$folder")"
         rm -r "${folder:?}"
     fi
 done

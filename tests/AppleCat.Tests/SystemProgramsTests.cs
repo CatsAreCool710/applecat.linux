@@ -99,7 +99,7 @@ public sealed partial class SystemProgramsTests : IDisposable
     [InlineData("/nonexistent:.::bin:./bin:")]
     public async Task One_that_only_lies_in_the_current_folder_is_not_installed(string path) => Assert.Empty(await UseAsync(path));
 
-    /// <summary>This looks at the text of the program: whatever is started was found by its whole path first.</summary>
+    /// <summary>This looks at the text of the program: whatever is started was found by its whole path first, or has it in the text, as what every Mac has.</summary>
     [Fact]
     public void Nothing_is_started_by_its_name_alone()
     {
@@ -117,17 +117,17 @@ public sealed partial class SystemProgramsTests : IDisposable
             foreach (var start in Started().Matches(text).Select(m => m.Groups[1].Value))
             {
                 starts++;
-                Assert.True(Regex.IsMatch(text, $@"\bPrograms\.Find\([^)]*\) is not {{ }} {Regex.Escape(start)}\)"), $"{Path.GetFileName(file)} starts {start}, which Programs.Find didn't give");
+                Assert.True(start.StartsWith("\"/usr/bin/", StringComparison.Ordinal) || text.Contains($"const string {start} = \"/usr/bin/", StringComparison.Ordinal) || Regex.IsMatch(text, $@"\bPrograms\.Find\([^)]*\) is not {{ }} {Regex.Escape(start)}\)"), $"{Path.GetFileName(file)} starts {start}, which Programs.Find didn't give");
             }
 
             Assert.False(Others().IsMatch(text), $"{Path.GetFileName(file)} starts a program in another way");
         }
 
-        Assert.Equal(7, starts);
+        Assert.Equal(10, starts);
     }
 
     /// <summary>What comes first in what a program is started with.</summary>
-    [GeneratedRegex(@"(?:new ProcessStartInfo|(?<=Process\.Start\()Apart|Process\.Start)\((?!Apart\(|new ProcessStartInfo\()([^,)]*)")]
+    [GeneratedRegex(@"(?:new ProcessStartInfo|(?<=Process\.Start\()(?:SystemPrograms\.)?Apart|Process\.Start)\((?!(?:SystemPrograms\.)?Apart\(|new ProcessStartInfo\()([^,)]*)")]
     private static partial Regex Started();
 
     [GeneratedRegex(@"new ProcessStartInfo\s*[{]|\bUseShellExecute\b|\.StartInfo\b|ProcessStartInfo \w+ = new")]
