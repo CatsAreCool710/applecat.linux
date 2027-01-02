@@ -110,6 +110,7 @@ internal sealed class Display
     public bool IsLent { get; private set; }
 
     private bool _isHeldAfter;
+    private uint[]? _settings;
     private int _columns;
 
     /// <summary>Width for laying out messages, even when they have to wait for more room.</summary>
@@ -377,6 +378,9 @@ internal sealed class Display
 
         Readline.Leave();
         _send(Leaving);
+
+        // Whoever gets the terminal now writes there at once.
+        Native.Output?.Finish();
     }
 
     public void Resume()
@@ -401,17 +405,25 @@ internal sealed class Display
     {
         var isHeld = _isHeld;
         Pause();
-        Native.Output?.Finish();
+        _settings = Native.KeepSettings();
         (_isHeld, _isHeldAfter, IsLent) = (true, isHeld, true);
         Native.IsLent = true;
     }
 
     /// <summary>That program is done.</summary>
-    public void TakeBack()
+    /// <param name="wasKilled">It had no time to leave the terminal as it was.</param>
+    public void TakeBack(bool wasKilled = false)
     {
         if (IsLent)
         {
             Native.IsLent = IsLent = false;
+            if (wasKilled)
+            {
+                _send(Screen.EndOther);
+            }
+
+            // Readline takes those that are there now for the ones of the shell.
+            Native.UseSettings(_settings);
             Resume();
             IsHeld = _isHeldAfter;
         }

@@ -68,6 +68,9 @@ internal static class Screen
 
     public const string EndFull = "\e[r\e[2J\e[?1049l";
 
+    /// <summary>Ends what a pager turns on: a screen of its own, other codes for the arrows, no cursor, and a look. Does nothing where that isn't on.</summary>
+    public const string EndOther = "\e[r\e[?1049l\e[?1l\e>\e[?25h\e[m";
+
     /// <summary>Reports clicks and the wheel, in the form that has no end at column 223.</summary>
     public const string BeginMouse = "\e[?1002h\e[?1006h";
 

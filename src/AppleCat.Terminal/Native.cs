@@ -29,6 +29,7 @@ internal static unsafe partial class Native
     /// <summary>Its numbers for the same things are others.</summary>
     private static readonly bool _isMac = OperatingSystem.IsMacOS();
     public static readonly int SignalStop = _isMac ? 17 : 19;
+    public const int SignalEnd = 15;
     private const int Interrupted = 4;
     private static readonly int Again = _isMac ? 35 : 11;
 
@@ -131,6 +132,28 @@ internal static unsafe partial class Native
 
     [LibraryImport(C)]
     private static partial int tcgetattr(int file, uint* settings);
+
+    [LibraryImport(C)]
+    private static partial int tcsetattr(int file, int when, uint* settings);
+
+    /// <summary>How the system treats what is typed, such as that it shows it. Null when this is no terminal.</summary>
+    public static uint[]? KeepSettings()
+    {
+        // More than any system needs.
+        var settings = new uint[64];
+        fixed (uint* at = settings)
+        {
+            return tcgetattr(0, at) == 0 ? settings : null;
+        }
+    }
+
+    public static void UseSettings(uint[]? settings)
+    {
+        fixed (uint* at = settings)
+        {
+            _ = at is null ? 0 : tcsetattr(0, 0, at);
+        }
+    }
 
     private static readonly int Letters = _isMac ? 2 : 0;
 

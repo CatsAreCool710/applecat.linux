@@ -92,6 +92,11 @@ internal sealed partial class TerminalApp
             if (process is not null)
             {
                 await process.WaitForExitAsync();
+                if (WasKilled(process))
+                {
+                    GetBack(wasKilled: true);
+                }
+
                 if (!_isLeaving && Stopwatch.GetElapsedTime(since) < _tooShortToRead)
                 {
                     GetBack();
@@ -119,11 +124,11 @@ internal sealed partial class TerminalApp
         }
     }
 
-    private void GetBack()
+    private void GetBack(bool wasKilled = false)
     {
         if (_display.IsLent)
         {
-            _display.TakeBack();
+            _display.TakeBack(wasKilled);
             _app.LookedAgain();
         }
 
@@ -133,14 +138,27 @@ internal sealed partial class TerminalApp
     /// <summary>AppleCat goes away, and the pager with it.</summary>
     private void LeavePager()
     {
-        if (_pager is { HasExited: false } pager)
+        GetBack(_pager is { } pager && IsKilled(pager, TimeSpan.FromSeconds(1)));
+    }
+
+    /// <summary>Has a pager end, and gives it time to put the terminal back. True when it didn't do that.</summary>
+    internal static bool IsKilled(Process pager, TimeSpan patience)
+    {
+        if (!pager.HasExited)
         {
-            pager.Kill();
-            pager.WaitForExit(1000);
+            _ = Native.kill(pager.Id, Native.SignalEnd);
+            if (!pager.WaitForExit(patience))
+            {
+                pager.Kill();
+                pager.WaitForExit(patience);
+            }
         }
 
-        GetBack();
+        return !pager.HasExited || WasKilled(pager);
     }
+
+    /// <summary>A signal ended it. One that ends by itself after a signal gives a number of its own.</summary>
+    private static bool WasKilled(Process pager) => pager.ExitCode > 128;
 }
 
 /// <summary>A program that shows a text page by page.</summary>
