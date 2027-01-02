@@ -184,6 +184,7 @@ internal sealed partial class MainWindow : WindowDialogs, IChatWindow, IEditing,
         var opened = Start.Open(folder, speaker, static async () => await Task.Yield(), "open Bouncer in the AppleCat menu, or ");
         var app = opened.App;
         speaker.Preferences = () => app.Preferences;
+        speaker.Hearing = app.Hearing;
         speaker.IsInFront = () => app.IsActive;
         app.Extensions.Trash = new("the trash", Trash);
         return new MainWindow(program, Gtk.ApplicationWindow.New(program), speaker, opened, folder, null, opened.App.Current, opened.App.Settings.Window);

@@ -43,6 +43,9 @@ internal sealed class Speaker : ISpeaker, IDisposable
 
     public Func<Preferences?> Preferences { get; set; } = static () => null;
 
+    /// <summary>Is told what took each text, and what nothing took.</summary>
+    public Hearing? Hearing { get; set; }
+
     /// <summary>For choosing a voice.</summary>
     public VoiceChoice Voices => new(static () => [], (name, speed, volume, pitch) =>
     {
@@ -115,13 +118,32 @@ internal sealed class Speaker : ISpeaker, IDisposable
 
     private void SayNow(string text, bool interrupts)
     {
-        if (text.Length == 0 || _readers.IsSilent || _readers.Say(text, interrupts))
+        if (text.Length == 0)
         {
             return;
         }
 
+        if (_readers.IsSilent)
+        {
+            Hearing?.NotTaken(text, "speech_background_through is set to none, and you are somewhere else");
+            return;
+        }
+
+        if (_readers.Say(text, interrupts))
+        {
+            Hearing?.TakenBy(_readers.TookLast);
+            return;
+        }
+
+        var isHeard = false;
         if (_readers.Announces)
         {
+            isHeard = HasReader;
+            if (isHeard)
+            {
+                Hearing?.TakenBy("A screen reader that listens to the window");
+            }
+
             Window?.Announce(text, interrupts ? Gtk.AccessibleAnnouncementPriority.High : Gtk.AccessibleAnnouncementPriority.Medium);
         }
 
@@ -129,6 +151,11 @@ internal sealed class Speaker : ISpeaker, IDisposable
         {
             _voice.Use(p.Voice, p.VoiceSpeed, p.VoiceVolume, p.VoicePitch);
             _voice.Say(text, interrupts);
+            Hearing?.TakenBy("The system's voice");
+        }
+        else if (!isHeard)
+        {
+            Hearing?.NotTaken(text, _readers.Through == SpeechThrough.None ? "speech_through is set to none" : "no screen reader was found");
         }
     }
 

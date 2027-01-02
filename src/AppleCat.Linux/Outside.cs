@@ -36,6 +36,7 @@ public sealed class Outside : IDisposable
         ArgumentNullException.ThrowIfNull(delivery);
         (_app, _delivery, _open, _notifications) = (app, delivery, open, notifications ?? new Notifications());
         delivery.Notifier = () => _notifications.Program;
+        Player.Hearing = app.Hearing;
         _ = _notifications.LookAsync();
         _notifications.Chosen += Chosen;
         app.Alerted += OnAlert;

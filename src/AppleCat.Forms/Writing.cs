@@ -588,20 +588,12 @@ public sealed class Writing(ChatApp app, IDialogs dialogs, ITextBox box)
         }
     }
 
-    /// <summary>A text still on its way normally becomes a draft. Ask only when that isn't possible.</summary>
+    /// <summary>Asks when files, uploads or direct chats would be cut off. False to stay open.</summary>
     public static async Task<bool> MayLeaveAsync(ChatApp app, Func<string, Task<bool>> ask)
     {
         ArgumentNullException.ThrowIfNull(app);
         ArgumentNullException.ThrowIfNull(ask);
-        foreach (var upload in app.Uploads.UnsavedTexts)
-        {
-            if (app.Uploads.UnsavedTexts.Contains(upload) && !await ask($"A long text for {upload.Where.TalkName} is still on its way. It is lost if AppleCat closes now. Close anyway?"))
-            {
-                return false;
-            }
-        }
-
-        return true;
+        return app.WhatClosingCutsOff() is not { } question || await ask(question);
     }
 
     private void Restore(Conversation here, string text, PastedText.Kept kept)

@@ -852,8 +852,8 @@ internal sealed partial class TerminalApp : IClientActions
 
     internal static async Task<string> SaveBackupAsync(ChatApp app, string path, bool hasHistory, string password)
     {
-        var (_, leftOut) = await Backup.CreateWithReportAsync(app, path, hasHistory, password);
-        return $"Backup saved in {path}{(password.Length > 0 ? ", with your saved passwords" : ", without saved passwords")}{leftOut}";
+        var (_, told) = await Backup.CreateWithReportAsync(app, path, hasHistory, password);
+        return $"Backup saved in {path}{told}";
     }
 
     async Task<ClientAnswer> IClientActions.RestoreBackupAsync(string path, string password)

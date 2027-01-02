@@ -175,8 +175,22 @@ public sealed class ScreenReaders : IDisposable
     }.Where(n => n.Length > 0));
 
     /// <summary>Speaks, or returns false when none of them takes it.</summary>
-    public bool Say(string text, bool interrupts) =>
-        Chosen().Any(r => r == SpeechThrough.Fenrir ? _fenrir.Say(text, interrupts) : _desktop.Say(text, r));
+    public bool Say(string text, bool interrupts)
+    {
+        foreach (var reader in Chosen())
+        {
+            if (reader == SpeechThrough.Fenrir ? _fenrir.Say(text, interrupts) : _desktop.Say(text, reader))
+            {
+                TookLast = reader.ToString();
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>The screen reader that took the last text.</summary>
+    public string TookLast { get; private set; } = "";
 
     /// <summary>Has Fenrir speak a message and keep it in its list, whatever else is spoken through.</summary>
     public bool Notify(string text) => _fenrir.Say(text, interrupts: false, keeps: true);

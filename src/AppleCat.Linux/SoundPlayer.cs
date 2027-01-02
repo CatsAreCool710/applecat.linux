@@ -74,6 +74,9 @@ public sealed class SoundPlayer : IDisposable
     private volatile string? _failure;
     private bool _isEnded;
 
+    /// <summary>Is told which sounds couldn't be played, and why.</summary>
+    public Hearing? Hearing { get; set; }
+
     /// <summary>What plays the sounds, by name. Empty for what the system plays everything on.</summary>
     public string Device { get; set; } = "";
 
@@ -156,9 +159,11 @@ public sealed class SoundPlayer : IDisposable
     /// <param name="isPersonal">Someone wants the user, so it ends the oldest sound when there is no room for it.</param>
     private void Start(string? own, string usual, int volume, bool isPersonal)
     {
+        var name = Path.GetFileNameWithoutExtension(usual);
         string[] files = [.. new[] { own, usual }.OfType<string>().Where(File.Exists)];
         if (files.Length == 0)
         {
+            Hearing?.NotPlayed(name, "its file is missing");
             return;
         }
 
@@ -169,6 +174,11 @@ public sealed class SoundPlayer : IDisposable
         {
             if (_isEnded || (_playing.Count >= Most && !isPersonal))
             {
+                if (!_isEnded)
+                {
+                    Hearing?.NotPlayed(name, $"{Most} sounds play already");
+                }
+
                 stop.Dispose();
                 return;
             }
@@ -188,7 +198,10 @@ public sealed class SoundPlayer : IDisposable
         {
             try
             {
-                _ = Array.Exists(files, f => Play(f, strength, stop.Token));
+                if (!Array.Exists(files, f => Play(f, strength, stop.Token)))
+                {
+                    Hearing?.NotPlayed(name, $"it couldn't be played. {_failure}".TrimEnd('.', ' '));
+                }
             }
             finally
             {
