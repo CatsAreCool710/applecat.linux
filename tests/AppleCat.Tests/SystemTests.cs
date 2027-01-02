@@ -706,7 +706,11 @@ public sealed class SystemTests : IDisposable
             Device = "Headset",
             Clock = clock,
             List = _ => ++reads > 1 ? [("Headset", "usb")] : empty ? [] : [("Desk", "default")],
-            PlayOn = plays.Enqueue,
+            PlayOn = (_, at, _) =>
+            {
+                plays.Enqueue(at);
+                return null;
+            },
         };
         var file = Path.Combine(_folder, "sound");
         File.WriteAllText(file, "");
@@ -737,7 +741,11 @@ public sealed class SystemTests : IDisposable
             Device = "Headset",
             Clock = new Microsoft.Extensions.Time.Testing.FakeTimeProvider(),
             List = _ => [("Headset", "usb")],
-            PlayOn = plays.Enqueue,
+            PlayOn = (_, at, _) =>
+            {
+                plays.Enqueue(at);
+                return null;
+            },
         };
         var file = Path.Combine(_folder, "sound");
         File.WriteAllText(file, "");
@@ -748,6 +756,86 @@ public sealed class SystemTests : IDisposable
         await player.FinishAsync();
         Assert.Equal(["usb", "usb"], plays);
         Assert.Null(player.TakeMissingDevice());
+    }
+
+    [Fact]
+    public async Task AppleCats_sound_plays_when_the_users_file_cannot()
+    {
+        var own = Path.Combine(_folder, "broken.wav");
+        File.WriteAllText(own, "no sound");
+        var plays = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        using var player = new SoundPlayer
+        {
+            Through = SoundSystem.Alsa,
+            PlayOn = (file, _, _) =>
+            {
+                plays.Enqueue(file);
+                return file == own ? "it can't be read" : null;
+            },
+        };
+        player.Play(SoundEvent.Mention, new Dictionary<SoundEvent, string> { [SoundEvent.Mention] = own }, 50);
+        await player.FinishAsync();
+        Assert.Equal([own, SoundPlayer.FileOf(SoundEvent.Mention)], plays);
+    }
+
+    [Fact]
+    public async Task A_mention_ends_the_oldest_of_too_many_sounds()
+    {
+        var song = Path.Combine(_folder, "song");
+        File.WriteAllText(song, "");
+        List<(string File, bool IsEnded)> plays = [];
+        using var player = new SoundPlayer
+        {
+            Through = SoundSystem.Alsa,
+            PlayOn = (file, _, stop) =>
+            {
+                int at;
+                lock (plays)
+                {
+                    at = plays.Count;
+                    plays.Add((file, false));
+                }
+
+                stop.WaitHandle.WaitOne();
+                lock (plays)
+                {
+                    plays[at] = (file, true);
+                }
+
+                return null;
+            },
+        };
+
+        async Task Until(Func<bool> isSo)
+        {
+            for (var tries = 0; tries < 500; tries++)
+            {
+                lock (plays)
+                {
+                    if (isSo())
+                    {
+                        return;
+                    }
+                }
+
+                await Task.Delay(10, TestContext.Current.CancellationToken);
+            }
+
+            Assert.Fail($"{plays.Count} sounds");
+        }
+
+        // As many as sound_flood_together can be.
+        for (var count = 1; count <= 20; count++)
+        {
+            player.Play(song, 50);
+            await Until(() => plays.Count == count);
+        }
+
+        player.Play(SoundEvent.Message, new Dictionary<SoundEvent, string>(), 50);
+        player.Play(SoundEvent.Mention, new Dictionary<SoundEvent, string>(), 50);
+        await Until(() => plays.Count == 21 && plays[0].IsEnded);
+        Assert.Equal(SoundPlayer.FileOf(SoundEvent.Mention), plays[20].File);
+        Assert.Single(plays, p => p.IsEnded);
     }
 
     [Fact]

@@ -40,8 +40,8 @@ public enum SoundSystem
 /// </summary>
 public sealed class SoundPlayer : IDisposable
 {
-    /// <summary>So many at once are enough. The newest can go.</summary>
-    private const int Most = 6;
+    /// <summary>The highest number that sound_flood_together takes. The core holds back what the user doesn't want.</summary>
+    private const int Most = 20;
 
     /// <summary>The user's own file can be a whole song. This much of it is enough.</summary>
     private static readonly TimeSpan Longest = TimeSpan.FromSeconds(15);
@@ -50,7 +50,12 @@ public sealed class SoundPlayer : IDisposable
     private static readonly TimeSpan Ending = TimeSpan.FromSeconds(2);
 
     private static readonly SoundSystem[] _all = OperatingSystem.IsMacOS() ? [SoundSystem.CoreAudio] : [SoundSystem.PulseAudio, SoundSystem.PipeWire, SoundSystem.Alsa];
-    private readonly HashSet<CancellationTokenSource> _playing = [];
+
+    /// <summary>The oldest first.</summary>
+    private readonly List<CancellationTokenSource> _playing = [];
+
+    /// <summary>The files that the log has a problem with already.</summary>
+    private readonly HashSet<string> _reported = new(StringComparer.Ordinal);
     private readonly Lock _lock = new();
     private volatile Known? _devices;
     private readonly Lock _asking = new();
@@ -60,7 +65,7 @@ public sealed class SoundPlayer : IDisposable
     private bool _told;
     internal TimeProvider Clock { get; init; } = TimeProvider.System;
     internal Func<SoundSystem, (string Name, string Id)[]>? List { get; init; }
-    internal Action<string>? PlayOn { get; init; }
+    internal Func<string, string, CancellationToken, string?>? PlayOn { get; init; }
 
     /// <summary>The one that played the last sound. The next one is tried there first.</summary>
     private volatile SoundSystem _works;
@@ -138,18 +143,21 @@ public sealed class SoundPlayer : IDisposable
     /// <summary>What to tell someone about a file that they choose, or null.</summary>
     public static string? WhyNot(string file) => !File.Exists(file) ? "There is no such file" : Sox.Problem == Sox.NotThere ? "Sounds need libsox, which comes with SoX" : Sox.WhyNot(file);
 
-    /// <summary>Plays the user's file for something if there is one, and AppleCat's if not.</summary>
+    /// <summary>Plays the user's file for something if there is one that can be played, and AppleCat's if not.</summary>
     public void Play(SoundEvent sound, IReadOnlyDictionary<SoundEvent, string> files, int volume)
     {
         ArgumentNullException.ThrowIfNull(files);
-        var file = files.GetValueOrDefault(sound) is { } own && File.Exists(own) ? own : FileOf(sound);
-        Play(file, volume);
+        Start(files.GetValueOrDefault(sound), FileOf(sound), volume, sound is SoundEvent.Mention or SoundEvent.HighlightWord or SoundEvent.Private);
     }
 
     /// <summary>Plays a file.</summary>
-    public void Play(string file, int volume)
+    public void Play(string file, int volume) => Start(null, file, volume, isPersonal: false);
+
+    /// <param name="isPersonal">Someone wants the user, so it ends the oldest sound when there is no room for it.</param>
+    private void Start(string? own, string usual, int volume, bool isPersonal)
     {
-        if (!File.Exists(file))
+        string[] files = [.. new[] { own, usual }.OfType<string>().Where(File.Exists)];
+        if (files.Length == 0)
         {
             return;
         }
@@ -159,21 +167,28 @@ public sealed class SoundPlayer : IDisposable
         var stop = new CancellationTokenSource(Longest);
         lock (_lock)
         {
-            if (_isEnded || _playing.Count >= Most)
+            if (_isEnded || (_playing.Count >= Most && !isPersonal))
             {
                 stop.Dispose();
                 return;
             }
 
+            if (_playing.Count >= Most)
+            {
+                _playing[0].Cancel();
+                _playing.RemoveAt(0);
+            }
+
             _playing.Add(stop);
         }
 
-        // It takes a thread as long as it plays.
-        _ = Task.Run(() =>
+        // It takes a thread as long as it plays. The shared ones are as many as the processor has cores,
+        // and everything else would wait for them.
+        _ = Task.Factory.StartNew(() =>
         {
             try
             {
-                Play(file, strength, stop.Token);
+                _ = Array.Exists(files, f => Play(f, strength, stop.Token));
             }
             finally
             {
@@ -183,7 +198,7 @@ public sealed class SoundPlayer : IDisposable
                     stop.Dispose();
                 }
             }
-        });
+        }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
     }
 
     private bool IsPlaying
@@ -221,8 +236,8 @@ public sealed class SoundPlayer : IDisposable
     /// <summary>What to try, one after the other.</summary>
     private IEnumerable<SoundSystem> Ways() => Through != SoundSystem.Auto ? [Through] : _works == SoundSystem.Auto ? _all : _all.OrderBy(s => s != _works);
 
-    /// <summary>Plays it through the first that can.</summary>
-    private void Play(string file, double strength, CancellationToken stop)
+    /// <summary>Plays it through the first that can, and says whether one did.</summary>
+    private bool Play(string file, double strength, CancellationToken stop)
     {
         if (PlayOn is null)
         {
@@ -237,18 +252,11 @@ public sealed class SoundPlayer : IDisposable
             string? problem = null;
             foreach (var (driver, at) in DriversOf(system, device))
             {
-                if (PlayOn is { } play)
-                {
-                    play(at);
-                }
-                else
-                {
-                    problem = Sox.Play(file, strength, driver, at, stop);
-                }
+                problem = PlayOn is { } play ? play(file, at, stop) : Sox.Play(file, strength, driver, at, stop);
                 if (problem is null || stop.IsCancellationRequested)
                 {
                     (_works, _failure) = (system, null);
-                    return;
+                    return true;
                 }
             }
 
@@ -257,12 +265,19 @@ public sealed class SoundPlayer : IDisposable
 
         // Without any of them it would be the same for every sound.
         var all = Sox.Problem ?? Sox.WithHint(string.Join(". ", problems));
-        if (_failure is null)
+        bool isNew;
+        lock (_lock)
+        {
+            isNew = _failure is null && _reported.Add(file);
+        }
+
+        if (isNew)
         {
             ErrorLog.Write($"{file} couldn't be played. {all}");
         }
 
         _failure = all;
+        return false;
     }
 
     /// <summary>What of libsox to use. PipeWire answers for PulseAudio, and where it doesn't, ALSA can reach it.</summary>
