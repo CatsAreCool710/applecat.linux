@@ -45,7 +45,7 @@ public sealed class RunningCopy
     };
 
     /// <summary>What the user has to do themselves about an older one.</summary>
-    public const string OlderText = "It is an older version, which can't be asked to close. Close it there, and then start this one again.";
+    public static string OlderText => $"It is {(OperatingSystem.IsMacOS() ? "the AppleCat app, or an older version" : "an older version")}, which can't be asked to close. Close it there, and then start this one again.";
 
     /// <summary>Asks who has the folder. Null when nobody answers.</summary>
     internal static RunningCopy? Find(string folder) => Ask(folder, new(Calls.Who)) switch

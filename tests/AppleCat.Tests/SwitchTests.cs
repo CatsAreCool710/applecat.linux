@@ -70,6 +70,15 @@ public sealed class SwitchTests : IDisposable
         await client.ConnectAsync(new UnixDomainSocketEndPoint(shortName), Cancel).AsTask().WaitAsync(Long, Cancel);
     }
 
+    [Fact]
+    public void On_a_Mac_the_app_is_found_by_its_socket()
+    {
+        // Where the app listens, which makes this of the same name.
+        var paths = SingleInstance.SocketsFor(_folder, Path.Combine(_folder, "cache"), isMac: true);
+        Assert.Equal(Path.Combine(_folder, "cache", Path.GetFileName(paths[0])), paths[0]);
+        Assert.Contains(Path.Combine(Path.GetTempPath(), Path.GetFileName(paths[0])), paths);
+    }
+
     /// <summary>Deletes a folder that was made outside of the one for the tests.</summary>
     private sealed class Gone(string folder) : IDisposable
     {

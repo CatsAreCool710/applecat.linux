@@ -311,8 +311,9 @@ public sealed partial class SingleInstance : IDisposable
     /// be told the folder for what lasts as long as the session. Paths of sockets have to be short, so the
     /// data folder is only in it as a number. That is made from where the folder really is, as it can be
     /// reached through a symbolic link too. An older version made it from the path that it was given.
+    /// The app for the Mac makes the same name of the folder, and has its socket in the folder for temporary files.
     /// </summary>
-    internal static IReadOnlyList<string> SocketsFor(string folder, string? cache = null)
+    internal static IReadOnlyList<string> SocketsFor(string folder, string? cache = null, bool? isMac = null)
     {
         static string NameFor(string path) => "applecat-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(path)), 0, 8);
 
@@ -322,7 +323,7 @@ public sealed partial class SingleInstance : IDisposable
         // paths last so we can still reach an earlier version there. A Mac has no folder for the session, so the
         // cache is first there: through a link, the way to the data folder can be too long.
         cache ??= Cache;
-        var folders = (OperatingSystem.IsMacOS() ? places.Where(Directory.Exists).Prepend(cache) : places.Where(Directory.Exists).Append(cache)).Where(p => Path.IsPathFullyQualified(p!));
+        var folders = (isMac ?? OperatingSystem.IsMacOS() ? places.Append(Path.GetTempPath()).Where(Directory.Exists).Prepend(cache) : places.Where(Directory.Exists).Append(cache)).Where(p => Path.IsPathFullyQualified(p!));
         return [.. names.SelectMany(name => folders.Select(p => Path.Combine(p!, name))).Distinct()
             .OrderBy(path => Encoding.UTF8.GetByteCount(path) > 100)];
     }
