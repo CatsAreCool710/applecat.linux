@@ -131,6 +131,9 @@ public sealed class ReadBackTests : IDisposable
         Assert.Null(TerminalOptions.Pager.Write(settings.Preferences, pager));
         Assert.Null(TerminalOptions.UsesPager.Write(settings.Preferences, "on"));
         new SettingsStore(_folder.FullName).Save(settings);
+
+        // Where neither a keyring nor systemd can have the key, the program would begin with a question.
+        Assert.Null(LinuxSecrets.Open(_folder.FullName, []).Change(PasswordStorage.Folder));
         await File.WriteAllTextAsync(Path.Combine(_folder.FullName, "terminal.json"), """{ "HasTopLineAgain": true, "WasAskedForReader": true }""", TestContext.Current.CancellationToken);
         string[] program = [Environment.ProcessPath!, .. Path.GetFileName(Environment.ProcessPath) == "dotnet" ? [typeof(ReadBackTests).Assembly.Location] : Array.Empty<string>(),
             "-method", $"{typeof(ReadBackTests).FullName}.{test}", "-noColor"];
