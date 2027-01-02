@@ -33,7 +33,7 @@ jobs:
         with:
           global-json-file: global.json
       - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install --yes libotr5t64
+        run: sudo apt-get update && sudo apt-get install --yes libotr5t64 tmux
       - if: runner.os == 'macOS'
         run: brew install libotr readline sox
       - run: dotnet restore --locked-mode

@@ -689,19 +689,32 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
     /// </summary>
     private void Speak(string text, bool interrupts)
     {
+        // Before the app is there, nobody can ask.
+        var hearing = _app?.Hearing;
         if (_readers.IsSilent)
         {
+            hearing?.NotTaken(text, "speech_background_through is set to none, and you are somewhere else");
             return;
         }
 
         if ((!IsRead || IsLeftOut || (IsFull && _splits.Active.Top is not null && !_readers.IsFenrir)) && _readers.Say(text, interrupts))
         {
+            hearing?.TakenBy(_readers.TookLast);
             return;
         }
 
         if (_readers.UsesVoice(_app is { Preferences.UsesWindowsVoice: true }, isTerminal: true))
         {
+            hearing?.TakenBy("The system's voice");
             SpeakAloud(text, interrupts);
+        }
+        else if (IsRead)
+        {
+            hearing?.TakenBy("The screen, where your screen reader reads it,");
+        }
+        else
+        {
+            hearing?.NotTaken(text, "AppleCat isn't on the screen in front, and it found no screen reader that it can speak through");
         }
     }
 
