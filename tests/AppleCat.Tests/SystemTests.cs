@@ -15,6 +15,7 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+using System.Diagnostics;
 using System.Globalization;
 using System.Net.Sockets;
 using System.Security.Cryptography;
@@ -404,6 +405,48 @@ public sealed class SystemTests : IDisposable
     [InlineData("BROWSER=w3m:/opt/open-there", true)]
     public void A_browser_needs_a_desktop_or_no_terminal(string set, bool hasPlace) =>
         Assert.Equal(hasPlace, SystemPrograms.HasPlaceForBrowser(n => set.Split('=') is [var name, var value] && name == n ? value : null));
+
+    [LinuxTheory]
+    [InlineData("DISPLAY=:0", false)]
+    [InlineData("WAYLAND_DISPLAY=wayland-0", false)]
+    [InlineData("DISPLAY=localhost:10.0 SSH_CONNECTION=1", true)]
+    [InlineData("BROWSER=w3m:/opt/open-there", true)]
+    public void Over_SSH_the_desktop_where_AppleCat_was_started_is_out_of_reach(string set, bool hasPlace)
+    {
+        var all = set.Split(' ').Select(s => s.Split('=')).ToDictionary(s => s[0], s => s[1]);
+        Assert.Equal(hasPlace, SystemPrograms.HasPlaceForBrowser(all.GetValueOrDefault, isOverSsh: true));
+        Assert.True(SystemPrograms.HasPlaceForBrowser(all.GetValueOrDefault, isOverSsh: false));
+    }
+
+    [Fact]
+    public void Only_a_shell_above_can_wake_what_stopped()
+    {
+        // 1 started everything, 10 is a shell in a terminal of its own, 20 a script from it, and 30 AppleCat.
+        var all = new Dictionary<int, ShellAbove.Links> { [1] = new(0, 1, 1), [10] = new(1, 10, 10), [20] = new(10, 20, 10), [30] = new(20, 20, 10) };
+        bool IsThere() => ShellAbove.IsThere(30, p => all.TryGetValue(p, out var links) ? links : null);
+        Assert.True(IsThere());
+
+        // ssh -t host applecat-cli: the script leads the session itself.
+        all[20] = new(1, 20, 20);
+        all[30] = new(20, 20, 20);
+        Assert.False(IsThere());
+        all.Remove(30);
+        Assert.False(IsThere());
+    }
+
+    [Theory]
+    [InlineData("exec sleep 60", false, true)]
+    [InlineData("trap 'exit 0' TERM; sleep 60 & wait", false, false)]
+    [InlineData("trap '' TERM; exec sleep 60", false, true)]
+    [InlineData("exit 1", true, false)]
+    public async Task A_pager_gets_time_to_put_the_terminal_back(string script, bool isOver, bool killed)
+    {
+        using var pager = Process.Start("/bin/sh", ["-c", script]);
+        await Task.Delay(300, TestContext.Current.CancellationToken);
+        Assert.Equal(isOver, pager.HasExited);
+        Assert.Equal(killed, AppleCat.Terminal.TerminalApp.IsKilled(pager, TimeSpan.FromSeconds(1)));
+        Assert.True(pager.HasExited);
+    }
 
     [Theory]
     [InlineData("new", true, false)]

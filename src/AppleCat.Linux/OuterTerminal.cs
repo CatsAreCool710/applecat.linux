@@ -103,6 +103,9 @@ public sealed record OuterTerminal(string Name, int Console, string Display, str
         return all;
     }
 
+    /// <summary>What started a process, or 0 when that isn't known.</summary>
+    internal static int ParentOf(int process, string processes = "/proc") => StatOf(Path.Combine(processes, $"{process}"))?.Parent ?? 0;
+
     /// <summary>The number that the system has for a terminal, as it is in the list of processes.</summary>
     internal static int DeviceOf(string name)
     {

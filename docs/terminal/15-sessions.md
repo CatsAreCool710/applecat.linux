@@ -29,7 +29,7 @@ This has a data folder of its own, and goes to the channel each time:
 
     applecat-cli --data ~/example-chat --connect irc.example.org --join help
 
-Ctrl+Z puts AppleCat in the background of your shell, and `fg` brings it back. It isn't connected for long there, as it stands still. GNU Screen or tmux keeps it going.
+Ctrl+Z puts AppleCat in the background of your shell, and `fg` brings it back. It isn't connected for long there, as it stands still. GNU Screen or tmux keeps it going. Where no shell started AppleCat, as with `ssh -t example.org applecat-cli` or in a window of tmux that has only AppleCat, nothing could bring it back. Ctrl+Z says so there, and AppleCat goes on.
 
 ## In GNU Screen or tmux
 
@@ -43,7 +43,7 @@ In tmux, `/copy` can keep the text in a tmux buffer. Press the tmux prefix (usua
 
 ## Over SSH
 
-All of it works the same. What you copy goes to the computer that you sit at, if its terminal allows that. Sounds would be heard at the computer that AppleCat runs on, so your terminal's bell rings for mentions and private messages instead. `/set ssh_sounds play` plays them there all the same, such as when the sound of that computer comes to yours, and `off` is silent. Messages for you that come while you are in another window go to your terminal, which makes a notification of them if it can. If the connection is lost, AppleCat closes, unless it runs in GNU Screen or tmux.
+All of it works the same. What you copy goes to the computer that you sit at, if its terminal allows that. In GNU Screen or tmux, it counts where you are now, not where you started AppleCat. Sounds would be heard at the computer that AppleCat runs on, so your terminal's bell rings for mentions and private messages instead. `/set ssh_sounds play` plays them there all the same, such as when the sound of that computer comes to yours, and `off` is silent. Messages for you that come while you are in another window go to your terminal, which makes a notification of them if it can. If the connection is lost, AppleCat closes, unless it runs in GNU Screen or tmux.
 
 <!-- linux -->
 ## Together with the desktop version
@@ -63,6 +63,8 @@ With an `irc:` link or a package, you can also have the running one open it.
 ## Together with the AppleCat app
 
 The app with windows and the terminal version are two programs, each with settings, history and passwords of its own. Both can run at the same time. With a bouncer, both can be in the same channels under the same nick.
+
+Don't give both the same folder with `--data`. Only one of them can use it at a time, and saved passwords don't go from one to the other. To take everything along, type `/backup create -password PASSWORD` in one of them, and restore that file in the other.
 -->
 
 ## Two at once

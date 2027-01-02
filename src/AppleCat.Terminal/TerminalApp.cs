@@ -354,6 +354,12 @@ internal sealed partial class TerminalApp : ISpeaker, ICalled, IDisposable
     /// <summary>The shell gets the terminal back until it calls us again.</summary>
     public void Pause()
     {
+        if (!ShellAbove.IsThere())
+        {
+            Tell("There is no shell to go back to, so AppleCat goes on. /quit leaves it");
+            return;
+        }
+
         if (!_display.IsLent)
         {
             _display.Pause();
