@@ -2,7 +2,11 @@
 
 These are the usual ones. `/shortcuts` lists those that you have, and `/bind` changes them. [Making it your own](customizing) has how.
 
-The terminal and the desktop keep their shortcuts apart. If you used an earlier version, the first time the terminal starts it copies your shortcuts for commands onto keys that are free here. It leaves your desktop shortcuts as they were. Shift+Tab always completes the previous match.
+<!-- linux -->
+The terminal and the desktop keep their shortcuts apart. If you used an earlier version, the first time the terminal starts it copies your shortcuts for commands onto keys that are free here. It leaves your desktop shortcuts as they were.
+<!-- /linux -->
+
+Shift+Tab always completes the previous match.
 
 <!-- linux -->
 GNOME Terminal can take Alt+1 to Alt+0 for its tabs, Ctrl+Page up and Ctrl+Page down for the previous and next tab, and F11 for full screen. To go to a buffer, press Escape and then the digit, or type its number with a slash, such as `/3`.

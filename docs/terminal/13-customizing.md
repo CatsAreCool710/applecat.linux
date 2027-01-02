@@ -13,7 +13,9 @@ Tab finishes the names of settings and what they can be. AppleCat saves by itsel
 
 `/network set` changes a setting for one network, and `/chanset` for one buffer.
 
+<!-- linux -->
 The desktop version shares these settings. What only a program with windows can do isn't in the terminal.
+<!-- /linux -->
 
 ## Keyboard shortcuts
 
@@ -24,7 +26,11 @@ The desktop version shares these settings. What only a program with windows can 
 
 The second has two keys: F8, and then A. The third runs two commands, and the last does an action. `/bind` alone lists all shortcuts, and `/bind -list` every action that can have one. `/bind -delete F9` takes one away, `/bind -reset Alt+A` gives a key back what it usually does, and `/bind -reset -all -yes` does so for all of them.
 
-The keys of the terminal are kept apart from those of the desktop version. Which keys arrive depends on your terminal: AppleCat tells you when it can't have one.
+<!-- linux -->
+The keys of the terminal are kept apart from those of the desktop version.
+<!-- /linux -->
+
+Which keys arrive depends on your terminal: AppleCat tells you when it can't have one.
 
 ## Aliases
 
@@ -38,7 +44,7 @@ An alias is a name of your own for one or more commands. AppleCat comes with som
 
 `/exec` runs a command of the shell and writes what comes of it in the open buffer. Only you see it.
 
-    /exec ip addr
+    /exec uptime
 
 `/exec -o` sends it to the open channel or chat instead, and `/exec -msg ann` to ann. Mistakes that the program writes stay with you either way.
 

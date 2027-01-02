@@ -10,9 +10,11 @@ AppleCat is updated the way you installed it. It doesn't replace itself.
 <!-- /linux -->
 
 <!-- mac
-brew upgrade applecat-cli
+With Homebrew, type this in your shell:
 
-Your settings and history stay as they are.
+    brew upgrade applecat-cli
+
+If you downloaded the archive from GitHub, download the [newest build](https://github.com/CatsAreCool710/applecat.linux/releases), and unpack it in place of the one you have. Your settings and history stay as they are.
 -->
 
 After an update, AppleCat says what is new when it starts. `/whats_new` shows it at any time, and `/set show_whats_new off` turns off that it comes by itself. `/about` says which version you have.
