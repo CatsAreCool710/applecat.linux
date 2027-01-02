@@ -365,6 +365,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Fixed
 
+- When you send several pictures at once right after starting AppleCat, a good one is no longer held back as damaged
 - Before AppleCat closes, it names the files, uploads, direct chats and long texts that would be cut off, and asks
 - It wasn't spam, for a caught message, also finds the person by their address when they have another nick
 - Files with a long name in Japanese, Chinese or another such script can be taken
